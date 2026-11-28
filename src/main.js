@@ -140,8 +140,19 @@ let sinking = null;
 try {
   sinking = debug.sinking = new Sinking({ world, scene, camera, player, renderer, sound, ui, interact, post });
   ui.onSinking = () => {
-    sinking.start();
-    if (post) post.sceneRender = (r, s, c) => sinking.renderScene(r, s, c);
+    if (sinking.loadEl || sinking.active) return; // (click and touchend both arrive)
+    // the rooms the film looks into while they flood: built before it starts (phones and weak tiers: left out)
+    if (streamer && TIER.name !== 'mobile' && TIER.name !== 'low') {
+      const Z = streamer.zonesByDeck, pickZ = (d, x0, x1) => [...(Z[d] || [])].filter((g) => g.userData.x1 > x0 && g.userData.x0 < x1);
+      const want = [...pickZ('orlop', 70, 98), ...pickZ('G', 74, 92), ...pickZ('E', -4, 34)];
+      sinking.preload = () => streamer.load(want, { rush: true }).then(() => { sinking.roomsReady = want.every((g) => streamer.loaded.has(g)); });
+    } else if (!streamer) sinking.roomsReady = true;
+    // its own loading screen at once, then the work (a frame later, so that the screen is painted first)
+    sinking.showLoader();
+    setTimeout(() => {
+      sinking.start();
+      if (post) post.sceneRender = (r, s, c) => sinking.renderScene(r, s, c);
+    }, 60);
   };
 } catch (e) { console.warn('[app] Untergang', e); }
 

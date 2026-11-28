@@ -44,123 +44,68 @@ const SHOTS = [
   { name: 'Dampf', t: 23.1, dur: 5.9, fov: (k) => 34 - 6 * ease(k), sway: 0.25,
     cam: (c, k) => c.W(185 - 6 * k, WL + 2.5, 62),
     look: (c) => c.S(55, 36, 0) },
-  // ---- the night (minutes after 23:40; 2 minutes of the night pass in a second)
-  { name: 'Eis an Deck', m: 0.3, dur: 5.7, fov: 50, up: 'ship', sway: 0.04,
-    cam: (c, k) => c.S(99.5 - k, 27.8 - 2.8 * ease(k), -5.5),
-    look: (c, k) => c.S(85, 20.2, 2 + k) },
-  // the Marconi room: the operator at the key, the call for help going out
-  { name: 'Funkraum', m: 6, dur: 4.5, fov: 45, up: 'ship', sway: 0.02, inside: true, expo: 0.2, fill: 30, fillCol: 0xffcf8a, fillUp: 0.6, cap: '00:15 · Der Funker sendet CQD', morse: true,
-    cam: (c, k) => c.S(50.0 + 0.2 * k, 30.0, 0.4),
-    look: (c) => c.S(52, 29.5, 1.5) },
-  { name: 'Weite', m: 10.5, dur: 3.5, fov: 36, sway: 0.3,
-    cam: (c, k) => c.orbit(0.6 + 0.9 * ease(k), 230 - 40 * k, 55 - 20 * k),
+  // ---- the night (minutes after 23:40): the rooms flooding, the bow going down, the break
+  { name: 'Weite', m: 0.3, dur: 4, fov: 36, sway: 0.3, cap: '23:40',
+    cam: (c, k) => c.orbit(0.6 + 0.5 * ease(k), 230 - 30 * k, 55 - 15 * k),
     look: (c) => c.S(10, 16, 0) },
-  { name: 'Schwimmwesten', m: 14, dur: 4, fov: 50, up: 'ship', sway: 0.05,
-    cam: (c, k) => c.S(14 + 14 * ease(k), 30.0, 11.2),
-    look: (c) => c.S(48, 28.9, 8.4) },
-  { name: 'Kapelle', m: 18, dur: 7, fov: (k) => 48 - 8 * ease(k), cap: 'Die Bordkapelle spielt Ragtime', up: 'ship', sway: 0.03, band: true,
-    cam: (c, k) => c.S(57.5 - 2.5 * ease(k), 31.2, 8.9 + 0.8 * k),
-    look: (c) => c.S(47.8, 29.6, 9.3) },
-  { name: 'Kran', m: 25, dur: 6, fov: 54, up: 'ship', sway: 0.05,
-    cam: (c, k) => c.S(0, 30 + 22 * ease(k), 13 + 4 * ease(k)),
-    look: (c, k) => c.S(20 - 10 * k, 28.5, 4) },
-  { name: 'Bug vom Meer', m: 31, dur: 6, fov: (k) => 30 - 4 * k, sway: 0.25,
+  { name: 'Bug sackt', m: 4.3, dur: 3.7, fov: (k) => 30 - 4 * k, sway: 0.25,
     cam: (c, k) => c.W(185 - 12 * k, WL + 2, 70),
     look: (c) => c.S(95, 14, 0) },
-  { name: 'Überflug', m: 37, dur: 7, fov: 46, sway: 0.2, roll: 0.08,
+  // inside: the sea coming in, rising from compartment to compartment (the holds, the mail room, the squash court)
+  { name: 'Laderaum 2', m: 8, dur: 6, fov: 58, up: 'ship', sway: 0.04, shake: 0.02, need: 'roomsReady', inside: true, rush: 1, cap: 'Laderaum 2: das Wasser steigt',
+    cam: (c, k) => c.S(83.2 + 0.6 * k, 8.3, -6.0),
+    look: (c, k) => c.S(90, 6.8 + 0.4 * k, 1.5) },
+  { name: 'Postraum', m: 14, dur: 6, fov: 60, up: 'ship', sway: 0.04, shake: 0.02, need: 'roomsReady', inside: true, rush: 0.9, cap: 'Postraum, Orlopdeck',
+    cam: (c, k) => c.S(73.2 + 0.5 * k, 8.6, 4.2),
+    look: (c, k) => c.S(80.5, 6.8 + 0.3 * k, 10) },
+  { name: 'Squash-Court', m: 20, dur: 6, fov: 62, up: 'ship', sway: 0.04, shake: 0.02, need: 'roomsReady', inside: true, rush: 0.8, cap: 'Squash-Court, G-Deck',
+    cam: (c, k) => c.S(77.4 + 0.4 * k, 11.4, -4.2),
+    look: (c, k) => c.S(85, 9.4 + 0.3 * k, 3) },
+  { name: 'Überflug', m: 26, dur: 19, fov: 46, sway: 0.2, roll: 0.08, cap: '00:30',
     cam: (c, k) => c.S(-150 + 260 * ease(k), 70 - 10 * k, -40),
     look: (c, k) => c.S(-100 + 220 * ease(k), 20, 0) },
-  { name: 'Beladen', m: 44, dur: 5, fov: 54, up: 'ship', sway: 0.05, cap: 'Frauen und Kinder zuerst',
-    cam: (c, k) => c.S(25 + 3 * k, 34.2, 5),
-    look: (c) => c.S(33.5, 28.4, 12.4) },
-  // the family the film follows: at the rail by boat 7, in the light of a deck lamp
-  { name: 'Abschied', m: 49, dur: 6, fov: 34, up: 'ship', sway: 0.02, fill: 60, fillCol: 0xffd2a0, fillUp: 0.4,
-    cam: (c, k) => c.S(36.6 - 0.3 * k, 29.8, 8.6),
-    look: (c) => c.S(34.4, 29.6, 9.75) },
-  { name: 'Boot 7', m: 55, dur: 8, fov: 46, sway: 0.12, cap: '00:45 · Das erste Rettungsboot',
-    cam: (c, k) => c.S(14 + 8 * k, 15 - k, 44),
-    look: (c, k) => c.S(34, 21 - 5 * ease(k), 13) },
-  { name: 'Kapelle von hinten', m: 63, dur: 4, fov: 42, up: 'ship', sway: 0.03, band: true,
-    cam: (c, k) => c.S(43.6 - 1.2 * k, 30.8, 10.3),
-    look: (c) => c.S(53, 29.8, 8.6) },
-  // from beside the boat going down: the father at the rail above, waving
-  // over the father's shoulder at the rail, down to the boat going away below: the red coat
-  // over the father's shoulder at the rail, down to the boat going away below: the red coat
-  // from the sea, on a long lens: the father at the rail, waving
-  { name: 'Vater', m: 67, dur: 5, fov: 12, sway: 0.05, shake: 0.02, expo: 0.9,
-    cam: (c, k) => c.S(31, 14.5, 30),
-    look: (c) => c.S(33.5, 30.6, 13.4) },
-  { name: 'Rakete', m: 72, dur: 8, fov: 48, up: 'ship', sway: 0.05, cap: 'Notraketen',
-    cam: (c, k) => c.S(30.5, 29.9, 11.0),
-    look: (c, k) => c.S(70, 60 + 40 * smooth(k * 1.4), 4) },
-  { name: 'Im Boot', m: 80, dur: 12, fov: (k) => 40 - 16 * ease(k), sway: 0.4,
-    cam: (c) => c.boatIn(1.2, 2),
-    look: (c, k) => c.S(10, 22 + 4 * k, 0) },
-  { name: 'Panik', m: 98, dur: 7, fov: 52, up: 'ship', sway: 0.06, shake: 0.05,
-    cam: (c, k) => c.S(5 - 28 * ease(k), 30.0, 10.5),
-    look: (c, k) => c.S(25 - 28 * ease(k), 29.2, 9) },
-  { name: 'Mutter', near: 0.05, m: 105, dur: 8, fov: 30, sway: 0.2, fill: 6, fillCol: 0xffb070, fillUp: 0.2, expo: 1.25,
-    cam: (c) => c.inBoat(7, -0.9, 1.5, 0.35),
-    look: (c) => c.inBoat(7, -2.6, 1.62, 0.1) },
-  { name: 'Schlagseite', m: 113, dur: 6, fov: 48, up: 'ship', sway: 0.04, roll: 0.18,
-    cam: (c, k) => c.S(20 + 4 * k, 28.9, -11),
-    look: (c) => c.S(75, 27.5, -9) },
+  { name: 'Wasserlinie', m: 45, dur: 20, fov: (k) => 30 - 5 * k, sway: 0.15,
+    cam: (c, k) => c.W(168 - 5 * k, WL + 1.2, 44),
+    look: (c) => c.S(92, 25, 0) },
+  { name: 'Von oben', m: 65, dur: 25, fov: 40, sway: 0.2, cap: '01:10',
+    cam: (c, k) => c.orbit(-0.7 + 1.0 * ease(k), 225 - 35 * k, 90 - 35 * k),
+    look: (c) => c.S(25, 10, 0) },
   // under water at the bow: the lit portholes of the flooded forward decks
-  { name: 'Unter dem Bug', m: 119, dur: 6, fov: 56, sway: 0.15, under: true,
+  { name: 'Unter dem Bug', m: 90, dur: 36, fov: 56, sway: 0.15, under: true,
     cam: (c, k) => c.S(113 - 4 * k, 12.5 - k, 21),
     look: (c, k) => c.S(99 - 3 * k, 15.5, 9) },
-  { name: 'Choral', m: 125, dur: 8, cap: 'Nearer, My God, to Thee', fov: (k) => 44 - 14 * ease(k), up: 'ship', sway: 0.03, band: true,
-    cam: (c, k) => c.S(53.6 - 1.4 * k, 29.5, 11.3),
-    look: (c) => c.S(47.4, 29.4, 9.0) },
-  { name: 'Wasserlinie', m: 133, dur: 6, fov: (k) => 10 - 1.5 * k, sway: 0.1,
-    cam: (c, k) => c.W(190 - 5 * k, WL + 1.2, 50),
-    look: (c, k) => c.S(68 - 6 * k, 21, 0) },
-  { name: 'Brückennock', m: 139, dur: 6, fov: 50, up: 'ship', sway: 0.05, roll: 0.1,
-    cam: (c, k) => c.S(71.5, 31.8 + 0.5 * k, 12.4),
-    look: (c) => c.S(30, 28, 6) },
-  { name: 'Flucht', m: 145, dur: 4, fov: 50, up: 'ship', sway: 0.06, shake: 0.05,
-    cam: (c, k) => c.S(-20 - 25 * ease(k), 31.5, 13.5),
-    look: (c, k) => c.S(-10 - 25 * ease(k), 29, 6) },
-  { name: 'Heck', m: 149, dur: 3, fov: 54, up: 'ship', sway: 0.05, shake: 0.03,
-    cam: (c, k) => c.S(-103.5 - 1.5 * k, 24.4, 5.5),
-    look: (c) => c.S(-126, 24.2, -1.5) },
-  { name: 'Wasser an Deck', m: 152, dur: 2.6, fov: 34, up: 'ship', sway: 0.04, shake: 0.03, cap: '02:15',
-    cam: (c, k) => c.S(52 + 2 * k, 28.8, 9.5),
-    look: (c) => c.S(78, 27.6, 7) },
+  // the crew's long corridor on E deck: the sea coming aft along it
+  { name: 'Scotland Road', m: 126, dur: 14, fov: 60, up: 'ship', sway: 0.03, need: 'roomsReady', inside: true, rush: 0.7, cap: '01:50 · Scotland Road, E-Deck',
+    cam: (c, k) => c.S(-1 + 2 * k, 15.9, -7.7),
+    look: (c) => c.S(20, 15.2, -7.7) },
+  { name: 'Wasser an Deck', m: 140, dur: 8, fov: 40, up: 'ship', sway: 0.04, shake: 0.03, cap: '02:15',
+    cam: (c, k) => c.S(60 - 2 * k, 29.6, 10.5),
+    look: (c) => c.S(95, 24, 2) },
+  { name: 'Backbord', m: 148, dur: 6.6, fov: 36, sway: 0.25,
+    cam: (c, k) => c.W(-40 + 25 * k, WL + 3.2, -235),
+    look: (c) => c.S(0, 18, 0) },
+  // the forward funnel, its stays parting as the bow goes under, comes down
   { name: 'Schornstein', m: 154.6, dur: 1.8, fov: 60, up: 'ship', sway: 0.06, shake: 0.06,
     cam: (c, k) => c.S(40 - k, 30.0, 10.4),
     look: (c, k) => c.S(56, 42 - 10 * k, 5) },
-  { name: 'Lichter', m: 156.4, dur: 0.6, fov: 34, sway: 0.3,
-    cam: (c) => c.boat(1.4, 1),
+  { name: 'Lichter', m: 156.4, dur: 0.6, fov: 34, sway: 0.2,
+    cam: (c, k) => c.W(60 - 5 * k, WL + 3, 200),
     look: (c) => c.S(0, 20, 0) },
-  { name: 'Bruch', m: 157, dur: 1.6, fov: (k) => 26 - 3 * k, sway: 0.12, fixed: true, shake: 0.12, expo: 1.1,
-    cam: (c, k) => c.at('brk', () => c.S(-2, 0, 0).setY(13).add(_v.set(0, 0, 62))).clone(),
-    look: (c, k) => c.at('brkL', () => c.S(-14, 21, 0)).clone().add(_v.set(0, 2 * k, 0)) },
+  { name: 'Bruch', m: 157, dur: 1.6, fov: 30, sway: 0.12, fixed: true, shake: 0.15, expo: 1.25,
+    cam: (c, k) => c.at('brk', () => c.S(10, 0, 0).setY(12).add(_v.set(0, 0, 95))).clone().add(_v.set(-2 * k, 0, 0)),
+    look: (c, k) => c.at('brkL', () => c.S(-5, 20, 0)).clone().add(_v.set(0, 3 * k, 0)) },
   { name: 'Heck steigt', m: 158.6, dur: 0.35, fov: 40, sway: 0.15, expo: 1.5, fill: 30000, fillUp: 40,
     cam: (c, k) => c.W(-60 + 3 * k, 11.5, 70),
     look: (c) => c.S(-110, 40, 0) },
-  // close: the stern standing up, people holding on to the rails, falling
-  { name: 'Absturz', m: 158.95, dur: 0.6, fov: 30, sway: 0.2, fixed: true, fill: 9000, fillUp: 60, cold: true,
+  { name: 'Heck senkrecht', m: 158.95, dur: 0.6, fov: 30, sway: 0.2, fixed: true, fill: 9000, fillUp: 60, cold: true,
     cam: (c, k) => c.at('fallC', () => c.S(-112, 24, 0).add(_v.set(46, 0, 40)).setY(WL + 1.5)).clone().add(_v.set(0, 1.5 * k, 0)),
     look: (c) => c.S(-112, 27, 0) },
-  { name: 'Danach', m: 159.55, dur: 1.0, fov: 40, sway: 0.3,
-    cam: (c, k) => c.W(26 - 4 * k, WL + 0.6, 30),
+  { name: 'Versinken', m: 159.55, dur: 0.65, fov: 40, sway: 0.15, fill: 30000,
+    cam: (c, k) => c.W(-25 + 6 * k, WL + 2.5, 95),
+    look: (c, k) => c.W(c.s.P0.x, WL + 22 - 18 * k, 0) },
+  { name: 'Danach', m: 160.2, dur: 3, fov: 40, sway: 0.3, cap: '02:20',
+    cam: (c, k) => c.W(26 - 4 * k, WL + 0.8, 30),
     look: (c) => c.W(c.s.P0.x - 20, WL + 0.5, 0) },
-  // the people in the water, the cries; one boat goes back with a lantern
-  { name: 'Im Wasser', m: 160.55, dur: 5.45, fov: 40, sway: 0.3, cap: '02:20', fill: 260, fillCol: 0xffc890,
-    cam: (c, k) => c.sea().clone().add(_v.set(7 - 2 * k, 0.3, 8 - k)),
-    look: (c) => c.sea().clone().add(_v.set(0, 0.3, 0)) },
-  { name: 'Zurück', m: 166, dur: 6, fov: 44, sway: 0.3,
-    cam: (c, k) => c.sea().clone().add(_v.set(-9 + 2 * k, 1.3, -10)),
-    look: (c) => c.backBoat().clone().add(_v.set(0, 1, 0)) },
-  // first light
-  { name: 'Morgengrauen', near: 0.1, m: 268, dur: 6, fov: 38, sway: 0.3,
-    cam: (c) => c.inBoat(7, 0, 0, 0).add(_v.set(3, 0.9, 9)),
-    look: (c) => c.inBoat(7, 0, 1.2, 0) },
-  // the film ends on her face: the Carpathia behind her
-  { name: 'Gerettet', near: 0.05, m: 274, dur: 7, fov: 32, sway: 0.15, fill: 6, fillCol: 0xffc9a0, fillUp: 0.3,
-    cam: (c) => c.inBoat(7, 1.8, 1.5, 0.6),
-    look: (c) => c.inBoat(7, -2.6, 1.7, 0.1) },
 ];
 
 export class Director {
@@ -656,11 +601,56 @@ export class HullDamage {
       this.g.add(grp);
       return { x0, len, yc, grp, holeMesh, flaps, k: 0, open: false, t: 0 };
     });
+    // above the waterline, where the berg's flank ground along the side: paint and rust torn off down to bright
+    // steel, a ragged band of scratches, here and there a sprung seam (black) with a plate bent out
+    const steel = new THREE.MeshStandardMaterial({ color: 0x8a857c, roughness: 0.38, metalness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    steel.name = 'scrape';
+    const scratch = new THREE.MeshBasicMaterial({ color: 0xb8b4aa, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    scratch.name = 'scratch';
+    this.scrapes = [];
+    for (let x0 = 127; x0 > 46; x0 -= 1.6) {
+      const grp = new THREE.Group();
+      grp.visible = false;
+      grp.userData.x = x0;
+      const yc = WL + 1.2 + Math.sin(x0 * 0.21) * 0.7 + (rnd() - 0.5) * 0.4, h0 = 0.5 + rnd() * 0.8, h1 = 0.5 + rnd() * 0.8;
+      const xa = x0, xb = x0 - 1.7, pt = (x, y) => [x, y, hullHalfWidth(x, y) + 0.03];
+      const band = [...pt(xa, yc - h0), ...pt(xb, yc - h1), ...pt(xb, yc + h1), ...pt(xa, yc - h0), ...pt(xb, yc + h1), ...pt(xa, yc + h0)];
+      const bg = new THREE.BufferGeometry();
+      bg.setAttribute('position', new THREE.Float32BufferAttribute(band, 3));
+      bg.computeVertexNormals();
+      grp.add(new THREE.Mesh(bg, steel));
+      // scratches: thin streaks along the direction of travel
+      const sp = [];
+      for (let k = 0; k < 5; k++) {
+        const y = yc + (rnd() - 0.5) * 1.6, d = 0.015 + rnd() * 0.03;
+        sp.push(...pt(xa + 0.3, y - d), ...pt(xb - 0.3, y - d + (rnd() - 0.5) * 0.1), ...pt(xb - 0.3, y + d), ...pt(xa + 0.3, y - d), ...pt(xb - 0.3, y + d), ...pt(xa + 0.3, y + d));
+      }
+      const sg = new THREE.BufferGeometry();
+      sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+      grp.add(new THREE.Mesh(sg, scratch));
+      // a sprung seam with the plate edge bent out
+      if (rnd() < 0.35) {
+        const gx = x0 - 0.3 - rnd() * 0.8, gw = 0.4 + rnd() * 0.7, gh = 0.12 + rnd() * 0.25;
+        const hp = [...pt(gx, yc - gh), ...pt(gx - gw, yc - gh * 0.5), ...pt(gx - gw, yc + gh * 0.6), ...pt(gx, yc - gh), ...pt(gx - gw, yc + gh * 0.6), ...pt(gx, yc + gh)];
+        const hg = new THREE.BufferGeometry();
+        hg.setAttribute('position', new THREE.Float32BufferAttribute(hp.map((v, i) => (i % 3 === 2 ? v + 0.01 : v)), 3));
+        grp.add(new THREE.Mesh(hg, hole));
+        const fl = new THREE.Mesh(plateGeos[Math.floor(rnd() * 4)], rnd() < 0.5 ? bright : plate);
+        fl.scale.set(gw * 1.2, 0.5 + rnd() * 0.4, 1);
+        fl.position.set(gx - gw / 2, yc + gh, hullHalfWidth(gx, yc) + 0.04);
+        fl.rotation.set(0.5 + rnd() * 0.6, 0, (rnd() - 0.5) * 0.4);
+        grp.add(fl);
+      }
+      this.g.add(grp);
+      this.scrapes.push(grp);
+    }
   }
 
   /** contactX: ship x where the spur cuts now; returns the rents that opened this frame */
-  update(dt, contactX) {
+  update(dt, contactX, touchX = 200) {
     const opened = [];
+    // above the water: the scrape appears where the ice is grinding now
+    for (const G of this.scrapes) if (!G.visible && touchX <= G.userData.x + 0.5) G.visible = true;
     for (const R of this.rents) {
       if (!R.open && contactX <= R.x0 + 0.5) { R.open = true; R.grp.visible = true; opened.push(R); }
       if (!R.open || R.k >= 1) continue;

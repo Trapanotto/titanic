@@ -13,7 +13,6 @@ import { TIER } from '../core/tier.js';
 import { SHIP_SPEED } from '../environment/ocean.js';
 import { Director, Wreckage, HullDamage } from './cinema.js';
 import { bergGeometry } from '../environment/iceberg.js';
-import { Crowd } from './crowd.js';
 import { createCarpathia, createIceField } from './epilogue.js';
 import { liveBoat } from '../exterior/fit-boats.js';
 
@@ -51,7 +50,7 @@ const ROCKETS = [65, 72, 79, 86, 93, 100, 107, 114];
 // how many were in each boat as it was lowered (roughly as recorded; the first boats left half empty)
 const LOADS = { 7: 28, 5: 36, 3: 32, 8: 39, 1: 12, 6: 28, 16: 40, 14: 40, 12: 42, 9: 42, 11: 44, 13: 44, 15: 44, 2: 26, 10: 40, 4: 40 };
 // the film after 02:20: the sea, a boat going back (the clock runs faster), then a cut to first light
-const AFTER_RATE = 0.6, BACK_END = 172, DAWN = 268, DAWN_END = 281;
+const AFTER_RATE = 0.6, BACK_END = 1e9, DAWN = 1e9, DAWN_END = END + 3.2; // (after 02:20: the empty sea a moment, then the end)
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -114,7 +113,8 @@ export class Sinking {
     this.director = new Director(this);
     this.wreck = new Wreckage(this);
     this.damage = new HullDamage(this);
-    this.crowd = new Crowd(this);
+    this.crowd = null; // (the film shows the ship alone: no people)
+    { const g = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), this._funnelMats()[0]); const k = new THREE.Mesh(g.geometry, this._funnelMats()[1]); g.visible = k.visible = false; g.position.y = k.position.y = -50; this.shipLive.add(g, k); }
     if (this.cine) mats.hullRed?.color?.setHex(0x4a2620);
     this.carpathia = createCarpathia();
     this.iceField = createIceField();
@@ -175,27 +175,65 @@ export class Sinking {
     this.ui.toast?.(this.speed === 'fast' ? 'Zeit: schnell (2 Minuten)' : this.speed === 'slow' ? 'Zeit: langsam (20 Minuten)' : 'Zeit angehalten', 1.6);
   }
 
+  /** the film's own loading screen (shown the moment the button is pressed) */
+  showLoader() {
+    if (this.loadEl) return;
+    const e = (this.loadEl = document.createElement('div'));
+    e.id = 'sink-loading';
+    e.innerHTML = '<div class="emblem">★</div><div class="liner">RMS Titanic</div><h1>Die Nacht des 14. April</h1>'
+      + '<div class="subtitle">Nordatlantik, 41° 46′ N · 50° 14′ W</div><div class="rule"></div>'
+      + '<div class="bar"><div class="sink-bar"></div></div><div class="sink-label">Der Film wird vorbereitet …</div>';
+    document.body.append(e);
+    this._loadP(0.04);
+  }
+
+  _loadP(f, label) {
+    const e = this.loadEl;
+    if (!e) return;
+    e.querySelector('.sink-bar').style.width = Math.round(f * 100) + '%';
+    if (label) e.querySelector('.sink-label').textContent = label;
+  }
+
   async _prepare() {
     const F = this.fadeEl, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    this.showLoader();
     F.firstChild.innerHTML = '14. April 1912<br><small>Nordatlantik, 23:39</small>';
-    F.classList.add('show', 'title');
-    const t0 = performance.now();
+    F.classList.add('show');
+    this._loadP(0.12, 'Die Nacht senkt sich über das Schiff …');
     try { if (this.preload) await this.preload(); } catch (e) { console.warn('[sinking] Kesselraum', e); }
+    this._loadP(0.3, 'Die Lampen der Innenräume werden entzündet …');
     // the light of the interiors (wheelhouse, Marconi room) is baked the first time the camera is inside: now
     this._warmInside = true;
-    await wait(1800);
+    // (the rooms the camera looks into: their lights, lamp shadows and details are made now)
+    for (const P of [[83.2, 8.3, -6.0, 90, 6.8, 1.5], [73.2, 8.6, 4.2, 80.5, 6.8, 10], [77.4, 11.4, -4.2, 85, 9.4, 3], [-1, 15.9, -7.7, 20, 15.2, -7.7], [60, 29.6, 10.5, 95, 24, 2], [40, 30, 10.4, 56, 42, 5]]) { this._warmAt = P; await wait(1200); }
     this._warmInside = false;
     this.world.noOutside = false; this.outside.visible = true;
+    this._loadP(0.5, 'Eisberg, Meer und Sterne werden gesetzt …');
     await wait(400); // (a few frames: the night's environment light is in place before the shaders are compiled for it)
-    try { await this._warm(); } catch (e) { console.warn('[sinking] Shader', e); }
-    await wait(Math.max(600, 2600 - (performance.now() - t0))); // (the title stays a moment; grade and lamps settle meanwhile)
+    this._loadP(0.6, 'Die Bilder des Films werden vorbereitet …');
+    try { await this._warm((k) => this._loadP(0.6 + 0.25 * k)); } catch (e) { console.warn('[sinking] Shader', e); }
+    // the lighting of the interiors (Marconi room): baked now, and the shaders compiled for it as well
+    try {
+      const envIn = this.world.env.bakeEnv?.('inside');
+      if (envIn) {
+        this._loadP(0.88, 'Die Innenräume werden ausgeleuchtet …');
+        await this._warm(null, envIn);
+      }
+    } catch (e) { console.warn('[sinking] Innenlicht', e); }
+    this._loadP(1, 'Gleich beginnt der Film …');
+    await wait(500);
+    // the loading screen fades, the title card stands a moment on black, then the first picture
+    this.loadEl.classList.add('done');
+    F.classList.add('title');
+    setTimeout(() => { this.loadEl?.remove(); }, 1100);
+    await wait(2600);
     this.ready = true;
     F.classList.remove('show');
     setTimeout(() => F.classList.remove('title'), 1400);
   }
 
   /** compile every material the film will use: all objects shown for a moment, without and with the clipping plane */
-  async _warm() {
+  async _warm(onStep, env) {
     const r = this.renderer;
     if (!r?.compileAsync) return;
     const hidden = [];
@@ -216,14 +254,20 @@ export class Sinking {
     try {
       // three variants: whole, cut (the two halves after the break), cut without the outside world (its starlight)
       const cut = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e5)];
-      for (const [planes, outside] of [[[], true], [[], false], [cut, true], [cut, false]]) {
+      const variants = [[[], true], [[], false], [cut, true], [cut, false]];
+      for (let vi = 0; vi < variants.length; vi++) {
+        const [planes, outside] = variants[vi];
+        onStep?.(vi / variants.length);
         r.clippingPlanes = planes;
         this.outside.visible = outside;
         // (the film is drawn into the post pipeline's linear target, without it straight to the screen: the shaders differ)
         const target = this.post ? rt : null;
         r.setRenderTarget(target); r.render(new THREE.Scene(), this.camera); // (sets the clipping state)
         if (this.wreck) this.wreck.fxBow.fog = this.wreck.fxStern.fog = this.scene.fog;
+        const envKeep = this.scene.environment;
+        if (env) this.scene.environment = env;
         const jobs = [r.compileAsync(this.scene, this.camera)];
+        this.scene.environment = envKeep;
         if (this.wreck) jobs.push(r.compileAsync(this.wreck.fxBow, this.camera));
         r.setRenderTarget(null);
         await Promise.all(jobs);
@@ -343,6 +387,10 @@ export class Sinking {
     // before the blow she is still turning to port: the berg comes in from farther out, and touches at 23:40
     let z = zc + Math.max(0, HIT - this.t) * 1.1;
     if (x < 10) z += (10 - x) * 0.14;                                                   // and falls away astern
+    // smoothed: the nearest point of the face jumps between neighbours from frame to frame (the berg would shudder)
+    if (B.zs === undefined) B.zs = z;
+    B.zs += (z - B.zs) * (1 - Math.exp(-dt * 5));
+    z = Math.max(B.zs, zc - 0.25); // (never deeper into the plating than a hand's breadth)
     B.z = z;
     this.world.env.berg.mesh.position.set(x - 520, 0, z - 140);
     // the spur rides with the berg; its near face presses 0.6 m into the plating where it is
@@ -393,7 +441,7 @@ export class Sinking {
         else if (S && S.phase !== 'stowed' && S.phase !== 'out') st.lowered = true;
       }
       // the people climb in while the boat hangs at the rail, some minutes before it is lowered
-      if (st.swung && !st.loaded && this.m >= st.launch - 18 && this.crowd) {
+      if (st.swung && !st.loaded && this.m >= st.launch - 26 && this.crowd) {
         const S = B.live.get(st.u) || (st.u.spec.out ? B._start(st.u) : null);
         if (!S) continue;
         st.loaded = true;
@@ -505,11 +553,21 @@ export class Sinking {
     g.position.set(F.x, DECK_Y.roof, 0);
     body.rotation.z = F.rake;
     g.add(body);
-    const part = (y0, y1, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, y1 - y0, 28, 1, true), mat); m.scale.set(F.a, 1, F.b); m.position.y = (y0 + y1) / 2 - cut; m.material.side = THREE.DoubleSide; body.add(m); };
-    part(cut, L * 0.755, mats.funnelBuff); part(L * 0.755, L, mats.funnelBlack);
+    const part = (y0, y1, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, y1 - y0, 28, 1, true), mat); m.scale.set(F.a, 1, F.b); m.position.y = (y0 + y1) / 2 - cut; body.add(m); };
+    const [mb, mk] = this._funnelMats();
+    part(cut, L * 0.755, mb); part(L * 0.755, L, mk);
     this.shipLive.add(g);
     this.funnel = { g, t: 0 };
     this.sound.groan(3);
+  }
+
+  /** the falling funnel's own materials, seen from inside too (the shared ones stay as they are: no recompiling) */
+  _funnelMats() {
+    if (!this._fm) {
+      this._fm = [mats.funnelBuff.clone(), mats.funnelBlack.clone()];
+      for (const m of this._fm) { m.side = THREE.DoubleSide; m.name += 'Falling'; }
+    }
+    return this._fm;
   }
 
   _break() {
@@ -553,11 +611,12 @@ export class Sinking {
     let rate = 1 / 60;
     if (this.t > HIT + SCRAPE) {
       rate = RATE[this.speed];
+      if (this.speed === 'fast') rate = this.m < 30 ? 1.2 : this.m < 140 ? 3.5 : 2.0; // (the rooms filling slowly, the long wait quickly)
       if (this.m >= FINALE) rate = Math.min(rate, FINALE_RATE);
       if (this.m >= END && rate > 0) rate = this.m >= DAWN ? 1.2 : AFTER_RATE;
     }
     const dtMin = Math.min(dt, 0.1) * rate;
-    if (this.m < DAWN_END) this.m += dtMin;
+    if (this.m < DAWN_END) this.m += Math.max(dtMin, this.m >= END ? dt * 0.4 : 0);
     // the cut to first light: to black, the time jumps, up again
     if (this.m >= BACK_END && this.m < DAWN) {
       if (!this.fadeAt) { this.fadeAt = this.t; this.fadeEl.classList.add('show'); }
@@ -593,20 +652,10 @@ export class Sinking {
     }
     if (ENGINE.steam > 0 && this.t > HIT) ENGINE.steam = clamp01(1 - Math.max(0, m) / 25) * (this.cine ? 0.1 : 1); // blowing off for the first 25 minutes (in the film a thinner plume)
     if (this.ice) for (const I of this.ice) { if (I.t < 1) { I.t += dt * 1.4; const k = clamp01(I.t); I.m.position.y = lerp(I.m.position.y, I.y1, k * k); I.m.position.z = lerp(I.m.position.z, I.z1, k); } }
-    this._boats();
-    this.interact.boats.sink.timeScale = this.t > HIT + SCRAPE ? rate / BOAT_REF : 1;
-    this._row(dtMin, dt);
-    while (this.rocketNo < ROCKETS.length && m >= ROCKETS[this.rocketNo]) { this.rocketNo++; this._rocket(); }
-    this._moveRockets(dt);
-    // the band: ragtime and waltzes on the boat deck, at the end the hymn; heard over the pictures like a score
-    const tune = m < 100 ? (Math.floor((m - 30) / 22) % 2 ? 'waltz' : 'rag') : m < 126 ? 'waltz' : 'hymn';
-    this.sound.band = m >= 30 && m < 153 && this.crowd?.bandOn !== false ? (this._bandSpot ||= { x: 47.5, y: DECK_Y.boat, z: 9.3, range: 40 }) : null;
-    if (this.sound.band) this.sound.band.tune = tune;
-    this.sound.bandScore = this.director?.shot?.band ? 1 : tune === 'hymn' ? 0.55 : 0.3;
-    // the voices: a murmur on deck, rising to the roar at the end, then the cries from the water dying away
-    const cl = m < 0 ? 0 : m < 45 ? 0.12 : m < 120 ? 0.25 : m < 150 ? 0.5 : m < 157 ? 0.8 : m < 160.5 ? 1 : m < BACK_END ? Math.max(0.05, 0.9 * (1 - (m - 160.5) / 10)) : 0;
-    this.sound.crowdLevel = cl;
-    this.sound.crowdPitch = m > 150 ? 1.35 : 1;
+    // only the sounds of the ship and the sea: the water roaring into the rooms when the camera is inside
+    this.sound.band = null;
+    this.sound.crowdLevel = 0;
+    this.sound.rushLevel = this.director?.shot?.rush ?? 0;
     if (!this.funnelDone && m >= 154.6) this._funnel();
     if (this.funnel && this.funnel.t < 1.4) {
       const f = this.funnel; f.t += dt / 2.6;
@@ -633,7 +682,7 @@ export class Sinking {
         Wk.grind(new THREE.Vector3(cxS, WL - 5.5 - Math.random() * 2, hu + 0.3).applyMatrix4(this.TA));
         if (Math.random() < dt * 6) this.shake = Math.max(this.shake || 0, 1.2);
       }
-      const opened = this.damage.update(dt, cxS);
+      const opened = this.damage.update(dt, cxS, this.touch?.x ?? 200);
       for (const R0 of opened) { this.sound.groan?.(1.2); Wk.bubbles.emit(new THREE.Vector3(R0.x0, R0.yc, hullHalfWidth(R0.x0, R0.yc) + 0.5).applyMatrix4(this.TA), 60, 4, 1, null, 1.4); }
       if (m < 45) for (const R0 of this.damage.rents) if (R0.open && Math.random() < dt * 22) Wk.inflow(this.damage.mouth(R0, new THREE.Vector3()).applyMatrix4(this.TA));
       // inside boiler room 6: the jets of the sea through the opened seams at the forward end, 2.5 m above the plates
@@ -652,13 +701,17 @@ export class Sinking {
       Wk.update(dt);
     }
     if (this.crowd && m < DAWN) this.crowd.update(dt, m);
+    // the sea forcing its way in through the opened seams, seen from the rooms (cargo holds, mail room, squash court)
+    if (Wk && this.director?.shot?.rush && m < 45) for (const R0 of this.damage.rents) if (R0.open && Math.random() < dt * 30) {
+      const x = R0.x0 - Math.random() * R0.len, y = R0.yc + (Math.random() - 0.5) * 0.6, hz = hullHalfWidth(x, y) - 0.4;
+      Wk.jets.emit(new THREE.Vector3(x, y, hz).applyMatrix4(this.TA), 10, 3.4, 0.2, new THREE.Vector3(0, 0.1, -2.4).transformDirection(this.TA).multiplyScalar(2.4), 0.3);
+    }
     if (Wk && m > 160 && m < 163.5 && Math.random() < 0.6) {
       const p = new THREE.Vector3(this.P0.x - 40 + Math.random() * 50, WL + 0.1, (Math.random() - 0.5) * 22);
       Wk.spray.emit(p, 6, 2.5, 1, null, 0.8);
     }
     this.damage.g.visible = !this.director?.shot?.inside;
-    this.world.noOutside = !!this.director?.shot?.inside;
-    this.outside.visible = !this.world.noOutside; // (from inside the boiler room the plates outside would show through)
+    this.world.noOutside = !!this.director?.shot?.inside; // (inside: no sky and sea through the walls; the water in the rooms stays) // (from inside the boiler room the plates outside would show through)
     this._updateFloods();
     // under water?
     const cam = this.camera.position, wy = cam.clone().applyMatrix4(this.TA).y;
@@ -697,7 +750,7 @@ export class Sinking {
     this.underEl.classList.toggle('show', under);
     this.sound.muffle(under);
     // the end
-    if (m >= DAWN_END - 0.2 && !this.endAt) this.endAt = this.t + 1.5;
+    if (m >= DAWN_END - 0.1 && !this.endAt) this.endAt = this.t + 1.0;
     if (this.endAt && this.t >= this.endAt && !this.endEl) this._end();
     // clock (after 02:20 the film's time runs faster, to the boat that went back about 03:00)
     const shown = m <= END ? m : m < DAWN ? END + (m - END) * 3.5 : m;
@@ -715,7 +768,7 @@ export class Sinking {
     if (!this.ready) dt = 0;
     const p = this.player, cam = this.camera;
     if (this.cine) {
-      if (this._warmInside) { cam.position.set(50.2, 30.0, 0.4); cam.lookAt(52, 29.5, 1.5); cam.updateMatrixWorld(); p.pos.set(50.2, 28.4, 0.4); this.world.noOutside = true; this.outside.visible = false; this.world.updateVisibility(cam.position); return; } // (the Marconi room: its light and lamp shadows are made now)
+      if (this._warmInside) { const P = this._warmAt || [83.2, 8.3, -6.0, 90, 6.8, 1.5]; cam.position.set(P[0], P[1], P[2]); cam.lookAt(P[3], P[4], P[5]); cam.updateMatrixWorld(); p.pos.x = P[0]; p.pos.y = P[1] - 1.6; p.pos.z = P[2]; this.world.noOutside = false; this.outside.visible = true; this.world.updateVisibility(cam.position); return; } // (the Marconi room: its light and lamp shadows are made now)
       const cut = this.director.apply(cam, dt);
       if (this.shake > 0) {
         this.shake -= dt;
@@ -838,6 +891,7 @@ export class Sinking {
     this.iceField.visible = true;
     this.world.env.berg.mesh.position.set(-640, 0, 260);
     this.crowd.sea.mesh.visible = false;
+    if (this.crowd.sea.outline) this.crowd.sea.outline.visible = false;
     for (const R of this.rockets) this.outside.remove(R.head);
     this.rockets.length = 0;
     this.sound.crowdLevel = 0;
@@ -854,7 +908,7 @@ export class Sinking {
   _end() {
     const e = (this.endEl = document.createElement('div'));
     e.className = 'sink-end';
-    e.innerHTML = '<div class="t">15. April 1912</div><div class="s">Von rund 2200 Menschen an Bord überlebten etwa 710.</div><div class="row"><button type="button" data-a="again">Noch einmal</button><button type="button" data-a="tour">Zum Rundgang</button></div>';
+    e.innerHTML = '<div class="t">15. April 1912, 02:20</div><div class="s">Die Titanic sinkt 2 Stunden und 40 Minuten nach der Kollision.</div><div class="row"><button type="button" data-a="again">Noch einmal</button><button type="button" data-a="tour">Zum Rundgang</button></div>';
     e.addEventListener('click', (ev) => {
       const a = ev.target?.dataset?.a;
       if (!a) return;

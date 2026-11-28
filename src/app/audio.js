@@ -36,7 +36,7 @@ const RAG = [
   ['D7', [[74, 0.25], [78, 0.25], [81, 0.5], [84, 0.25], [81, 0.25], [78, 0.5]]], ['G7', [[79, 0.5], [77, 0.25], [74, 0.25], [71, 1]]],
   ['C', [[72, 0.25], [76, 0.25], [79, 0.5], [84, 0.5], [79, 0.5]]], ['C', [[72, 1], [0, 1]]],
 ];
-const RAG_BEAT = 0.29;
+const RAG_BEAT = 0.4;  // (a slow drag, as a ship's band would play it on deck)
 // "Nearer, My God, to Thee" (Bethany, Lowell Mason 1856; G major, 6/4): bars of [[chords per half bar], melody]
 const HCH = {
   G: { b: 43, c: [59, 62, 67] }, C: { b: 48, c: [60, 64, 67] }, D: { b: 50, c: [62, 66, 69] }, D7: { b: 50, c: [60, 66, 69] }, Em: { b: 52, c: [59, 64, 67] },
@@ -49,7 +49,7 @@ const HYMN = [
   [['D', 'G'], [[74, 2], [72, 1], [71, 2], [71, 1]]], [['G', 'D'], [[71, 3], [69, 3]]],
   [['G', 'G'], HL1], [['C', 'G'], HL2], [['G', 'D7'], [[67, 2], [71, 1], [69, 3]]], [['G', 'G'], [[67, 6]]],
 ];
-const HYMN_BEAT = 0.6;
+const HYMN_BEAT = 0.78;
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -176,6 +176,16 @@ export class Sound {
     this._chain(this._osc('sine', 98), this._gain(0.25), dyn);
 
     this.music = out('music');
+    {
+      // the band plays in the open, against the deck houses: a short, dark reverb
+      const len = Math.round(c.sampleRate * 1.6), ir = c.createBuffer(2, len, c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * (i < 40 ? i / 40 : 1); }
+      const conv = c.createConvolver(); conv.buffer = ir;
+      this.musicIn = this._gain(1);
+      const dry = this._gain(0.75), wet = this._gain(0.4), damp = this._filter('lowpass', 3200, 0.5);
+      this.musicIn.connect(dry); dry.connect(this.music);
+      this.musicIn.connect(conv); conv.connect(damp); damp.connect(wet); wet.connect(this.music);
+    }
     // a crowd, far off: voices (sawtooth through a vowel formant), each swelling and falling on its own
     this.voiceBus = this._gain(0);
     this._chain(this.voiceBus, this._filter('lowpass', 2400, 0.6), this.master);
@@ -188,6 +198,13 @@ export class Sound {
       this.voices.push({ o, f, g });
     }
     this._chain(this._loop(this.brown, 1.1), this._filter('bandpass', 420, 0.9), this._gain(0.5), this.voiceBus); // the murmur under them
+    // the sea forcing its way in: a heavy roar with a hiss on top, pulsing a little
+    this.rush = this._gain(0);
+    this.rush.connect(this.master);
+    const rp = this._gain(0.8);
+    this._chain(this._osc('sine', 0.7), this._gain(0.25), rp.gain);
+    this._chain(this._loop(this.brown, 0.9), this._filter('lowpass', 380, 0.6), rp, this.rush);
+    this._chain(this._loop(this.white, 1.0), this._filter('bandpass', 1800, 0.7), this._gain(0.12), this.rush);
     this.fx = this._gain(1);
     this.fx.connect(this.master);
   }
@@ -249,6 +266,8 @@ export class Sound {
         else { this._playBar(this._bar % WALTZ.length, this._barAt); this._barAt += 3 * BEAT; this._bar = (this._bar + 1) % WALTZ.length; }
       }
     }
+    // water rushing into the rooms
+    this.rush.gain.setTargetAtTime((this.rushLevel ?? 0) * 0.55, t, 0.4);
     // the crowd
     const vl = this.crowdLevel ?? 0;
     this.voiceBus.gain.setTargetAtTime(vl * 0.05, t, 0.6);
@@ -265,6 +284,41 @@ export class Sound {
   // ------------------------------------------------------------------ notes and one-shots
 
   /** tone with an envelope into `dest`; opts: type, attack, decay (exponential tail) or hold + release, vibrato, cutoff */
+  _bow(dest, f, at, dur, vol, o = {}) {
+    const c = this.ctx, g = c.createGain(), lp = c.createBiquadFilter(), end = at + dur + (o.release ?? 0.35) + 0.05;
+    const a = o.attack ?? 0.12, cut = o.cutoff ?? 2600;
+    lp.type = 'lowpass'; lp.Q.value = 0.9;
+    lp.frequency.setValueAtTime(cut * 0.35, at);
+    lp.frequency.linearRampToValueAtTime(cut, at + a * 1.5);           // the bow bites, the tone opens
+    lp.frequency.setValueAtTime(cut, at + dur);
+    lp.frequency.linearRampToValueAtTime(cut * 0.5, end);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(vol, at + a);
+    g.gain.setValueAtTime(vol * 0.9, at + dur);
+    g.gain.linearRampToValueAtTime(0.0001, end);
+    const vib = c.createOscillator(), vg = c.createGain();             // vibrato, coming in after the attack
+    vib.frequency.value = 5 + Math.random() * 0.8;
+    vg.gain.setValueAtTime(0, at); vg.gain.linearRampToValueAtTime(f * (o.vib ?? 0.005), at + Math.min(dur, 0.35));
+    vib.connect(vg);
+    for (const det of [-7, 0, 6]) {                                    // an ensemble, not one oscillator
+      const osc = c.createOscillator();
+      osc.type = 'sawtooth'; osc.frequency.value = f; osc.detune.value = det + (Math.random() - 0.5) * 3;
+      vg.connect(osc.frequency);
+      osc.connect(lp);
+      osc.start(at); osc.stop(end);
+    }
+    const body = c.createBiquadFilter();                               // the wooden body: a soft resonance
+    body.type = 'peaking'; body.frequency.value = 520; body.Q.value = 1.2; body.gain.value = 4;
+    lp.connect(body); body.connect(g); g.connect(dest);
+    vib.start(at); vib.stop(end);
+  }
+
+  /** a plucked or struck note (cello pizzicato, piano): bright attack, a dying tone with its octave */
+  _pluck(dest, f, at, dur, vol) {
+    this._tone(dest, f, at, dur, vol, { type: 'triangle', attack: 0.004 });
+    this._tone(dest, f * 2, at, dur * 0.5, vol * 0.25, { type: 'sine', attack: 0.004 });
+  }
+
   _tone(dest, f, at, dur, vol, o = {}) {
     const c = this.ctx, osc = c.createOscillator(), g = c.createGain();
     osc.type = o.type || 'sine'; osc.frequency.value = f;
@@ -291,41 +345,41 @@ export class Sound {
   }
 
   _playBar(i, at) {
-    const [ch, mel] = WALTZ[i], k = CH[ch], m = this.music;
-    this._tone(m, hz(k.b), at, 0.9, 0.3, { type: 'triangle' });                        // cello, plucked
-    for (const b of [1, 2]) for (const n of k.c) this._tone(m, hz(n), at + b * BEAT, 0.45, 0.07, { type: 'triangle' }); // piano
+    const [ch, mel] = WALTZ[i], k = CH[ch], m = this.musicIn || this.music;
+    this._pluck(m, hz(k.b), at, 1.0, 0.28);                                            // cello, plucked
+    for (const b of [1, 2]) for (const n of k.c) this._pluck(m, hz(n), at + b * BEAT, 0.5, 0.05); // piano
     let t = at;
     for (const [n, beats] of mel) {
-      this._tone(m, hz(n), t, beats * BEAT - 0.06, 0.11, { type: 'sawtooth', cutoff: 2400, attack: 0.07, sustain: true, release: 0.12, vibrato: true }); // violin
+      this._bow(m, hz(n), t, beats * BEAT - 0.04, 0.05, { attack: 0.1, cutoff: 2800 }); // violins
       t += beats * BEAT;
     }
   }
 
   /** a bar of the rag: bass and chord (cello and piano, oom-pah), the melody on the violin, short and bright */
   _playRag(i, at) {
-    const [ch, mel] = RAG[i], k = RCH[ch], m = this.music, B = RAG_BEAT;
-    this._tone(m, hz(k.b), at, 0.3, 0.3, { type: 'triangle' });
-    this._tone(m, hz(k.b + 7), at + B, 0.3, 0.26, { type: 'triangle' });
-    for (const b of [0.5, 1.5]) for (const n of k.c) this._tone(m, hz(n), at + b * B, 0.16, 0.06, { type: 'triangle' });
+    const [ch, mel] = RAG[i], k = RCH[ch], m = this.musicIn || this.music, B = RAG_BEAT;
+    this._pluck(m, hz(k.b), at, 0.45, 0.28);
+    this._pluck(m, hz(k.b + 7), at + B, 0.45, 0.24);
+    for (const b of [0.5, 1.5]) for (const n of k.c) this._pluck(m, hz(n), at + b * B, 0.22, 0.045);
     let t = at;
     for (const [n, beats] of mel) {
-      if (n) this._tone(m, hz(n), t, beats * B * 0.78, 0.1, { type: 'sawtooth', cutoff: 2600, attack: 0.02, sustain: true, release: 0.06, vibrato: beats >= 0.5 });
+      if (n) this._bow(m, hz(n), t, beats * B * 0.82, 0.045, { attack: 0.04, release: 0.12, cutoff: 3000, vib: beats >= 0.5 ? 0.004 : 0.001 });
       t += beats * B;
     }
   }
 
   /** a bar of the hymn: slow, legato – cello and violas holding the chords, the melody on the violins */
   _playHymn(i, at) {
-    const [chs, mel] = HYMN[i], m = this.music, B = HYMN_BEAT, half = 3 * B;
+    const [chs, mel] = HYMN[i], m = this.musicIn || this.music, B = HYMN_BEAT, half = 3 * B;
     chs.forEach((ch, h) => {
       const k = HCH[ch], t0 = at + h * half;
-      this._tone(m, hz(k.b), t0, half - 0.1, 0.22, { type: 'sawtooth', cutoff: 700, attack: 0.25, sustain: true, release: 0.3 });
-      for (const n of k.c) this._tone(m, hz(n), t0, half - 0.1, 0.035, { type: 'sawtooth', cutoff: 1500, attack: 0.3, sustain: true, release: 0.35, vibrato: true });
+      this._bow(m, hz(k.b), t0, half - 0.15, 0.09, { attack: 0.35, release: 0.5, cutoff: 900, vib: 0.003 });      // cello
+      for (const n of k.c) this._bow(m, hz(n), t0, half - 0.15, 0.018, { attack: 0.4, release: 0.5, cutoff: 1700 }); // second violins, viola
     });
     let t = at;
     for (const [n, beats] of mel) {
-      this._tone(m, hz(n + 12), t, beats * B - 0.05, 0.12, { type: 'sawtooth', cutoff: 2200, attack: 0.12, sustain: true, release: 0.25, vibrato: true });
-      this._tone(m, hz(n), t, beats * B - 0.05, 0.06, { type: 'sawtooth', cutoff: 1600, attack: 0.15, sustain: true, release: 0.25, vibrato: true });
+      this._bow(m, hz(n + 12), t, beats * B - 0.06, 0.05, { attack: 0.18, release: 0.4, cutoff: 2600 });         // first violins
+      this._bow(m, hz(n), t, beats * B - 0.06, 0.03, { attack: 0.2, release: 0.4, cutoff: 1900 });
       t += beats * B;
     }
   }

@@ -168,6 +168,7 @@ export async function build(world) {
   let envDay = null, envNight = null, envInside = null, envMachine = null;
   function bakeEnv(kind) {
     if (!renderer) return null;
+    (world.envBakes ||= []).push(kind); // (for tests)
     const prevNight = shared.uNight.value;
     let pmrem, envScene, geo, insideMat;
     try {
@@ -712,6 +713,6 @@ export async function build(world) {
   };
 
   update(0);
-  world.env = { sky, ocean, berg, smoke, sun, root }; // (app/sinking.js moves the outside world, not the ship)
+  world.env = { sky, ocean, berg, smoke, sun, root, bakeEnv: (kind) => ensureEnv(kind) }; // (app/sinking.js moves the outside world, not the ship; bakes the lighting of the interiors before its film)
   return { update };
 }

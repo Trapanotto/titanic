@@ -140,7 +140,7 @@ const WORLDPOS_VERT = /* glsl */ `
   }`;
 
 /** Adds the exterior lamp volume (night) to a lit material as extra indirect light (affected by AO maps). */
-export function shipLampPatch(sh) {
+export function shipLampPatch(sh, o = {}) {
   Object.assign(sh.uniforms, lightingUniforms);
   sh.vertexShader = 'varying vec3 vTitW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + WORLDPOS_VERT);
   sh.fragmentShader = sh.fragmentShader
@@ -162,7 +162,7 @@ uniform vec3 uShipVolMin, uShipVolInv, uShipVolColor, uShipAmb;`)
       float e = texture( uShipVol, uvw ).r;
       e = e * e * uShipVolMax * uShipVolK * ( 0.62 + 0.38 * max( sN.y, 0.0 ) );
       reflectedLight.indirectDiffuse += material.diffuseColor * uShipVolColor * ( e * RECIPROCAL_PI );
-      reflectedLight.indirectSpecular += material.specularColor * uShipVolColor * ( e * 0.06 );
+      ${o.noSpec ? '' : 'reflectedLight.indirectSpecular += material.specularColor * uShipVolColor * ( e * 0.06 );'}
     }
   }
   #include <aomap_fragment>`);
