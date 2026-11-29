@@ -226,7 +226,7 @@ debug.autoQuality = autoQ;
 const MIN_FRAME_MS = 13.5;
 function frame(now) {
   raf = requestAnimationFrame(frame);
-  if (now - last < MIN_FRAME_MS) return;
+  if (!sinking?.active && now - last < MIN_FRAME_MS) return;
   guard.beat(TIER.name);
   const raw = Math.max(0, (now - last) / 1000);
   const dt = Math.min(0.05, raw);

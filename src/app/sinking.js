@@ -19,14 +19,18 @@ import { liveBoat } from '../exterior/fit-boats.js';
 const WL = SHIP.waterline, ROOF = DECK_Y.roof + 0.5, D2R = Math.PI / 180;
 const XB = 1.0;                 // the hull breaks here: between the third (x 12) and the fourth funnel (x -10)
 const P_BREAK = new THREE.Vector3(XB, 4, 0);
-const HIT = 3;                  // film seconds from the first sight of the iceberg to the collision (23:40)
-const SCRAPE = 6;               // film seconds while the berg grinds along (then the clock runs compressed)
+const HIT = 8.5;                // film seconds from the first sight of the iceberg to the collision (23:40)
+const SCRAPE = 10.5;            // film seconds while the berg grinds along (then the clock runs compressed)
 const END = 160;                // 02:20, minutes after 23:40
 // minutes of the night per second: 'fast' = the whole night in about two minutes (15 s approach, 8 s scraping,
 // 77 s to 02:14, 20 s for the last six minutes), 'slow' about 20 minutes
 const RATE = { fast: 2.0, slow: 160 / 1200, pause: 0 };
-// the film: the whole night in thirty seconds – film seconds -> minutes after 23:40 (straight between the keys)
-const CLOCK = [[0, -0.05], [3, 0], [9, 0.4], [13, 118], [16.4, 154.4], [17.4, 157], [19.2, 157.7], [21.7, 159.0], [23.4, 159.5], [25.9, 159.95], [27.4, 163.2]];
+// the film: the whole night in ~48 seconds – film seconds -> minutes after 23:40
+const CLOCK = [
+  [0, -0.14], [8.5, 0], [16.0, 0.4], [20.0, 45], [24.0, 118],
+  [27.8, 150], [32.0, 156.6], [32.5, 157.05], [36.2, 157.8],
+  [40.0, 159.0], [43.5, 159.75], [45.0, 160.15], [48.0, 163.2],
+];
 function clockAt(t) { return curve(CLOCK, t)[0]; }
 /**
  * Keys [[x, a, b, ...], ...] -> the values at x on a monotone cubic through them (Fritsch-Carlson): the motion flows
@@ -226,7 +230,17 @@ export class Sinking {
     await wait(120); // (a frame or two: the night's environment light is in place before the shaders are compiled for it)
     try { await this._warm((k) => this._loadP(0.25 + 0.7 * k, 'Die Bilder des Films werden vorbereitet …')); } catch (e) { console.warn('[sinking] Shader', e); }
     // one picture behind the loading screen: the post pipeline's own passes (exposure, bloom, grade) are made now
-    try { this.director.apply(this.camera, 0); this.camera.updateMatrixWorld(); if (this.post) this.post.render(0); else this.renderScene(this.renderer, this.scene, this.camera); } catch (e) { console.warn('[sinking] Vorbild', e); }
+    try {
+      shipMatrix(this.TA, 0, 0, 0);
+      this.TAi.copy(this.TA).invert();
+      this.qAi.setFromRotationMatrix(this.TAi);
+      this.outside.matrix.copy(this.TAi);
+      this.outside.matrixWorldNeedsUpdate = true;
+      this._moveBerg(0);
+      this.director.apply(this.camera, 0);
+      this.camera.updateMatrixWorld();
+      if (this.post) this.post.render(0); else this.renderScene(this.renderer, this.scene, this.camera);
+    } catch (e) { console.warn('[sinking] Vorbild', e); }
     this._loadP(1, 'Gleich beginnt der Film …');
     // the loading screen fades into the title card, a moment on black, then the first picture
     this.loadEl.classList.add('done');
@@ -364,8 +378,18 @@ export class Sinking {
     b.material.color.setHex(0x97a3b1);
     const PP = this.post;
     if (!(PP && PP.preset?.post && !PP.failed)) { b.material.color.multiplyScalar(0.62); b.material.emissive.multiplyScalar(0.5); } // (without the film's grade, on phones: the ice would glare)
-    const v0 = SHIP_SPEED * 1.25;
-    this.berg = { x: 110 + HIT * v0, v: v0, z: 0 };
+    const v0 = 16.5;
+    this.berg = { x: 135 + HIT * v0, v: v0, z: 0 };
+    // compute ONE fixed lateral clearance z at x = 100 so the berg moves in a clean straight line with zero wobble
+    const Pf = this.world.env.berg.profile;
+    let zClear = -1e9;
+    for (let i = 0; i < Pf.length; i += 3) {
+      const hx = 100 + Pf[i];
+      if (hx < -133 || hx > 133) continue;
+      const need = hullHalfWidth(hx, Pf[i + 1]) - 0.15 - Pf[i + 2];
+      if (need > zClear) zClear = need;
+    }
+    this.bergClearZ = zClear > -1e8 ? zClear : hullHalfWidth(100, WL) + 0.2 + this.bergNear;
     // the spur: a shelf of the berg's foot reaching out under water, the part that cut the ship open
     const sg = bergGeometry((TIER.fine ?? 2) >= 2 ? 16 : 8, 56, 30, 9, 7.3, [{ x: 0.2, z: 0, sx: 0.5, sz: 0.5, h: 0.4 }], { strata: 0, oct: 4, deep: 1.3 });
     sg.deleteAttribute('color');
@@ -383,47 +407,30 @@ export class Sinking {
 
   _moveBerg(dt) {
     const B = this.berg, hit = this.t >= HIT;
-    if (hit) B.v *= Math.exp(-dt / 25); // the ship carries her way for a while after the engines were stopped
-    if (!hit) B.x = 110 + (HIT - this.t) * (B.v + 40 * (HIT - this.t) / HIT); // (time-lapse: out of the dark ahead, rushing at her)
+    if (hit) B.v *= Math.exp(-dt / 18); // the ship carries her way for a while after the engines were stopped
+    if (!hit) B.x = 135 + (HIT - this.t) * B.v;
     else if (B.x > -360) B.x -= B.v * dt;
-    const x = B.x, hwAt = (xx) => hullHalfWidth(Math.max(-130, Math.min(125, xx)), WL);
-    // where the berg touches: the point of its near face that needs it farthest out to clear the hull (z of the berg's
-    // centre so that this point lies 0.1 m into the plating – the ice grinds along the side)
-    const Pf = this.world.env.berg.profile;
-    let zc = -1e9, cxw = x, cyw = WL + 1;
-    for (let i = 0; i < Pf.length; i += 3) {
-      const hx = x + Pf[i];
-      if (hx < -133 || hx > 133) continue;
-      const need = hullHalfWidth(hx, Pf[i + 1]) - 0.1 - Pf[i + 2];
-      if (need > zc) { zc = need; cxw = hx; cyw = Pf[i + 1]; }
-    }
-    if (zc < -1e8) zc = hwAt(Math.min(x, 120)) + 0.4 + this.bergNear;
-    this.touch = { x: cxw, y: cyw };
-    // before the blow she is still turning to port: the berg comes in from farther out, and touches at 23:40
-    let z = zc + Math.max(0, HIT - this.t) * 1.6;
-    if (x < 10) z += (10 - x) * 0.14;                                                   // and falls away astern
-    // smoothed: the nearest point of the face jumps between neighbours from frame to frame (the berg would shudder)
-    if (B.zs === undefined) B.zs = z;
-    B.zs += (z - B.zs) * (1 - Math.exp(-dt * 5));
-    if (B.zcs === undefined) B.zcs = zc;
-    B.zcs += (zc - B.zcs) * (1 - Math.exp(-dt * 6));
-    z = Math.max(B.zs, B.zcs - 0.3); // (never deeper into the plating than a hand's breadth)
+    const x = B.x;
+    const z = this.bergClearZ + (x < 30 ? (30 - x) * 0.12 : 0);
     B.z = z;
     this.world.env.berg.mesh.position.set(x - 520, 0, z - 140);
-    // the spur rides with the berg; its near face presses 0.6 m into the plating where it is
-    const cx = (this.contactX = x + 12), hu = hullHalfWidth(Math.max(-130, Math.min(128, cx)), WL - 6);
-    const away = Math.max(0, z - zc);
-    this.spur.position.set(x + 30, WL - 3.2 - this.spurTop, hu - 0.6 + this.spurNear + away);
+    // analytical contact point along the starboard hull (zero vertex-argmax jumping)
+    const cx = Math.max(-120, Math.min(126, x - 20));
+    this.touch = { x: cx, y: WL + 2.2 };
+    this.contactX = cx;
+    const hu = hullHalfWidth(Math.max(-130, Math.min(128, cx)), WL - 6);
+    const away = Math.max(0, z - this.bergClearZ);
+    this.spur.position.set(x + 15, WL - 3.2 - this.spurTop, hu - 0.6 + this.spurNear + away);
     this.spur.rotation.y = 0.05;
     // ice tumbling onto the forward well deck as the berg passes it
-    if (!this.iced && hit && x < 92) this._ice();
+    if (!this.iced && this.t >= 12.2) this._ice();
   }
 
   _collide() {
     this.hitDone = true;
     ENGINE.order = 0;
     ENGINE.steam = 1;
-    this.shake = 4.5;
+    this.shake = 1.4;
     this.sound.scrape(SCRAPE + 1);
     this.sound.groan?.(2.5);
     this.sound.steamRoar(8);
@@ -675,7 +682,10 @@ export class Sinking {
     // the ship's transform
     let [ta, sa, la] = curve(KEYS_A, Math.max(0, m));
     const jt = this.t - HIT;
-    if (jt > 0 && jt < 7) { const j = Math.exp(-jt * 0.7); la -= 2.6 * j * Math.sin(Math.min(jt * 3.4, Math.PI / 2 + (jt * 3.4 - Math.PI / 2) * 0.6)); ta += 0.4 * j * Math.sin(jt * 5.1); }
+    if (jt > 0 && jt < 9) {
+      const j = smooth(jt / 1.0) * Math.exp(-jt * 0.32);
+      la -= 1.3 * j;
+    }
     this.ta = ta; this.la = la;
     shipMatrix(this.TA, ta, sa, la);
     this.TAi.copy(this.TA).invert();
@@ -701,15 +711,15 @@ export class Sinking {
       this.spur.visible = false;
     }
     if (ENGINE.steam > 0 && this.t > HIT) ENGINE.steam = this.cine ? 0 : clamp01(1 - Math.max(0, m) / 25); // blowing off for the first 25 minutes (in the film a thinner plume)
-    if (this.ice) for (const I of this.ice) { if (I.t >= 1 && I.big && !I.down) { I.down = true; const q = I.m.position.clone().applyMatrix4(this.TA); this.wreck?.powder.emit(q, 40, 4, 0.8, null, 1.3); this.wreck?.spray.emit(q, 10, 4, 1, null, 1); this.shake = Math.max(this.shake || 0, 1.2); }
+    if (this.ice) for (const I of this.ice) { if (I.t >= 1 && I.big && !I.down) { I.down = true; const q = I.m.position.clone().applyMatrix4(this.TA); this.wreck?.powder.emit(q, 40, 4, 0.8, null, 1.3); this.wreck?.spray.emit(q, 10, 4, 1, null, 1); this.shake = Math.max(this.shake || 0, 0.7); }
       if (I.t < 1) { I.t += dt * 1.8; const k = clamp01(I.t); I.m.position.y = lerp(I.m.position.y, I.y1, k * k); I.m.position.z = lerp(I.m.position.z, I.z1, k); } }
     // only the sounds of the ship and the sea: the water roaring into the rooms when the camera is inside
     this.sound.band = null;
     this.sound.crowdLevel = 0;
     this.sound.rushLevel = this.director?.shot?.rush ?? 0;
-    if (!this.funnelDone && (this.cine ? this.t >= 15.4 : m >= 150)) this._funnel();
-    if (this.funnel && this.funnel.t < 1.4) {
-      const f = this.funnel; f.t += dt / (this.cine ? 1.1 : 1.5);
+    if (!this.funnelDone && (this.cine ? this.t >= 28.4 : m >= 150)) this._funnel();
+    if (this.funnel && this.funnel.t < 1.9) {
+      const f = this.funnel; f.t += dt / (this.cine ? 1.6 : 1.5);
       const k = clamp01(f.t);
       f.g.rotation.set(k * k * k * 1.55, 0, -k * k * k * 0.25); // over to starboard and a little forward
       if (k >= 1 && !f.splash) {
@@ -718,7 +728,7 @@ export class Sinking {
         const top = new THREE.Vector3(0, 18, 0).applyMatrix4(f.g.matrixWorld).applyMatrix4(this.TA); top.y = WL + 0.3;
         this.wreck?.funnel(top);
       }
-      if (f.t > 1.35) f.g.visible = false;
+      if (f.t > 1.85) f.g.visible = false;
     }
     this._power();
     W0.starBoost = m >= 157.2 ? Math.min(4, W0.starBoost + dt * 1.5) : 2.2; // after the lights failed: eyes used to the dark
@@ -731,7 +741,7 @@ export class Sinking {
       if (this.t > HIT - 0.6 && cxS > 56 && cxS < 128) {
         const hu = hullHalfWidth(cxS, WL - 6);
         Wk.grind(new THREE.Vector3(cxS, WL - 5.5 - Math.random() * 2, hu + 0.3).applyMatrix4(this.TA));
-        if (Math.random() < dt * 8) this.shake = Math.max(this.shake || 0, 1.6);
+        if (Math.random() < dt * 8) this.shake = Math.max(this.shake || 0, 0.9);
       }
       const opened = this.damage.update(dt, cxS, this.touch?.x ?? 200);
       for (const R0 of opened) {
@@ -739,15 +749,15 @@ export class Sinking {
         const pr = new THREE.Vector3(R0.x0, R0.yc, hullHalfWidth(R0.x0, R0.yc) + 0.5).applyMatrix4(this.TA);
         Wk.bubbles.emit(pr, 90, 5, 1, null, 1.4);
         for (let k = 0; k < 4; k++) Wk.piece(pr, new THREE.Vector3(-1 + Math.random() * 2, -0.5 + Math.random(), 1.5 + Math.random() * 2), 'hull', 0.6 + Math.random() * 0.8); // (a plate burst open)
-        this.shake = Math.max(this.shake || 0, 2);
+        this.shake = Math.max(this.shake || 0, 1.1);
       }
-      for (const R0 of this.damage.rents) if (R0.open && R0.yc > 9 && this.t < 14) for (let j = 0; j < 3; j++) {
+      for (const R0 of this.damage.rents) if (R0.open && R0.yc > 9 && this.t < 26.0 && Math.random() < dt * 28) {
         const x = R0.x0 - Math.random() * R0.len * R0.k, y = R0.yc + (Math.random() - 0.4) * 0.8;
         const q = new THREE.Vector3(x, y, hullHalfWidth(x, y) + 1.6).applyMatrix4(this.TA);
-        Wk.spray.emit(q, 8, 6, 0.25, new THREE.Vector3(0, -0.05, -1).transformDirection(this.TA).multiplyScalar(2.2), 0.3);
+        Wk.spray.emit(q, 4, 6, 0.25, new THREE.Vector3(0, -0.05, -1).transformDirection(this.TA).multiplyScalar(2.2), 0.15);
       }
       // steam roaring off the safety valves after the blow: soft clouds drifting aft from the funnel tops
-      if (this.t > HIT + 0.3 && this.t < 13) for (const F of FUNNELS.slice(0, 3)) if (Math.random() < dt * 12) {
+      if (this.t > HIT + 0.4 && this.t < 27.0) for (const F of FUNNELS.slice(0, 3)) if (Math.random() < dt * 12) {
         const q = new THREE.Vector3(F.x - 3, DECK_Y.roof + F.height - 1, 0).applyMatrix4(this.TA);
         Wk.steam.emit(q, 2, 2.5, 1.2, new THREE.Vector3(-3.5, 0.6, 0.4).transformDirection(this.TA).multiplyScalar(3.5), 0.4);
       }
@@ -849,11 +859,13 @@ export class Sinking {
       if (this._warmInside) { const P = this._warmAt || [83.2, 8.3, -6.0, 90, 6.8, 1.5]; cam.position.set(P[0], P[1], P[2]); cam.lookAt(P[3], P[4], P[5]); cam.updateMatrixWorld(); p.pos.x = P[0]; p.pos.y = P[1] - 1.6; p.pos.z = P[2]; this.world.noOutside = false; this.outside.visible = true; this.world.updateVisibility(cam.position); return; } // (the Marconi room: its light and lamp shadows are made now)
       const cut = this.director.apply(cam, dt);
       if (this.shake > 0) {
-        this.shake -= dt;
-        const a = Math.min(1, this.shake / 3) * 0.12, T = this.t;
-        const n1 = Math.sin(T * 37.1) + 0.6 * Math.sin(T * 23.3 + 1.3), n2 = Math.sin(T * 31.7 + 2.1) + 0.6 * Math.sin(T * 19.9 + 0.4), n3 = Math.sin(T * 27.3 + 4.2) + 0.6 * Math.sin(T * 41.9 + 2.7);
+        this.shake = Math.max(0, this.shake - dt);
+        const a = Math.min(1, this.shake / 2.2) * 0.038, T = this.t;
+        const n1 = Math.sin(T * 19.1) + 0.5 * Math.sin(T * 13.3 + 1.3);
+        const n2 = Math.sin(T * 17.7 + 2.1) + 0.5 * Math.sin(T * 11.9 + 0.4);
+        const n3 = Math.sin(T * 14.3 + 4.2) + 0.5 * Math.sin(T * 21.9 + 2.7);
         cam.position.x += n1 * a; cam.position.y += n2 * a;
-        cam.rotateZ(n3 * a * 0.12); cam.rotateX(n1 * a * 0.06);
+        cam.rotateZ(n3 * a * 0.05); cam.rotateX(n1 * a * 0.025);
       }
       cam.updateMatrixWorld();
       // the sounds follow the camera
@@ -910,7 +922,7 @@ export class Sinking {
     P.bloom = u ? 0.25 : 0.42; P.bloomThreshold = 0.8; P.bloomKnee = 0.7;
     P.exposure *= (u ? 1.05 : 1.15) * (this.director?.shot?.expo ?? 1);
     if (this.m >= DAWN) { P.contrast = 1.2; P.saturation = 0.7; P.vignette = 0.35; P.grain = 0.022; P.exposure *= 0.6; P.bloom = 0.5; P.lift.setRGB(0.04, 0.05, 0.1); P.gain.setRGB(1.08, 0.86, 0.68); return; }
-    if (this.director?.shot?.cold) { P.exposure *= 0.7; P.contrast = 1.25; P.gain.setRGB(0.75, 0.85, 1.0); P.lift.setRGB(0, 0.005, 0.02); return; }
+    if (this.director?.shot?.cold) { P.exposure *= 1.02; P.contrast = 1.22; P.gain.setRGB(0.78, 0.88, 1.04); P.lift.setRGB(0.008, 0.014, 0.028); return; }
     if (u) { P.lift.setRGB(0.0, 0.02, 0.03); P.gain.setRGB(0.82, 1.02, 1.06); }
     else { P.lift.setRGB(0.0, 0.008, 0.022); P.gain.setRGB(1.07, 1.0, 0.9); }
   }

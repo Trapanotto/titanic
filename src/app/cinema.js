@@ -24,62 +24,46 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 // cam / look: world points (c.S = a point of the ship, moving with it; c.W = a fixed point in the sea).
 // up 'ship': the camera stands on deck and tilts with her; otherwise the horizon stays level.
 const SHOTS = [
-  // ---- the berg ahead (film seconds: the whole night in under thirty)
-  // high over the forecastle: the stem in the lower quarter for scale, the berg coming out of the dark
-  { name: 'Voraus', t: 0, dur: 1.7, fov: (k) => 46 - 8 * ease(k), up: 'ship', sway: 0.05, roll: 0.04, shake: 0.03, cap: '23:39 · «Eisberg genau voraus!»',
-    cam: (c, k) => c.S(100 - 2 * k, 30, 1.5),
-    look: (c, k) => c.berg(3 - k) },
-  // high on the bridge: the bow in the lower third, the berg coming down the starboard side
-  { name: 'Brücke', t: 1.7, dur: 1.3, fov: (k) => 44 - 6 * ease(k), up: 'ship', sway: 0.03, shake: 0.05,
-    cam: (c, k) => c.S(70 - 0.4 * k, 34, 5),
-    look: (c) => c.S(140, 19, 6) },
-  // ---- the blow: above and forward of the point of contact, looking aft down the side as the ice slams in
-  { name: 'Anprall', t: 3.0, dur: 1.8, fov: 60, up: 'ship', sway: 0.04, shake: 0.3, roll: 0.12, cap: '23:40',
-    cam: (c, k) => c.S(122 - 3 * k, 26, 5),
-    look: (c) => c.touch() },
-  { name: 'Eis an Deck', t: 4.8, dur: 1.4, fov: 62, up: 'ship', sway: 0.03, shake: 0.22,
-    cam: (c, k) => c.S(96 - 0.5 * k, 25, 1.5),
-    look: (c) => c.S(85, 19.8, 6) },
-  // outboard of the cargo booms, forward of the contact: down the side to where the ice grinds along
-  { name: 'Schrammen', t: 6.2, dur: 1.6, fov: 54, up: 'ship', sway: 0.04, shake: 0.26, roll: 0.05,
-    cam: (c, k) => c.S(92 - 3 * k, 29, 12.5),
-    look: (c) => c.touch() },
-  // low on the sea before the starboard bow: the torn side, the berg grinding on astern
-  { name: 'Schramme', t: 7.8, dur: 1.6, fov: 40, sway: 0.1, shake: 0.06,
-    cam: (c, k) => c.W(152 - 4 * k, WL + 1.6, 24),
-    look: (c) => c.S(70, WL + 1, 10) },
-  // ---- the sea pours in: close at the gash, riding with the ship, never below the swell
-  { name: 'Einbruch', t: 9.4, dur: 1.8, fov: 45, up: 'ship', sway: 0.04, shake: 0.08, fill: 5000, fillCol: 0x9ab0d0, fillUp: 4,
-    cam: (c, k) => { const x = 107 - 2 * k, z = hullHalfWidth(100, WL) + 8; return c.S(x, Math.max(WL + 7, c.s.seaLocalY(x, z) + 4.5), z); },
-    look: (c) => c.S(99, 13.2, hullHalfWidth(99, 13.2)) },
-  // the bow in the picture, the horizon high enough that the sea is not half the frame
-  { name: 'Bug sackt', t: 11.2, dur: 1.8, fov: (k) => 30 - 3 * k, sway: 0.2, cap: '01:10', fill: 12000, fillCol: 0x8fa6c4, fillUp: 20,
-    cam: (c, k) => c.W(150 - 6 * k, WL + 1.2, 70),
-    look: (c) => c.S(80, 12, 0).setY(WL + 8) },
-  // close over the bow: the sea climbing over the forecastle into the well deck
-  { name: 'Wasser an Deck', t: 13.0, dur: 2.0, fov: 50, sway: 0.08, shake: 0.06, cap: '01:50', fill: 9000, fillCol: 0x8fa6c4, fillUp: 12,
-    cam: (c, k) => { const x = 114 - 3 * k, z = 20; return c.S(x, Math.max(26, c.s.seaLocalY(x, z) + 5), z); },
-    look: (c) => c.S(86, DECK_Y.C + 1, 4) },
-  // the forward funnel, its stays parting, comes down to starboard into the sea
-  { name: 'Schornstein', t: 15.0, dur: 2.4, fov: 50, up: 'ship', sway: 0.06, shake: 0.12,
-    cam: (c, k) => c.S(30 - k, 48, 38),
-    look: (c, k) => c.S(56, 44 - 24 * ease(clamp01((k * 2.4 - 0.4) / 1.4)), 12) },
-  // ---- the break, the stern rising, the end
-  { name: 'Bruch', t: 17.4, dur: 1.9, fov: 38, sway: 0.12, fixed: true, shake: 0.2, expo: 0.8, fill: 12000, fillCol: 0x8fa6c4, fillUp: 20,
-    cam: (c, k) => c.at('brk', () => c.S(10, 0, 0).setY(13).add(_v.set(0, 0, 95))).clone().add(_v.set(-2 * k, 0, 0)),
+  // ---- Act I: calm night & looming iceberg (0..8.5s)
+  { name: 'Stille Nacht', t: 0, dur: 4.5, fov: 40, sway: 0.015,
+    cam: (c, k) => c.W(168 - 10 * k, WL + 8, 42),
+    look: (c, k) => c.S(70 - 8 * k, 18, 0) },
+  { name: 'Eisberg voraus', t: 4.5, dur: 4.0, fov: 40, up: 'ship', sway: 0.01, cap: '23:39 · «Eisberg genau voraus!»',
+    cam: (c) => c.S(104, 30, 1.5),
+    look: (c) => c.S(190, WL + 9, 18) },
+  // ---- Act II: collision & damage (8.5..20.0s)
+  { name: 'Kollision', t: 8.5, dur: 4.0, fov: 50, up: 'ship', sway: 0.02, shake: 0.04, roll: 0.03, cap: '23:40',
+    cam: (c, k) => c.S(124 - 4 * k, 28, 12),
+    look: (c, k) => c.S(98 - 6 * k, WL + 6, 15) },
+  { name: 'Eis auf Deck', t: 12.5, dur: 3.5, fov: 54, up: 'ship', sway: 0.02, shake: 0.03,
+    cam: (c, k) => c.S(96 - 1.5 * k, 26, 2),
+    look: (c) => c.S(84, DECK_Y.C + 1, 5) },
+  { name: 'Die Wunde', t: 16.0, dur: 4.0, fov: 38, sway: 0.04, fill: 6000, fillCol: 0x9ab0d0, fillUp: 4,
+    cam: (c, k) => c.W(148 - 4 * k, WL + 2.2, 34),
+    look: (c) => c.S(85, WL + 4, 8) },
+  // ---- Act III: flooding & funnel collapse (20.0..32.0s)
+  { name: 'Der Bug sinkt', t: 20.0, dur: 4.0, fov: 30, sway: 0.06, cap: '01:10', fill: 18000, fillCol: 0x8fa6c4, fillUp: 20,
+    cam: (c, k) => c.W(155 - 6 * k, WL + 1.8, 78),
+    look: (c) => c.S(65, WL + 10, 0) },
+  { name: 'See an Deck', t: 24.0, dur: 3.8, fov: 48, sway: 0.04, shake: 0.02, cap: '01:50', fill: 14000, fillCol: 0x8fa6c4, fillUp: 12,
+    cam: (c, k) => { const x = 114 - 3 * k, z = 22; return c.S(x, Math.max(26, c.s.seaLocalY(x, z) + 5), z); },
+    look: (c) => c.S(86, DECK_Y.C + 1, 3) },
+  { name: 'Schornstein stürzt', t: 27.8, dur: 4.2, fov: 48, up: 'ship', sway: 0.03, shake: 0.03, fill: 16000, fillCol: 0x8fa6c4, fillUp: 18,
+    cam: (c, k) => c.S(26 - 2 * k, 46, 44),
+    look: (c, k) => c.S(56, 42 - 22 * ease(clamp01((k * 4.2 - 0.6) / 1.6)), 10) },
+  // ---- Act IV: breakup & final plunge (32.0..48.0s)
+  { name: 'Der Bruch', t: 32.0, dur: 4.2, fov: 36, sway: 0.05, fixed: true, shake: 0.07, expo: 0.88, fill: 38000, fillCol: 0x8fa6c4, fillUp: 22,
+    cam: (c, k) => c.at('brk', () => c.S(10, 0, 0).setY(13).add(_v.set(0, 0, 95))).clone().add(_v.set(-3 * k, 0, 0)),
     look: (c, k) => c.at('brkL', () => c.S(-5, 15, 0)).clone().add(_v.set(0, 3 * k, 0)) },
-  { name: 'Heck steigt', t: 19.3, dur: 1.6, fov: 46, sway: 0.15, shake: 0.08, fill: 8000, fillCol: 0x9ab0d0, fillUp: 40,
-    cam: (c, k) => c.W(-60 + 3 * k, WL + 1.2, 75),
-    look: (c) => c.S(-80, 22, 0) },
-  { name: 'Heck senkrecht', t: 20.9, dur: 2.5, fov: 40, sway: 0.2, fill: 8000, fillCol: 0x9ab0d0, fillUp: 60, cold: true,
-    cam: (c, k) => c.W(c.s.P0.x - 20, WL + 1.5 + k, 55),
+  { name: 'Das Heck steigt', t: 36.2, dur: 3.8, fov: 44, sway: 0.06, shake: 0.02, fill: 55000, fillCol: 0x9ab0d0, fillUp: 45, cold: true,
+    cam: (c, k) => c.W(-55 + 4 * k, WL + 1.8, 72),
+    look: (c) => c.S(-85, 22, 0) },
+  { name: 'Senkrecht ins Meer', t: 40.0, dur: 5.0, fov: 38, sway: 0.06, fill: 65000, fillCol: 0x9ab0d0, fillUp: 60, cold: true,
+    cam: (c, k) => c.W(c.s.P0.x - 18 + 6 * k, WL + 1.6, 56),
     look: (c) => c.sternMid() },
-  { name: 'Versinken', t: 23.4, dur: 2.5, fov: 34, sway: 0.15, fill: 8000, fillCol: 0x9ab0d0,
-    cam: (c, k) => c.W(-12 + 4 * k, WL + 1.5, 50),
-    look: (c) => c.sternMid() },
-  { name: 'Danach', t: 25.9, dur: 1.5, fov: 40, sway: 0.3, cap: '02:20',
-    cam: (c, k) => c.W(26 - 4 * k, WL + 2, 30),
-    look: (c) => c.W(c.s.P0.x - 60, WL + 4, -40) },
+  { name: 'Stille', t: 45.0, dur: 3.0, fov: 40, sway: 0.10, cold: true, cap: '02:20',
+    cam: (c, k) => c.W(22 - 4 * k, WL + 2.2, 30),
+    look: (c) => c.W(c.s.P0.x - 50, WL + 4, -35) },
 ];
 
 export class Director {
@@ -145,24 +129,11 @@ export class Director {
     const k = h.t !== undefined ? (s.t - h.t) / h.dur : (s.m - h.m) / h.dur;
     const kk = clamp01(k), pos = h.cam(this.c, kk), look = h.look(this.c, kk);
     // a hand-held camera in the rough moments: a quick, small unrest
-    if (h.shake) { const T2 = s.t, a2 = h.shake; pos.x += (Math.sin(T2 * 7.3) + Math.sin(T2 * 11.9)) * a2 * 0.5; pos.y += (Math.sin(T2 * 8.7 + 1) + Math.sin(T2 * 13.1)) * a2 * 0.5; look.y += Math.sin(T2 * 6.1 + 2) * a2 * 2; look.x += Math.sin(T2 * 5.3) * a2 * 2; }
+    if (h.shake) { const T2 = s.t, a2 = h.shake; pos.x += (Math.sin(T2 * 7.3) + Math.sin(T2 * 11.9)) * a2 * 0.5; pos.y += (Math.sin(T2 * 8.7 + 1) + Math.sin(T2 * 13.1)) * a2 * 0.5; look.y += Math.sin(T2 * 6.1 + 2) * a2 * 0.6; look.x += Math.sin(T2 * 5.3) * a2 * 0.6; }
     // a hand on the camera: slow drift, never a jitter
     const T = s.t, a = h.sway ?? 0.05;
     pos.x += Math.sin(T * 0.37 + i) * a; pos.y += Math.sin(T * 0.53 + 2 * i) * a * 0.6; pos.z += Math.sin(T * 0.29 + 3 * i) * a;
     look.x += Math.sin(T * 0.21 + i) * a * 2; look.y += Math.sin(T * 0.31) * a;
-    // never inside the iceberg: pushed out sideways, away from its middle, until the ice is below the lens – the push
-    // eased in and out (a sudden shove would be a jerk), aimed with a margin so that the easing never lags into the ice
-    const B = s.world.env?.berg;
-    let want = 0;
-    if (B?.heightAt && B.mesh.visible) {
-      const cx = 520 + B.mesh.position.x, cz = 140 + B.mesh.position.z;
-      let dx = pos.x - cx, dz = pos.z - cz;
-      const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
-      this.pushDir = [dx, dz];
-      while (want < 120 && pos.y < B.heightAt(pos.x + dx * want, pos.z + dz * want) + 2.2) want += 0.25;
-    }
-    this.push = cut || this.push === undefined ? want : this.push + (want - this.push) * (1 - Math.exp(-dt * (want > this.push ? 9 : 3)));
-    if (this.push > 0.01 && this.pushDir) { pos.x += this.pushDir[0] * this.push; pos.z += this.pushDir[1] * this.push; }
     const up = h.up === 'ship' ? _s.set(0, 1, 0).transformDirection(s.TA) : _s.set(0, 1, 0);
     _m.lookAt(pos, look, up);
     _q.setFromRotationMatrix(_m);
@@ -341,7 +312,7 @@ export class Wreckage {
       this.iceMesh.setColorAt(i, _c3.setScalar(0.92 + Math.random() * 0.16)); // (each piece of ice a shade lighter or darker)
     }
     this.next = 0;
-    this.spray = new Particles(fine >= 2 ? 1400 : 700, { color: 0xc8d6e2, size: 0.55, additive: false, gravity: 9.8, drag: 0.6, life: 2.4 });
+    this.spray = new Particles(fine >= 2 ? 1400 : 700, { color: 0xc8d6e2, size: 0.30, additive: false, gravity: 9.8, drag: 0.6, life: 2.4, opacity: 0.55 });
     this.sparks = new Particles(fine >= 2 ? 700 : 300, { color: 0xffa040, size: 0.3, additive: true, gravity: 9.8, drag: 0.4, life: 1.4 });
     this.steam = new Particles(fine >= 2 ? 700 : 300, { color: 0xd4dce4, size: 7, additive: false, gravity: -1.4, drag: 0.5, life: 4.5, opacity: 0.1 });
     this.powder = new Particles(fine >= 2 ? 1400 : 500, { color: 0xdbe9f4, size: 2.6, additive: false, gravity: 0.3, drag: 2.2, life: 3.0, opacity: 0.07 });
@@ -620,7 +591,7 @@ export class HullDamage {
     hole.name = 'rent';
     const plate = new THREE.MeshStandardMaterial({ color: 0x6a2a1c, roughness: 0.6, metalness: 0.35, side: THREE.DoubleSide, flatShading: true });
     plate.name = 'rentPlate';
-    const bright = new THREE.MeshStandardMaterial({ color: 0x8c8780, roughness: 0.35, metalness: 0.8, side: THREE.DoubleSide, flatShading: true }); // torn edges: bare steel
+    const bright = new THREE.MeshStandardMaterial({ color: 0x565b62, roughness: 0.34, metalness: 0.82, side: THREE.DoubleSide, flatShading: true }); // torn edges: bare steel
     bright.name = 'rentSteel';
     // the torn plates: crumpled, curled outward, ragged at the free edge (hinged at the lower edge)
     const plateGeos = [0, 1, 2, 3].map((v) => crumpled(v));
@@ -649,7 +620,7 @@ export class HullDamage {
         const x = x0 - (len * (i + 0.5)) / n, up = rnd() < 0.55 ? 1 : -1, y = yc + up * hgt[i];
         const wl = yc > 9; // (the gash at the waterline: torn bare steel all round, bigger plates – it has to read on the black topsides)
         const m = new THREE.Mesh(plateGeos[Math.floor(rnd() * 4)], wl || rnd() < 0.25 ? bright : plate);
-        const w = (0.7 + rnd() * 1.1) * (wl ? 1.5 : 1), h = (0.6 + rnd() * 1.1) * (wl ? 1.4 : 1);
+        const w = (0.7 + rnd() * 1.1) * (wl ? 0.85 : 1), h = (0.6 + rnd() * 1.1) * (wl ? 0.85 : 1);
         m.scale.set(w, h, 1);
         m.position.set(x, y, hullHalfWidth(x, y) + 0.05);
         m.rotation.set(0, Math.atan2(hullHalfWidth(x - 1, y) - hullHalfWidth(x + 1, y), 2) * 0.5, up > 0 ? 0 : Math.PI); // (along the flare of the bow)
@@ -660,56 +631,62 @@ export class HullDamage {
       this.g.add(grp);
       return { x0, len, yc, grp, holeMesh, flaps, k: 0, open: false, t: 0 };
     });
-    // above the waterline, where the berg's flank ground along the side: paint and rust torn off down to bright
-    // steel, a ragged band of scratches, here and there a sprung seam (black) with a plate bent out
-    const steel = new THREE.MeshStandardMaterial({ color: 0x8a857c, roughness: 0.38, metalness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    steel.name = 'scrape';
-    const scratch = new THREE.MeshStandardMaterial({ color: 0xa8a399, roughness: 0.3, metalness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); // (bare steel, lit: unlit they glowed like scan lines at night)
-    scratch.name = 'scratch';
-    this.scrapes = [];
-    for (let x0 = 127; x0 > 46; x0 -= 1.6) {
-      const grp = new THREE.Group();
-      grp.visible = false;
-      grp.userData.x = x0;
-      const yc = WL + 1.2 + Math.sin(x0 * 0.21) * 0.7 + (rnd() - 0.5) * 0.4, h0 = 0.5 + rnd() * 0.8, h1 = 0.5 + rnd() * 0.8;
-      const xa = x0, xb = x0 - 1.7, pt = (x, y) => [x, y, hullHalfWidth(x, y) + 0.03];
-      const band = [...pt(xa, yc - h0), ...pt(xb, yc - h1), ...pt(xb, yc + h1), ...pt(xa, yc - h0), ...pt(xb, yc + h1), ...pt(xa, yc + h0)];
-      const bg = new THREE.BufferGeometry();
-      bg.setAttribute('position', new THREE.Float32BufferAttribute(band, 3));
-      bg.computeVertexNormals();
-      grp.add(new THREE.Mesh(bg, steel));
-      // scratches: thin streaks along the direction of travel
-      const sp = [];
-      for (let k = 0; k < 12; k++) {
-        const y = yc + (rnd() - 0.5) * 1.9, d = 0.008 + rnd() * 0.03;
-        sp.push(...pt(xa + 0.3, y - d), ...pt(xb - 0.3, y - d + (rnd() - 0.5) * 0.1), ...pt(xb - 0.3, y + d), ...pt(xa + 0.3, y - d), ...pt(xb - 0.3, y + d), ...pt(xa + 0.3, y + d));
+    // above the waterline, where the berg's flank ground along the side: a continuous hull-conforming ribbon with
+    // feathered procedural texture (dark grazed steel, fine metallic score lines, subtle primer) revealed behind the berg
+    const xStart = 127, xEnd = 46, cols = xStart - xEnd, rows = 4;
+    const pos = [], uvs = [], idx = [];
+    for (let i = 0; i <= cols; i++) {
+      const x = xStart - i;
+      const yc = WL + 1.15 + 0.32 * Math.sin(x * 0.09) + 0.14 * Math.sin(x * 0.23);
+      const hh = 0.72 + 0.22 * Math.sin(x * 0.14 + 1.0);
+      const u = (xStart - x) / 14;
+      for (let j = 0; j <= rows; j++) {
+        const v = j / rows, y = yc + (v * 2 - 1) * hh;
+        pos.push(x, y, hullHalfWidth(x, y) + 0.035);
+        uvs.push(u, v);
       }
-      const sg = new THREE.BufferGeometry();
-      sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-      grp.add(new THREE.Mesh(sg, scratch));
-      // a sprung seam with the plate edge bent out
-      if (rnd() < 0.35) {
-        const gx = x0 - 0.3 - rnd() * 0.8, gw = 0.4 + rnd() * 0.7, gh = 0.12 + rnd() * 0.25;
-        const hp = [...pt(gx, yc - gh), ...pt(gx - gw, yc - gh * 0.5), ...pt(gx - gw, yc + gh * 0.6), ...pt(gx, yc - gh), ...pt(gx - gw, yc + gh * 0.6), ...pt(gx, yc + gh)];
-        const hg = new THREE.BufferGeometry();
-        hg.setAttribute('position', new THREE.Float32BufferAttribute(hp.map((v, i) => (i % 3 === 2 ? v + 0.01 : v)), 3));
-        grp.add(new THREE.Mesh(hg, hole));
-        const fl = new THREE.Mesh(plateGeos[Math.floor(rnd() * 4)], rnd() < 0.5 ? bright : plate);
-        fl.scale.set(gw * 1.2, 0.5 + rnd() * 0.4, 1);
-        fl.position.set(gx - gw / 2, yc + gh, hullHalfWidth(gx, yc) + 0.04);
-        fl.rotation.set(0.5 + rnd() * 0.6, 0, (rnd() - 0.5) * 0.4);
-        grp.add(fl);
-      }
-      this.g.add(grp);
-      this.scrapes.push(grp);
     }
+    const stride = rows + 1;
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const a = i * stride + j, b = (i + 1) * stride + j, c = b + 1, d = a + 1;
+      idx.push(a, b, c, a, c, d);
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    sg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    sg.setIndex(idx);
+    sg.computeVertexNormals();
+    this.scrapeReveal = { value: 135 };
+    const scrapeMat = new THREE.MeshStandardMaterial({
+      map: scrapeTexture(), transparent: true, roughness: 0.32, metalness: 0.8,
+      emissive: 0x161c24, emissiveIntensity: 0.45,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    scrapeMat.name = 'scrape';
+    scrapeMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uRevealX = this.scrapeReveal;
+      sh.vertexShader = 'varying float vScrapeX;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vScrapeX = position.x;');
+      sh.fragmentShader = 'uniform float uRevealX;\nvarying float vScrapeX;\n' + sh.fragmentShader.replace(
+        '#include <map_fragment>',
+        '#include <map_fragment>\n  diffuseColor.a *= smoothstep(uRevealX - 2.0, uRevealX + 0.5, vScrapeX);\n  if (diffuseColor.a < 0.01) discard;',
+      );
+    };
+    scrapeMat.customProgramCacheKey = () => 'scrapeRibbon1';
+    this.scrapeMesh = new THREE.Mesh(sg, scrapeMat);
+    this.scrapeMesh.name = 'scrapeRibbon';
+    this.scrapeMesh.visible = false;
+    this.scrapeMesh.renderOrder = 1;
+    this.g.add(this.scrapeMesh);
   }
 
   /** contactX: ship x where the spur cuts now; returns the rents that opened this frame */
   update(dt, contactX, touchX = 200) {
     const opened = [];
-    // above the water: the scrape appears where the ice is grinding now
-    for (const G of this.scrapes) if (!G.visible && touchX <= G.userData.x + 0.5) G.visible = true;
+    // above the water: reveal the scrape ribbon smoothly behind the grinding iceberg
+    if (touchX < 128) {
+      this.scrapeMesh.visible = true;
+      this.scrapeReveal.value = Math.min(this.scrapeReveal.value, touchX);
+    }
     for (const R of this.rents) {
       if (!R.open && contactX <= R.x0 + 0.5) { R.open = true; R.grp.visible = true; opened.push(R); }
       if (!R.open || R.k >= 1) continue;
@@ -737,6 +714,74 @@ export class HullDamage {
     const x = R.x0 - Math.random() * R.len * R.k;
     return out.set(x, R.yc + (Math.random() - 0.5) * 0.6, hullHalfWidth(x, R.yc) + 0.3);
   }
+}
+
+/** procedural feathered steel-scrape texture (seamless horizontally, transparent at top/bottom borders) */
+function scrapeTexture() {
+  const W = 1024, H = 128;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  let sd = 6109;
+  const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
+  // soft organic grazed steel & oxide-primer base bands (wrapped seamlessly across x = 0 / W)
+  const strokeWrap = (x, y, w, h, fill) => {
+    ctx.fillStyle = fill;
+    for (const ox of [-W, 0, W]) if (x + ox + w >= 0 && x + ox <= W) ctx.fillRect(x + ox, y, w, h);
+  };
+  for (let i = 0; i < 95; i++) {
+    const x = rnd() * W, y = H * (0.2 + rnd() * 0.6), w = 40 + rnd() * 140, h = 4 + rnd() * 16;
+    const rust = rnd() < 0.25;
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    const col = rust ? '64, 42, 34' : '58, 64, 72';
+    const a = (0.25 + rnd() * 0.20).toFixed(2);
+    g.addColorStop(0, `rgba(${col}, 0)`);
+    g.addColorStop(0.25, `rgba(${col}, ${a})`);
+    g.addColorStop(0.75, `rgba(${col}, ${a})`);
+    g.addColorStop(1, `rgba(${col}, 0)`);
+    for (const ox of [-W, 0, W]) if (x + ox + w >= 0 && x + ox <= W) {
+      ctx.save(); ctx.translate(ox, 0); ctx.fillStyle = g; ctx.fillRect(x, y - h / 2, w, h); ctx.restore();
+    }
+  }
+  // fine tapering horizontal metallic score lines
+  for (let i = 0; i < 240; i++) {
+    const x = rnd() * W, y = H * (0.16 + rnd() * 0.68), w = 24 + rnd() * 110, h = rnd() < 0.7 ? 1 : 2;
+    const dy = (rnd() - 0.5) * 3;
+    const a = (0.45 + rnd() * 0.30).toFixed(2);
+    for (const ox of [-W, 0, W]) if (x + ox + w >= 0 && x + ox <= W) {
+      const g = ctx.createLinearGradient(x + ox, y, x + ox + w, y + dy);
+      g.addColorStop(0, 'rgba(148, 158, 170, 0)');
+      g.addColorStop(0.2, `rgba(148, 158, 170, ${a})`);
+      g.addColorStop(0.8, `rgba(148, 158, 170, ${a})`);
+      g.addColorStop(1, 'rgba(148, 158, 170, 0)');
+      ctx.strokeStyle = g; ctx.lineWidth = h;
+      ctx.beginPath(); ctx.moveTo(x + ox, y); ctx.lineTo(x + ox + w, y + dy); ctx.stroke();
+    }
+  }
+  // occasional small dark seam / rivet shadows
+  for (let i = 0; i < 55; i++) {
+    const x = rnd() * W, y = H * (0.25 + rnd() * 0.5), w = 6 + rnd() * 22, h = 1 + rnd() * 2;
+    strokeWrap(x, y, w, h, `rgba(12, 14, 16, ${(0.35 + rnd() * 0.3).toFixed(2)})`);
+  }
+  // organic vertical alpha feathering so top and bottom edges dissolve smoothly into the hull
+  ctx.globalCompositeOperation = 'destination-in';
+  const mask = ctx.createLinearGradient(0, 0, 0, H);
+  mask.addColorStop(0, 'rgba(255,255,255,0)');
+  mask.addColorStop(0.18, 'rgba(255,255,255,0.45)');
+  mask.addColorStop(0.35, 'rgba(255,255,255,1)');
+  mask.addColorStop(0.65, 'rgba(255,255,255,1)');
+  mask.addColorStop(0.82, 'rgba(255,255,255,0.45)');
+  mask.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = mask;
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 /** a torn plate (1 x 1, hinged at y 0): crumpled, curling outward towards its free edge, the edge itself ragged */
