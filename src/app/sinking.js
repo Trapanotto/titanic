@@ -1101,7 +1101,7 @@ export class Sinking {
   _end() {
     const e = (this.endEl = document.createElement('div'));
     e.className = 'sink-end';
-    e.innerHTML = '<div class="t">15. April 1912</div><div class="row"><button type="button" data-a="again">Noch einmal</button><button type="button" data-a="tour">Zum Rundgang</button></div>';
+    e.innerHTML = '<div class="row"><button type="button" data-a="again">Noch einmal</button><button type="button" data-a="tour">Zum Rundgang</button></div>';
     e.addEventListener('click', (ev) => {
       const a = ev.target?.dataset?.a;
       if (!a) return;
