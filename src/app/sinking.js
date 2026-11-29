@@ -382,8 +382,8 @@ export class Sinking {
     b.material.opacity = 1;
     b.material.depthWrite = true;
     b.material.needsUpdate = true;
-    b.material.emissive.setHex(0x161e28); // little light on the ice: a moonless night, the berg a pale shape against the stars
-    b.material.color.setHex(0x97a3b1);
+    b.material.emissive.setHex(0x12161a); // little light on the ice: a moonless night, the berg a pale shape against the stars
+    b.material.color.setHex(0xa2a7ac); // (grey-white, not cobalt)
     const PP = this.post;
     if (!(PP && PP.preset?.post && !PP.failed)) { b.material.color.multiplyScalar(0.62); b.material.emissive.multiplyScalar(0.5); } // (without the film's grade, on phones: the ice would glare)
     const v0 = 16.5;
@@ -758,6 +758,7 @@ export class Sinking {
     if (!this.active || !this.ready) return;
     const W0 = this.world;
     if (this.speed === 'pause') dt = 0;
+    if (this.cine) dt *= 1 - 0.4 * clamp01((this.t - 28.5) / 0.3) * clamp01((29.9 - this.t) / 0.3); // (the funnel going over: 0.6x for a second)
     this._attach();
     this.t += dt;
     // the night's clock: real time until the scraping is over, then compressed
@@ -792,6 +793,7 @@ export class Sinking {
       _r.makeRotationX(-lb * D2R); this.TB.premultiply(_r);
       _r.makeRotationZ(-tb * D2R); this.TB.premultiply(_r);
       _r.makeTranslation(this.P0.x, this.P0.y - db, this.P0.z); this.TB.premultiply(_r);
+      const oc = this.world.env.ocean?.uniforms?.uSternM; if (oc) oc.value.copy(this.TB).invert().multiply(this.TA); // (the sea's foam round the stern)
     }
     // events
     if (!this.hitDone && this.t >= HIT) this._collide();
@@ -804,7 +806,9 @@ export class Sinking {
     }
     if (ENGINE.steam > 0 && this.t > HIT) ENGINE.steam = this.cine ? 0 : clamp01(1 - Math.max(0, m) / 25); // blowing off for the first 25 minutes (in the film a thinner plume)
     if (this.ice) for (const I of this.ice) { if (I.t >= 1 && I.big && !I.down) { I.down = true; const q = I.m.position.clone().applyMatrix4(this.TA); this.wreck?.powder.emit(q, 40, 4, 0.8, null, 1.3); this.wreck?.spray.emit(q, 10, 4, 1, null, 1); this.shake = Math.max(this.shake || 0, 0.7); }
-      if (I.t < 1) { I.t += dt * 1.8; const k = clamp01(I.t); I.m.position.y = lerp(I.m.position.y, I.y1, k * k); I.m.position.z = lerp(I.m.position.z, I.z1, k); } }
+      if (I.t < 1) { I.t += dt * 1.8; const k = clamp01(I.t); I.m.position.y = lerp(I.m.position.y, I.y1, k * k); I.m.position.z = lerp(I.m.position.z, I.z1, k); }
+      else if ((I.b ?? 0) < 2) { I.b = (I.b ?? 0) + dt * 3.2; const n = Math.floor(I.b), u = I.b - n, h = (n === 0 ? 0.7 : 0.2) * (I.big ? 1 : 0.5); // (two hops, sliding on)
+        I.m.position.y = I.y1 + (I.b < 2 ? Math.sin(Math.PI * u) * h : 0); I.m.position.x -= dt * 1.4 * (2 - Math.min(2, I.b)) / 2; I.m.rotation.x += dt * 1.8 * (2 - Math.min(2, I.b)); } }
     // only the sounds of the ship and the sea: the water roaring into the rooms when the camera is inside
     this.sound.band = null;
     this.sound.crowdLevel = 0;
@@ -838,7 +842,7 @@ export class Sinking {
         Wk.spray.emit(q, 4, 6, 0.25, new THREE.Vector3(0, -0.05, -1).transformDirection(this.TA).multiplyScalar(2.2), 0.15);
       }
       // steam roaring off the safety valves after the blow: soft clouds drifting aft from the funnel tops
-      if (this.t > HIT + 0.4 && this.t < 27.0) for (const F of FUNNELS.slice(0, 3)) if (Math.random() < dt * 12) {
+      if (this.t > HIT + 0.4 && this.t < 27.0) for (const F of FUNNELS.slice(0, 3)) if (Math.random() < dt * 26) {
         const q = new THREE.Vector3(F.x - 3, DECK_Y.roof + F.height - 1, 0).applyMatrix4(this.TA);
         Wk.steam.emit(q, 2, 2.5, 1.2, new THREE.Vector3(-3.5, 0.6, 0.4).transformDirection(this.TA).multiplyScalar(3.5), 0.4);
       }
@@ -855,6 +859,7 @@ export class Sinking {
           Wk.spray.emit(new THREE.Vector3(this.P0.x + Math.cos(a) * r, WL + 0.1, this.P0.z + Math.sin(a) * r), 5, 3 + 4 * last, 0.8 + last, null, 0.8);
         }
         if (last > 0 && last < 1 && Math.random() < dt * 10) Wk.powder.emit(new THREE.Vector3(this.P0.x, WL + 0.5, this.P0.z), 6, 5, 1.2, null, 1);
+        if (m > 160.55 && !this.goneDone) { this.goneDone = true; Wk.gone(this.P0); }
       }
       if (m < 130) for (const R0 of this.damage.rents) if (R0.open && Math.random() < dt * 22) Wk.inflow(this.damage.mouth(R0, new THREE.Vector3()).applyMatrix4(this.TA));
       // inside boiler room 6: the jets of the sea through the opened seams at the forward end, 2.5 m above the plates

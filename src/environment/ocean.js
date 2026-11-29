@@ -139,7 +139,8 @@ uniform float uChop;
 uniform float uWhitecap;
 uniform float uShipLights;
 uniform float uNightLift;         // the film: the night sea never pure black (sky and stars mirrored), cool foam, little warm glow
-uniform float uBreakX;            // after the break the stern is no longer in this frame: no cut-out (and no hull foam) aft of it
+uniform float uBreakX;
+uniform mat4 uSternM;             // ship frame -> the stern's own frame after the break (its waterline gets foam too)            // after the break the stern is no longer in this frame: no cut-out (and no hull foam) aft of it
 uniform float uSunI;
 varying vec3 vWorld;
 varying vec2 vGrid;
@@ -272,6 +273,20 @@ void main() {
   float cov = clamp(edge * 0.9 + wash + arm * 0.8 + wake * (0.2 + 0.55 * patchy + 0.6 * exp(-max(sW, 0.0) / 140.0)) + caps, 0.0, 1.0);
   float foam = smoothstep(1.0 - cov, 1.0 - cov + 0.32, lace) * sqrt(cov);
   foam = max(foam, smoothstep(0.55, 0.0, dHull) * 0.9);   // soft contact line at the hull
+  // where her decks go under: a churning band of white water along the line the sea climbs to
+  float wfoam = 0.0;
+  if (uNightLift > 0.0) {
+    if (x > uBreakX && ax <= 0.0 && az < hw + 0.5) {
+      float over = vWorld.y - topDeck(x);
+      if (over > -0.3) wfoam = smoothstep(2.2, 0.0, over) * (0.55 + 0.45 * lace);
+    }
+    if (x < uBreakX) {                                    // the stern standing in the sea: white water all round her
+      vec3 ps = (uSternM * vec4(vWorld, 1.0)).xyz;
+      float dz = abs(ps.z) - hullHW(ps.x), dx = max(-133.5 - ps.x, ps.x - 1.0), dy = max(-ps.y, ps.y - 31.0);
+      float d = max(dz, max(dx, dy));
+      if (d > -0.6) wfoam = max(wfoam, smoothstep(3.0, 0.0, d) * (0.5 + 0.5 * lace));
+    }
+  }
   foam *= exp(-dist / 2400.0);
   float aer = clamp(wake * 0.85 + wash * 0.6 + arm * 0.35, 0.0, 1.0);
   Nn = normalize(mix(Nn, vec3(0.0, 1.0, 0.0), foam * 0.5));
@@ -349,6 +364,7 @@ void main() {
   vec3 foamDay = vec3(0.78, 0.82, 0.86) * (0.28 + 0.62 * sunL * uSunI / 3.0) + vec3(0.06, 0.1, 0.14);
   vec3 foamNight = vec3(0.011, 0.013, 0.018) + vec3(1.0, 0.68, 0.35) * (0.08 * exp(-dHull / 10.0)) * uShipLights * (1.0 - 0.8 * uNightLift);
   col = mix(col, mix(foamDay, foamNight, uNight), foam * (0.7 + 0.3 * lace));
+  col = mix(col, vec3(0.05, 0.058, 0.066), wfoam * 0.85); // (the film's white water, readable in the night)
 
   // ---- aerial perspective / horizon (same function as the sky dome below the horizon) ----
   vec3 dh = normalize(vec3(-V.x, 0.0, -V.z) + vec3(0.00001, 0.0, 0.0));
@@ -554,7 +570,7 @@ export function createOcean(shared) {
   const grid = buildGrid();
   const uniforms = {
     uNight: shared.uNight, uSunDir: shared.uSunDir, uTime: shared.uTime,
-    uDrift: { value: 0 }, uAmp: { value: 1 }, uChop: { value: 1 }, uWhitecap: { value: 0.5 }, uShipLights: { value: 0 }, uBreakX: { value: -1e4 }, uNightLift: { value: 0 }, uSunI: { value: 3 },
+    uDrift: { value: 0 }, uAmp: { value: 1 }, uChop: { value: 1 }, uWhitecap: { value: 0.5 }, uShipLights: { value: 0 }, uBreakX: { value: -1e4 }, uNightLift: { value: 0 }, uSternM: { value: new THREE.Matrix4() }, uSunI: { value: 3 },
     uHull: { value: hullTexture() }, uRipple: { value: rippleTexture(256) }, uFoamTex: { value: foamTexture(512) },
     uGrid: { value: new THREE.Vector2(LIN * CELL, (grid.growth - 1) / grid.growth) },
   };
