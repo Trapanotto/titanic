@@ -186,6 +186,16 @@ export function createIceberg() {
     if (!b || dz < b[2]) bins.set(key, [dx, y, dz]);
   }
   const profile = new Float32Array([...bins.values()].flat());
+  // a height map of the main berg (2 m cells, in its own coordinates, one cell grown all round): the film keeps its
+  // cameras out of the ice with it
+  const HX0 = 520 - 110, HZ0 = 140 - 110, HN = 110, hts = new Float32Array(HN * HN).fill(-1e9);
+  for (let i = 0; i < MP.count; i++) {
+    const ci = Math.floor((MP.getX(i) - HX0) / 2), cj = Math.floor((MP.getZ(i) - HZ0) / 2), y = MP.getY(i);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const I = ci + a, J = cj + b;
+      if (I >= 0 && J >= 0 && I < HN && J < HN && y > hts[J * HN + I]) hts[J * HN + I] = y;
+    }
+  }
   const growlers = [
     [432, 96, 9, 6, 2.4, 0.4], [468, 196, 6, 4, 1.5, 1.9], [588, 92, 12, 7, 3.0, 2.7],
     [392, 158, 5, 4, 1.2, 0.9], [610, 214, 8, 5, 2.0, 5.2], [455, 118, 4, 3, 0.9, 3.3], [560, 205, 7, 5, 1.6, 4.1],
@@ -284,6 +294,11 @@ export function createIceberg() {
   return {
     mesh,
     profile,
+    /** top of the berg (m) at the world point x, z; -1e9 where there is no ice */
+    heightAt(x, z) {
+      const I = Math.floor((x - mesh.position.x - HX0) / 2), J = Math.floor((z - mesh.position.z - HZ0) / 2);
+      return I >= 0 && J >= 0 && I < HN && J < HN ? hts[J * HN + I] : -1e9;
+    },
     update(n) {
       mesh.visible = n > 0.01;
       material.opacity = n;

@@ -25,7 +25,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 const SHOTS = [
   // ---- the berg ahead (film seconds: the whole night in thirty)
   { name: 'Voraus', t: 0, dur: 1.7, fov: (k) => 46 - 10 * ease(k), up: 'ship', sway: 0.05, roll: 0.05, shake: 0.03, cap: '23:39 · «Eisberg genau voraus!»',
-    cam: (c, k) => c.S(121 - 3 * k, 17.5, 11.5),
+    cam: (c, k) => c.S(119 - 3 * k, 25, 3.5),
     look: (c, k) => c.berg(9 - 3 * k) },
   // high on the bridge: the bow in the lower third, the berg coming down the starboard side
   { name: 'Brücke', t: 1.7, dur: 1.3, fov: (k) => 44 - 6 * ease(k), up: 'ship', sway: 0.03, shake: 0.05,
@@ -151,6 +151,14 @@ export class Director {
     const T = s.t, a = h.sway ?? 0.05;
     pos.x += Math.sin(T * 0.37 + i) * a; pos.y += Math.sin(T * 0.53 + 2 * i) * a * 0.6; pos.z += Math.sin(T * 0.29 + 3 * i) * a;
     look.x += Math.sin(T * 0.21 + i) * a * 2; look.y += Math.sin(T * 0.31) * a;
+    // never inside the iceberg: pushed out sideways, away from its middle, until the ice is below the lens
+    const B = s.world.env?.berg;
+    if (B?.heightAt && B.mesh.visible) {
+      const cx = 520 + B.mesh.position.x, cz = 140 + B.mesh.position.z;
+      let dx = pos.x - cx, dz = pos.z - cz;
+      const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+      for (let k = 0; k < 160 && pos.y < B.heightAt(pos.x, pos.z) + 2; k++) { pos.x += dx * 0.75; pos.z += dz * 0.75; }
+    }
     const up = h.up === 'ship' ? _s.set(0, 1, 0).transformDirection(s.TA) : _s.set(0, 1, 0);
     _m.lookAt(pos, look, up);
     _q.setFromRotationMatrix(_m);

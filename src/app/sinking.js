@@ -27,13 +27,31 @@ const END = 160;                // 02:20, minutes after 23:40
 const RATE = { fast: 2.0, slow: 160 / 1200, pause: 0 };
 // the film: the whole night in thirty seconds – film seconds -> minutes after 23:40 (straight between the keys)
 const CLOCK = [[0, -0.05], [3, 0], [9, 0.4], [13.5, 118], [17, 154.4], [18.2, 157], [20, 157.7], [22.5, 159.0], [24.2, 159.5], [26.7, 159.95], [29, 163.2]];
-function clockAt(t) {
+function clockAt(t) { return curve(CLOCK, t)[0]; }
+/**
+ * Keys [[x, a, b, ...], ...] -> the values at x on a monotone cubic through them (Fritsch-Carlson): the motion flows
+ * through the keys instead of easing to a halt at each (in the time-lapse that was a stop-and-go every second).
+ */
+function curve(keys, x) {
+  const n = keys.length, out = [];
+  if (x <= keys[0][0]) return keys[0].slice(1);
+  if (x >= keys[n - 1][0]) return keys[n - 1].slice(1);
   let i = 0;
-  while (i < CLOCK.length - 2 && CLOCK[i + 1][0] <= t) i++;
-  const a = CLOCK[i], b = CLOCK[i + 1];
-  return lerpC(a[1], b[1], Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))));
+  while (keys[i + 1][0] < x) i++;
+  const x0 = keys[i][0], x1 = keys[i + 1][0], h = x1 - x0, u = (x - x0) / h;
+  const sec = (j, c) => (keys[j + 1][c] - keys[j][c]) / (keys[j + 1][0] - keys[j][0]);
+  const tan = (j, c) => {
+    if (j === 0) return sec(0, c);
+    if (j === n - 1) return sec(n - 2, c);
+    const d0 = sec(j - 1, c), d1 = sec(j, c);
+    if (d0 * d1 <= 0) return 0;
+    const w0 = 2 * (keys[j + 1][0] - keys[j][0]) + (keys[j][0] - keys[j - 1][0]), w1 = (keys[j + 1][0] - keys[j][0]) + 2 * (keys[j][0] - keys[j - 1][0]);
+    return (w0 + w1) / (w0 / d0 + w1 / d1);
+  };
+  const h00 = 2 * u ** 3 - 3 * u ** 2 + 1, h10 = u ** 3 - 2 * u ** 2 + u, h01 = -2 * u ** 3 + 3 * u ** 2, h11 = u ** 3 - u ** 2;
+  for (let c = 1; c < keys[0].length; c++) out.push(h00 * keys[i][c] + h10 * h * tan(i, c) + h01 * keys[i + 1][c] + h11 * h * tan(i + 1, c));
+  return out;
 }
-const lerpC = (a, b, t) => a + (b - a) * t;
 const BOAT_REF = 160 / 300;     // clock rate at which the davits work at their own (real-time) pace
 
 // trim (degrees, bow down), sinkage (m), list (degrees, port down) of the whole ship – minutes after 23:40
@@ -63,12 +81,6 @@ const AFTER_RATE = 0.6, BACK_END = 1e9, DAWN = 1e9, DAWN_END = END + 3.2; // (af
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const smooth = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
-function keyAt(keys, m) {
-  let i = 0;
-  while (i < keys.length - 2 && keys[i + 1][0] <= m) i++;
-  const a = keys[i], b = keys[i + 1], t = smooth((m - a[0]) / Math.max(1e-6, b[0] - a[0]));
-  return [lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(a[3], b[3], t)];
-}
 const _r = new THREE.Matrix4();
 /** ship -> world: trim about midship at the waterline, then down by the sinkage */
 function shipMatrix(out, trim, sink, list) {
@@ -393,7 +405,9 @@ export class Sinking {
     // smoothed: the nearest point of the face jumps between neighbours from frame to frame (the berg would shudder)
     if (B.zs === undefined) B.zs = z;
     B.zs += (z - B.zs) * (1 - Math.exp(-dt * 5));
-    z = Math.max(B.zs, zc - 0.25); // (never deeper into the plating than a hand's breadth)
+    if (B.zcs === undefined) B.zcs = zc;
+    B.zcs += (zc - B.zcs) * (1 - Math.exp(-dt * 6));
+    z = Math.max(B.zs, B.zcs - 0.3); // (never deeper into the plating than a hand's breadth)
     B.z = z;
     this.world.env.berg.mesh.position.set(x - 520, 0, z - 140);
     // the spur rides with the berg; its near face presses 0.6 m into the plating where it is
@@ -659,7 +673,7 @@ export class Sinking {
     }
     const m = this.m;
     // the ship's transform
-    let [ta, sa, la] = keyAt(KEYS_A, Math.max(0, m));
+    let [ta, sa, la] = curve(KEYS_A, Math.max(0, m));
     const jt = this.t - HIT;
     if (jt > 0 && jt < 7) { const j = Math.exp(-jt * 0.7); la -= 2.6 * j * Math.sin(Math.min(jt * 3.4, Math.PI / 2 + (jt * 3.4 - Math.PI / 2) * 0.6)); ta += 0.4 * j * Math.sin(jt * 5.1); }
     this.ta = ta; this.la = la;
@@ -670,7 +684,7 @@ export class Sinking {
     this.world.shipToWorld = this.TA;
     this.outside.matrixWorldNeedsUpdate = true;
     if (this.broken) {
-      const [tb, db, lb] = keyAt(KEYS_B, m);
+      const [tb, db, lb] = curve(KEYS_B, m);
       this.tb = tb; this.lb = lb;
       this.TB.makeTranslation(-P_BREAK.x, -P_BREAK.y, -P_BREAK.z);
       _r.makeRotationX(-lb * D2R); this.TB.premultiply(_r);
@@ -826,9 +840,10 @@ export class Sinking {
       const cut = this.director.apply(cam, dt);
       if (this.shake > 0) {
         this.shake -= dt;
-        const a = Math.min(1, this.shake / 3) * 0.2;
-        cam.position.x += (Math.random() - 0.5) * a; cam.position.y += (Math.random() - 0.5) * a;
-        cam.rotateZ((Math.random() - 0.5) * a * 0.25); cam.rotateX((Math.random() - 0.5) * a * 0.12);
+        const a = Math.min(1, this.shake / 3) * 0.12, T = this.t;
+        const n1 = Math.sin(T * 37.1) + 0.6 * Math.sin(T * 23.3 + 1.3), n2 = Math.sin(T * 31.7 + 2.1) + 0.6 * Math.sin(T * 19.9 + 0.4), n3 = Math.sin(T * 27.3 + 4.2) + 0.6 * Math.sin(T * 41.9 + 2.7);
+        cam.position.x += n1 * a; cam.position.y += n2 * a;
+        cam.rotateZ(n3 * a * 0.12); cam.rotateX(n1 * a * 0.06);
       }
       cam.updateMatrixWorld();
       // the sounds follow the camera
