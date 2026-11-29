@@ -59,9 +59,10 @@ const SHOTS = [
     cam: (c, k) => c.S(40 - 2 * k, 37, 46),
     look: (c, k) => { const e = ease(clamp01((k * 4.2 - 0.6) / 2.0)); return c.S(56, 42 - 24 * e, 10 + 8 * e); } },
   // ---- Act IV: breakup & final plunge (32.0..48.0s)
-  { name: 'Der Bruch', t: 32.0, dur: 4.2, fov: 42, sway: 0.05, fixed: true, shake: 0.07, expo: 0.85, fill: 9000, fillCol: 0x8fa6c4, fillUp: 22,
-    cam: (c, k) => c.at('brk', () => c.S(18, 0, 0).setY(14).add(_v.set(0, 0, 56))).clone().add(_v.set(-3 * k, 0, 0)),
-    look: (c, k) => c.at('brkL', () => c.S(0, 14, 0)).clone().add(_v.set(0, 3 * k, 0)) },
+  // the V opening above the water: framed tight on the cut, pushing in slowly as it gapes
+  { name: 'Der Bruch', t: 32.0, dur: 4.2, fov: (k) => 36 - 5 * ease(k), sway: 0.05, fixed: true, shake: 0.07, expo: 0.85, fill: 9000, fillCol: 0x8fa6c4, fillUp: 22,
+    cam: (c, k) => c.at('brk', () => c.S(10, 0, 0).setY(15).add(_v.set(0, 0, 58))).clone().add(_v.set(-2 * k, 0, -4 * k)),
+    look: (c, k) => c.at('brkL', () => c.S(2, 0, 0).setY(17)).clone().add(_v.set(0, -1.5 * k, 0)) },
   { name: 'Das Heck steigt', t: 36.2, dur: 3.8, fov: 44, sway: 0.06, shake: 0.02, fill: 30000, fillCol: 0xa8b4c8, fillUp: 110, cold: true,
     cam: (c, k) => c.W(-55 + 4 * k, WL + 1.8, 72),
     look: (c) => c.S(-85, 22, 0) },

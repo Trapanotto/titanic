@@ -64,10 +64,12 @@ const KEYS_A = [
   [0, 0, 0, 0], [20, 0.5, 0.5, -0.3], [45, 1.2, 1.0, -0.6], [65, 2.0, 1.6, -0.4], [90, 3.0, 2.2, 0.6], [110, 3.8, 2.7, 1.5],
   [120, 4.3, 3.0, 2.2], [130, 5.5, 3.6, 2.8], [140, 7.0, 4.3, 3.2], [150, 8.8, 5.2, 3.6], [155, 10.0, 6.0, 4.0], [157, 11.5, 6.8, 4.2],
   // after the break: the bow section goes down steeply
-  [157.5, 22, 16, 5], [158.5, 38, 55, 6], [160, 45, 160, 6], [999, 45, 160, 6],
+  // (the hull tears open from the deck down, the keel holding a moment as a hinge: bow and stern fall away from each
+  // other and a V opens above the water, before the bow section goes under)
+  [157.5, 19, 9.2, 5], [158.0, 27, 20, 5.5], [158.5, 38, 55, 6], [160, 45, 160, 6], [999, 45, 160, 6],
 ];
 // the stern section after the break, about the break point: trim, drop of the break point (m), list
-const KEYS_B = [[157, 11.5, 0, 4.2], [157.6, 3, 4, 3], [158.3, 45, 22, 2], [159.0, 80, 60, 1], [159.6, 86, 95, 1], [160.0, 88, 112, 1], [160.4, 89, 134, 1], [160.8, 89, 190, 1], [999, 89, 190, 1]]; // (the last of the stern slides under over two seconds, not in half of one)
+const KEYS_B = [[157, 11.5, 0, 4.2], [157.5, 4, 2.4, 3.5], [157.8, 1.5, 5, 3], [158.3, 45, 22, 2], [159.0, 80, 60, 1], [159.6, 86, 95, 1], [160.0, 88, 112, 1], [160.4, 89, 134, 1], [160.8, 89, 190, 1], [999, 89, 190, 1]]; // (the last of the stern slides under over two seconds, not in half of one)
 
 // watertight compartments (forward edge, aft edge) and when they fill (minutes): the first six were opened by the ice
 const COMPS = [
