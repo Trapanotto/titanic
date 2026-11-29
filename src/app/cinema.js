@@ -34,36 +34,36 @@ const SHOTS = [
     cam: (c, k) => c.S(117 + 3 * k, 25, -3),
     look: (c) => c.berg(18) },
   // low beside her port bow, the name on the plating: the berg towering up over the stem, seconds before
-  { name: 'Hart Steuerbord', t: 6.0, dur: 2.5, fov: (k) => 46 - 5 * ease(k), sway: 0.03, shake: 0.03,
-    cam: (c, k) => c.S(130 + 2 * k, WL + 4, -32 + 2 * k),
-    look: (c) => c.S(140, 18, 14) },
+  { name: 'Hart Steuerbord', t: 6.0, dur: 2.5, fov: (k) => 40 - 6 * ease(k), sway: 0.03, shake: 0.03,
+    cam: (c, k) => c.S(126 + 6 * k, WL + 2.2, -26 + 4 * k),
+    look: (c, k) => c.S(138, 30 - 4 * k, 12) },
   // ---- Act II: collision & damage (8.5..20.0s)
   // raised, ahead to starboard: the bow coming on, the berg grinding down her flank (the berg reaches up to the hull
   // ahead of the contact too: lower than its top there is no free view of the side ahead of it)
-  { name: 'Die Flanke', t: 8.5, dur: 1.8, fov: 38, sway: 0.03, shake: 0.05,
-    cam: (c, k) => { const x0 = c.at('flk', () => c.s.touch?.x ?? 110); return c.W(x0 + 75 - 10 * k, WL + 42 - 4 * k, 18 + 2 * k); },
+  { name: 'Die Flanke', t: 8.5, dur: 1.8, fov: 34, sway: 0.03, shake: 0.05,
+    cam: (c, k) => { const x0 = c.at('flk', () => c.s.touch?.x ?? 110); return c.W(x0 + 28 - 14 * k, WL + 85 - 10 * k, 4); },
     look: (c) => c.touch() },
   // ship-fixed, low on the side AFT of the contact, where the ice has not come yet: the berg scraping down the
   // plating towards the lens, the plates bursting open as it comes, sparks flying past
   { name: 'Gegen die Wand', t: 10.3, dur: 2.1, fov: 50, up: 'ship', sway: 0.02, shake: 0.08, roll: 0.05,
     cam: (c, k) => { const x0 = c.at('gdw', () => c.s.touch?.x ?? 90) - 48 - 12 * k; /* (backing away as the berg comes on: it never reaches the lens) */ return c.S(x0, WL + 5, hullHalfWidth(x0, WL) + 9); },
     look: (c) => c.touch() },
-  { name: 'Eis auf Deck', t: 12.4, dur: 3.6, fov: 54, up: 'ship', sway: 0.02, shake: 0.03,
-    cam: (c, k) => c.S(96 - 1.5 * k, 26, 2),
-    look: (c) => c.S(84, DECK_Y.C + 1, 5) },
-  { name: 'Die Wunde', t: 16.0, dur: 4.0, fov: 46, up: 'ship', sway: 0.025, fill: 5000, fillCol: 0x9ab8dc, fillUp: 6,
-    cam: (c, k) => { const x = 118 - 16 * k, z = hullHalfWidth(100, WL) + 11; return c.S(x, Math.max(WL + 5.5, c.s.seaLocalY(x, z) + 4.0), z); },
-    look: (c, k) => c.S(104 - 14 * k, WL + 2.2, hullHalfWidth(100, WL)) },
+  { name: 'Eis auf Deck', t: 12.4, dur: 3.6, fov: (k) => 66 - 10 * ease(k), up: 'ship', sway: 0.02, shake: 0.03,
+    cam: (c, k) => c.S(98 - 3 * k, DECK_Y.C + 3.5, 1 + k),
+    look: (c, k) => c.S(84, DECK_Y.C + 3 - 1.5 * k, 9) },
+  { name: 'Die Wunde', t: 16.0, dur: 4.0, fov: 54, up: 'ship', sway: 0.025, fill: 5000, fillCol: 0x9ab8dc, fillUp: 6,
+    cam: (c, k) => { const x = 116 - 18 * k, z = hullHalfWidth(100, WL) + 7; return c.S(x, Math.max(WL + 4.5, c.s.seaLocalY(x, z) + 3.5), z); },
+    look: (c, k) => c.S(102 - 14 * k, WL + 4.5, hullHalfWidth(100, WL)) },
   // ---- Act III: flooding & funnel collapse (20.0..32.0s)
-  { name: 'Der Bug sinkt', t: 20.0, dur: 4.0, fov: 30, sway: 0.06, fill: 32000, fillCol: 0x8fa6c4, fillUp: 20,
-    cam: (c, k) => c.W(155 - 6 * k, WL + 1.8, 78),
-    look: (c) => c.S(65, WL + 10, 0) },
-  { name: 'See an Deck', t: 24.0, dur: 3.8, fov: 48, sway: 0.04, shake: 0.02, fill: 14000, fillCol: 0x8fa6c4, fillUp: 12,
-    cam: (c, k) => { const x = 112 - 3 * k, z = 20; return c.S(x, Math.max(31, c.s.seaLocalY(x, z) + 9), z); }, // (high enough that the sea never fills the lower half)
-    look: (c) => c.S(88, DECK_Y.C + 1.5, 2) },
-  { name: 'Schornstein stürzt', t: 27.8, dur: 4.2, fov: 48, up: 'ship', sway: 0.03, shake: 0.03, fill: 5000, fillCol: 0x8fa6c4, fillUp: 18,
-    cam: (c, k) => c.S(40 - 2 * k, 37, 46),
-    look: (c, k) => { const e = ease(clamp01((k * 4.2 - 0.6) / 2.0)); return c.S(56, 42 - 24 * e, 10 + 8 * e); } },
+  { name: 'Der Bug sinkt', t: 20.0, dur: 4.0, fov: (k) => 34 - 4 * ease(k), sway: 0.06, fill: 32000, fillCol: 0x8fa6c4, fillUp: 20,
+    cam: (c, k) => c.at('bug', () => c.S(185, 0, 48).setY(WL + 7)).clone().add(_v.set(-8 * k, -4 * ease(k), 4 * k)),
+    look: (c) => c.S(105, WL + 14, 0) },
+  { name: 'See an Deck', t: 24.0, dur: 3.8, fov: 40, sway: 0.04, shake: 0.02, fill: 14000, fillCol: 0x8fa6c4, fillUp: 12,
+    cam: (c, k) => c.S(94 - 4 * k, 45, 52), // (raised, abeam to starboard: the sea climbing the forecastle to the bridge front)
+    look: (c, k) => c.S(86 - 4 * k, 31, 0) },
+  { name: 'Schornstein stürzt', t: 27.8, dur: 4.2, fov: (k) => 40 + 8 * ease(clamp01((k * 4.2 - 1.8) / 1.0)), up: 'ship', sway: 0.03, shake: 0.03, fill: 5000, fillCol: 0x8fa6c4, fillUp: 18,
+    cam: (c, k) => c.S(10 + 3 * k, 34, 26),
+    look: (c, k) => { const e = ease(clamp01((k * 4.2 - 0.6) / 2.0)); return c.S(56, 40 - 10 * e, 4 + 12 * e); } },
   // ---- Act IV: breakup & final plunge (32.0..48.0s)
   // the V opening above the water: framed tight on the cut, pushing in slowly as it gapes
   { name: 'Der Bruch', t: 32.0, dur: 4.2, fov: (k) => 36 - 5 * ease(k), sway: 0.05, fixed: true, shake: 0.07, expo: 0.85, fill: 9000, fillCol: 0x8fa6c4, fillUp: 22,
@@ -72,12 +72,12 @@ const SHOTS = [
   { name: 'Das Heck steigt', t: 36.2, dur: 3.8, fov: 44, sway: 0.06, shake: 0.02, fill: 30000, fillCol: 0xa8b4c8, fillUp: 110, cold: true,
     cam: (c, k) => c.W(-55 + 4 * k, WL + 1.8, 72),
     look: (c) => c.S(-85, 22, 0) },
-  { name: 'Senkrecht ins Meer', t: 40.0, dur: 5.8, fov: (k) => 38 - 6 * ease(k), sway: 0.06, fill: 26000, fillCol: 0xa8b4c8, fillUp: 150, cold: true,
-    cam: (c, k) => c.W(c.s.P0.x - 18 + 6 * k, WL + 1.6, 56),
-    look: (c) => { const p = c.sternMid(); p.y = Math.max(p.y, WL + 9); return p; } }, // (the lens does not follow the stern down: no tilt of the horizon)
-  { name: 'Stille', t: 45.8, dur: 3.0, fov: 40, sway: 0.10, cold: true,
-    cam: (c, k) => c.W(22 - 4 * k, WL + 2.2, 30),
-    look: (c) => c.W(c.s.P0.x - 50, WL + 4, -35) },
+  { name: 'Senkrecht ins Meer', t: 40.0, dur: 5.8, fov: (k) => 46 - 18 * ease(k), sway: 0.06, fill: 26000, fillCol: 0xa8b4c8, fillUp: 150, cold: true,
+    cam: (c, k) => c.W(c.s.P0.x - 30 + 16 * ease(k), WL + 1.2, 44 - 12 * ease(k)),
+    look: (c) => { const p = c.sternMid(); p.y = Math.max(p.y, WL + 6); return p; } }, // (the lens does not follow the stern all the way down: no tilt of the horizon)
+  { name: 'Stille', t: 45.8, dur: 3.0, fov: 36, sway: 0.10, cold: true,
+    cam: (c, k) => c.W(22 - 4 * k, WL + 2.2 + 12 * ease(k), 30 + 10 * k),
+    look: (c) => c.W(c.s.P0.x - 50, WL + 1, -35) },
 ];
 
 export class Director {
@@ -577,7 +577,7 @@ export class Wreckage {
     if (this.discT >= 0 && this.discT < 5) {
       this.discT += dt;
       const k = this.discT / 5, d = this.disc;
-      d.visible = true; d.scale.setScalar(14 + 70 * Math.sqrt(k)); d.material.opacity = 0.16 * (1 - k) * Math.min(1, this.discT * 3);
+      d.visible = true; d.scale.setScalar(12 + 40 * Math.sqrt(k)); d.material.opacity = 0.07 * (1 - k) * Math.min(1, this.discT * 3);
       if (k >= 1) d.visible = false;
     }
     if (this.pourT > 0) { // the sea pouring out of the open ends of both halves, a white curtain down the cut

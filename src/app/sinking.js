@@ -138,6 +138,7 @@ export class Sinking {
     this._floods();
     this._iceberg();
     this._makeIce();
+    this._crater();
     this.director = new Director(this);
     this.wreck = new Wreckage(this);
     this.damage = new HullDamage(this);
@@ -691,10 +692,23 @@ export class Sinking {
       // steam and soot out of the uptake where it tore off, a trail of smoke from its mouth
       if (f.t < 2.5 && Math.random() < dt * 20) Wk.steam.emit(new THREE.Vector3(F.x, DECK_Y.roof + 1.5, 0).applyMatrix4(TA), 2, 4, 2, null, 0.6);
       // over the edge: the rail and the boat-deck plating crushed and flung off
-      if (!f.crush && f.th > 1.45) {
-        f.crush = true; this.shake = Math.max(this.shake || 0, 1.6);
-        for (let k = 0; k < 6; k++) Wk.piece(new THREE.Vector3(F.x - 4 + Math.random() * 8, DECK_Y.boat + 1, hullHalfWidth(F.x, DECK_Y.boat) - 0.5).applyMatrix4(TA), new THREE.Vector3(-1 + Math.random() * 2, 2 + Math.random() * 3, 3 + Math.random() * 3).transformDirection(TA).multiplyScalar(4 + Math.random() * 3), 'hull', 0.6 + Math.random() * 0.8);
-        Wk.sparks.emit(new THREE.Vector3(F.x, DECK_Y.boat + 1, hullHalfWidth(F.x, DECK_Y.boat)).applyMatrix4(TA), 60, 9, 1, null, 1);
+      if (!f.crush && f.th > 1.5) {
+        f.crush = true; this.shake = Math.max(this.shake || 0, 3);
+        this.sound.groan?.(2.5); this.sound.splash?.();
+        if (this.crater) this.crater.visible = true;
+        const hw = hullHalfWidth(F.x, DECK_Y.boat);
+        for (let k = 0; k < 34; k++) {
+          const z = 3 + Math.random() * (hw - 3), y = z < 7.5 ? DECK_Y.roof : DECK_Y.boat;
+          const kind = Math.random() < 0.35 ? 'wood' : Math.random() < 0.5 ? 'hull' : 'steel';
+          Wk.piece(new THREE.Vector3(F.x - 5 + Math.random() * 10, y + 0.6, z).applyMatrix4(TA),
+            new THREE.Vector3(-3 + Math.random() * 6, 4 + Math.random() * 7, 1 + Math.random() * 6).transformDirection(TA).multiplyScalar(5 + Math.random() * 5), kind, 0.5 + Math.random() * 1.4, kind === 'wood' ? 0 : 0.7);
+        }
+        for (const z of [5, 9, 12, hw]) {
+          const q = new THREE.Vector3(F.x, (z < 7.5 ? DECK_Y.roof : DECK_Y.boat) + 0.8, z).applyMatrix4(TA);
+          Wk.sparks.emit(q, 70, 10, 1.2, null, 1);
+          Wk.powder.emit(q, 30, 6, 1.4, null, 1.4);
+          Wk.steam.emit(q, 8, 4, 1.5, null, 0.8);
+        }
       }
       if (f.hit >= 0 && f.t - f.hit < 1.6 && Math.random() < dt * 30) { const q = top.clone().applyMatrix4(TA); q.y = WL + 0.2; Wk.spray.emit(q, 6, 5, 1.2, null, 0.8); Wk.powder.emit(q, 4, 4, 1.5, null, 1.2); }
     }
@@ -707,6 +721,42 @@ export class Sinking {
   }
 
   /** the falling funnel's own materials, seen from inside too (the shared ones stay as they are: no recompiling) */
+  /**
+   * Where the forward funnel comes down to starboard: the deck-house roof stove in beside its base, the boat deck torn
+   * open out to the side, plates bent up round the holes, the rail gone (shown at the moment it strikes).
+   */
+  _crater() {
+    const F = FUNNELS[0], [mb, mk, md] = this._funnelMats(), g = new THREE.Group();
+    g.visible = false;
+    let sd = 911;
+    const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
+    // a ragged hole: a fan of triangles with a jagged rim (x, z centre; half lengths; deck height)
+    const hole = (cx, cz, ax, az, y) => {
+      const n = 22, pos = [], rim = [];
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, r = 0.62 + rnd() * 0.45; rim.push([cx + Math.cos(a) * ax * r, cz + Math.sin(a) * az * r]); }
+      for (let i = 0; i < n; i++) { const p0 = rim[i], p1 = rim[(i + 1) % n]; pos.push(cx, y, cz, p1[0], y, p1[1], p0[0], y, p0[1]); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, md); m.renderOrder = 1; g.add(m);
+      // the plates round it, torn up and bent outward
+      for (let i = 0; i < n; i += 1 + Math.floor(rnd() * 2)) {
+        const [x, z] = rim[i], out = Math.atan2(z - cz, x - cx), w = 0.7 + rnd() * 1.4, h = 0.6 + rnd() * 1.3;
+        const pl = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, h), rnd() < 0.7 ? mk : mb);
+        pl.position.set(x, y + 0.05, z);
+        pl.rotation.set(0, -out, 0); pl.rotateZ(0); pl.rotateX(-(0.5 + rnd() * 0.9)); // (hinged at the rim, standing up)
+        pl.translateZ(h * 0.4);
+        g.add(pl);
+      }
+    };
+    hole(F.x + 1, 6, 4.2, 2.6, DECK_Y.roof + 0.04);                                   // the deck-house roof, stove in
+    const hw = hullHalfWidth(F.x, DECK_Y.boat);
+    hole(F.x - 1, (7.5 + hw) / 2 + 0.6, 5.4, (hw - 7.5) / 2 + 0.6, DECK_Y.boat + 0.05); // the boat deck, out to the side
+    // the rail gone: a black gash along the edge
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(11, 1.3, 0.3), md);
+    rail.position.set(F.x - 1, DECK_Y.boat + 0.6, hw + 0.05); g.add(rail);
+    this.shipLive.add(g);
+    this.crater = g;
+  }
+
   _funnelMats() {
     if (!this._fm) {
       this._fm = [
