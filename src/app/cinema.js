@@ -44,7 +44,7 @@ const SHOTS = [
   { name: 'Eis auf Deck', t: 12.5, dur: 3.5, fov: 54, up: 'ship', sway: 0.02, shake: 0.03,
     cam: (c, k) => c.S(96 - 1.5 * k, 26, 2),
     look: (c) => c.S(84, DECK_Y.C + 1, 5) },
-  { name: 'Die Wunde', t: 16.0, dur: 4.0, fov: 46, up: 'ship', sway: 0.025, fill: 24000, fillCol: 0x9ab8dc, fillUp: 6,
+  { name: 'Die Wunde', t: 16.0, dur: 4.0, fov: 46, up: 'ship', sway: 0.025, fill: 5000, fillCol: 0x9ab8dc, fillUp: 6,
     cam: (c, k) => { const x = 118 - 16 * k, z = hullHalfWidth(100, WL) + 11; return c.S(x, Math.max(WL + 5.5, c.s.seaLocalY(x, z) + 4.0), z); },
     look: (c, k) => c.S(104 - 14 * k, WL + 2.2, hullHalfWidth(100, WL)) },
   // ---- Act III: flooding & funnel collapse (20.0..32.0s)
@@ -58,13 +58,13 @@ const SHOTS = [
     cam: (c, k) => c.S(26 - 2 * k, 46, 44),
     look: (c, k) => { const e = ease(clamp01((k * 4.2 - 0.6) / 2.0)); return c.S(56, 42 - 24 * e, 10 + 8 * e); } },
   // ---- Act IV: breakup & final plunge (32.0..48.0s)
-  { name: 'Der Bruch', t: 32.0, dur: 4.2, fov: 42, sway: 0.05, fixed: true, shake: 0.07, expo: 1.05, fill: 65000, fillCol: 0x8fa6c4, fillUp: 22,
+  { name: 'Der Bruch', t: 32.0, dur: 4.2, fov: 42, sway: 0.05, fixed: true, shake: 0.07, expo: 1.05, fill: 25000, fillCol: 0x8fa6c4, fillUp: 22,
     cam: (c, k) => c.at('brk', () => c.S(18, 0, 0).setY(14).add(_v.set(0, 0, 56))).clone().add(_v.set(-3 * k, 0, 0)),
     look: (c, k) => c.at('brkL', () => c.S(0, 14, 0)).clone().add(_v.set(0, 3 * k, 0)) },
-  { name: 'Das Heck steigt', t: 36.2, dur: 3.8, fov: 44, sway: 0.06, shake: 0.02, fill: 45000, fillCol: 0xa8b4c8, fillUp: 45, cold: true,
+  { name: 'Das Heck steigt', t: 36.2, dur: 3.8, fov: 44, sway: 0.06, shake: 0.02, fill: 14000, fillCol: 0xa8b4c8, fillUp: 45, cold: true,
     cam: (c, k) => c.W(-55 + 4 * k, WL + 1.8, 72),
     look: (c) => c.S(-85, 22, 0) },
-  { name: 'Senkrecht ins Meer', t: 40.0, dur: 5.8, fov: 38, sway: 0.06, fill: 45000, fillCol: 0xa8b4c8, fillUp: 60, cold: true,
+  { name: 'Senkrecht ins Meer', t: 40.0, dur: 5.8, fov: 38, sway: 0.06, fill: 14000, fillCol: 0xa8b4c8, fillUp: 60, cold: true,
     cam: (c, k) => c.W(c.s.P0.x - 18 + 6 * k, WL + 1.6, 56),
     look: (c) => { const p = c.sternMid(); p.y = Math.max(p.y, WL + 9); return p; } }, // (the lens does not follow the stern down: no tilt of the horizon)
   { name: 'Stille', t: 45.8, dur: 3.0, fov: 40, sway: 0.10, cold: true,

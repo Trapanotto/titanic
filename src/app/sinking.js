@@ -230,6 +230,7 @@ export class Sinking {
     F.classList.add('show');
     this._loadP(0.2, 'Eisberg, Meer und Sterne werden gesetzt …');
     await wait(120); // (a frame or two: the night's environment light is in place before the shaders are compiled for it)
+    this._attach();
     try { await this._warm((k) => this._loadP(0.25 + 0.7 * k, 'Die Bilder des Films werden vorbereitet …')); } catch (e) { console.warn('[sinking] Shader', e); }
     // one picture behind the loading screen: the post pipeline's own passes (exposure, bloom, grade) are made now
     try {
@@ -724,6 +725,16 @@ export class Sinking {
     }
   }
 
+  /**
+   * The deck streamer, when a zone it was rebuilding is swapped out, cuts the scene back to the children it had at the
+   * start of the build: whatever the film added in the meantime (its lights, the outside world) would be gone – the
+   * stern then went unlit. Put back what is missing.
+   */
+  _attach() {
+    const sc = this.scene, W = this.wreck;
+    for (const o of [this.outside, this.shipLive, W?.jets.mesh, W?.glow, W?.flash]) if (o && o.parent !== sc) sc.add(o);
+  }
+
   _overboard() {
     const c = this.camera.position.clone().applyMatrix4(this.TA);
     this.drift = { p: new THREE.Vector3(c.x, Math.min(c.y, WL - 1.6), c.z) };
@@ -747,6 +758,7 @@ export class Sinking {
     if (!this.active || !this.ready) return;
     const W0 = this.world;
     if (this.speed === 'pause') dt = 0;
+    this._attach();
     this.t += dt;
     // the night's clock: real time until the scraping is over, then compressed
     const m0 = this.m;
