@@ -126,7 +126,7 @@ export class UI {
     this.root.classList.add('live');
     // the start screen (tour or the night of 14 April) on every device; ?untergang=1 goes straight into the night
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    if (this.noLock || /[?&]untergang=/.test(location.search)) this.entered = true;
+    if (this.noLock || this.filmNow || /[?&]untergang=/.test(location.search)) this.entered = true;
     if (coarse || this.controls?.touch) this.enableTouch();
     this._refreshOverlay();
   }

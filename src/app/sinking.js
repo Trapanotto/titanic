@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { DECK_Y, SHIP, FUNNELS, hullHalfWidth } from '../core/constants.js';
 import { ENGINE } from '../core/engine.js';
-import { mats, texturesReady } from '../core/materials.js';
+import { mats, texturesReadyFor } from '../core/materials.js';
 import { TIER } from '../core/tier.js';
 import { SHIP_SPEED } from '../environment/ocean.js';
 import { Director, Wreckage, HullDamage, shardGeometry, iceMaterial } from './cinema.js';
@@ -176,7 +176,7 @@ export class Sinking {
     // behind a black title card: the boiler room built, every shader of the film compiled (also the variants with the
     // cut of the break), the grade settled in the dark – then the film starts without a hitch
     this.ready = false;
-    this._prepare();
+    this.prepared = this._prepare(); // (main.js waits for it instead of compiling the walk's first frame as well)
   }
 
   _ui() {
@@ -235,7 +235,13 @@ export class Sinking {
     await wait(120); // (a frame or two: the night's environment light is in place before the shaders are compiled for it)
     this._attach();
     // (the procedural textures come from a worker: uploaded before they are filled they would stay 1x1 placeholders)
-    try { await texturesReady(); } catch { /* the placeholders then */ }
+    // (only those the film shows: the hull, decks and fittings – the rooms' surfaces may still be coming)
+    try {
+      const used = new Set(), skip = this.world.interior;
+      const walk = (o) => { if (o === skip) return; for (const m of [].concat(o.material || [])) if (m) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]) used.add(m[k]); for (const c of o.children) walk(c); };
+      walk(this.scene);
+      await texturesReadyFor(used);
+    } catch { /* the placeholders then */ }
     try { await this._warm((k) => this._loadP(0.25 + 0.7 * k, 'Die Bilder des Films werden vorbereitet …')); } catch (e) { console.warn('[sinking] Shader', e); }
     // one picture behind the loading screen: the post pipeline's own passes (exposure, bloom, grade) are made now
     try {
@@ -254,7 +260,7 @@ export class Sinking {
     this.loadEl.classList.add('done');
     F.classList.add('title');
     setTimeout(() => { this.loadEl?.remove(); }, 1100);
-    await wait(350);
+    await wait(200);
     this.ready = true;
     F.classList.remove('show');
     setTimeout(() => F.classList.remove('title'), 1400);

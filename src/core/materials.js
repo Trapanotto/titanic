@@ -27,7 +27,11 @@ export function canvasTexture(size, metres, draw, seed = 1) {
 
 const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
 const S = {};
-const NAMES = Object.keys(SURFACES);
+// (what the hull, decks and fittings show outside first: the film waits only for those)
+const OUTSIDE_FIRST = ['hull', 'deck', 'paint', 'steel', 'steelFloor', 'canvas', 'rope', 'rust', 'smudge', 'whitePanel', 'oak', 'pine'];
+const NAMES = [...OUTSIDE_FIRST.filter((k) => k in SURFACES), ...Object.keys(SURFACES).filter((k) => !OUTSIDE_FIRST.includes(k))];
+const _waiters = []; // [keys Set, resolve] – resolved as soon as those surfaces have their pixels
+let _left = null;
 let genMs = 0, texReady;
 // In the browser the ~1.5 s of pixel generation runs in a worker while the modules build the ship; the materials get
 // 1x1 placeholder textures that are filled before the first frame (main.js awaits texturesReady()).
@@ -36,10 +40,11 @@ const useWorker = typeof window !== 'undefined' && typeof Worker !== 'undefined'
 if (useWorker) {
   for (const k of NAMES) S[k] = { map: pendingTexture(true), normalMap: pendingTexture(false), ormMap: pendingTexture(false) };
   texReady = new Promise((resolve) => {
-    const left = new Set(NAMES);
+    const left = (_left = new Set(NAMES));
     const fill = (k, r) => {
       if (!left.has(k)) return;
       left.delete(k);
+      for (let i = _waiters.length - 1; i >= 0; i--) { const [keys, res] = _waiters[i]; keys.delete(k); if (!keys.size) { _waiters.splice(i, 1); res(); } }
       const s = S[k];
       if (r.A) fillTexture(s.map, r.A, r.size, r.metres);
       if (r.N) fillTexture(s.normalMap, r.N, r.size, r.metres);
@@ -50,16 +55,20 @@ if (useWorker) {
       for (const k of [...left]) { const r = rawSurface(k); fill(k, r); }
       done();
     };
-    let w;
-    try { w = new Worker(new URL('./tex-worker.js', import.meta.url), { type: 'module' }); } catch { fallback(); return; }
-    w.onmessage = (e) => {
-      const { k, r, error } = e.data;
-      if (error) { console.warn('[materials] texture worker', k, error); return; }
-      fill(k, r);
-      if (!left.size) { w.terminate(); done(); }
-    };
-    w.onerror = (e) => { console.warn('[materials] texture worker failed, generating on the main thread', e?.message || e); w.terminate(); fallback(); };
-    w.postMessage({ names: NAMES, maxSize: TIER.texMax });
+    // two workers where there are cores to spare, the surfaces dealt out alternately (the outside ones first in both)
+    const nW = (navigator.hardwareConcurrency || 2) >= 4 ? 2 : 1, ws = [];
+    let failed = false;
+    try { for (let i = 0; i < nW; i++) ws.push(new Worker(new URL('./tex-worker.js', import.meta.url), { type: 'module' })); } catch { for (const w of ws) w.terminate(); fallback(); return; }
+    ws.forEach((w, i) => {
+      w.onmessage = (e) => {
+        const { k, r, error } = e.data;
+        if (error) { console.warn('[materials] texture worker', k, error); return; }
+        fill(k, r);
+        if (!left.size) { for (const x of ws) x.terminate(); done(); }
+      };
+      w.onerror = (e) => { if (failed) return; failed = true; console.warn('[materials] texture worker failed, generating on the main thread', e?.message || e); for (const x of ws) x.terminate(); fallback(); };
+      w.postMessage({ names: NAMES.filter((_, j) => j % nW === i), maxSize: TIER.texMax });
+    });
   });
 } else {
   for (const k of NAMES) S[k] = makeSurface(k, TIER.texMax);
@@ -74,6 +83,13 @@ function rawSurface(k) {
 }
 /** Resolves once every procedural texture has its pixels. */
 export function texturesReady() { return texReady; }
+/** Resolves once the surfaces behind these textures have their pixels (the rest may still be coming). */
+export function texturesReadyFor(textures) {
+  if (!_left) return texReady;
+  const keys = new Set(NAMES.filter((k) => _left.has(k) && (textures.has(S[k].map) || textures.has(S[k].normalMap) || textures.has(S[k].ormMap))));
+  if (!keys.size) return Promise.resolve();
+  return new Promise((res) => _waiters.push([keys, res]));
+}
 
 /**
  * Attach a surface's maps to material options.

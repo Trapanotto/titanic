@@ -15,7 +15,7 @@ import { Sound } from './app/audio.js';
 import { Interact } from './app/interact.js';
 import { Sinking } from './app/sinking.js';
 import { ENGINE } from './core/engine.js';
-import { texturesReady } from './core/materials.js';
+import { texturesReady, texturesReadyFor } from './core/materials.js';
 
 const DEG = Math.PI / 180;
 
@@ -309,13 +309,28 @@ function nextPaint(force = false) {
 }
 
 const STREAMABLE = (m) => !['environment', 'exterior', 'fittings'].includes(m.id);
+const OUTSIDE = ['environment', 'exterior', 'fittings'];
+// the film (?untergang=1, or its button on the loading screen): it is all outside, its rooms never drawn – only sea,
+// sky, berg, hull and fittings are built (chosen during the loading, the decks still to come are skipped)
+let filmNow = flag('untergang') && !params.get('only');
+let buildDone = false;
+{
+  const choice = document.getElementById('load-choice'), sinkB = document.getElementById('load-sink');
+  if (choice && (filmNow || params.get('only'))) choice.hidden = true;
+  sinkB?.addEventListener('click', () => {
+    if (filmNow) return;
+    filmNow = true; ui.filmNow = true;
+    if (choice) choice.hidden = true;
+    const lab = document.getElementById('loading-label'); if (lab) lab.textContent = 'Der Film wird vorbereitet …';
+    try { const q = new URLSearchParams(location.search); q.set('untergang', '1'); history.replaceState(null, '', '?' + q.toString()); } catch { /* only the address */ }
+    if (buildDone) ui.onSinking?.(); // (the ship was already built: straight in)
+  });
+}
+class FilmAbort extends Error {}
 
 async function buildModules() {
   const only = params.get('only')?.split(',').map((s) => s.trim()).filter(Boolean);
-  // the film (?untergang=1) is all outside, its rooms never drawn: only sea, sky, berg, hull and fittings are built
-  // (a third of the loading time; the button on the start screen starts it on the whole ship already built)
-  const film = flag('untergang') && !only?.length;
-  const list = only?.length ? MODULES.filter((m) => only.includes(m.id)) : film ? MODULES.filter((m) => ['environment', 'exterior', 'fittings'].includes(m.id)) : MODULES;
+  const list = only?.length ? MODULES.filter((m) => only.includes(m.id)) : filmNow ? MODULES.filter((m) => OUTSIDE.includes(m.id)) : MODULES;
   const total = list.length + 1.5;
   const heap = () => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : -1);
   debug.timings = [];
@@ -339,6 +354,7 @@ async function buildModules() {
   };
   for (let idx = 0; idx < fixed.length; idx++) {
     const m = fixed[idx];
+    if (filmNow && !OUTSIDE.includes(m.id)) { done++; continue; } // (the film was chosen meanwhile)
     ui.setProgress(done / total, m.label + ' …');
     await nextPaint();
     try {
@@ -352,7 +368,7 @@ async function buildModules() {
     } catch (e) { fail(m, e); }
     done++;
   }
-  if (streamed.length) {
+  if (streamed.length && !filmNow) {
     // dry pass: every deck once for the logical data; its geometry is dropped right away (programs are compiled)
     streamer = debug.streamer = new DeckStreamer(world, TIER, { flush, onError: (e) => { if (isOOM(e)) fallbackTier('Speichermangel beim Nachladen'); } });
     // programs of a deck are compiled (in parallel, off the main thread where supported) before it is shown
@@ -368,6 +384,7 @@ async function buildModules() {
     kit.DETAIL.q = 0.25;
     try {
       await streamer.dryPass(streamed, async (m, phase) => {
+        if (filmNow) throw new FilmAbort(); // (the film was chosen: no more decks)
         if (phase === 'start') { ui.setProgress(done / total, m.label + ' …'); await nextPaint(); return; }
         debug.timings.push({ id: m.id, build: m.buildMs, heap: peak(), at: Math.round(performance.now()) });
         done++;
@@ -377,7 +394,7 @@ async function buildModules() {
           else await yieldTask();
         }
       });
-    } catch (e) { fail({ id: 'stream', label: 'Decks' }, e); }
+    } catch (e) { if (!(e instanceof FilmAbort)) fail({ id: 'stream', label: 'Decks' }, e); }
     finally {
       TIER.fine = fine0;
       kit.DETAIL.q = detail0;
@@ -456,8 +473,9 @@ async function main() {
   addFallbackEnvironment();
   if (flag('night')) world.setNight(true);
   placePlayer();
-  if (flag('untergang')) ui.onSinking?.();
-  if (streamer) {
+  buildDone = true;
+  if (filmNow) { ui.filmNow = true; ui.onSinking?.(); }
+  if (streamer && !filmNow) {
     // only the player's own deck before going interactive; neighbours follow in idle time
     ui.setProgress(0.97, 'Das Deck wird eingerichtet …');
     await nextPaint(true);
@@ -472,7 +490,13 @@ async function main() {
   await nextPaint(true);
   try { // the procedural textures are generated in a worker while the ship is built
     const t0 = performance.now();
-    await texturesReady();
+    // (the film waits only for what it shows outside; the rooms' surfaces keep coming in the worker)
+    if (filmNow) {
+      const used = new Set(), skip = world.interior;
+      const walk = (o) => { if (o === skip) return; for (const m of [].concat(o.material || [])) if (m) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]) used.add(m[k]); for (const c of o.children) walk(c); };
+      walk(scene);
+      await texturesReadyFor(used);
+    } else await texturesReady();
     debug.timings?.push({ id: 'texWait', build: Math.round(performance.now() - t0), tex: Math.round(window.__titanicTexMs || 0) });
   } catch (e) { console.warn('[app] Texturen', e); }
   try {
@@ -487,11 +511,18 @@ async function main() {
     world.update(0, 0);
     for (let i = 0; i < updates.length; i++) updates[i](0, 0);
     // compile in parallel (KHR_parallel_shader_compile) while the loading screen keeps animating
-    try {
-      if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
-      else renderer.compile(scene, camera);
-    } catch (e) { console.warn('[app] compile', e); }
-    if (post) post.render(0); else renderer.render(scene, camera);
+    // (the film starts its preparation a moment after its button, behind its own loading screen: wait for it)
+    for (let i = 0; filmNow && sinking && !sinking.prepared && i < 100; i++) await new Promise((r) => setTimeout(r, 20));
+    if (filmNow && sinking?.prepared) {
+      // the film compiles its own variants and draws its first picture behind its loading screen
+      try { await sinking.prepared; } catch (e) { console.warn('[app] Film', e); }
+    } else {
+      try {
+        if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+        else renderer.compile(scene, camera);
+      } catch (e) { console.warn('[app] compile', e); }
+      if (post) post.render(0); else renderer.render(scene, camera);
+    }
     debug.timings?.push({ id: 'firstFrame', build: Math.round(performance.now() - t0), at: Math.round(performance.now()) });
     debug.readyAt = Math.round(performance.now());
   } catch (e) {
