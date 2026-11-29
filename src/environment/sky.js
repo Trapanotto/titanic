@@ -188,13 +188,14 @@ void main() {
 `;
 
 const STAR_FRAG = /* glsl */ `
+uniform float uDim;
 varying vec3 vCol;
 void main() {
   vec2 c = gl_PointCoord - vec2(0.5);
   float r = length(c) * 2.0;
   float a = max(0.0, 1.0 - r);
   a = a * a * a + 0.15 * exp(-r * r * 20.0);
-  gl_FragColor = vec4(vCol * a, 1.0);
+  gl_FragColor = vec4(vCol * a * uDim, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -264,7 +265,7 @@ export function createSky(shared) {
   sg.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
   sg.setAttribute('aParams', new THREE.BufferAttribute(par, 3));
   sg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), STAR_R);
-  const starUniforms = { uNight: shared.uNight, uTime: shared.uTime, uPx: { value: 1 } };
+  const starUniforms = { uNight: shared.uNight, uTime: shared.uTime, uPx: { value: 1 }, uDim: { value: 1 } };
   const starMat = new THREE.ShaderMaterial({
     name: 'stars', uniforms: starUniforms, vertexShader: STAR_VERT, fragmentShader: STAR_FRAG,
     blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: true, fog: false,

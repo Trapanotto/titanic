@@ -27,55 +27,58 @@ const SHOTS = [
   { name: 'Voraus', t: 0, dur: 1.7, fov: (k) => 46 - 10 * ease(k), up: 'ship', sway: 0.05, roll: 0.05, shake: 0.03, cap: '23:39 · «Eisberg genau voraus!»',
     cam: (c, k) => c.S(121 - 3 * k, 17.5, 11.5),
     look: (c, k) => c.berg(9 - 3 * k) },
-  { name: 'Brücke', t: 1.7, dur: 1.3, fov: (k) => 30 - 7 * ease(k), up: 'ship', sway: 0.03, shake: 0.04,
-    cam: (c, k) => c.S(66.6 - 0.3 * k, 31.3, 12.3),
-    look: (c) => c.berg(10) },
-  // ---- the blow: close on the starboard bow, the ice slamming into the plating
-  { name: 'Anprall', t: 3.0, dur: 1.8, fov: 62, up: 'ship', sway: 0.04, shake: 0.32, cap: '23:40',
+  // high on the bridge: the bow in the lower third, the berg coming down the starboard side
+  { name: 'Brücke', t: 1.7, dur: 1.3, fov: (k) => 44 - 6 * ease(k), up: 'ship', sway: 0.03, shake: 0.05,
+    cam: (c, k) => c.S(70 - 0.4 * k, 33, 5),
+    look: (c) => c.S(140, 16, 6) },
+  // ---- the blow: close on the starboard bow, the ice slamming into the plating, the ship heeling
+  { name: 'Anprall', t: 3.0, dur: 1.8, fov: 62, up: 'ship', sway: 0.04, shake: 0.32, roll: 0.15, cap: '23:40',
     cam: (c, k) => c.S(112 - 3 * k, 24.6, 7.4),
     look: (c) => c.touch() },
   { name: 'Eis an Deck', t: 4.8, dur: 1.4, fov: 62, up: 'ship', sway: 0.03, shake: 0.22,
-    cam: (c, k) => c.S(96 - 0.5 * k, 25, -2),
+    cam: (c, k) => c.S(96 - 0.5 * k, 25, 1.5),
     look: (c) => c.S(85, 19.8, 6) },
-  { name: 'Riss', t: 6.2, dur: 1.6, fov: 34, sway: 0.06, shake: 0.1, under: true, glowAt: [88, 6, 8.5],
-    cam: (c, k) => c.S(95 - 2 * k, 5, 9),
-    look: (c, k) => c.S(85 - k, 6, 5.5) },
-  { name: 'Schrammen', t: 7.8, dur: 1.6, fov: 54, up: 'ship', sway: 0.04, shake: 0.28,
-    cam: (c, k) => c.S(86 - 3 * k, 24.6, 7.8),
+  // outboard of the cargo booms: down the side to where the ice grinds along
+  { name: 'Schrammen', t: 6.2, dur: 1.6, fov: 54, up: 'ship', sway: 0.04, shake: 0.28,
+    cam: (c, k) => c.S(84 - 3 * k, 28, 11.5),
     look: (c) => c.touch() },
-  // ---- the sea pours in, the bow goes down
   // low on the sea before the starboard bow: the torn side, the berg grinding on astern
-  { name: 'Schramme', t: 9.4, dur: 1.6, fov: 40, sway: 0.1, shake: 0.06,
+  { name: 'Schramme', t: 7.8, dur: 1.6, fov: 40, sway: 0.1, shake: 0.06,
     cam: (c, k) => c.W(152 - 4 * k, WL + 1.6, 24),
     look: (c) => c.S(70, WL + 1, 10) },
-  { name: 'Dampf', t: 11.0, dur: 1.4, fov: 20, sway: 0.2, shake: 0.05,
+  // ---- the sea pours in: the gash at the waterline, the plates bent in, white water shooting into the hull
+  { name: 'Einbruch', t: 9.4, dur: 1.6, fov: 34, sway: 0.06, shake: 0.08,
+    cam: (c, k) => c.W(107 - 1.5 * k, 14, 16),
+    look: (c) => c.S(100, 11.6, hullHalfWidth(100, 11.6)) },
+  { name: 'Dampf', t: 11.0, dur: 1.4, fov: 24, sway: 0.2, shake: 0.05,
     cam: (c, k) => c.W(185 - 4 * k, WL + 2.5, 62),
-    look: (c) => c.S(55, 36, 0) },
-  { name: 'Bug sackt', t: 12.4, dur: 2.0, fov: (k) => 32 - 4 * k, sway: 0.2, cap: '01:10',
-    cam: (c, k) => c.W(150 - 6 * k, WL + 2, 70),
-    look: (c) => c.S(60, 22, 0) },
-  // low on the sea abeam: the forecastle gone, the sea climbing to the bridge
+    look: (c) => c.S(45, 40, 0) },
+  // the bow in the picture, the horizon in the middle third: the trim reads
+  { name: 'Bug sackt', t: 12.4, dur: 2.0, fov: (k) => 30 - 3 * k, sway: 0.2, cap: '01:10',
+    cam: (c, k) => c.W(150 - 6 * k, WL + 1.2, 70),
+    look: (c) => c.S(80, 12, 0).setY(WL + 4) }, // (aimed at the height of the eye: the horizon through the middle)
+  // nearly bow-on, low: the forecastle going under
   { name: 'Wasser an Deck', t: 14.4, dur: 2.0, fov: 40, sway: 0.15, shake: 0.04, cap: '01:50',
-    cam: (c, k) => c.W(115 - 5 * k, WL + 3, 55),
-    look: (c) => c.S(70, 20, 0) },
-  // the forward funnel, its stays parting as the bow goes under, comes down
-  { name: 'Schornstein', t: 16.4, dur: 1.8, fov: 60, up: 'ship', sway: 0.06, shake: 0.12,
-    cam: (c, k) => c.S(40 - k, 30.0, 10.4),
-    look: (c, k) => c.S(56, 42 - 10 * k, 5) },
+    cam: (c, k) => c.W(148 - 3 * k, WL + 1.5, 32),
+    look: (c) => c.S(85, 13, 0).setY(WL + 5) },
+  // the forward funnel, its stays parting, comes down to starboard into the sea
+  { name: 'Schornstein', t: 16.4, dur: 1.8, fov: 58, up: 'ship', sway: 0.06, shake: 0.14,
+    cam: (c, k) => c.S(28 - k, 34, 24),
+    look: (c, k) => c.S(58, 38 - 20 * ease(k), 10) },
   // ---- the break, the stern rising, the end
-  { name: 'Bruch', t: 18.2, dur: 1.9, fov: 30, sway: 0.12, fixed: true, shake: 0.2, expo: 1.25,
-    cam: (c, k) => c.at('brk', () => c.S(10, 0, 0).setY(12).add(_v.set(0, 0, 95))).clone().add(_v.set(-2 * k, 0, 0)),
-    look: (c, k) => c.at('brkL', () => c.S(-5, 20, 0)).clone().add(_v.set(0, 3 * k, 0)) },
-  { name: 'Heck steigt', t: 20.1, dur: 1.6, fov: 40, sway: 0.15, shake: 0.08, expo: 1.5, fill: 30000, fillUp: 40,
-    cam: (c, k) => c.W(-60 + 3 * k, 11.5, 70),
-    look: (c) => c.S(-110, 40, 0) },
-  { name: 'Heck senkrecht', t: 21.7, dur: 3.0, fov: 44, sway: 0.2, fixed: true, fill: 9000, fillUp: 60, cold: true,
-    cam: (c, k) => c.W(25, WL + 1.5 + 1.5 * k, 85),
-    look: (c) => c.S(-60, 18, 0) },
-  { name: 'Versinken', t: 24.7, dur: 2.8, fov: 36, sway: 0.15, fill: 30000,
-    cam: (c, k) => c.W(-15 + 5 * k, WL + 2, 62),
-    look: (c, k) => c.W(c.s.P0.x, WL + 22 - 18 * k, 0) },
-  { name: 'Danach', t: 27.5, dur: 3, fov: 40, sway: 0.3, cap: '02:20',
+  { name: 'Bruch', t: 18.2, dur: 1.9, fov: 34, sway: 0.12, fixed: true, shake: 0.2, expo: 1.0,
+    cam: (c, k) => c.at('brk', () => c.S(10, 0, 0).setY(12).add(_v.set(0, 0, 140))).clone().add(_v.set(-2 * k, 0, 0)),
+    look: (c, k) => c.at('brkL', () => c.S(-5, 15, 0)).clone().add(_v.set(0, 3 * k, 0)) },
+  { name: 'Heck steigt', t: 20.1, dur: 1.6, fov: 46, sway: 0.15, shake: 0.08, fill: 8000, fillCol: 0x9ab0d0, fillUp: 40,
+    cam: (c, k) => c.W(-60 + 3 * k, WL + 1.2, 75),
+    look: (c) => c.S(-80, 22, 0) },
+  { name: 'Heck senkrecht', t: 21.7, dur: 2.5, fov: 46, sway: 0.2, fill: 8000, fillCol: 0x9ab0d0, fillUp: 60, cold: true,
+    cam: (c, k) => c.W(c.s.P0.x - 25, WL + 1.5 + k, 70),
+    look: (c) => c.sternMid() },
+  { name: 'Versinken', t: 24.2, dur: 2.5, fov: 36, sway: 0.15, fill: 8000, fillCol: 0x9ab0d0,
+    cam: (c, k) => c.W(-15 + 5 * k, WL + 1.5, 62),
+    look: (c) => c.sternMid() },
+  { name: 'Danach', t: 26.7, dur: 2.3, fov: 40, sway: 0.3, cap: '02:20',
     cam: (c, k) => c.W(26 - 4 * k, WL + 0.8, 30),
     look: (c) => c.W(c.s.P0.x - 20, WL + 0.5, 0) },
 ];
@@ -104,6 +107,8 @@ export class Director {
         return new THREE.Vector3(-1.2, 0.4 + h, 0).applyMatrix4(S.L.boat.matrix); // (a rowing boat hangs in the world group)
       },
       at: (key, fn) => (d.memo[key] ||= fn()),
+      // the part of the stern still out of the water: halfway between the sea and her tip (the camera follows her down)
+      sternMid: () => { const t = c0.S(-133, 15, 0); return new THREE.Vector3(t.x * 0.7, Math.max(WL + 4, (WL + t.y) / 2), t.z * 0.7); },
       touch: () => { const T0 = s.touch || { x: 90, y: WL + 2 }; const x = Math.max(-120, Math.min(120, T0.x)); return c0.S(x, T0.y, hullHalfWidth(x, T0.y)); },
       inBoat: (no, x, y, z) => {
         const S = s.away.find((q) => q.no === no) || [...(s.interact.boats.live.values())].find((q) => q.no === no);
@@ -314,7 +319,7 @@ export class Wreckage {
     this.next = 0;
     this.spray = new Particles(fine >= 2 ? 1400 : 700, { color: 0xc8d6e2, size: 0.55, additive: false, gravity: 9.8, drag: 0.6, life: 2.4 });
     this.sparks = new Particles(fine >= 2 ? 700 : 300, { color: 0xffa040, size: 0.3, additive: true, gravity: 9.8, drag: 0.4, life: 1.4 });
-    this.powder = new Particles(fine >= 2 ? 1400 : 500, { color: 0xdbe9f4, size: 0.9, additive: false, gravity: 0.4, drag: 2.0, life: 2.8, opacity: 0.16 });
+    this.powder = new Particles(fine >= 2 ? 1400 : 500, { color: 0xdbe9f4, size: 2.6, additive: false, gravity: 0.3, drag: 2.2, life: 3.0, opacity: 0.07 });
     // the glow of the tearing steel (present from the start: a light added later would recompile every shader)
     this.glow = new THREE.PointLight(0xff8a3a, 0, 140, 1.5);
     this.glowT = 0;
@@ -397,7 +402,6 @@ export class Wreckage {
     for (let k = 0; k < 7; k++) {
       const p = _v.set(B.x - 10 + Math.random() * 25, WL + 14 + Math.random() * 10, hull + 5 + Math.random() * 8);
       this.piece(p, _s.set(-1 - Math.random() * 2, Math.random() * 2, -2 - Math.random() * 3), 'ice', 1.6 + Math.random() * 2.2);
-      this.powder.emit(p, 30, 3, 0.4, null, 1.2);
     }
   }
 
@@ -503,7 +507,7 @@ export class Wreckage {
     if (this.glowT > 0) {
       this.glowT = Math.max(0, this.glowT - dt);
       const k = this.glowT / 6;
-      this.glow.intensity = 7000 * k * k * (0.7 + 0.3 * Math.random());
+      this.glow.intensity = 3500 * k * k * (0.7 + 0.3 * Math.random());
     } else if (!this.fill) this.glow.intensity = 0;
   }
 }
@@ -564,7 +568,7 @@ function tornEdge(x, dir, seed) {
 
 // the openings along the starboard bow (ship x of their forward end, length m, height of the middle above the keel):
 // not one long gash but a row of sprung seams and torn plates over about 90 m, 4 to 7 m below the waterline
-const RENTS = [[124, 2.6, 5.6], [119.5, 4.5, 4.8], [112, 2.2, 5.4], [106.5, 7.5, 4.6], [96.5, 3.8, 5.2], [90, 6, 4.4], [81.5, 2.8, 5.0], [76, 5.5, 4.2], [67.5, 4, 4.8], [61, 3, 4.5]];
+const RENTS = [[104, 7, 12.2], [124, 2.6, 5.6], [119.5, 4.5, 4.8], [112, 2.2, 5.4], [106.5, 7.5, 4.6], [96.5, 3.8, 5.2], [90, 6, 4.4], [81.5, 2.8, 5.0], [76, 5.5, 4.2], [67.5, 4, 4.8], [61, 3, 4.5]];
 
 export class HullDamage {
   constructor(sink) {
@@ -603,12 +607,13 @@ export class HullDamage {
       const flaps = [];
       for (let i = 0; i < n; i += 1 + Math.floor(rnd() * 2)) {
         const x = x0 - (len * (i + 0.5)) / n, up = rnd() < 0.55 ? 1 : -1, y = yc + up * hgt[i];
-        const m = new THREE.Mesh(plateGeos[Math.floor(rnd() * 4)], rnd() < 0.25 ? bright : plate);
-        const w = 0.7 + rnd() * 1.1, h = 0.6 + rnd() * 1.1;
+        const wl = yc > 9; // (the gash at the waterline: torn bare steel all round, bigger plates – it has to read on the black topsides)
+        const m = new THREE.Mesh(plateGeos[Math.floor(rnd() * 4)], wl || rnd() < 0.25 ? bright : plate);
+        const w = (0.7 + rnd() * 1.1) * (wl ? 1.5 : 1), h = (0.6 + rnd() * 1.1) * (wl ? 1.4 : 1);
         m.scale.set(w, h, 1);
         m.position.set(x, y, hullHalfWidth(x, y) + 0.05);
         m.rotation.set(0, Math.atan2(hullHalfWidth(x - 1, y) - hullHalfWidth(x + 1, y), 2) * 0.5, up > 0 ? 0 : Math.PI); // (along the flare of the bow)
-        m.userData = { up, a: 0.35 + rnd() * 0.9, tw: (rnd() - 0.5) * 0.5 };
+        m.userData = { up, a: (0.35 + rnd() * 0.9) * (yc > 9 ? -1 : 1), tw: (rnd() - 0.5) * 0.5 }; // (at the waterline the ice pushed them in)
         grp.add(m);
         flaps.push(m);
       }

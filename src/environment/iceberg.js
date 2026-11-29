@@ -115,8 +115,8 @@ float iceV(vec3 x) {
 float iceFbm(vec3 p) { return 0.5 * iceV(p) + 0.3 * iceV(p * 2.03 + 3.1) + 0.2 * iceV(p * 4.1 + 7.7); }
 `;
 
-const SNOW = new THREE.Color(1.0, 1.0, 1.0), OLD = new THREE.Color(0.8, 0.85, 0.9), FRESH = new THREE.Color(0.62, 0.8, 0.95);
-const DEEP = new THREE.Color(0.3, 0.5, 0.72), DIRT = new THREE.Color(0.26, 0.28, 0.3);
+const SNOW = new THREE.Color(1.0, 1.0, 1.0), OLD = new THREE.Color(0.8, 0.85, 0.9), FRESH = new THREE.Color(0.7, 0.79, 0.88);
+const DEEP = new THREE.Color(0.4, 0.51, 0.62), DIRT = new THREE.Color(0.26, 0.28, 0.3);
 const WET = new THREE.Color(0.2, 0.36, 0.45), UNDER = new THREE.Color(0.14, 0.42, 0.5), _c = new THREE.Color();
 /**
  * colour per corner: snow on the ledges and tops, weathered grey-white on the old walls, the calving faces glacier blue
@@ -202,7 +202,7 @@ export function createIceberg() {
   const geometry = mergeGeometries(parts, false);
   for (const g of parts) g.dispose();
   const material = new THREE.MeshStandardMaterial({
-    name: 'ice', color: 0xffffff, vertexColors: true, roughness: 0.42, metalness: 0, flatShading: true,
+    name: 'ice', color: 0xffffff, vertexColors: true, roughness: 0.42, metalness: 0, flatShading: false,
     emissive: 0x0b1420, emissiveIntensity: 1, transparent: true, opacity: 0,
   });
   // the faint glow of the ice in the starlight follows its colour: the snow stands out pale against the blue walls.
@@ -216,7 +216,7 @@ export function createIceberg() {
   float crev = smoothstep(0.08, 0.0, abs(iceFbm(vBergP * vec3(0.9, 0.25, 0.9)) - 0.5) - 0.015);
   float runl = smoothstep(0.62, 0.9, iceFbm(vBergP * vec3(1.6, 0.12, 1.6)));       // meltwater runnels, down the walls
   diffuseColor.rgb *= 0.86 + 0.22 * iceN + 0.1 * iceF - 0.14 * runl;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.24, 0.38), crev * 0.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.18, 0.27, 0.36), crev * 0.45);
   float iceH0 = vBergP.y - ${(WL - 0.3).toFixed(2)};                                  // height above the sea
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.7, 0.8), (1.0 - smoothstep(0.0, 1.8, iceH0)) * 0.6); // wet`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -234,7 +234,7 @@ export function createIceberg() {
     // the light the ice lets through at its thin edges: a cold blue rim
     totalEmissiveRadiance += vec3(0.04, 0.12, 0.22) * pow(1.0 - abs(dot(normal, vd)), 4.0) * 0.25;
     // crystals glinting as the eye moves
-    float gl = step(0.975, iceH(floor(vBergP * 7.0))) * step(0.82, fract(dot(vBergP, vec3(3.1, 1.7, 2.3)) * 0.2 + dot(vd, vec3(2.7, 3.3, 1.9))));
+    float gl = step(0.992, iceH(floor(vBergP * 7.0))) * step(0.9, fract(dot(vBergP, vec3(3.1, 1.7, 2.3)) * 0.2 + dot(vd, vec3(2.7, 3.3, 1.9))));
     totalEmissiveRadiance += vec3(0.6, 0.8, 1.0) * gl * 0.25;
   }`);
   };

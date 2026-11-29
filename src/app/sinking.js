@@ -26,7 +26,7 @@ const END = 160;                // 02:20, minutes after 23:40
 // 77 s to 02:14, 20 s for the last six minutes), 'slow' about 20 minutes
 const RATE = { fast: 2.0, slow: 160 / 1200, pause: 0 };
 // the film: the whole night in thirty seconds – film seconds -> minutes after 23:40 (straight between the keys)
-const CLOCK = [[0, -0.05], [3, 0], [9, 0.4], [13.5, 118], [17, 154.4], [18.2, 157], [20, 157.7], [22.5, 159.0], [25.5, 159.8], [27.5, 160.2], [30, 163.2]];
+const CLOCK = [[0, -0.05], [3, 0], [9, 0.4], [13.5, 118], [17, 154.4], [18.2, 157], [20, 157.7], [22.5, 159.0], [24.2, 159.5], [26.7, 159.95], [29, 163.2]];
 function clockAt(t) {
   let i = 0;
   while (i < CLOCK.length - 2 && CLOCK[i + 1][0] <= t) i++;
@@ -125,7 +125,8 @@ export class Sinking {
     this.crowd = null; // (the film shows the ship alone: no people)
     if (this.cine && this.interact?.fixtures?.root) this.interact.fixtures.root.visible = false; // (taps and basins of the rooms: not in the film, made only as one comes near)
     { const g = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), this._funnelMats()[0]); const k = new THREE.Mesh(g.geometry, this._funnelMats()[1]); g.visible = k.visible = false; g.position.y = k.position.y = -50; this.shipLive.add(g, k); }
-    if (this.cine) mats.hullRed?.color?.setHex(0x4a2620);
+    if (this.cine) mats.hullRed?.color?.setHex(0x3a1d18);
+    if (this.cine && env.sky?.starUniforms?.uDim) env.sky.starUniforms.uDim.value = 0.5; // (fewer, fainter stars: they read as noise in the film)
     this.carpathia = createCarpathia();
     this.iceField = createIceField();
     this.outside.add(this.carpathia, this.iceField);
@@ -445,6 +446,15 @@ export class Sinking {
       this.iceGroup.add(m);
       this.ice.push({ m, y1: DECK_Y.C + r * 0.6, z1: z, t: -Math.random() * 0.6 });
     }
+    for (let i = 0; i < 8; i++) {
+      const r = 0.7 + Math.random() * 0.8, m = new THREE.Mesh(geo, mat);
+      m.scale.set(r, r * (0.6 + Math.random() * 0.4), r * (0.8 + Math.random() * 0.3));
+      const x = 80 + Math.random() * 11, z = 3 + Math.random() * 6;
+      m.position.set(x, DECK_Y.C + 11 + Math.random() * 5, z + 4);
+      m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      this.iceGroup.add(m);
+      this.ice.push({ m, y1: DECK_Y.C + r * 0.45, z1: z, t: -0.2 - Math.random() * 0.7, big: true });
+    }
     this._icePending = this.ice;
     this.ice = null;
   }
@@ -583,13 +593,18 @@ export class Sinking {
     this.shipLive.add(g);
     this.funnel = { g, t: 0 };
     this.sound.groan(3);
+    if (this.wreck) for (const [dx, dz] of [[-9, 0], [9, 0], [0, 9], [0, -9]]) { // (the stays snap)
+      const q = new THREE.Vector3(F.x + dx, DECK_Y.roof + 12, dz).applyMatrix4(this.TA);
+      this.wreck.sparks.emit(q, 30, 7, 1, null, 1);
+    }
   }
 
   /** the falling funnel's own materials, seen from inside too (the shared ones stay as they are: no recompiling) */
   _funnelMats() {
     if (!this._fm) {
       this._fm = [mats.funnelBuff.clone(), mats.funnelBlack.clone()];
-      for (const m of this._fm) { m.side = THREE.DoubleSide; m.name += 'Falling'; }
+      for (const m of this._fm) { m.side = THREE.DoubleSide; m.name += 'Falling'; m.emissive?.setHex(0); }
+      this._fm[0].color.setHex(0xc9a46a);
     }
     return this._fm;
   }
@@ -671,8 +686,9 @@ export class Sinking {
       this.world.env.berg.mesh.position.set(-1500 - 520, 0, 420 - 140);
       this.spur.visible = false;
     }
-    if (ENGINE.steam > 0 && this.t > HIT) ENGINE.steam = clamp01(1 - Math.max(0, m) / 25) * (this.cine ? 0.1 : 1); // blowing off for the first 25 minutes (in the film a thinner plume)
-    if (this.ice) for (const I of this.ice) { if (I.t < 1) { I.t += dt * 1.8; const k = clamp01(I.t); I.m.position.y = lerp(I.m.position.y, I.y1, k * k); I.m.position.z = lerp(I.m.position.z, I.z1, k); } }
+    if (ENGINE.steam > 0 && this.t > HIT) ENGINE.steam = this.cine ? 0.45 * clamp01((13 - this.t) / 2) : clamp01(1 - Math.max(0, m) / 25); // blowing off for the first 25 minutes (in the film a thinner plume)
+    if (this.ice) for (const I of this.ice) { if (I.t >= 1 && I.big && !I.down) { I.down = true; const q = I.m.position.clone().applyMatrix4(this.TA); this.wreck?.powder.emit(q, 40, 4, 0.8, null, 1.3); this.wreck?.spray.emit(q, 10, 4, 1, null, 1); this.shake = Math.max(this.shake || 0, 1.2); }
+      if (I.t < 1) { I.t += dt * 1.8; const k = clamp01(I.t); I.m.position.y = lerp(I.m.position.y, I.y1, k * k); I.m.position.z = lerp(I.m.position.z, I.z1, k); } }
     // only the sounds of the ship and the sea: the water roaring into the rooms when the camera is inside
     this.sound.band = null;
     this.sound.crowdLevel = 0;
@@ -683,7 +699,7 @@ export class Sinking {
       const k = clamp01(f.t);
       f.g.rotation.set(k * k * 1.55, 0, -k * k * 0.25); // over to starboard and a little forward
       if (k >= 1 && !f.splash) {
-        f.splash = true; this.sound.splash();
+        f.splash = true; this.sound.splash(); this.shake = Math.max(this.shake || 0, 2.5);
         f.g.updateMatrixWorld(true);
         const top = new THREE.Vector3(0, 18, 0).applyMatrix4(f.g.matrixWorld).applyMatrix4(this.TA); top.y = WL + 0.3;
         this.wreck?.funnel(top);
@@ -710,6 +726,15 @@ export class Sinking {
         Wk.bubbles.emit(pr, 90, 5, 1, null, 1.4);
         for (let k = 0; k < 4; k++) Wk.piece(pr, new THREE.Vector3(-1 + Math.random() * 2, -0.5 + Math.random(), 1.5 + Math.random() * 2), 'hull', 0.6 + Math.random() * 0.8); // (a plate burst open)
         this.shake = Math.max(this.shake || 0, 2);
+      }
+      for (const R0 of this.damage.rents) if (R0.open && R0.yc > 9 && this.t < 17) for (let j = 0; j < 3; j++) {
+        const x = R0.x0 - Math.random() * R0.len * R0.k, y = R0.yc + (Math.random() - 0.4) * 0.8;
+        const q = new THREE.Vector3(x, y, hullHalfWidth(x, y) + 1.6).applyMatrix4(this.TA);
+        Wk.spray.emit(q, 8, 5, 0.25, new THREE.Vector3(0, -0.05, -1).transformDirection(this.TA).multiplyScalar(1.6), 0.35);
+      }
+      if (this.broken && m > 158.8 && m < 160.3 && Math.random() < 0.8) for (let k = 0; k < 3; k++) {
+        const a = Math.random() * Math.PI * 2, r = 5 + Math.random() * 12;
+        Wk.spray.emit(new THREE.Vector3(this.P0.x + Math.cos(a) * r, WL + 0.1, this.P0.z + Math.sin(a) * r), 5, 3, 0.8, null, 0.8);
       }
       if (m < 130) for (const R0 of this.damage.rents) if (R0.open && Math.random() < dt * 22) Wk.inflow(this.damage.mouth(R0, new THREE.Vector3()).applyMatrix4(this.TA));
       // inside boiler room 6: the jets of the sea through the opened seams at the forward end, 2.5 m above the plates
