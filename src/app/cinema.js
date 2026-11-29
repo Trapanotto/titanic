@@ -32,9 +32,15 @@ const SHOTS = [
     cam: (c) => c.S(104, 30, 1.5),
     look: (c) => c.S(190, WL + 9, 18) },
   // ---- Act II: collision & damage (8.5..20.0s)
-  { name: 'Kollision', t: 8.5, dur: 4.0, fov: 52, up: 'ship', sway: 0.02, shake: 0.04, roll: 0.03,
-    cam: (c, k) => c.S(124 - 4 * k, 25, 4.5),
-    look: (c, k) => c.S(95 - 5 * k, WL + 4, 14) },
+  // raised, ahead to starboard: the bow coming on, the berg grinding down her flank (the berg reaches up to the hull
+  // ahead of the contact too: lower than its top there is no free view of the side)
+  { name: 'Die Flanke', t: 8.5, dur: 2.2, fov: 38, sway: 0.03, shake: 0.05,
+    cam: (c, k) => { const x0 = c.at('flk', () => c.s.touch?.x ?? 110); return c.W(x0 + 75 - 10 * k, WL + 42 - 4 * k, 18 + 2 * k); },
+    look: (c) => c.touch() },
+  // ship-fixed, just above the ice, looking aft down the side: plates bursting, sparks, the ice grinding past below
+  { name: 'Entlang der Platten', t: 10.7, dur: 1.8, fov: 56, up: 'ship', sway: 0.02, shake: 0.06, roll: 0.04,
+    cam: (c, k) => { const x0 = c.at('plt', () => c.s.touch?.x ?? 90); return c.S(x0 + 12 - 2 * k, 30, 17); },
+    look: (c) => c.touch() },
   { name: 'Eis auf Deck', t: 12.5, dur: 3.5, fov: 54, up: 'ship', sway: 0.02, shake: 0.03,
     cam: (c, k) => c.S(96 - 1.5 * k, 26, 2),
     look: (c) => c.S(84, DECK_Y.C + 1, 5) },
@@ -46,22 +52,22 @@ const SHOTS = [
     cam: (c, k) => c.W(155 - 6 * k, WL + 1.8, 78),
     look: (c) => c.S(65, WL + 10, 0) },
   { name: 'See an Deck', t: 24.0, dur: 3.8, fov: 48, sway: 0.04, shake: 0.02, cap: '01:50', fill: 14000, fillCol: 0x8fa6c4, fillUp: 12,
-    cam: (c, k) => { const x = 114 - 3 * k, z = 22; return c.S(x, Math.max(26, c.s.seaLocalY(x, z) + 5), z); },
-    look: (c) => c.S(86, DECK_Y.C + 1, 3) },
+    cam: (c, k) => { const x = 112 - 3 * k, z = 20; return c.S(x, Math.max(31, c.s.seaLocalY(x, z) + 9), z); }, // (high enough that the sea never fills the lower half)
+    look: (c) => c.S(88, DECK_Y.C + 1.5, 2) },
   { name: 'Schornstein stürzt', t: 27.8, dur: 4.2, fov: 48, up: 'ship', sway: 0.03, shake: 0.03, fill: 16000, fillCol: 0x8fa6c4, fillUp: 18,
     cam: (c, k) => c.S(26 - 2 * k, 46, 44),
-    look: (c, k) => c.S(56, 42 - 22 * ease(clamp01((k * 4.2 - 0.6) / 1.6)), 10) },
+    look: (c, k) => { const e = ease(clamp01((k * 4.2 - 0.6) / 2.0)); return c.S(56, 42 - 24 * e, 10 + 8 * e); } },
   // ---- Act IV: breakup & final plunge (32.0..48.0s)
   { name: 'Der Bruch', t: 32.0, dur: 4.2, fov: 42, sway: 0.05, fixed: true, shake: 0.07, expo: 1.05, fill: 65000, fillCol: 0x8fa6c4, fillUp: 22,
     cam: (c, k) => c.at('brk', () => c.S(18, 0, 0).setY(14).add(_v.set(0, 0, 56))).clone().add(_v.set(-3 * k, 0, 0)),
     look: (c, k) => c.at('brkL', () => c.S(0, 14, 0)).clone().add(_v.set(0, 3 * k, 0)) },
-  { name: 'Das Heck steigt', t: 36.2, dur: 3.8, fov: 44, sway: 0.06, shake: 0.02, fill: 75000, fillCol: 0x9ab0d0, fillUp: 45, cold: true,
+  { name: 'Das Heck steigt', t: 36.2, dur: 3.8, fov: 44, sway: 0.06, shake: 0.02, fill: 45000, fillCol: 0xa8b4c8, fillUp: 45, cold: true,
     cam: (c, k) => c.W(-55 + 4 * k, WL + 1.8, 72),
     look: (c) => c.S(-85, 22, 0) },
-  { name: 'Senkrecht ins Meer', t: 40.0, dur: 5.0, fov: 38, sway: 0.06, fill: 85000, fillCol: 0x9ab0d0, fillUp: 60, cold: true,
+  { name: 'Senkrecht ins Meer', t: 40.0, dur: 5.8, fov: 38, sway: 0.06, fill: 45000, fillCol: 0xa8b4c8, fillUp: 60, cold: true,
     cam: (c, k) => c.W(c.s.P0.x - 18 + 6 * k, WL + 1.6, 56),
-    look: (c) => c.sternMid() },
-  { name: 'Stille', t: 45.0, dur: 3.0, fov: 40, sway: 0.10, cold: true,
+    look: (c) => { const p = c.sternMid(); p.y = Math.max(p.y, WL + 9); return p; } }, // (the lens does not follow the stern down: no tilt of the horizon)
+  { name: 'Stille', t: 45.8, dur: 3.0, fov: 40, sway: 0.10, cold: true,
     cam: (c, k) => c.W(22 - 4 * k, WL + 2.2, 30),
     look: (c) => c.W(c.s.P0.x - 50, WL + 4, -35) },
 ];
@@ -283,7 +289,7 @@ export function iceMaterial(name) {
   return m;
 }
 
-const STEEL = new THREE.Color(0x2c2b2a), HULL = new THREE.Color(0x151515), WOOD = new THREE.Color(0x7a5a3a), WHITE = new THREE.Color(0xcfcabc);
+const STEEL = new THREE.Color(0x2c2b2a), HULL = new THREE.Color(0x151515), WOOD = new THREE.Color(0x2b2018), WHITE = new THREE.Color(0x8a867c); // (dark, wet timber and grimy paint: lit by the fill they read as brown paper)
 const ICE = new THREE.Color(0xbcd6ea), RED = new THREE.Color(0x5e2216);
 
 export class Wreckage {
@@ -313,7 +319,7 @@ export class Wreckage {
     }
     this.next = 0;
     this.spray = new Particles(fine >= 2 ? 1400 : 700, { color: 0xc8d6e2, size: 0.30, additive: false, gravity: 9.8, drag: 0.6, life: 2.4, opacity: 0.55 });
-    this.sparks = new Particles(fine >= 2 ? 700 : 300, { color: 0xffa040, size: 0.3, additive: true, gravity: 9.8, drag: 0.4, life: 1.4 });
+    this.sparks = new Particles(fine >= 2 ? 1200 : 450, { color: 0xffa040, size: 0.3, additive: true, gravity: 9.8, drag: 0.4, life: 1.4 });
     this.steam = new Particles(fine >= 2 ? 700 : 300, { color: 0xd4dce4, size: 7, additive: false, gravity: -1.4, drag: 0.5, life: 4.5, opacity: 0.1 });
     this.powder = new Particles(fine >= 2 ? 1400 : 500, { color: 0xdbe9f4, size: 2.6, additive: false, gravity: 0.3, drag: 2.2, life: 3.0, opacity: 0.07 });
     // the glow of the tearing steel (present from the start: a light added later would recompile every shader)
@@ -440,6 +446,7 @@ export class Wreckage {
     }
     this.glow.position.set(s.XB, DECK_Y.F, 0); // (low in the hull: the glow of the tearing steel, not lighting the funnels)
     this.glowT = 6;
+    this.tearT = 2.8; // (the tearing goes on: sparks up the gap, the sea boiling into it)
     for (let k = 0; k < 24; k++) this.powder.emit(_v.set(s.XB, 4 + Math.random() * 24, (Math.random() - 0.5) * 24).applyMatrix4(s.TA), 18, 4, 1, null, 1.2);
     for (let k = 0; k < 14; k++) {
       const y = 4 + Math.random() * 22, p = _v.set(s.XB, y, (Math.random() - 0.5) * 22).applyMatrix4(s.TA);
@@ -485,7 +492,7 @@ export class Wreckage {
         const f = Math.exp(-dt * 2.5);
         P.v.multiplyScalar(f);
         P.w.multiplyScalar(f);
-        if (P.float) P.v.y += (Math.min(4, (WL - 0.05 - P.p.y) * 14) - 0) * dt;
+        if (P.float) P.v.y += (Math.min(4, (WL - 0.3 - P.p.y) * 14) - 0) * dt; // (riding low, half awash)
         else P.v.y = Math.max(P.v.y - 2 * dt, -1.6);
         if (!P.float && P.p.y < WL - 40) { P.on = false; (P.ice ? this.iceMesh : m).setMatrixAt(i, _m.makeScale(0, 0, 0)); continue; }
       } else P.v.y -= 9.8 * dt;
@@ -509,6 +516,15 @@ export class Wreckage {
       const k = this.flashT / 3.2;
       this.flash.intensity = 90000 * k * k * (0.85 + 0.15 * Math.random());
     } else this.flash.intensity = 0;
+    if (this.tearT > 0) {
+      this.tearT -= dt;
+      const s = this.s, k = Math.max(0, this.tearT / 2.8);
+      for (let j = 0; j < 3; j++) {
+        const y = 2 + Math.random() * 26, hw = hullHalfWidth(s.XB, Math.min(y, DECK_Y.C)) || 10;
+        this.sparks.emit(_v.set(s.XB + (Math.random() - 0.5) * 2, y, (Math.random() * 2 - 1) * hw).applyMatrix4(s.TA), Math.round(14 * k + 4), 8, 1.2, null, 1);
+      }
+      for (const sd of [-1, 1]) { const p = _v.set(s.XB + (Math.random() - 0.5) * 16, WL, sd * 14.5).applyMatrix4(s.TA); p.y = WL + 0.2; this.spray.emit(p, Math.round(16 * k + 4), 8, 1.5, null, 0.9); }
+    }
     if (this.glowT > 0) {
       this.glowT = Math.max(0, this.glowT - dt);
       const k = this.glowT / 6;
@@ -671,11 +687,40 @@ export class HullDamage {
     this.g = new THREE.Group();
     this.g.name = 'hullDamage';
     sink.shipLive.add(this.g);
-    const hole = new THREE.MeshBasicMaterial({ color: 0x020304, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-    hole.name = 'rent';
+    // the gap: not a black cut-out but a look into the hull behind it (interior mapping: the ray from the eye is followed
+    // into a box behind the plating – frames and stringers on its back wall, deck plating above, the sea sloshing below)
+    const hole = new THREE.ShaderMaterial({
+      name: 'rent', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+      vertexShader: `attribute float aYc;
+varying vec3 vP; varying float vYc;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vYc = aYc; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `varying vec3 vP; varying float vYc;
+void main() {
+  vec3 V = normalize(vP - cameraPosition);
+  float D = 2.4, H = 1.7;
+  float tz = D / max(abs(V.z), 0.05);
+  float ty = abs(V.y) > 1e-4 ? ((V.y > 0.0 ? vYc + H : vYc - H) - vP.y) / V.y : 1e9;
+  float t = min(tz, max(ty, 0.0));
+  vec3 Q = vP + V * t;
+  float rib = smoothstep(0.62, 0.8, fract(Q.x / 0.9)) * (1.0 - smoothstep(0.8, 0.98, fract(Q.x / 0.9)));
+  vec3 col;
+  if (tz <= ty) {                      // the back wall: frames standing, a stringer, rusty shell plating between
+    float str = 1.0 - smoothstep(0.05, 0.14, abs(Q.y - vYc - 0.3));
+    col = mix(vec3(0.03, 0.026, 0.024), vec3(0.2, 0.15, 0.115), max(rib, str * 0.8));
+  } else if (V.y < 0.0) {              // the sea that has come in, black-green, a glint off its swell
+    col = vec3(0.006, 0.02, 0.026) + vec3(0.1, 0.13, 0.14) * pow(max(0.0, sin(Q.x * 5.0 + Q.z * 3.0) * sin(Q.x * 2.3 - Q.z * 4.1)), 6.0);
+  } else {                             // the deck above: plating and its beams
+    col = mix(vec3(0.025, 0.022, 0.02), vec3(0.12, 0.095, 0.075), rib);
+  }
+  col *= exp(-t * 0.35) * 1.6;
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+    });
     const plate = new THREE.MeshStandardMaterial({ color: 0x6a2a1c, roughness: 0.6, metalness: 0.35, side: THREE.DoubleSide, flatShading: true });
     plate.name = 'rentPlate';
-    const bright = new THREE.MeshStandardMaterial({ color: 0x8c949e, roughness: 0.28, metalness: 0.85, side: THREE.DoubleSide, flatShading: true }); // torn edges: bare steel
+    const bright = new THREE.MeshStandardMaterial({ color: 0x4e545c, roughness: 0.42, metalness: 0.85, side: THREE.DoubleSide, flatShading: true }); // torn edges: bare steel
     bright.name = 'rentSteel';
     // the torn plates: crumpled, curled outward, ragged at the free edge (hinged at the lower edge)
     const plateGeos = [0, 1, 2, 3].map((v) => crumpled(v));
@@ -696,6 +741,7 @@ export class HullDamage {
       }
       const hg = new THREE.BufferGeometry();
       hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      hg.setAttribute('aYc', new THREE.Float32BufferAttribute(new Array(pos.length / 3).fill(yc), 1));
       const holeMesh = new THREE.Mesh(hg, hole);
       grp.add(holeMesh);
       // the plates on either side, torn and bent outward by the ice (hinged at the edge of the gap)

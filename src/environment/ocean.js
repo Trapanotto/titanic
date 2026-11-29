@@ -138,6 +138,8 @@ uniform sampler2D uRipple;
 uniform float uChop;
 uniform float uWhitecap;
 uniform float uShipLights;
+uniform float uNightLift;         // the film: the night sea never pure black (sky and stars mirrored), cool foam, little warm glow
+uniform float uBreakX;            // after the break the stern is no longer in this frame: no cut-out (and no hull foam) aft of it
 uniform float uSunI;
 varying vec3 vWorld;
 varying vec2 vGrid;
@@ -233,9 +235,9 @@ void main() {
   float az = abs(g.y);
   float side = g.y >= 0.0 ? 1.0 : -1.0;
   float ax = max(abs(x) - BOW_X, 0.0);
-  bool overHull = vWorld.y > topDeck(x) - 0.2;           // the hull has sunk below the sea here
+  bool overHull = vWorld.y > topDeck(x) - 0.2 || x < uBreakX; // the hull has sunk below the sea here (or broke away)
   float dHull = overHull ? 1e4 : length(vec2(ax, max(az - hw, 0.0)));
-  if (ax <= 0.0 && az < hw - 0.35 && !overHull) discard; // no sea inside the hull (it showed on G deck where the shell is hidden or not loaded) (it showed on G deck where the shell is hidden or not loaded)
+  if (ax <= 0.0 && az < hw - 0.35 && !overHull) discard; // no sea inside the hull (it showed on G deck where the shell is hidden or not loaded)
   float sBow = BOW_X - x;
   float bowK = smoothstep(-70.0, 125.0, x);
   float sW = -128.0 - x;
@@ -340,17 +342,18 @@ void main() {
 
   // ---- night: warm glow of the ship's lights on the water near the hull ----
   float glow = (exp(-dHull / 9.0) * 0.7 + exp(-dHull / 40.0) * 0.3) * (1.0 - smoothstep(110.0, 135.0, abs(x))) * (0.55 + 0.45 * lace2);
-  col += vec3(1.0, 0.66, 0.32) * glow * 0.03 * uShipLights;
+  col += vec3(1.0, 0.66, 0.32) * glow * 0.03 * uShipLights * (1.0 - 0.75 * uNightLift);
 
   // ---- foam shading ----
   float sunL = max(uSunDir.y, 0.0) * sunVis;
   vec3 foamDay = vec3(0.78, 0.82, 0.86) * (0.28 + 0.62 * sunL * uSunI / 3.0) + vec3(0.06, 0.1, 0.14);
-  vec3 foamNight = vec3(0.011, 0.013, 0.018) + vec3(1.0, 0.68, 0.35) * (0.08 * exp(-dHull / 10.0)) * uShipLights;
+  vec3 foamNight = vec3(0.011, 0.013, 0.018) + vec3(1.0, 0.68, 0.35) * (0.08 * exp(-dHull / 10.0)) * uShipLights * (1.0 - 0.8 * uNightLift);
   col = mix(col, mix(foamDay, foamNight, uNight), foam * (0.7 + 0.3 * lace));
 
   // ---- aerial perspective / horizon (same function as the sky dome below the horizon) ----
   vec3 dh = normalize(vec3(-V.x, 0.0, -V.z) + vec3(0.00001, 0.0, 0.0));
   col = mix(col, seaFar(dh), smoothstep(600.0, 4800.0, dist) * 0.95);
+  col += (seaFar(dh) * 0.25 + vec3(0.0012, 0.002, 0.0034)) * (0.6 + 0.8 * fres) * uNightLift * uNight;
 
   if (!gl_FrontFacing) {
     vec3 underCol = mix(vec3(0.002, 0.018, 0.037), vec3(0.0004, 0.002, 0.005), uNight);
@@ -551,7 +554,7 @@ export function createOcean(shared) {
   const grid = buildGrid();
   const uniforms = {
     uNight: shared.uNight, uSunDir: shared.uSunDir, uTime: shared.uTime,
-    uDrift: { value: 0 }, uAmp: { value: 1 }, uChop: { value: 1 }, uWhitecap: { value: 0.5 }, uShipLights: { value: 0 }, uSunI: { value: 3 },
+    uDrift: { value: 0 }, uAmp: { value: 1 }, uChop: { value: 1 }, uWhitecap: { value: 0.5 }, uShipLights: { value: 0 }, uBreakX: { value: -1e4 }, uNightLift: { value: 0 }, uSunI: { value: 3 },
     uHull: { value: hullTexture() }, uRipple: { value: rippleTexture(256) }, uFoamTex: { value: foamTexture(512) },
     uGrid: { value: new THREE.Vector2(LIN * CELL, (grid.growth - 1) / grid.growth) },
   };

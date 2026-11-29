@@ -15,6 +15,7 @@ import { Director, Wreckage, HullDamage, shardGeometry, iceMaterial } from './ci
 import { bergGeometry } from '../environment/iceberg.js';
 import { createCarpathia, createIceField } from './epilogue.js';
 import { liveBoat } from '../exterior/fit-boats.js';
+import { lineMat } from '../exterior/fit-util.js';
 
 const WL = SHIP.waterline, ROOF = DECK_Y.roof + 0.5, D2R = Math.PI / 180;
 const XB = 1.0;                 // the hull breaks here: between the third (x 12) and the fourth funnel (x -10)
@@ -29,7 +30,7 @@ const RATE = { fast: 2.0, slow: 160 / 1200, pause: 0 };
 const CLOCK = [
   [0, -0.14], [8.5, 0], [16.0, 0.4], [20.0, 45], [24.0, 118],
   [27.8, 150], [32.0, 156.6], [32.5, 157.05], [36.2, 157.8],
-  [40.0, 159.0], [43.5, 159.75], [45.0, 160.15], [48.0, 163.2],
+  [40.0, 159.0], [43.0, 159.6], [45.8, 160.75], [48.8, 163.2],
 ];
 function clockAt(t) { return curve(CLOCK, t)[0]; }
 /**
@@ -66,7 +67,7 @@ const KEYS_A = [
   [157.5, 22, 16, 5], [158.5, 38, 55, 6], [160, 45, 160, 6], [999, 45, 160, 6],
 ];
 // the stern section after the break, about the break point: trim, drop of the break point (m), list
-const KEYS_B = [[157, 11.5, 0, 4.2], [157.6, 3, 4, 3], [158.3, 45, 22, 2], [159.0, 80, 60, 1], [159.6, 86, 95, 1], [160.2, 88, 190, 1], [999, 88, 190, 1]];
+const KEYS_B = [[157, 11.5, 0, 4.2], [157.6, 3, 4, 3], [158.3, 45, 22, 2], [159.0, 80, 60, 1], [159.6, 86, 95, 1], [160.0, 88, 112, 1], [160.4, 89, 134, 1], [160.8, 89, 190, 1], [999, 89, 190, 1]]; // (the last of the stern slides under over two seconds, not in half of one)
 
 // watertight compartments (forward edge, aft edge) and when they fill (minutes): the first six were opened by the ice
 const COMPS = [
@@ -141,7 +142,8 @@ export class Sinking {
     this.crowd = null; // (the film shows the ship alone: no people)
     if (this.cine && this.interact?.fixtures?.root) this.interact.fixtures.root.visible = false; // (taps and basins of the rooms: not in the film, made only as one comes near)
     { const g = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), this._funnelMats()[0]); const k = new THREE.Mesh(g.geometry, this._funnelMats()[1]); const d = new THREE.Mesh(g.geometry, this._funnelMats()[2]); g.visible = k.visible = d.visible = false; g.position.y = k.position.y = d.position.y = -50; this.shipLive.add(g, k, d); }
-    if (this.cine) mats.hullRed?.color?.setHex(0x3a1d18);
+    if (this.cine) mats.hullRed?.color?.setHex(0x4a1610); // (deep red antifouling: under the cold fill it went lilac)
+    if (this.cine && env.ocean?.uniforms?.uNightLift) env.ocean.uniforms.uNightLift.value = 1;
     if (this.cine && env.sky?.starUniforms?.uDim) env.sky.starUniforms.uDim.value = 0.5; // (fewer, fainter stars: they read as noise in the film)
     this.carpathia = createCarpathia();
     this.iceField = createIceField();
@@ -338,7 +340,7 @@ export class Sinking {
       mesh.visible = false;
       mesh.renderOrder = 2;
       this.outside.add(mesh);
-      return { mesh, x0, x1, f0, f1, level: -100 };
+      return { mesh, x0, x1, f0, f1, U, level: -100 };
     });
   }
 
@@ -352,7 +354,8 @@ export class Sinking {
       const sea = this.broken || this.seaLocalY(xc, 0) > DECK_Y.E; // the sea has reached E deck here: it pours in over the bulkheads
       const f = sea ? 1 : smooth((m - F.f0) / (F.f1 - F.f0)) * (m > F.f0 ? 1 : 0);
       F.level = lerp(keelW, WL, f);
-      F.mesh.visible = f > 0.002;
+      F.mesh.visible = f > 0.002 && !(this.broken && F.x1 <= XB); // (aft of the break the stern has its own frame: its compartments would lie flat on the sea as a black band)
+      if (this.broken) F.U.uX0.value = Math.max(F.x0, XB);
       F.mesh.position.y = F.level;
     }
   }
@@ -616,8 +619,10 @@ export class Sinking {
     this.funnelDone = true;
     const F = FUNNELS[0], L = F.height / Math.cos(F.rake), BY = DECK_Y.boat, cut = DECK_Y.roof - BY;
     for (const c of this.world.extAll) if (c.ec === 101) c.off = true;
+    // it goes over to starboard about the starboard edge of its base (the stays on the port side part first)
     const g = new THREE.Group(), body = new THREE.Group();
-    g.position.set(F.x, DECK_Y.roof, 0);
+    g.position.set(F.x, DECK_Y.roof, F.b);
+    body.position.z = -F.b;
     body.rotation.z = F.rake;
     g.add(body);
     const part = (y0, y1, mat, sx = 1) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, y1 - y0, 28, 1, true), mat); m.scale.set(F.a * sx, 1, F.b * sx); m.position.y = (y0 + y1) / 2 - cut; body.add(m); };
@@ -626,11 +631,67 @@ export class Sinking {
     const rim = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.0, 28).rotateX(-Math.PI / 2), md);
     rim.scale.set(F.a, 1, F.b); rim.position.y = L - cut; body.add(rim);
     this.shipLive.add(g);
-    this.funnel = { g, t: 0 };
+    // the stump left standing: a ragged ring of black steel, open to the uptake below
+    const sg = new THREE.CylinderGeometry(1, 1, 1.8, 28, 1, true), sp = sg.attributes.position;
+    for (let i = 0; i < sp.count; i++) if (sp.getY(i) > 0) sp.setY(i, 0.9 - Math.random() * 1.3);
+    sg.computeVertexNormals();
+    const stump = new THREE.Mesh(sg, mk);
+    stump.scale.set(F.a, 1, F.b); stump.position.set(F.x, DECK_Y.roof + 0.9, 0); stump.rotation.z = F.rake;
+    // four stays from the collar to the deck: port ones part first and whip back
+    const anchors = [[F.x + 9, -9, 0.3], [F.x - 9, -9, 0.42], [F.x + 9, 9, 1.0], [F.x - 9, 9, 1.25]].map(([x, z, snap]) => ({ a: new THREE.Vector3(x, DECK_Y.roof, z), snap, cut: null }));
+    const stays = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(24), 3)), lineMat);
+    stays.frustumCulled = false;
+    this.shipLive.add(stump, stays);
+    this.funnel = { g, body, t: 0, th: 0.12, w: 0.25, Lv: L - cut, stump, stays, anchors, hit: -1 };
     this.sound.groan(3);
-    if (this.wreck) for (const [dx, dz] of [[-9, 0], [9, 0], [0, 9], [0, -9]]) { // (the stays snap)
-      const q = new THREE.Vector3(F.x + dx, DECK_Y.roof + 12, dz).applyMatrix4(this.TA);
-      this.wreck.sparks.emit(q, 30, 7, 1, null, 1);
+  }
+
+  /** the falling funnel, per frame: an inverted pendulum about its base edge, top first into the sea, then under */
+  _funnelStep(dt) {
+    const f = this.funnel, F = FUNNELS[0], Wk = this.wreck, TA = this.TA;
+    f.t += dt;
+    if (f.hit < 0) {
+      f.w += 3.2 * Math.sin(f.th) * dt;                 // (3g/2L, quickened for the film's time-lapse)
+      f.th += f.w * dt;
+    } else {
+      const s = f.t - f.hit;                            // in the sea: rolls on over its top, slides out and goes under
+      f.w *= Math.exp(-dt * 2.5); f.th = Math.min(2.45, f.th + f.w * dt);
+      f.g.position.z += dt * 4; f.g.position.y -= dt * (2 + 5 * s);
+      if (s > 2.4) { f.g.visible = false; f.stays.visible = false; }
+    }
+    f.g.rotation.set(f.th, 0, -0.1 * Math.min(1, f.th));
+    f.g.updateMatrixWorld(true);
+    const top = new THREE.Vector3(0, f.Lv, 0).applyMatrix4(f.body.matrixWorld), collar = new THREE.Vector3(0, f.Lv * 0.62, 0).applyMatrix4(f.body.matrixWorld);
+    // the stays: taut to the collar until they part, then the loose end whips back and drops to the deck
+    const P = f.stays.geometry.attributes.position;
+    f.anchors.forEach((A, i) => {
+      if (!A.cut && f.th > A.snap) {
+        A.cut = { p: collar.clone(), t: f.t };
+        if (Wk) Wk.sparks.emit(collar.clone().applyMatrix4(TA), 40, 8, 1, null, 1);
+        this.sound.groan?.(0.6);
+      }
+      let e = collar;
+      if (A.cut) { const k = clamp01((f.t - A.cut.t) / 0.5); e = A.cut.p.clone().lerp(A.a.clone().add(new THREE.Vector3((A.a.x - F.x) * 0.15, -0.5, A.a.z * 0.1)), 1 - (1 - k) * (1 - k) * (1 - k)); e.y += Math.sin(k * 9) * (1 - k) * 2; }
+      P.setXYZ(i * 2, A.a.x, A.a.y, A.a.z); P.setXYZ(i * 2 + 1, e.x, e.y, e.z);
+    });
+    P.needsUpdate = true;
+    if (Wk) {
+      // steam and soot out of the uptake where it tore off, a trail of smoke from its mouth
+      if (f.t < 2.5 && Math.random() < dt * 20) Wk.steam.emit(new THREE.Vector3(F.x, DECK_Y.roof + 1.5, 0).applyMatrix4(TA), 2, 4, 2, null, 0.6);
+      if (f.hit < 0 && Math.random() < dt * 25) Wk.steam.emit(top.clone().applyMatrix4(TA), 1, 1, 0.5, null, 0.5);
+      // over the edge: the rail and the boat-deck plating crushed and flung off
+      if (!f.crush && f.th > 1.45) {
+        f.crush = true; this.shake = Math.max(this.shake || 0, 1.6);
+        for (let k = 0; k < 6; k++) Wk.piece(new THREE.Vector3(F.x - 4 + Math.random() * 8, DECK_Y.boat + 1, hullHalfWidth(F.x, DECK_Y.boat) - 0.5).applyMatrix4(TA), new THREE.Vector3(-1 + Math.random() * 2, 2 + Math.random() * 3, 3 + Math.random() * 3).transformDirection(TA).multiplyScalar(4 + Math.random() * 3), 'hull', 0.6 + Math.random() * 0.8);
+        Wk.sparks.emit(new THREE.Vector3(F.x, DECK_Y.boat + 1, hullHalfWidth(F.x, DECK_Y.boat)).applyMatrix4(TA), 60, 9, 1, null, 1);
+      }
+      if (f.hit >= 0 && f.t - f.hit < 1.6 && Math.random() < dt * 30) { const q = top.clone().applyMatrix4(TA); q.y = WL + 0.2; Wk.spray.emit(q, 6, 5, 1.2, null, 0.8); Wk.powder.emit(q, 4, 4, 1.5, null, 1.2); }
+    }
+    // the top meets the sea: a fountain, the shock through the ship
+    if (f.hit < 0 && top.y < this.seaLocalY(top.x, top.z) + 0.5) {
+      f.hit = f.t; this.sound.splash(); this.shake = Math.max(this.shake || 0, 2.5);
+      const q = top.clone().applyMatrix4(TA); q.y = WL + 0.3;
+      if (Wk) { Wk.funnel(q); Wk.spray.emit(q, 250, 14, 2, null, 1.2); Wk.powder.emit(q, 120, 8, 2, null, 1.6); Wk.steam.emit(q, 160, 7, 2.2, null, 1.4); } // (spray reads dark at night: a pale cloud of mist over it)
     }
   }
 
@@ -640,7 +701,7 @@ export class Sinking {
       this._fm = [
         mats.funnelBuff.clone(),
         mats.funnelBlack.clone(),
-        new THREE.MeshStandardMaterial({ color: 0x0e0e10, roughness: 0.9, metalness: 0.2, side: THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.85, metalness: 0.2, side: THREE.DoubleSide }), // (the inside: sooty steel, not a black plug)
       ];
       for (const m of this._fm) { m.side = THREE.DoubleSide; m.name = (m.name || 'funnelInner') + 'Falling'; m.emissive?.setHex(0); }
       this._fm[0].color.setHex(0xc9a46a);
@@ -650,6 +711,7 @@ export class Sinking {
 
   _break() {
     this.broken = true;
+    if (this.world.env.ocean?.uniforms?.uBreakX) this.world.env.ocean.uniforms.uBreakX.value = XB;
     this.P0 = P_BREAK.clone().applyMatrix4(this.TA);
     this.sound.groan(7);
     this.shake = 4;
@@ -736,34 +798,7 @@ export class Sinking {
     this.sound.crowdLevel = 0;
     this.sound.rushLevel = this.director?.shot?.rush ?? 0;
     if (!this.funnelDone && (this.cine ? this.t >= 28.4 : m >= 150)) this._funnel();
-    if (this.funnel && this.funnel.t < 5.2) {
-      const f = this.funnel; f.t += dt / (this.cine ? 1.6 : 1.5);
-      const k = clamp01(f.t);
-      if (f.t <= 1.0) {
-        f.g.rotation.set(k * k * k * 1.48, 0, -k * k * k * 0.22); // over to starboard and a little forward
-        f.g.position.z = k * k * 6.5;
-        f.g.position.y = DECK_Y.roof - k * k * 1.2;
-      } else {
-        const s = f.t - 1.0;
-        const zOut = 6.5 + s * 10.5;
-        f.g.rotation.set(1.48 + Math.min(0.14, s * 0.08), 0, -0.22);
-        f.g.position.z = zOut;
-        const sinkDrop = zOut > 14.5 ? (zOut - 14.5) * 0.55 : (zOut - 6.5) * 0.18;
-        f.g.position.y = DECK_Y.roof - 1.2 - sinkDrop;
-        if (s < 2.2 && this.wreck && Math.random() < dt * 24) {
-          const wp = new THREE.Vector3(FUNNELS[0].x, WL + 0.15, zOut + 4 + Math.random() * 10).applyMatrix4(this.TA);
-          wp.y = WL + 0.15;
-          this.wreck.spray.emit(wp, 5, 4.5, 1.1, null, 0.7);
-        }
-      }
-      if (k >= 1 && !f.splash) {
-        f.splash = true; this.sound.splash(); this.shake = Math.max(this.shake || 0, 2.5);
-        f.g.updateMatrixWorld(true);
-        const top = new THREE.Vector3(0, 18, 0).applyMatrix4(f.g.matrixWorld).applyMatrix4(this.TA); top.y = WL + 0.3;
-        this.wreck?.funnel(top);
-      }
-      if (f.t > 5.0) f.g.visible = false;
-    }
+    if (this.funnel && this.funnel.g.visible) this._funnelStep(dt);
     this._power();
     W0.starBoost = m >= 157.2 ? Math.min(7.5, W0.starBoost + dt * 2.0) : 5.5; // after the lights failed: strong moonlight so breakup & stern read clearly
     if (!this.broken && m >= 157) this._break();
@@ -800,9 +835,14 @@ export class Sinking {
         const x = 78 + Math.random() * 20, z = (Math.random() - 0.5) * 16, y = this.seaLocalY(x, z);
         if (y > DECK_Y.C - 0.5 && y < DECK_Y.B + 2) Wk.spray.emit(new THREE.Vector3(x, y, z).applyMatrix4(this.TA), 5, 3.5, 1.1, new THREE.Vector3(-1.5, 0, 0).transformDirection(this.TA), 0.8);
       }
-      if (this.broken && m > 158.8 && m < 160.3) for (let k = 0; k < 5; k++) {
-        const a = Math.random() * Math.PI * 2, r = 5 + Math.random() * 12;
-        Wk.spray.emit(new THREE.Vector3(this.P0.x + Math.cos(a) * r, WL + 0.1, this.P0.z + Math.sin(a) * r), 5, 3, 0.8, null, 0.8);
+      // the sea boiling round the stern where she goes in: a ring of foam, spray thrown up, and at the last a swirl
+      if (this.broken && m > 158.8 && m < 161.2) {
+        const last = clamp01((m - 159.8) / 0.8);
+        for (let k = 0; k < 6 + Math.round(last * 6); k++) {
+          const a = Math.random() * Math.PI * 2, r = (5 + Math.random() * 12) * (1 - 0.5 * last);
+          Wk.spray.emit(new THREE.Vector3(this.P0.x + Math.cos(a) * r, WL + 0.1, this.P0.z + Math.sin(a) * r), 5, 3 + 4 * last, 0.8 + last, null, 0.8);
+        }
+        if (last > 0 && last < 1 && Math.random() < dt * 10) Wk.powder.emit(new THREE.Vector3(this.P0.x, WL + 0.5, this.P0.z), 6, 5, 1.2, null, 1);
       }
       if (m < 130) for (const R0 of this.damage.rents) if (R0.open && Math.random() < dt * 22) Wk.inflow(this.damage.mouth(R0, new THREE.Vector3()).applyMatrix4(this.TA));
       // inside boiler room 6: the jets of the sea through the opened seams at the forward end, 2.5 m above the plates
@@ -815,8 +855,8 @@ export class Sinking {
         const T0 = this.touch || { x: this.berg.x, y: WL + 1 }, cx = Math.max(-120, Math.min(126, T0.x));
         Wk.ice(new THREE.Vector3(cx, T0.y, hullHalfWidth(cx, T0.y) + 0.3).applyMatrix4(this.TA));
         if (Math.random() < 0.5) Wk.ice(new THREE.Vector3(cx + 3, T0.y + 2, hullHalfWidth(cx, T0.y) + 0.3).applyMatrix4(this.TA));
-        Wk.sparks.emit(new THREE.Vector3(cx, T0.y, hullHalfWidth(cx, T0.y) + 0.2).applyMatrix4(this.TA), 12, 6, 0.8, null, 0.9); // (steel on ice: a stream of sparks)
-        if (Math.random() < dt * 3) Wk.piece(new THREE.Vector3(cx, T0.y - 1, hullHalfWidth(cx, T0.y) + 0.4).applyMatrix4(this.TA), new THREE.Vector3(-1 + Math.random() * 3, 2 + Math.random() * 3, 2 + Math.random() * 2), 'hull', 0.5 + Math.random() * 0.7);
+        Wk.sparks.emit(new THREE.Vector3(cx, T0.y, hullHalfWidth(cx, T0.y) + 0.2).applyMatrix4(this.TA), 20, 7, 0.8, new THREE.Vector3(-6, 1, 2).normalize().transformDirection(this.TA), 0.9); // (steel on ice: a stream of sparks)
+        if (Math.random() < dt * 4) Wk.piece(new THREE.Vector3(cx, T0.y - 1, hullHalfWidth(cx, T0.y) + 0.4).applyMatrix4(this.TA), new THREE.Vector3(-1 + Math.random() * 3, 2 + Math.random() * 3, 2 + Math.random() * 2), 'hull', 0.5 + Math.random() * 0.7);
       }
       if (this.broken && !this.slammed && m >= 157.55) { this.slammed = true; Wk.slam(); this.shake = 2; }
       if (this.broken && m > 158.1 && m < 159.7 && Math.random() < dt * 14) Wk.slide();
@@ -854,7 +894,7 @@ export class Sinking {
       // a cold fill light from the camera where the shot asks for it (the people on the dark stern)
       const fill = this.director?.shot?.fill;
       if (fill && Wk.flashT <= 0) { Wk.flash.color.setHex(this.director.shot.fillCol ?? 0xa8bcdc); Wk.flash.intensity = fill; const fp = Wk.flash.position.copy(this.camera.position).applyMatrix4(this.TA); fp.y += this.director.shot.fillUp ?? 8;
-        fp.applyMatrix4(this.broken && this.m < END + 0.6 && this.director.shot.name !== 'Bruch' ? (this._TBi ||= new THREE.Matrix4()).copy(this.TB).invert() : this.TAi); // (the stern's pass: in its own frame)
+        fp.applyMatrix4(this.broken && this.m < END + 0.6 && this.director.shot.name !== 'Der Bruch' ? (this._TBi ||= new THREE.Matrix4()).copy(this.TB).invert() : this.TAi); // (the stern's pass: in its own frame)
       }
       else if (Wk.flashT > 0) Wk.flash.color.setHex(0xfff0dc);
       // the surface seen from below
@@ -956,7 +996,7 @@ export class Sinking {
     P.bloom = u ? 0.25 : 0.42; P.bloomThreshold = 0.8; P.bloomKnee = 0.7;
     P.exposure *= (u ? 1.15 : 1.45) * (this.director?.shot?.expo ?? 1);
     if (this.m >= DAWN) { P.contrast = 1.2; P.saturation = 0.7; P.vignette = 0.35; P.grain = 0.022; P.exposure *= 0.6; P.bloom = 0.5; P.lift.setRGB(0.04, 0.05, 0.1); P.gain.setRGB(1.08, 0.86, 0.68); return; }
-    if (this.director?.shot?.cold) { P.exposure *= 1.18; P.contrast = 1.14; P.gain.setRGB(0.84, 0.93, 1.06); P.lift.setRGB(0.018, 0.026, 0.044); return; }
+    if (this.director?.shot?.cold) { P.exposure *= 1.18; P.contrast = 1.14; P.gain.setRGB(0.93, 0.95, 1.04); P.lift.setRGB(0.018, 0.024, 0.038); return; }
     if (u) { P.lift.setRGB(0.0, 0.02, 0.03); P.gain.setRGB(0.82, 1.02, 1.06); }
     else { P.lift.setRGB(0.014, 0.020, 0.034); P.gain.setRGB(1.06, 1.01, 0.94); }
   }
