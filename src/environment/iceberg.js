@@ -186,12 +186,12 @@ export function createIceberg() {
     if (!b || dz < b[2]) bins.set(key, [dx, y, dz]);
   }
   const profile = new Float32Array([...bins.values()].flat());
-  // a height map of the main berg (2 m cells, in its own coordinates, one cell grown all round): the film keeps its
+  // a height map of the main berg (2 m cells, in its own coordinates): the film keeps its
   // cameras out of the ice with it
   const HX0 = 520 - 110, HZ0 = 140 - 110, HN = 110, hts = new Float32Array(HN * HN).fill(-1e9);
   for (let i = 0; i < MP.count; i++) {
     const ci = Math.floor((MP.getX(i) - HX0) / 2), cj = Math.floor((MP.getZ(i) - HZ0) / 2), y = MP.getY(i);
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    for (let a = 0; a <= 0; a++) for (let b = 0; b <= 0; b++) {
       const I = ci + a, J = cj + b;
       if (I >= 0 && J >= 0 && I < HN && J < HN && y > hts[J * HN + I]) hts[J * HN + I] = y;
     }

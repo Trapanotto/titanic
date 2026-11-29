@@ -11,7 +11,7 @@ import { ENGINE } from '../core/engine.js';
 import { mats } from '../core/materials.js';
 import { TIER } from '../core/tier.js';
 import { SHIP_SPEED } from '../environment/ocean.js';
-import { Director, Wreckage, HullDamage, shardGeometry } from './cinema.js';
+import { Director, Wreckage, HullDamage, shardGeometry, iceMaterial } from './cinema.js';
 import { bergGeometry } from '../environment/iceberg.js';
 import { createCarpathia, createIceField } from './epilogue.js';
 import { liveBoat } from '../exterior/fit-boats.js';
@@ -26,7 +26,7 @@ const END = 160;                // 02:20, minutes after 23:40
 // 77 s to 02:14, 20 s for the last six minutes), 'slow' about 20 minutes
 const RATE = { fast: 2.0, slow: 160 / 1200, pause: 0 };
 // the film: the whole night in thirty seconds – film seconds -> minutes after 23:40 (straight between the keys)
-const CLOCK = [[0, -0.05], [3, 0], [9, 0.4], [13.5, 118], [17, 154.4], [18.2, 157], [20, 157.7], [22.5, 159.0], [24.2, 159.5], [26.7, 159.95], [29, 163.2]];
+const CLOCK = [[0, -0.05], [3, 0], [9, 0.4], [13, 118], [16.4, 154.4], [17.4, 157], [19.2, 157.7], [21.7, 159.0], [23.4, 159.5], [25.9, 159.95], [27.4, 163.2]];
 function clockAt(t) { return curve(CLOCK, t)[0]; }
 /**
  * Keys [[x, a, b, ...], ...] -> the values at x on a monotone cubic through them (Fritsch-Carlson): the motion flows
@@ -448,7 +448,7 @@ export class Sinking {
     this.iceGroup = new THREE.Group();
     this.iceGroup.visible = false;
     this.shipLive.add(this.iceGroup);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xe4f0fa, roughness: 0.5, flatShading: true, emissive: 0x0f1822 });
+    const mat = iceMaterial('deckIce');
     this.ice = [];
     const n = (TIER.fine ?? 2) >= 2 ? 42 : 24, geo = shardGeometry(); // (one shape, scaled: tons of ice crashing onto the well deck)
     for (let i = 0; i < n; i++) {
@@ -700,18 +700,18 @@ export class Sinking {
       this.world.env.berg.mesh.position.set(-1500 - 520, 0, 420 - 140);
       this.spur.visible = false;
     }
-    if (ENGINE.steam > 0 && this.t > HIT) ENGINE.steam = this.cine ? 0.45 * clamp01((13 - this.t) / 2) : clamp01(1 - Math.max(0, m) / 25); // blowing off for the first 25 minutes (in the film a thinner plume)
+    if (ENGINE.steam > 0 && this.t > HIT) ENGINE.steam = this.cine ? 0 : clamp01(1 - Math.max(0, m) / 25); // blowing off for the first 25 minutes (in the film a thinner plume)
     if (this.ice) for (const I of this.ice) { if (I.t >= 1 && I.big && !I.down) { I.down = true; const q = I.m.position.clone().applyMatrix4(this.TA); this.wreck?.powder.emit(q, 40, 4, 0.8, null, 1.3); this.wreck?.spray.emit(q, 10, 4, 1, null, 1); this.shake = Math.max(this.shake || 0, 1.2); }
       if (I.t < 1) { I.t += dt * 1.8; const k = clamp01(I.t); I.m.position.y = lerp(I.m.position.y, I.y1, k * k); I.m.position.z = lerp(I.m.position.z, I.z1, k); } }
     // only the sounds of the ship and the sea: the water roaring into the rooms when the camera is inside
     this.sound.band = null;
     this.sound.crowdLevel = 0;
     this.sound.rushLevel = this.director?.shot?.rush ?? 0;
-    if (!this.funnelDone && m >= 150) this._funnel();
+    if (!this.funnelDone && (this.cine ? this.t >= 15.4 : m >= 150)) this._funnel();
     if (this.funnel && this.funnel.t < 1.4) {
-      const f = this.funnel; f.t += dt / 1.5;
+      const f = this.funnel; f.t += dt / (this.cine ? 1.1 : 1.5);
       const k = clamp01(f.t);
-      f.g.rotation.set(k * k * 1.55, 0, -k * k * 0.25); // over to starboard and a little forward
+      f.g.rotation.set(k * k * k * 1.55, 0, -k * k * k * 0.25); // over to starboard and a little forward
       if (k >= 1 && !f.splash) {
         f.splash = true; this.sound.splash(); this.shake = Math.max(this.shake || 0, 2.5);
         f.g.updateMatrixWorld(true);
@@ -741,12 +741,22 @@ export class Sinking {
         for (let k = 0; k < 4; k++) Wk.piece(pr, new THREE.Vector3(-1 + Math.random() * 2, -0.5 + Math.random(), 1.5 + Math.random() * 2), 'hull', 0.6 + Math.random() * 0.8); // (a plate burst open)
         this.shake = Math.max(this.shake || 0, 2);
       }
-      for (const R0 of this.damage.rents) if (R0.open && R0.yc > 9 && this.t < 17) for (let j = 0; j < 3; j++) {
+      for (const R0 of this.damage.rents) if (R0.open && R0.yc > 9 && this.t < 14) for (let j = 0; j < 3; j++) {
         const x = R0.x0 - Math.random() * R0.len * R0.k, y = R0.yc + (Math.random() - 0.4) * 0.8;
         const q = new THREE.Vector3(x, y, hullHalfWidth(x, y) + 1.6).applyMatrix4(this.TA);
-        Wk.spray.emit(q, 8, 5, 0.25, new THREE.Vector3(0, -0.05, -1).transformDirection(this.TA).multiplyScalar(1.6), 0.35);
+        Wk.spray.emit(q, 8, 6, 0.25, new THREE.Vector3(0, -0.05, -1).transformDirection(this.TA).multiplyScalar(2.2), 0.3);
       }
-      if (this.broken && m > 158.8 && m < 160.3 && Math.random() < 0.8) for (let k = 0; k < 3; k++) {
+      // steam roaring off the safety valves after the blow: soft clouds drifting aft from the funnel tops
+      if (this.t > HIT + 0.3 && this.t < 13) for (const F of FUNNELS.slice(0, 3)) if (Math.random() < dt * 12) {
+        const q = new THREE.Vector3(F.x - 3, DECK_Y.roof + F.height - 1, 0).applyMatrix4(this.TA);
+        Wk.steam.emit(q, 2, 2.5, 1.2, new THREE.Vector3(-3.5, 0.6, 0.4).transformDirection(this.TA).multiplyScalar(3.5), 0.4);
+      }
+      // the sea slopping over the forecastle into the well deck
+      if (m > 105 && m < 150 && Math.random() < 0.9) for (let k = 0; k < 3; k++) {
+        const x = 78 + Math.random() * 20, z = (Math.random() - 0.5) * 16, y = this.seaLocalY(x, z);
+        if (y > DECK_Y.C - 0.5 && y < DECK_Y.B + 2) Wk.spray.emit(new THREE.Vector3(x, y, z).applyMatrix4(this.TA), 5, 3.5, 1.1, new THREE.Vector3(-1.5, 0, 0).transformDirection(this.TA), 0.8);
+      }
+      if (this.broken && m > 158.8 && m < 160.3) for (let k = 0; k < 5; k++) {
         const a = Math.random() * Math.PI * 2, r = 5 + Math.random() * 12;
         Wk.spray.emit(new THREE.Vector3(this.P0.x + Math.cos(a) * r, WL + 0.1, this.P0.z + Math.sin(a) * r), 5, 3, 0.8, null, 0.8);
       }
