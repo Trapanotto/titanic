@@ -191,6 +191,7 @@ export class Sinking {
     this.clockT = clock.firstChild; this.clockS = clock.lastChild;
     this.clockS.addEventListener('click', () => this.cycle());
     document.body.append(clock);
+    if (this.cine) clock.style.display = 'none'; // (the film shows no clock)
     this.fadeEl = document.createElement('div');
     this.fadeEl.className = 'cine-fade';
     this.fadeEl.innerHTML = '<div></div>';
@@ -228,7 +229,7 @@ export class Sinking {
   async _prepare() {
     const F = this.fadeEl, wait = (ms) => new Promise((r) => setTimeout(r, ms));
     this.showLoader();
-    F.firstChild.innerHTML = '14. April 1912<br><small>Nordatlantik, 23:39</small>';
+    F.firstChild.innerHTML = '14. April 1912<br><small>Nordatlantik</small>';
     F.classList.add('show');
     this._loadP(0.2, 'Eisberg, Meer und Sterne werden gesetzt …');
     await wait(120); // (a frame or two: the night's environment light is in place before the shaders are compiled for it)
@@ -1094,7 +1095,7 @@ export class Sinking {
   _end() {
     const e = (this.endEl = document.createElement('div'));
     e.className = 'sink-end';
-    e.innerHTML = '<div class="t">15. April 1912, 02:20</div><div class="row"><button type="button" data-a="again">Noch einmal</button><button type="button" data-a="tour">Zum Rundgang</button></div>';
+    e.innerHTML = '<div class="t">15. April 1912</div><div class="row"><button type="button" data-a="again">Noch einmal</button><button type="button" data-a="tour">Zum Rundgang</button></div>';
     e.addEventListener('click', (ev) => {
       const a = ev.target?.dataset?.a;
       if (!a) return;

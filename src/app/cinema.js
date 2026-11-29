@@ -25,13 +25,18 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 // up 'ship': the camera stands on deck and tilts with her; otherwise the horizon stays level.
 const SHOTS = [
   // ---- Act I: calm night & looming iceberg (0..8.5s)
-  // high on her port quarter, craning forward: the ship running on, lights blazing, straight for the berg ahead
-  { name: 'Kurs auf den Berg', t: 0, dur: 4.5, fov: (k) => 44 - 4 * ease(k), sway: 0.015,
-    cam: (c, k) => c.W(-60 + 35 * ease(k), 62 - 12 * k, -80 + 12 * k),
-    look: (c, k) => c.W(205 - 15 * k, 12, 22) },
-  { name: 'Eisberg voraus', t: 4.5, dur: 4.0, fov: 40, up: 'ship', sway: 0.01, cap: '23:39 · «Eisberg genau voraus!»',
-    cam: (c) => c.S(104, 30, 1.5),
-    look: (c) => c.S(190, WL + 9, 18) },
+  // a long lens from far astern: ship and berg pressed together, she runs on straight at it, lights blazing
+  { name: 'Kurs auf den Berg', t: 0, dur: 3.0, fov: (k) => 22 - 3 * ease(k), sway: 0.01,
+    cam: (c, k) => c.W(-210 + 20 * k, 55 - 6 * k, -70),
+    look: (c, k) => c.W(170 - 5 * k, 14, 15) },
+  // low on the forecastle: the berg towering up ahead, coming on
+  { name: 'Eisberg voraus', t: 3.0, dur: 3.0, fov: (k) => 58 - 8 * ease(k), up: 'ship', sway: 0.01, cap: '«Eisberg genau voraus!»',
+    cam: (c, k) => c.S(117 + 3 * k, 25, -3),
+    look: (c) => c.berg(18) },
+  // low beside her port bow, the name on the plating: the berg towering up over the stem, seconds before
+  { name: 'Hart Steuerbord', t: 6.0, dur: 2.5, fov: (k) => 46 - 5 * ease(k), sway: 0.03, shake: 0.03,
+    cam: (c, k) => c.S(130 + 2 * k, WL + 4, -32 + 2 * k),
+    look: (c) => c.S(140, 18, 14) },
   // ---- Act II: collision & damage (8.5..20.0s)
   // raised, ahead to starboard: the bow coming on, the berg grinding down her flank (the berg reaches up to the hull
   // ahead of the contact too: lower than its top there is no free view of the side ahead of it)
@@ -50,10 +55,10 @@ const SHOTS = [
     cam: (c, k) => { const x = 118 - 16 * k, z = hullHalfWidth(100, WL) + 11; return c.S(x, Math.max(WL + 5.5, c.s.seaLocalY(x, z) + 4.0), z); },
     look: (c, k) => c.S(104 - 14 * k, WL + 2.2, hullHalfWidth(100, WL)) },
   // ---- Act III: flooding & funnel collapse (20.0..32.0s)
-  { name: 'Der Bug sinkt', t: 20.0, dur: 4.0, fov: 30, sway: 0.06, cap: '01:10', fill: 32000, fillCol: 0x8fa6c4, fillUp: 20,
+  { name: 'Der Bug sinkt', t: 20.0, dur: 4.0, fov: 30, sway: 0.06, fill: 32000, fillCol: 0x8fa6c4, fillUp: 20,
     cam: (c, k) => c.W(155 - 6 * k, WL + 1.8, 78),
     look: (c) => c.S(65, WL + 10, 0) },
-  { name: 'See an Deck', t: 24.0, dur: 3.8, fov: 48, sway: 0.04, shake: 0.02, cap: '01:50', fill: 14000, fillCol: 0x8fa6c4, fillUp: 12,
+  { name: 'See an Deck', t: 24.0, dur: 3.8, fov: 48, sway: 0.04, shake: 0.02, fill: 14000, fillCol: 0x8fa6c4, fillUp: 12,
     cam: (c, k) => { const x = 112 - 3 * k, z = 20; return c.S(x, Math.max(31, c.s.seaLocalY(x, z) + 9), z); }, // (high enough that the sea never fills the lower half)
     look: (c) => c.S(88, DECK_Y.C + 1.5, 2) },
   { name: 'Schornstein stürzt', t: 27.8, dur: 4.2, fov: 48, up: 'ship', sway: 0.03, shake: 0.03, fill: 5000, fillCol: 0x8fa6c4, fillUp: 18,
