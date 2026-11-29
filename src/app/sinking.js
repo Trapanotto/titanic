@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { DECK_Y, SHIP, FUNNELS, hullHalfWidth } from '../core/constants.js';
 import { ENGINE } from '../core/engine.js';
-import { mats } from '../core/materials.js';
+import { mats, texturesReady } from '../core/materials.js';
 import { TIER } from '../core/tier.js';
 import { SHIP_SPEED } from '../environment/ocean.js';
 import { Director, Wreckage, HullDamage, shardGeometry, iceMaterial } from './cinema.js';
@@ -233,6 +233,8 @@ export class Sinking {
     this._loadP(0.2, 'Eisberg, Meer und Sterne werden gesetzt …');
     await wait(120); // (a frame or two: the night's environment light is in place before the shaders are compiled for it)
     this._attach();
+    // (the procedural textures come from a worker: uploaded before they are filled they would stay 1x1 placeholders)
+    try { await texturesReady(); } catch { /* the placeholders then */ }
     try { await this._warm((k) => this._loadP(0.25 + 0.7 * k, 'Die Bilder des Films werden vorbereitet …')); } catch (e) { console.warn('[sinking] Shader', e); }
     // one picture behind the loading screen: the post pipeline's own passes (exposure, bloom, grade) are made now
     try {
@@ -251,7 +253,7 @@ export class Sinking {
     this.loadEl.classList.add('done');
     F.classList.add('title');
     setTimeout(() => { this.loadEl?.remove(); }, 1100);
-    await wait(600);
+    await wait(350);
     this.ready = true;
     F.classList.remove('show');
     setTimeout(() => F.classList.remove('title'), 1400);

@@ -25,9 +25,10 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 // up 'ship': the camera stands on deck and tilts with her; otherwise the horizon stays level.
 const SHOTS = [
   // ---- Act I: calm night & looming iceberg (0..8.5s)
-  { name: 'Stille Nacht', t: 0, dur: 4.5, fov: 40, sway: 0.015,
-    cam: (c, k) => c.W(168 - 10 * k, WL + 8, -42), // (to port: the berg comes down the starboard side and went through the lens here)
-    look: (c, k) => c.S(70 - 8 * k, 18, 0) },
+  // high on her port quarter, craning forward: the ship running on, lights blazing, straight for the berg ahead
+  { name: 'Kurs auf den Berg', t: 0, dur: 4.5, fov: (k) => 44 - 4 * ease(k), sway: 0.015,
+    cam: (c, k) => c.W(-60 + 35 * ease(k), 62 - 12 * k, -80 + 12 * k),
+    look: (c, k) => c.W(205 - 15 * k, 12, 22) },
   { name: 'Eisberg voraus', t: 4.5, dur: 4.0, fov: 40, up: 'ship', sway: 0.01, cap: '23:39 · «Eisberg genau voraus!»',
     cam: (c) => c.S(104, 30, 1.5),
     look: (c) => c.S(190, WL + 9, 18) },

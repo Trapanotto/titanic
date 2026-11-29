@@ -312,7 +312,10 @@ const STREAMABLE = (m) => !['environment', 'exterior', 'fittings'].includes(m.id
 
 async function buildModules() {
   const only = params.get('only')?.split(',').map((s) => s.trim()).filter(Boolean);
-  const list = only?.length ? MODULES.filter((m) => only.includes(m.id)) : MODULES;
+  // the film (?untergang=1) is all outside, its rooms never drawn: only sea, sky, berg, hull and fittings are built
+  // (a third of the loading time; the button on the start screen starts it on the whole ship already built)
+  const film = flag('untergang') && !only?.length;
+  const list = only?.length ? MODULES.filter((m) => only.includes(m.id)) : film ? MODULES.filter((m) => ['environment', 'exterior', 'fittings'].includes(m.id)) : MODULES;
   const total = list.length + 1.5;
   const heap = () => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : -1);
   debug.timings = [];

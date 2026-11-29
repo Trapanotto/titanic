@@ -56,6 +56,7 @@ kbd {
   background: radial-gradient(ellipse at center, rgba(10, 20, 34, 0.5), rgba(5, 11, 20, 0.86));
 }
 #start-title { margin: 0 0 26px; font-weight: 400; font-size: clamp(30px, 5vw, 54px); letter-spacing: 0.12em; }
+#start-btn, #sink-btn { box-sizing: border-box; width: min(290px, 82vw); } /* (both the same size) */
 #start-btn {
   font: 19px var(--serif); letter-spacing: 0.08em; color: #1a1206; cursor: pointer; padding: 13px 34px;
   background: linear-gradient(180deg, var(--brass-hi), var(--brass)); border: 1px solid var(--brass-hi); border-radius: 4px;
@@ -321,7 +322,7 @@ kbd {
 
 
 /* second start button: the night of 14 April (app/sinking.js) */
-#sink-btn { margin-top: 12px; padding: 9px 22px; font: 500 15px Georgia, 'Times New Roman', serif; letter-spacing: 0.06em; color: var(--cream, #efe3c4); background: rgba(8, 14, 26, 0.55); border: 1px solid rgba(239, 227, 196, 0.45); border-radius: 3px; cursor: pointer; }
+#sink-btn { margin-top: 12px; padding: 13px 34px; font: 19px var(--serif); letter-spacing: 0.08em; color: var(--cream, #efe3c4); background: rgba(8, 14, 26, 0.55); border: 1px solid rgba(239, 227, 196, 0.55); border-radius: 4px; cursor: pointer; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); }
 #sink-btn:hover { background: rgba(20, 30, 52, 0.75); }
 #sink-btn:focus-visible { outline: 2px solid var(--cream, #efe3c4); outline-offset: 3px; }
 .sink-clock { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 20; text-align: center; color: #efe3c4; font: 400 26px Georgia, 'Times New Roman', serif; letter-spacing: 0.08em; text-shadow: 0 1px 6px rgba(0,0,0,0.85); pointer-events: none; }
