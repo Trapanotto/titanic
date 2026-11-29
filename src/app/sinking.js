@@ -118,7 +118,7 @@ export class Sinking {
     this.active = true;
     const W = this.world, env = W.env, sc = this.scene;
     W.sinkMode = true;
-    W.starBoost = 2.2; // starlight: enough to make out the dark ship against the sea after the lights went out
+    W.starBoost = 5.5; // strong cinematic moonlight: hull, iceberg, scrapes, and decks remain clearly legible
     W.setNight(true);
     W.nightOverride = 1; // (dark from the first frame: no fade from the day)
     ENGINE.order = 3; ENGINE.speed = 1;
@@ -140,7 +140,7 @@ export class Sinking {
     this.damage = new HullDamage(this);
     this.crowd = null; // (the film shows the ship alone: no people)
     if (this.cine && this.interact?.fixtures?.root) this.interact.fixtures.root.visible = false; // (taps and basins of the rooms: not in the film, made only as one comes near)
-    { const g = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), this._funnelMats()[0]); const k = new THREE.Mesh(g.geometry, this._funnelMats()[1]); g.visible = k.visible = false; g.position.y = k.position.y = -50; this.shipLive.add(g, k); }
+    { const g = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), this._funnelMats()[0]); const k = new THREE.Mesh(g.geometry, this._funnelMats()[1]); const d = new THREE.Mesh(g.geometry, this._funnelMats()[2]); g.visible = k.visible = d.visible = false; g.position.y = k.position.y = d.position.y = -50; this.shipLive.add(g, k, d); }
     if (this.cine) mats.hullRed?.color?.setHex(0x3a1d18);
     if (this.cine && env.sky?.starUniforms?.uDim) env.sky.starUniforms.uDim.value = 0.5; // (fewer, fainter stars: they read as noise in the film)
     this.carpathia = createCarpathia();
@@ -374,22 +374,33 @@ export class Sinking {
     let minZ = Infinity;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); if (Math.abs(x - 520) < 12 && Math.abs(z - 140) < 60 && P.getY(i) > WL - 1) minZ = Math.min(minZ, z); }
     this.bergNear = 140 - (Number.isFinite(minZ) ? minZ : 110);
+    b.material.transparent = false;
+    b.material.opacity = 1;
+    b.material.depthWrite = true;
+    b.material.needsUpdate = true;
     b.material.emissive.setHex(0x161e28); // little light on the ice: a moonless night, the berg a pale shape against the stars
     b.material.color.setHex(0x97a3b1);
     const PP = this.post;
     if (!(PP && PP.preset?.post && !PP.failed)) { b.material.color.multiplyScalar(0.62); b.material.emissive.multiplyScalar(0.5); } // (without the film's grade, on phones: the ice would glare)
     const v0 = 16.5;
     this.berg = { x: 135 + HIT * v0, v: v0, z: 0 };
-    // compute ONE fixed lateral clearance z at x = 100 so the berg moves in a clean straight line with zero wobble
+    // precompute a smooth 8-point curve along x so the berg hugs the tapered bow flush (zero water gap, zero springs)
     const Pf = this.world.env.berg.profile;
-    let zClear = -1e9;
-    for (let i = 0; i < Pf.length; i += 3) {
-      const hx = 100 + Pf[i];
-      if (hx < -133 || hx > 133) continue;
-      const need = hullHalfWidth(hx, Pf[i + 1]) - 0.15 - Pf[i + 2];
-      if (need > zClear) zClear = need;
-    }
-    this.bergClearZ = zClear > -1e8 ? zClear : hullHalfWidth(100, WL) + 0.2 + this.bergNear;
+    const xs = [10, 30, 50, 70, 90, 108, 122, 136];
+    const rawZ = xs.map((sx) => {
+      let zc = -1e9;
+      for (let i = 0; i < Pf.length; i += 3) {
+        const hx = sx + Pf[i];
+        if (hx < -133 || hx > 133) continue;
+        const need = hullHalfWidth(hx, Pf[i + 1]) - 0.55 - Pf[i + 2];
+        if (need > zc) zc = need;
+      }
+      return zc > -1e8 ? zc : hullHalfWidth(Math.min(sx, 125), WL) - 0.4 + this.bergNear;
+    });
+    this.bergZKeys = xs.map((sx, i) => {
+      const p = rawZ[Math.max(0, i - 1)], c = rawZ[i], n = rawZ[Math.min(xs.length - 1, i + 1)];
+      return [sx, 0.25 * p + 0.5 * c + 0.25 * n];
+    });
     // the spur: a shelf of the berg's foot reaching out under water, the part that cut the ship open
     const sg = bergGeometry((TIER.fine ?? 2) >= 2 ? 16 : 8, 56, 30, 9, 7.3, [{ x: 0.2, z: 0, sx: 0.5, sz: 0.5, h: 0.4 }], { strata: 0, oct: 4, deep: 1.3 });
     sg.deleteAttribute('color');
@@ -411,15 +422,16 @@ export class Sinking {
     if (!hit) B.x = 135 + (HIT - this.t) * B.v;
     else if (B.x > -360) B.x -= B.v * dt;
     const x = B.x;
-    const z = this.bergClearZ + (x < 30 ? (30 - x) * 0.12 : 0);
+    const baseZ = curve(this.bergZKeys, Math.max(10, Math.min(136, x)))[0];
+    const z = baseZ + (x < 15 ? (15 - x) * 0.14 : 0);
     B.z = z;
     this.world.env.berg.mesh.position.set(x - 520, 0, z - 140);
     // analytical contact point along the starboard hull (zero vertex-argmax jumping)
-    const cx = Math.max(-120, Math.min(126, x - 20));
+    const cx = Math.max(-120, Math.min(126, x - 8));
     this.touch = { x: cx, y: WL + 2.2 };
     this.contactX = cx;
     const hu = hullHalfWidth(Math.max(-130, Math.min(128, cx)), WL - 6);
-    const away = Math.max(0, z - this.bergClearZ);
+    const away = Math.max(0, z - baseZ);
     this.spur.position.set(x + 15, WL - 3.2 - this.spurTop, hu - 0.6 + this.spurNear + away);
     this.spur.rotation.y = 0.05;
     // ice tumbling onto the forward well deck as the berg passes it
@@ -608,9 +620,11 @@ export class Sinking {
     g.position.set(F.x, DECK_Y.roof, 0);
     body.rotation.z = F.rake;
     g.add(body);
-    const part = (y0, y1, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, y1 - y0, 28, 1, true), mat); m.scale.set(F.a, 1, F.b); m.position.y = (y0 + y1) / 2 - cut; body.add(m); };
-    const [mb, mk] = this._funnelMats();
-    part(cut, L * 0.755, mb); part(L * 0.755, L, mk);
+    const part = (y0, y1, mat, sx = 1) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, y1 - y0, 28, 1, true), mat); m.scale.set(F.a * sx, 1, F.b * sx); m.position.y = (y0 + y1) / 2 - cut; body.add(m); };
+    const [mb, mk, md] = this._funnelMats();
+    part(cut, L * 0.755, mb); part(L * 0.755, L, mk); part(cut, L, md, 0.86);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.0, 28).rotateX(-Math.PI / 2), md);
+    rim.scale.set(F.a, 1, F.b); rim.position.y = L - cut; body.add(rim);
     this.shipLive.add(g);
     this.funnel = { g, t: 0 };
     this.sound.groan(3);
@@ -623,8 +637,12 @@ export class Sinking {
   /** the falling funnel's own materials, seen from inside too (the shared ones stay as they are: no recompiling) */
   _funnelMats() {
     if (!this._fm) {
-      this._fm = [mats.funnelBuff.clone(), mats.funnelBlack.clone()];
-      for (const m of this._fm) { m.side = THREE.DoubleSide; m.name += 'Falling'; m.emissive?.setHex(0); }
+      this._fm = [
+        mats.funnelBuff.clone(),
+        mats.funnelBlack.clone(),
+        new THREE.MeshStandardMaterial({ color: 0x0e0e10, roughness: 0.9, metalness: 0.2, side: THREE.DoubleSide }),
+      ];
+      for (const m of this._fm) { m.side = THREE.DoubleSide; m.name = (m.name || 'funnelInner') + 'Falling'; m.emissive?.setHex(0); }
       this._fm[0].color.setHex(0xc9a46a);
     }
     return this._fm;
@@ -718,20 +736,36 @@ export class Sinking {
     this.sound.crowdLevel = 0;
     this.sound.rushLevel = this.director?.shot?.rush ?? 0;
     if (!this.funnelDone && (this.cine ? this.t >= 28.4 : m >= 150)) this._funnel();
-    if (this.funnel && this.funnel.t < 1.9) {
+    if (this.funnel && this.funnel.t < 5.2) {
       const f = this.funnel; f.t += dt / (this.cine ? 1.6 : 1.5);
       const k = clamp01(f.t);
-      f.g.rotation.set(k * k * k * 1.55, 0, -k * k * k * 0.25); // over to starboard and a little forward
+      if (f.t <= 1.0) {
+        f.g.rotation.set(k * k * k * 1.48, 0, -k * k * k * 0.22); // over to starboard and a little forward
+        f.g.position.z = k * k * 6.5;
+        f.g.position.y = DECK_Y.roof - k * k * 1.2;
+      } else {
+        const s = f.t - 1.0;
+        const zOut = 6.5 + s * 10.5;
+        f.g.rotation.set(1.48 + Math.min(0.14, s * 0.08), 0, -0.22);
+        f.g.position.z = zOut;
+        const sinkDrop = zOut > 14.5 ? (zOut - 14.5) * 0.55 : (zOut - 6.5) * 0.18;
+        f.g.position.y = DECK_Y.roof - 1.2 - sinkDrop;
+        if (s < 2.2 && this.wreck && Math.random() < dt * 24) {
+          const wp = new THREE.Vector3(FUNNELS[0].x, WL + 0.15, zOut + 4 + Math.random() * 10).applyMatrix4(this.TA);
+          wp.y = WL + 0.15;
+          this.wreck.spray.emit(wp, 5, 4.5, 1.1, null, 0.7);
+        }
+      }
       if (k >= 1 && !f.splash) {
         f.splash = true; this.sound.splash(); this.shake = Math.max(this.shake || 0, 2.5);
         f.g.updateMatrixWorld(true);
         const top = new THREE.Vector3(0, 18, 0).applyMatrix4(f.g.matrixWorld).applyMatrix4(this.TA); top.y = WL + 0.3;
         this.wreck?.funnel(top);
       }
-      if (f.t > 1.85) f.g.visible = false;
+      if (f.t > 5.0) f.g.visible = false;
     }
     this._power();
-    W0.starBoost = m >= 157.2 ? Math.min(4, W0.starBoost + dt * 1.5) : 2.2; // after the lights failed: eyes used to the dark
+    W0.starBoost = m >= 157.2 ? Math.min(7.5, W0.starBoost + dt * 2.0) : 5.5; // after the lights failed: strong moonlight so breakup & stern read clearly
     if (!this.broken && m >= 157) this._break();
     // the wreckage: ice off the berg while she grinds along it, the stern falling back, things sliding off her decks
     const Wk = this.wreck;
@@ -915,16 +949,16 @@ export class Sinking {
   _grade(P) {
     if (!this.cine) return;
     const u = this.world.underwater;
-    P.contrast = u ? 1.12 : 1.2;
+    P.contrast = u ? 1.1 : 1.12;
     P.saturation = u ? 1.05 : 0.8;
-    P.vignette = 0.62;
+    P.vignette = 0.38;
     P.grain = 0.028;
     P.bloom = u ? 0.25 : 0.42; P.bloomThreshold = 0.8; P.bloomKnee = 0.7;
-    P.exposure *= (u ? 1.05 : 1.15) * (this.director?.shot?.expo ?? 1);
+    P.exposure *= (u ? 1.15 : 1.45) * (this.director?.shot?.expo ?? 1);
     if (this.m >= DAWN) { P.contrast = 1.2; P.saturation = 0.7; P.vignette = 0.35; P.grain = 0.022; P.exposure *= 0.6; P.bloom = 0.5; P.lift.setRGB(0.04, 0.05, 0.1); P.gain.setRGB(1.08, 0.86, 0.68); return; }
-    if (this.director?.shot?.cold) { P.exposure *= 1.02; P.contrast = 1.22; P.gain.setRGB(0.78, 0.88, 1.04); P.lift.setRGB(0.008, 0.014, 0.028); return; }
+    if (this.director?.shot?.cold) { P.exposure *= 1.18; P.contrast = 1.14; P.gain.setRGB(0.84, 0.93, 1.06); P.lift.setRGB(0.018, 0.026, 0.044); return; }
     if (u) { P.lift.setRGB(0.0, 0.02, 0.03); P.gain.setRGB(0.82, 1.02, 1.06); }
-    else { P.lift.setRGB(0.0, 0.008, 0.022); P.gain.setRGB(1.07, 1.0, 0.9); }
+    else { P.lift.setRGB(0.014, 0.020, 0.034); P.gain.setRGB(1.06, 1.01, 0.94); }
   }
 
   // ------------------------------------------------------------------ drawing: after the break the stern is a second pass
@@ -1000,7 +1034,7 @@ export class Sinking {
   _end() {
     const e = (this.endEl = document.createElement('div'));
     e.className = 'sink-end';
-    e.innerHTML = '<div class="t">15. April 1912, 02:20</div><div class="s">Die Titanic sinkt 2 Stunden und 40 Minuten nach der Kollision.</div><div class="row"><button type="button" data-a="again">Noch einmal</button><button type="button" data-a="tour">Zum Rundgang</button></div>';
+    e.innerHTML = '<div class="t">15. April 1912, 02:20</div><div class="row"><button type="button" data-a="again">Noch einmal</button><button type="button" data-a="tour">Zum Rundgang</button></div>';
     e.addEventListener('click', (ev) => {
       const a = ev.target?.dataset?.a;
       if (!a) return;

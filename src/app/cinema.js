@@ -32,17 +32,17 @@ const SHOTS = [
     cam: (c) => c.S(104, 30, 1.5),
     look: (c) => c.S(190, WL + 9, 18) },
   // ---- Act II: collision & damage (8.5..20.0s)
-  { name: 'Kollision', t: 8.5, dur: 4.0, fov: 50, up: 'ship', sway: 0.02, shake: 0.04, roll: 0.03, cap: '23:40',
-    cam: (c, k) => c.S(124 - 4 * k, 28, 12),
-    look: (c, k) => c.S(98 - 6 * k, WL + 6, 15) },
+  { name: 'Kollision', t: 8.5, dur: 4.0, fov: 52, up: 'ship', sway: 0.02, shake: 0.04, roll: 0.03,
+    cam: (c, k) => c.S(124 - 4 * k, 25, 4.5),
+    look: (c, k) => c.S(95 - 5 * k, WL + 4, 14) },
   { name: 'Eis auf Deck', t: 12.5, dur: 3.5, fov: 54, up: 'ship', sway: 0.02, shake: 0.03,
     cam: (c, k) => c.S(96 - 1.5 * k, 26, 2),
     look: (c) => c.S(84, DECK_Y.C + 1, 5) },
-  { name: 'Die Wunde', t: 16.0, dur: 4.0, fov: 38, sway: 0.04, fill: 6000, fillCol: 0x9ab0d0, fillUp: 4,
-    cam: (c, k) => c.W(148 - 4 * k, WL + 2.2, 34),
-    look: (c) => c.S(85, WL + 4, 8) },
+  { name: 'Die Wunde', t: 16.0, dur: 4.0, fov: 46, up: 'ship', sway: 0.025, fill: 24000, fillCol: 0x9ab8dc, fillUp: 6,
+    cam: (c, k) => { const x = 118 - 16 * k, z = hullHalfWidth(100, WL) + 11; return c.S(x, Math.max(WL + 5.5, c.s.seaLocalY(x, z) + 4.0), z); },
+    look: (c, k) => c.S(104 - 14 * k, WL + 2.2, hullHalfWidth(100, WL)) },
   // ---- Act III: flooding & funnel collapse (20.0..32.0s)
-  { name: 'Der Bug sinkt', t: 20.0, dur: 4.0, fov: 30, sway: 0.06, cap: '01:10', fill: 18000, fillCol: 0x8fa6c4, fillUp: 20,
+  { name: 'Der Bug sinkt', t: 20.0, dur: 4.0, fov: 30, sway: 0.06, cap: '01:10', fill: 32000, fillCol: 0x8fa6c4, fillUp: 20,
     cam: (c, k) => c.W(155 - 6 * k, WL + 1.8, 78),
     look: (c) => c.S(65, WL + 10, 0) },
   { name: 'See an Deck', t: 24.0, dur: 3.8, fov: 48, sway: 0.04, shake: 0.02, cap: '01:50', fill: 14000, fillCol: 0x8fa6c4, fillUp: 12,
@@ -52,16 +52,16 @@ const SHOTS = [
     cam: (c, k) => c.S(26 - 2 * k, 46, 44),
     look: (c, k) => c.S(56, 42 - 22 * ease(clamp01((k * 4.2 - 0.6) / 1.6)), 10) },
   // ---- Act IV: breakup & final plunge (32.0..48.0s)
-  { name: 'Der Bruch', t: 32.0, dur: 4.2, fov: 36, sway: 0.05, fixed: true, shake: 0.07, expo: 0.88, fill: 38000, fillCol: 0x8fa6c4, fillUp: 22,
-    cam: (c, k) => c.at('brk', () => c.S(10, 0, 0).setY(13).add(_v.set(0, 0, 95))).clone().add(_v.set(-3 * k, 0, 0)),
-    look: (c, k) => c.at('brkL', () => c.S(-5, 15, 0)).clone().add(_v.set(0, 3 * k, 0)) },
-  { name: 'Das Heck steigt', t: 36.2, dur: 3.8, fov: 44, sway: 0.06, shake: 0.02, fill: 55000, fillCol: 0x9ab0d0, fillUp: 45, cold: true,
+  { name: 'Der Bruch', t: 32.0, dur: 4.2, fov: 42, sway: 0.05, fixed: true, shake: 0.07, expo: 1.05, fill: 65000, fillCol: 0x8fa6c4, fillUp: 22,
+    cam: (c, k) => c.at('brk', () => c.S(18, 0, 0).setY(14).add(_v.set(0, 0, 56))).clone().add(_v.set(-3 * k, 0, 0)),
+    look: (c, k) => c.at('brkL', () => c.S(0, 14, 0)).clone().add(_v.set(0, 3 * k, 0)) },
+  { name: 'Das Heck steigt', t: 36.2, dur: 3.8, fov: 44, sway: 0.06, shake: 0.02, fill: 75000, fillCol: 0x9ab0d0, fillUp: 45, cold: true,
     cam: (c, k) => c.W(-55 + 4 * k, WL + 1.8, 72),
     look: (c) => c.S(-85, 22, 0) },
-  { name: 'Senkrecht ins Meer', t: 40.0, dur: 5.0, fov: 38, sway: 0.06, fill: 65000, fillCol: 0x9ab0d0, fillUp: 60, cold: true,
+  { name: 'Senkrecht ins Meer', t: 40.0, dur: 5.0, fov: 38, sway: 0.06, fill: 85000, fillCol: 0x9ab0d0, fillUp: 60, cold: true,
     cam: (c, k) => c.W(c.s.P0.x - 18 + 6 * k, WL + 1.6, 56),
     look: (c) => c.sternMid() },
-  { name: 'Stille', t: 45.0, dur: 3.0, fov: 40, sway: 0.10, cold: true, cap: '02:20',
+  { name: 'Stille', t: 45.0, dur: 3.0, fov: 40, sway: 0.10, cold: true,
     cam: (c, k) => c.W(22 - 4 * k, WL + 2.2, 30),
     look: (c) => c.W(c.s.P0.x - 50, WL + 4, -35) },
 ];
@@ -346,12 +346,20 @@ export class Wreckage {
     sink.outside.add(this.surf);
     // the torn edges of the two halves (drawn after them, without the cut: renderScene in sinking.js)
     this.fxBow = new THREE.Scene(); this.fxStern = new THREE.Scene();
-    const em = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide });
+    const em = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.62, metalness: 0.42, side: THREE.DoubleSide });
     em.name = 'tornEdge';
     this.edgeMat = em;
     this.fxBow.add(new THREE.Mesh(tornEdge(sink.XB, -1, 7), em));
     this.fxStern.add(new THREE.Mesh(tornEdge(sink.XB, 1, 19), em));
-    for (const sc of [this.fxBow, this.fxStern]) sc.add(new THREE.HemisphereLight(0x8a9ab8, 0x0a0c10, 1.1));
+    for (const [sc, dir] of [[this.fxBow, -1], [this.fxStern, 1]]) {
+      sc.add(new THREE.HemisphereLight(0x9ab0d4, 0x161c26, 1.5));
+      const dl = new THREE.DirectionalLight(0xb8d0f5, 2.2);
+      dl.position.set(dir * 40, 28, 60);
+      sc.add(dl);
+      const cav = new THREE.PointLight(0xff8c42, 40, 25, 1.5);
+      cav.position.set(sink.XB - dir * 1.5, 8, 0);
+      sc.add(cav);
+    }
   }
 
   /** one piece: p world, v world velocity, kind 'steel' | 'wood' | 'ice' | 'hull', size */
@@ -519,6 +527,37 @@ function tornEdge(x, dir, seed) {
   const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
   const pos = [], col = [];
   const tri = (a, b, c, cl) => { pos.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) col.push(cl.r, cl.g, cl.b); };
+  const quad = (a, b, c, d, cl) => { tri(a, b, c, cl); tri(a, c, d, cl); };
+  const box = (x0, y0, z0, x1, y1, z1, cl) => {
+    quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], cl);
+    quad([x1, y0, z1], [x0, y0, z1], [x0, y1, z1], [x1, y1, z1], cl);
+    quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], cl);
+    quad([x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0], cl);
+    quad([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], cl);
+    quad([x0, y0, z1], [x0, y0, z0], [x0, y1, z0], [x0, y1, z1], cl);
+  };
+  const cyl = (cx, cy, cz, r, len, axX, tiltY, tiltZ, segs, cl) => {
+    const ring = (u) => {
+      const pts = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        let lx = axX ? u : Math.cos(a) * r;
+        let ly = axX ? Math.sin(a) * r : u;
+        let lz = axX ? Math.cos(a) * r : Math.sin(a) * r;
+        const y2 = ly * Math.cos(tiltZ) - lx * Math.sin(tiltZ), x2 = ly * Math.sin(tiltZ) + lx * Math.cos(tiltZ);
+        const z3 = lz * Math.cos(tiltY) + x2 * Math.sin(tiltY), x3 = -lz * Math.sin(tiltY) + x2 * Math.cos(tiltY);
+        pts.push([cx + x3, cy + y2, cz + z3]);
+      }
+      return pts;
+    };
+    const r0 = ring(0), r1 = ring(len);
+    for (let i = 0; i < segs; i++) {
+      const n = (i + 1) % segs;
+      quad(r0[i], r1[i], r1[n], r0[n], cl);
+      tri([cx, cy, cz], r0[n], r0[i], cl);
+      tri([r1[0][0], r1[0][1], r1[0][2]], r1[i], r1[n], cl);
+    }
+  };
   const plate = (p0, p1, len0, len1, nrm, droop, cl) => {
     // base p0-p1 on the cut; the far edge ragged: three points at different lengths, bent along nrm
     const mid = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2], lm = (len0 + len1) / 2 * (0.6 + rnd() * 1.2);
@@ -528,46 +567,91 @@ function tornEdge(x, dir, seed) {
     const a0 = [x, p0[1], p0[2]], a1 = [x, p1[1], p1[2]];
     tri(a0, a1, qm, cl); tri(a0, qm, q0, cl); tri(a1, q1, qm, cl);
   };
+  const DARK_CAV = new THREE.Color(0x0c0e12), IRON = new THREE.Color(0x3a322e), BRASS = new THREE.Color(0x6e5a38);
+  const GIRDER = new THREE.Color(0x4a4642), PIPE = new THREE.Color(0x52565c), RIB = new THREE.Color(0x5a4c44);
   const hullCol = (y) => (y < 9.2 ? RED : y < DECK_Y.C + 1.5 ? HULL : WHITE);
-  // the shell: up both sides from the bilge, and across the bottom
-  const top = DECK_Y.A + 0.4;
+
+  // 1. recessed dark interior bulkhead backing (4.5 m behind the cut) so the broken cross-section reads with real depth
+  const xb = x - dir * 4.5;
+  for (let y = 0.6; y < DECK_Y.A; y += 2.2) {
+    const y1 = Math.min(DECK_Y.A, y + 2.2), hw0 = hullHalfWidth(xb, Math.min(y, DECK_Y.C)) || 12, hw1 = hullHalfWidth(xb, Math.min(y1, DECK_Y.C)) || 12;
+    quad([xb, y, -hw0 + 0.2], [xb, y, hw0 - 0.2], [xb, y1, hw1 - 0.2], [xb, y1, -hw1 + 0.2], DARK_CAV);
+  }
+
+  // 2. exposed cylindrical boilers & steam drums in the lower holds/boiler rooms (y = 2..9 m)
+  for (let k = 0; k < 5; k++) {
+    const cy = 2.6 + rnd() * 5.8, cz = (k - 2) * 3.8 + (rnd() - 0.5) * 1.2, r = 1.25 + rnd() * 0.65;
+    const len = dir * (1.8 + rnd() * 3.4);
+    cyl(x - dir * 1.8, cy, cz, r, len, true, (rnd() - 0.5) * 0.25, -0.15 - rnd() * 0.35, 8, k % 2 ? IRON : STEEL);
+    // brass steam dome / manifold cap
+    cyl(x - dir * 1.2, cy + r * 0.85, cz, r * 0.32, 0.7 + rnd() * 0.5, false, 0, dir * 0.2, 6, BRASS);
+  }
+
+  // 3. outer hull shell & white superstructure plating (denser, finer strips up to boat deck)
+  const top = DECK_Y.boat + 0.6;
   for (const side of [-1, 1]) {
-    for (let y = 0.6; y < top; y += 0.9 + rnd() * 0.5) {
-      const y1 = Math.min(top, y + 0.9 + rnd() * 0.6);
-      if (rnd() < 0.12) continue; // a plate gone altogether
-      const z0 = side * hullHalfWidth(x, y), z1 = side * hullHalfWidth(x, y1);
-      plate([x, y, z0], [x, y1, z1], 0.3 + rnd() * 3.5, 0.3 + rnd() * 3.5, [0, 0, side], 0.05, hullCol((y + y1) / 2));
+    for (let y = 0.6; y < top; y += 0.6 + rnd() * 0.35) {
+      const y1 = Math.min(top, y + 0.6 + rnd() * 0.4);
+      if (rnd() < 0.14) continue; // a plate torn away altogether
+      const z0 = side * (hullHalfWidth(x, Math.min(y, DECK_Y.C)) || 12), z1 = side * (hullHalfWidth(x, Math.min(y1, DECK_Y.C)) || 12);
+      plate([x, y, z0], [x, y1, z1], 0.4 + rnd() * 4.2, 0.4 + rnd() * 4.2, [0, 0, side], 0.06, hullCol((y + y1) / 2));
     }
   }
   const hb = hullHalfWidth(x, 0.6);
-  for (let z = -hb; z < hb; z += 1.1 + rnd() * 0.6) {
-    const z1 = Math.min(hb, z + 1.2 + rnd() * 0.5);
-    if (rnd() < 0.1) continue;
-    plate([x, 0.4, z], [x, 0.4, z1], 0.4 + rnd() * 3, 0.4 + rnd() * 3, [0, -1, 0], 0, RED);
+  for (let z = -hb; z < hb; z += 0.85 + rnd() * 0.45) {
+    const z1 = Math.min(hb, z + 0.9 + rnd() * 0.4);
+    if (rnd() < 0.12) continue;
+    plate([x, 0.4, z], [x, 0.4, z1], 0.4 + rnd() * 3.2, 0.4 + rnd() * 3.2, [0, -1, 0], 0, RED);
   }
-  // the frames: ribs of the hull standing in the cut, bare and rusty, some bent, some broken off short
-  const RIB = new THREE.Color(0x5a4c44);
-  for (let k = 0; k < 4; k++) {
-    const xr = x - dir * (0.4 + k * 0.9);
+
+  // 4. hull frames / ribs standing in the cut
+  for (let k = 0; k < 5; k++) {
+    const xr = x - dir * (0.3 + k * 0.85);
     for (const side of [-1, 1]) {
-      const top = DECK_Y.C - rnd() * (k * 4);
-      for (let y = 0.4; y < top; y += 1.0) {
-        const y1 = Math.min(top, y + 1.0), z0 = side * (hullHalfWidth(xr, y) - 0.15), z1 = side * (hullHalfWidth(xr, y1) - 0.15);
-        const w = 0.18, d = side * -0.35;
-        tri([xr - w, y, z0], [xr + w, y, z0], [xr + w, y1, z1], RIB); tri([xr - w, y, z0], [xr + w, y1, z1], [xr - w, y1, z1], RIB);
-        tri([xr, y, z0], [xr, y, z0 + d], [xr, y1, z1 + d], RIB); tri([xr, y, z0], [xr, y1, z1 + d], [xr, y1, z1], RIB);
+      const rTop = DECK_Y.B - rnd() * (k * 3.5);
+      for (let y = 0.4; y < rTop; y += 0.9) {
+        const y1 = Math.min(rTop, y + 0.9), z0 = side * (hullHalfWidth(xr, Math.min(y, DECK_Y.C)) - 0.15), z1 = side * (hullHalfWidth(xr, Math.min(y1, DECK_Y.C)) - 0.15);
+        const w = 0.18, d = side * -0.4;
+        quad([xr - w, y, z0], [xr + w, y, z0], [xr + w, y1, z1], [xr - w, y1, z1], RIB);
+        quad([xr, y, z0], [xr, y, z0 + d], [xr, y1, z1 + d], [xr, y1, z1], RIB);
       }
     }
   }
-  // the decks: plating and planking torn off ragged, hanging down into the gap
+
+  // 5. decks: torn plating, splintered teak planking, and twisted steel I-beam girders jutting 1.5..5.5 m into the gap
   for (const k of ['tank', 'orlop', 'G', 'F', 'E', 'D', 'C', 'B', 'A', 'boat']) {
-    const y = DECK_Y[k] - 0.05, hw = (hullHalfWidth(x, Math.min(y, DECK_Y.C)) || 12) - 0.3, cl = k === 'boat' || k === 'A' ? WOOD : STEEL;
-    for (let z = -hw; z < hw; z += 0.9 + rnd() * 0.9) {
-      const z1 = Math.min(hw, z + 0.9 + rnd() * 0.8);
-      if (rnd() < 0.2) continue;
-      plate([x, y, z], [x, y, z1], 0.2 + rnd() * 2.6, 0.2 + rnd() * 2.6, [0, 0, 0], 0.15 + rnd() * 0.5, cl);
+    const y = DECK_Y[k] - 0.05, hw = (hullHalfWidth(x, Math.min(y, DECK_Y.C)) || 12) - 0.3;
+    const isWood = k === 'boat' || k === 'A' || k === 'B';
+    for (let z = -hw; z < hw; z += 0.65 + rnd() * 0.6) {
+      const z1 = Math.min(hw, z + 0.65 + rnd() * 0.55);
+      if (rnd() < 0.18) continue;
+      plate([x, y, z], [x, y, z1], 0.3 + rnd() * 3.2, 0.3 + rnd() * 3.2, [0, 0, 0], 0.18 + rnd() * 0.55, isWood ? WOOD : STEEL);
+    }
+    // jutting bent girders across each deck
+    for (let z = -hw + 1.2; z < hw - 1.2; z += 2.6 + rnd() * 2.0) {
+      const len = 1.5 + rnd() * 4.0, drop = 0.35 + rnd() * 1.4, xTip = x + dir * len, yTip = y - drop;
+      const bw = 0.12, bh = 0.24;
+      quad([x, y - bh, z - bw], [xTip, yTip - bh, z - bw], [xTip, yTip + bh, z - bw], [x, y + bh, z - bw], GIRDER);
+      quad([x, y + bh, z - bw], [xTip, yTip + bh, z - bw], [xTip, yTip + bh, z + bw], [x, y + bh, z + bw], GIRDER);
+      quad([x, y - bh, z + bw], [xTip, yTip - bh, z + bw], [xTip, yTip + bh, z + bw], [x, y + bh, z + bw], GIRDER);
+    }
+    // interior transverse partition walls inside the gap
+    if (k !== 'tank' && k !== 'boat') {
+      for (let z = -hw + 2; z < hw - 2; z += 4.2 + rnd() * 3) {
+        const wallH = 2.1, xOut = x + dir * (0.4 + rnd() * 1.8);
+        box(x - dir * 3.2, y, z - 0.08, xOut, y + wallH, z + 0.08, k === 'A' || k === 'B' || k === 'C' ? WHITE : STEEL);
+      }
     }
   }
+
+  // 6. broken steam pipes, ventilation ducts, and dangling cables hanging down from upper decks into the chasm
+  for (let i = 0; i < 18; i++) {
+    const dk = ['C', 'B', 'A', 'boat'][i % 4];
+    const y0 = DECK_Y[dk] - 0.2, z0 = (rnd() * 2 - 1) * 10.5, x0 = x + dir * (0.4 + rnd() * 2.4);
+    const len = -(2.2 + rnd() * 5.2);
+    cyl(x0, y0, z0, 0.06 + rnd() * 0.18, len, false, (rnd() - 0.5) * 0.25, dir * (0.1 + rnd() * 0.35), 6, i % 3 ? PIPE : DARK_CAV);
+  }
+
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -579,7 +663,7 @@ function tornEdge(x, dir, seed) {
 
 // the openings along the starboard bow (ship x of their forward end, length m, height of the middle above the keel):
 // not one long gash but a row of sprung seams and torn plates over about 90 m, 4 to 7 m below the waterline
-const RENTS = [[104, 7, 13.2], [124, 2.6, 5.6], [119.5, 4.5, 4.8], [112, 2.2, 5.4], [106.5, 7.5, 4.6], [96.5, 3.8, 5.2], [90, 6, 4.4], [81.5, 2.8, 5.0], [76, 5.5, 4.2], [67.5, 4, 4.8], [61, 3, 4.5]];
+const RENTS = [[112, 5.5, WL + 2.2], [102, 7.5, WL + 2.6], [88, 6.0, WL + 1.8], [124, 2.6, 5.6], [119.5, 4.5, 4.8], [112, 2.2, 5.4], [106.5, 7.5, 4.6], [96.5, 3.8, 5.2], [90, 6, 4.4], [81.5, 2.8, 5.0], [76, 5.5, 4.2], [67.5, 4, 4.8], [61, 3, 4.5]];
 
 export class HullDamage {
   constructor(sink) {
@@ -591,7 +675,7 @@ export class HullDamage {
     hole.name = 'rent';
     const plate = new THREE.MeshStandardMaterial({ color: 0x6a2a1c, roughness: 0.6, metalness: 0.35, side: THREE.DoubleSide, flatShading: true });
     plate.name = 'rentPlate';
-    const bright = new THREE.MeshStandardMaterial({ color: 0x565b62, roughness: 0.34, metalness: 0.82, side: THREE.DoubleSide, flatShading: true }); // torn edges: bare steel
+    const bright = new THREE.MeshStandardMaterial({ color: 0x8c949e, roughness: 0.28, metalness: 0.85, side: THREE.DoubleSide, flatShading: true }); // torn edges: bare steel
     bright.name = 'rentSteel';
     // the torn plates: crumpled, curled outward, ragged at the free edge (hinged at the lower edge)
     const plateGeos = [0, 1, 2, 3].map((v) => crumpled(v));
@@ -620,7 +704,7 @@ export class HullDamage {
         const x = x0 - (len * (i + 0.5)) / n, up = rnd() < 0.55 ? 1 : -1, y = yc + up * hgt[i];
         const wl = yc > 9; // (the gash at the waterline: torn bare steel all round, bigger plates – it has to read on the black topsides)
         const m = new THREE.Mesh(plateGeos[Math.floor(rnd() * 4)], wl || rnd() < 0.25 ? bright : plate);
-        const w = (0.7 + rnd() * 1.1) * (wl ? 0.85 : 1), h = (0.6 + rnd() * 1.1) * (wl ? 0.85 : 1);
+        const w = (0.7 + rnd() * 1.1) * (wl ? 1.05 : 1), h = (0.6 + rnd() * 1.1) * (wl ? 1.05 : 1);
         m.scale.set(w, h, 1);
         m.position.set(x, y, hullHalfWidth(x, y) + 0.05);
         m.rotation.set(0, Math.atan2(hullHalfWidth(x - 1, y) - hullHalfWidth(x + 1, y), 2) * 0.5, up > 0 ? 0 : Math.PI); // (along the flare of the bow)
@@ -659,7 +743,7 @@ export class HullDamage {
     this.scrapeReveal = { value: 135 };
     const scrapeMat = new THREE.MeshStandardMaterial({
       map: scrapeTexture(), transparent: true, roughness: 0.32, metalness: 0.8,
-      emissive: 0x161c24, emissiveIntensity: 0.45,
+      emissive: 0x222c38, emissiveIntensity: 0.75,
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     scrapeMat.name = 'scrape';
