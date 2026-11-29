@@ -236,7 +236,9 @@ void main() {
   float az = abs(g.y);
   float side = g.y >= 0.0 ? 1.0 : -1.0;
   float ax = max(abs(x) - BOW_X, 0.0);
-  bool overHull = vWorld.y > topDeck(x) - 0.2 || x < uBreakX; // the hull has sunk below the sea here (or broke away)
+  // (in the film the rooms are not drawn: once the sea is over the top of her side, the open hull inside would show black)
+  float deckL = uNightLift > 0.0 ? min(topDeck(x), 22.3) : topDeck(x);
+  bool overHull = vWorld.y > deckL - 0.2 || x < uBreakX; // the hull has sunk below the sea here (or broke away)
   float dHull = overHull ? 1e4 : length(vec2(ax, max(az - hw, 0.0)));
   if (ax <= 0.0 && az < hw - 0.35 && !overHull) discard; // no sea inside the hull (it showed on G deck where the shell is hidden or not loaded)
   float sBow = BOW_X - x;
@@ -277,7 +279,7 @@ void main() {
   float wfoam = 0.0;
   if (uNightLift > 0.0) {
     if (x > uBreakX && ax <= 0.0 && az < hw + 0.5) {
-      float over = vWorld.y - topDeck(x);
+      float over = vWorld.y - deckL;
       if (over > -0.3) wfoam = smoothstep(2.2, 0.0, over) * (0.55 + 0.45 * lace);
     }
     if (x < uBreakX) {                                    // the stern standing in the sea: white water all round her

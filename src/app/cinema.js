@@ -26,7 +26,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 const SHOTS = [
   // ---- Act I: calm night & looming iceberg (0..8.5s)
   { name: 'Stille Nacht', t: 0, dur: 4.5, fov: 40, sway: 0.015,
-    cam: (c, k) => c.W(168 - 10 * k, WL + 8, 42),
+    cam: (c, k) => c.W(168 - 10 * k, WL + 8, -42), // (to port: the berg comes down the starboard side and went through the lens here)
     look: (c, k) => c.S(70 - 8 * k, 18, 0) },
   { name: 'Eisberg voraus', t: 4.5, dur: 4.0, fov: 40, up: 'ship', sway: 0.01, cap: '23:39 · «Eisberg genau voraus!»',
     cam: (c) => c.S(104, 30, 1.5),
@@ -56,7 +56,7 @@ const SHOTS = [
     cam: (c, k) => { const x = 112 - 3 * k, z = 20; return c.S(x, Math.max(31, c.s.seaLocalY(x, z) + 9), z); }, // (high enough that the sea never fills the lower half)
     look: (c) => c.S(88, DECK_Y.C + 1.5, 2) },
   { name: 'Schornstein stürzt', t: 27.8, dur: 4.2, fov: 48, up: 'ship', sway: 0.03, shake: 0.03, fill: 5000, fillCol: 0x8fa6c4, fillUp: 18,
-    cam: (c, k) => c.S(44 - 2 * k, 30, 34),
+    cam: (c, k) => c.S(40 - 2 * k, 37, 46),
     look: (c, k) => { const e = ease(clamp01((k * 4.2 - 0.6) / 2.0)); return c.S(56, 42 - 24 * e, 10 + 8 * e); } },
   // ---- Act IV: breakup & final plunge (32.0..48.0s)
   { name: 'Der Bruch', t: 32.0, dur: 4.2, fov: 42, sway: 0.05, fixed: true, shake: 0.07, expo: 0.85, fill: 9000, fillCol: 0x8fa6c4, fillUp: 22,
@@ -463,8 +463,7 @@ export class Wreckage {
   funnel(p) {
     this.spray.emit(p, 420, 11, 1.6, null, 1.1);
     for (let k = 0; k < 14; k++) this.piece(_v.copy(p).add(_s.set((Math.random() - 0.5) * 8, 2 + Math.random() * 3, (Math.random() - 0.5) * 8)), _s.set((Math.random() - 0.5) * 6, 4 + Math.random() * 6, (Math.random() - 0.5) * 6), 'steel', 0.8 + Math.random() * 1.5, 0.8);
-    this.powder.emit(_v.copy(p).add(_s.set(0, 4, 0)), 90, 13, 3.2, null, 0.5); // (a column of water thrown up, 20 m and more)
-    this.steam.emit(p, 60, 10, 3, null, 0.6);
+    this.powder.emit(_v.copy(p).add(_s.set(0, 4, 0)), 35, 13, 3.2, null, 0.4); // (a column of water thrown up, 20 m and more)
   }
 
   /** the hull breaks: plates and timber burst out of the cut, sparks, the sea boils at the waterline */
@@ -584,7 +583,7 @@ export class Wreckage {
         if (Math.random() < 0.5) this.powder.emit(p, 1, 1, -0.5, null, 0.4);
       }
     }
-    this.edgeMat.emissiveIntensity = this.glowT > 0 ? 0.55 * (this.glowT / 6) ** 3 * (0.75 + 0.25 * Math.random()) : 0;
+    this.edgeMat.emissiveIntensity = 0; // (a glow on the whole edge read as pink paint: the light in the hull does it)
     if (this.glowT > 0) {
       this.glowT = Math.max(0, this.glowT - dt);
       const k = this.glowT / 6;
@@ -670,14 +669,14 @@ function tornEdge(x, dir, seed) {
       const y1 = Math.min(top, y + 0.6 + rnd() * 0.4);
       if (rnd() < 0.14) continue; // a plate torn away altogether
       const z0 = side * (hullHalfWidth(x, Math.min(y, DECK_Y.C)) || 12), z1 = side * (hullHalfWidth(x, Math.min(y1, DECK_Y.C)) || 12);
-      plate([x, y, z0], [x, y1, z1], 0.4 + rnd() * 4.2, 0.4 + rnd() * 4.2, [0, 0, side], 0.06, hullCol((y + y1) / 2));
+      plate([x, y, z0], [x, y1, z1], 0.3 + rnd() * 1.8, 0.3 + rnd() * 1.8, [0, 0, side], 0.06, hullCol((y + y1) / 2)); // (short and ragged: long spikes read as a paper fringe)
     }
   }
   const hb = hullHalfWidth(x, 0.6);
   for (let z = -hb; z < hb; z += 0.85 + rnd() * 0.45) {
     const z1 = Math.min(hb, z + 0.9 + rnd() * 0.4);
     if (rnd() < 0.12) continue;
-    plate([x, 0.4, z], [x, 0.4, z1], 0.4 + rnd() * 3.2, 0.4 + rnd() * 3.2, [0, -1, 0], 0, RED);
+    plate([x, 0.4, z], [x, 0.4, z1], 0.3 + rnd() * 1.6, 0.3 + rnd() * 1.6, [0, -1, 0], 0, RED);
   }
 
   // 4. hull frames / ribs standing in the cut
@@ -701,7 +700,7 @@ function tornEdge(x, dir, seed) {
     for (let z = -hw; z < hw; z += 0.65 + rnd() * 0.6) {
       const z1 = Math.min(hw, z + 0.65 + rnd() * 0.55);
       if (rnd() < 0.18) continue;
-      plate([x, y, z], [x, y, z1], 0.3 + rnd() * 3.2, 0.3 + rnd() * 3.2, [0, 0, 0], 0.18 + rnd() * 0.55, isWood ? WOOD : STEEL);
+      plate([x, y, z], [x, y, z1], 0.3 + rnd() * 2.0, 0.3 + rnd() * 2.0, [0, 0, 0], 0.18 + rnd() * 0.55, isWood ? WOOD : STEEL);
     }
     // jutting bent girders across each deck
     for (let z = -hw + 1.2; z < hw - 1.2; z += 2.6 + rnd() * 2.0) {

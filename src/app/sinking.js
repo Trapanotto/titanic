@@ -679,7 +679,6 @@ export class Sinking {
     if (Wk) {
       // steam and soot out of the uptake where it tore off, a trail of smoke from its mouth
       if (f.t < 2.5 && Math.random() < dt * 20) Wk.steam.emit(new THREE.Vector3(F.x, DECK_Y.roof + 1.5, 0).applyMatrix4(TA), 2, 4, 2, null, 0.6);
-      if (f.hit < 0 && Math.random() < dt * 25) Wk.steam.emit(top.clone().applyMatrix4(TA), 1, 1, 0.5, null, 0.5);
       // over the edge: the rail and the boat-deck plating crushed and flung off
       if (!f.crush && f.th > 1.45) {
         f.crush = true; this.shake = Math.max(this.shake || 0, 1.6);
@@ -692,7 +691,7 @@ export class Sinking {
     if (f.hit < 0 && top.y < this.seaLocalY(top.x, top.z) + 0.5) {
       f.hit = f.t; this.sound.splash(); this.shake = Math.max(this.shake || 0, 2.5);
       const q = top.clone().applyMatrix4(TA); q.y = WL + 0.3;
-      if (Wk) { Wk.funnel(q); Wk.spray.emit(q, 250, 14, 2, null, 1.2); Wk.powder.emit(q, 120, 8, 2, null, 1.6); Wk.steam.emit(q, 160, 7, 2.2, null, 1.4); } // (spray reads dark at night: a pale cloud of mist over it)
+      if (Wk) { Wk.funnel(q); Wk.spray.emit(q, 250, 14, 2, null, 1.2); Wk.powder.emit(q, 50, 8, 2, null, 1.2); Wk.steam.emit(q, 40, 7, 2.2, null, 1.2); } // (spray reads dark at night: a pale cloud of mist over it)
     }
   }
 
