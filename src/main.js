@@ -314,18 +314,6 @@ const OUTSIDE = ['environment', 'exterior', 'fittings'];
 // sky, berg, hull and fittings are built (chosen during the loading, the decks still to come are skipped)
 let filmNow = flag('untergang') && !params.get('only');
 let buildDone = false;
-{
-  const choice = document.getElementById('load-choice'), sinkB = document.getElementById('load-sink');
-  if (choice && (filmNow || params.get('only'))) choice.hidden = true;
-  sinkB?.addEventListener('click', () => {
-    if (filmNow) return;
-    filmNow = true; ui.filmNow = true;
-    if (choice) choice.hidden = true;
-    const lab = document.getElementById('loading-label'); if (lab) lab.textContent = 'Der Film wird vorbereitet …';
-    try { const q = new URLSearchParams(location.search); q.set('untergang', '1'); history.replaceState(null, '', '?' + q.toString()); } catch { /* only the address */ }
-    if (buildDone) ui.onSinking?.(); // (the ship was already built: straight in)
-  });
-}
 class FilmAbort extends Error {}
 
 async function buildModules() {

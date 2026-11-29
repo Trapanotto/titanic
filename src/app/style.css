@@ -56,14 +56,7 @@ kbd {
   background: radial-gradient(ellipse at center, rgba(10, 20, 34, 0.5), rgba(5, 11, 20, 0.86));
 }
 #start-title { margin: 0 0 26px; font-weight: 400; font-size: clamp(30px, 5vw, 54px); letter-spacing: 0.12em; }
-#start-btn, #sink-btn, #load-tour, #load-sink { box-sizing: border-box; width: min(290px, 82vw); } /* (all the same size) */
-.load-choice { display: flex; flex-direction: column; align-items: center; margin-top: 22px; }
-.load-choice[hidden] { display: none; }
-#load-tour, #load-sink { padding: 13px 34px; font: 19px var(--serif); letter-spacing: 0.08em; border-radius: 4px; cursor: pointer; }
-#load-tour { color: #1a1206; background: linear-gradient(180deg, var(--brass-hi), var(--brass)); border: 1px solid var(--brass-hi); }
-#load-tour:disabled { cursor: default; opacity: 0.45; filter: saturate(0.6); }
-#load-sink { margin-top: 12px; color: var(--cream, #efe3c4); background: rgba(8, 14, 26, 0.55); border: 1px solid rgba(239, 227, 196, 0.55); }
-#load-sink:hover { background: rgba(20, 30, 52, 0.75); }
+#start-btn, #sink-btn { box-sizing: border-box; width: min(290px, 82vw); } /* (both the same size) */
 #start-btn {
   font: 19px var(--serif); letter-spacing: 0.08em; color: #1a1206; cursor: pointer; padding: 13px 34px;
   background: linear-gradient(180deg, var(--brass-hi), var(--brass)); border: 1px solid var(--brass-hi); border-radius: 4px;
