@@ -205,10 +205,20 @@ let RAW = false;
 /** Texture worker: surface() returns the raw pixel arrays instead of textures. */
 export function setRawSurfaces(v) { RAW = !!v; }
 
-/** DataTexture for pixels that arrive later (texture worker): 1x1 until fillTexture(). */
-export function pendingTexture(srgb) { return dataTex(new Uint8Array([128, 128, 255, 255]), 1, 1, srgb); }
+/**
+ * DataTexture for pixels that arrive later (texture worker): 1x1 until fillTexture(). Neutral meanwhile – a light grey
+ * albedo, a flat normal, matt non-metal ORM (a metal placeholder turned whole decks black where it was ever drawn).
+ */
+export function pendingTexture(srgb, kind = 'n') {
+  const px = srgb ? [200, 200, 200, 255] : kind === 'orm' ? [255, 200, 0, 255] : [128, 128, 255, 255];
+  return dataTex(new Uint8Array(px), 1, 1, srgb);
+}
 /** Put the generated pixels into a texture made by pendingTexture(). */
 export function fillTexture(t, data, size, metres) {
+  // Drawn before its pixels came (a deck uploaded while the worker was still busy – slow laptops), the texture sits on
+  // the GPU as immutable 1x1 storage that a bigger image cannot be written into: release it, it is made anew at its
+  // real size on next use.
+  t.dispose();
   t.image = { data, width: size, height: size };
   t.repeat.set(1 / metres, 1 / metres);
   t.onUpdate = releaseTexData;

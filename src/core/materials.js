@@ -38,7 +38,7 @@ let genMs = 0, texReady;
 const useWorker = typeof window !== 'undefined' && typeof Worker !== 'undefined' && typeof document !== 'undefined'
   && typeof document.querySelector === 'function';
 if (useWorker) {
-  for (const k of NAMES) S[k] = { map: pendingTexture(true), normalMap: pendingTexture(false), ormMap: pendingTexture(false) };
+  for (const k of NAMES) S[k] = { map: pendingTexture(true), normalMap: pendingTexture(false), ormMap: pendingTexture(false, 'orm') };
   texReady = new Promise((resolve) => {
     const left = (_left = new Set(NAMES));
     const fill = (k, r) => {
