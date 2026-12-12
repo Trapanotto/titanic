@@ -818,6 +818,156 @@ dialog.plan {
   font: inherit;
   padding: 12px 14px;
 }
+.pins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 15px;
+  max-height: 124px;
+  overflow: auto;
+}
+.pins button,
+.pins span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+.pins > button,
+.pins span {
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+}
+.pins > button,
+.pins span button {
+  padding: 9px;
+}
+.pins > button {
+  color: var(--gold);
+}
+.pins button:hover {
+  background: #ffffff0b;
+}
+.pins svg {
+  width: 16px;
+}
+.pins span button:last-child {
+  color: var(--dim);
+  border-left: 1px solid var(--edge);
+}
+.destination {
+  display: flex;
+  gap: 6px;
+}
+.destination > button:first-child {
+  flex: 1;
+}
+.destination [data-walk],
+.stop-route {
+  color: var(--gold);
+  font-size: 13px;
+  white-space: nowrap;
+  gap: 8px;
+}
+.destination [data-walk]:hover,
+.stop-route:hover {
+  border-color: var(--gold);
+  background: #e5c28912;
+}
+.stop-route {
+  padding: 9px 13px;
+  margin-bottom: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+}
+.apartment {
+  margin-block: -4px 18px;
+  font-size: 13px;
+}
+.apartment .suite-title,
+.apartment .legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--dim);
+}
+.apartment .suite-title strong {
+  color: var(--gold);
+}
+.apartment .legend {
+  font-size: 11px;
+}
+.apartment .legend span:last-child {
+  color: #ff946d;
+}
+.apartment > div {
+  margin-block: 8px;
+  height: clamp(154px, 24vh, 232px);
+  position: relative;
+  background: #0d1b2c;
+}
+.apartment .zone {
+  position: absolute;
+  border: 2px solid #0d1b2c;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  font-size: clamp(10px, 1.35vw, 14px);
+  background: #24425a;
+  color: #f9edd1;
+  border-radius: 4px;
+}
+.apartment .zone.boarding {
+  writing-mode: vertical-rl;
+}
+.apartment .zone.gallery {
+  background: #17474d;
+}
+.apartment .zone.passage {
+  background: #173245;
+}
+.apartment .zone:hover,
+.apartment .zone[aria-current='true'] {
+  background: #ecd2a5;
+  color: var(--ink);
+}
+.apartment .zone small {
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: inherit;
+  text-transform: none;
+}
+.apartment i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #fa6733;
+  box-shadow: 0 0 8px #07142499;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+@media (max-width: 620px) {
+  .destination [data-walk] svg,
+  .apartment .zone small {
+    display: none;
+  }
+  .destination [data-walk] {
+    font-size: 12px;
+  }
+  .destination button:first-child {
+    font-size: 12px;
+  }
+  #guide {
+    width: max-content;
+    max-width: 93vw;
+    text-align: center;
+  }
+}
 #found,
 #directory {
   max-height: 33vh;

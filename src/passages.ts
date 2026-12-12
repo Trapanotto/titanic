@@ -1,6 +1,25 @@
 import * as T from 'three'
+import { cPlan } from './cSuitePlan.ts'
+import { cDoors, cCorridor, cInterior } from './cSuite.ts'
+import { cObscured, obscured, onHall, suitePlan, turnAft, turnFore, aisle } from './parlours.ts'
+import { suiteMotion } from './sashes.ts'
+import { suiteCorridor, suiteInterior } from './suite.ts'
 import { Floor } from './walk.ts'
-import { Craft, half, brass, light, group, release, sides, pi, cream, dark, clamp, lit } from './craft.ts'
+import {
+  dayglass,
+  Craft,
+  half,
+  brass,
+  light,
+  group,
+  release,
+  sides,
+  pi,
+  cream,
+  dark,
+  clamp,
+  lit,
+} from './craft.ts'
 import { code, layouts, trunks, halfLength, type Room } from './manifest.ts'
 import { decks, levels } from './catalog.ts'
 import { frame, handle, rose } from './joinery.ts'
@@ -56,7 +75,7 @@ function stair(k: Craft, d: number, x: number) {
 }
 function floorPlan(d: number) {
   const end = halfLength[d]
-  const f = new Floor(2 * end, 23.48)
+  const f = new Floor(2 * end, d === 2 || d === 3 ? 28.04 : 23.48)
   f.spawn = { x: 33.57, z: -6, yaw: half, pitch: 0 }
   f.height = (x, z) => above(x, z, d)
   for (const mid of trunks) {
@@ -68,10 +87,14 @@ function floorPlan(d: number) {
       f.add(mid + (up === d ? -1 : 1) * run, z, 0.04, 2.57)
     }
   }
+  if (d === 2) for (const side of sides) suitePlan(f, side)
+  if (d === 3) for (const side of sides) cPlan(f, side)
   for (const c of layouts[d]) {
+    if (!onHall(c)) continue
     const { x, z, w } = c
     if (c.kind && c.kind !== 'gate') {
       for (const s of sides) f.add(x + (s * (w + 1.12)) / 4, z, (w - 1.12) / 2, 0.185)
+      if (c.area) continue
       f.add(x - w / 2, z + c.dir * 2.32, 0.104, 4.65)
       f.add(x + w / 2, z + c.dir * 2.32, 0.104, 4.65)
       f.add(x, z + c.dir * 4.57, w, 0.118)
@@ -92,7 +115,7 @@ function signs(root: T.Group, cells: Room[]) {
     uv: number[] = [],
     ind: number[] = []
   cells
-    .filter((c) => c.kind)
+    .filter((c) => c.kind && onHall(c))
     .forEach((c, i) => {
       const u = (i % 8) * 256,
         v = Math.floor(i / 8) * 64
@@ -137,19 +160,29 @@ function shell(root: T.Group, d: number) {
   for (const s of sides) {
     k.box(panel, s * end, 1.3, 0, 0.15, 2.6, 23.48)
     const z = s * 6
-    for (let x = -end; x < end; x += 4) {
-      const n = Math.min(4, end - x)
-      k.box(ground, x + n / 2, -0.05, z, n, 0.1, 2.51)
-      k.box(rich ? '14/2/1' : cream, x + n / 2, 2.603, z, n, 0.116, 2.53)
-      k.tube(brass, x + n / 2, 2.476, z, 0.192, 0.161)
-      k.ball(light, x + n / 2, 2.36, z, 0.149, 0.112, 0.149)
-      rose(k, x + n / 2, z, rich)
-      for (const a of sides) {
-        k.box(brass, x + n / 2, 0.01, z + a * 0.91, n, 0.013, 0.024)
-        k.box(trim, x + n / 2, 2.42, z + a * 1.099, n, 0.198, 0.18)
-        if (!rich) k.rod(a === 1 ? dark : brass, [x, 2.35, z + a * 0.76], [x + n, 2.35, z + a * 0.76], 0.061)
+    if (d === 2) suiteCorridor(k, s)
+    if (d === 3) cCorridor(k, s)
+    const spans =
+      d === 2
+        ? [
+            [-end, turnAft],
+            [turnFore, end],
+          ]
+        : [[-end, end]]
+    for (const [a, b] of spans)
+      for (let x = a; x < b; x += 4) {
+        const n = Math.min(4, b - x)
+        k.box(ground, x + n / 2, -0.05, z, n, 0.1, 2.51)
+        k.box(rich ? '14/2/1' : cream, x + n / 2, 2.603, z, n, 0.116, 2.53)
+        k.tube(brass, x + n / 2, 2.476, z, 0.192, 0.161)
+        k.ball(light, x + n / 2, 2.36, z, 0.149, 0.112, 0.149)
+        rose(k, x + n / 2, z, rich)
+        for (const a of sides) {
+          k.box(brass, x + n / 2, 0.01, z + a * 0.91, n, 0.013, 0.024)
+          k.box(trim, x + n / 2, 2.42, z + a * 1.099, n, 0.198, 0.18)
+          if (!rich) k.rod(a === 1 ? dark : brass, [x, 2.35, z + a * 0.76], [x + n, 2.35, z + a * 0.76], 0.061)
+        }
       }
-    }
   }
   for (const mid of trunks) {
     for (const s of sides) {
@@ -204,6 +237,7 @@ function shell(root: T.Group, d: number) {
     }
   }
   for (const c of layouts[d]) {
+    if (!onHall(c)) continue
     const { x, z, dir, w, kind } = c
     if (!kind) {
       k.box(panel, x, 1.279, z, w, 2.56, wall)
@@ -234,7 +268,7 @@ function shell(root: T.Group, d: number) {
       a.box('20', 0, 1.044, 0, 1.123, 2.086, 0.112)
       for (const h of [0.52, 1.53]) a.box(h < 1 ? '2' : '5', 0, h, 0.068, 0.889, 0.827, 0.04)
       handle(a, 0.437)
-    } else {
+    } else if (!c.area) {
       a.box(panel, 0, 1.269, -4.574, w, 2.55, 0.11)
       for (const side of sides) a.box(panel, side * (w / 2 - 0.027), 1.27, -2.276, 0.055, 2.54, 4.59)
       a.box('10/2/3', 0, -0.052, -2.305, w, 0.106, 4.615)
@@ -252,22 +286,26 @@ export function localRoom(d: number, p: Walker) {
     (c) =>
       c.kind &&
       c.kind !== 'gate' &&
-      Math.abs(c.x - p.x) < c.w / 2 &&
+      Math.abs(c.x - p.x) <= c.w / 2 + 1e-6 &&
+      (!c.area || (p.z - c.z) * c.dir <= c.depth! + 1e-6) &&
       Math.sign(p.z) === c.side &&
-      (p.z - c.z) * c.dir > 0.06,
+      (p.z - c.z) * c.dir > (c.area && !c.number ? -1e-6 : 0.06),
   )
 }
 export function facingDoor(d: number, p: Walker) {
   return layouts[d].find(
     (c) =>
       c.kind &&
+      onHall(c) &&
       Math.abs(c.x - p.x) < Math.min(1.37, c.w * 0.48) &&
       Math.abs(c.z - p.z) < 2.4 &&
       -Math.cos(p.yaw) * c.dir > 0.46 &&
       (p.z - c.z) * c.dir < 0.15,
   )
 }
-export function passage(root: T.Group, deck: number, off: Set<string>) {
+export function passage(root: T.Group, deck: number, off: Set<string>, opened: Set<string>) {
+  let motion: ReturnType<typeof suiteMotion> | undefined,
+    breeze = 0
   const floors = new Map<number, { group: T.Group; floor: Floor }>(),
     doors = new Map<string, T.Group>()
   let live = '',
@@ -308,6 +346,7 @@ export function passage(root: T.Group, deck: number, off: Set<string>) {
       layouts[d].find(
         (c) =>
           c.kind &&
+          onHall(c) &&
           c.kind !== 'gate' &&
           Math.abs(c.x - p.x) < 0.92 &&
           Math.abs(c.z - p.z) < 1.86 &&
@@ -326,7 +365,8 @@ export function passage(root: T.Group, deck: number, off: Set<string>) {
     opening = clamp(opening + dt * (swing ? 5.2 : -3.5))
     const seen = new Set<string>()
     for (const c of layouts[d]) {
-      if (!c.kind || c.kind === 'gate' || Math.abs(c.x - p.x) > 38 || c.side * p.z < -2.5) continue
+      if (!onHall(c) || !c.kind || c.kind === 'gate' || Math.abs(c.x - p.x) > 38 || c.side * p.z < -2.5)
+        continue
       let door = doors.get(c.key)
       if (!door) {
         door = group(base, c.x + c.dir * 0.56, 0, c.z)
@@ -357,17 +397,31 @@ export function passage(root: T.Group, deck: number, off: Set<string>) {
         doors.delete(key)
       }
     const features = near ? furnitureOptions(near) : undefined
-    const identifier =
-      open +
-      (features?.sofa && extra.has(open) ? 'made' : '') +
-      (off.has(open) ? 'off' : '') +
-      (taps.has(open) ? 'tap' : '')
+    const identifier = near?.area
+      ? 'parlour' + near.deck + '-' + near.side + '-' + [...off, ...taps].join('|')
+      : open +
+        (features?.sofa && extra.has(open) ? 'made' : '') +
+        (off.has(open) ? 'off' : '') +
+        (taps.has(open) ? 'tap' : '')
     if (live !== identifier) {
       live = identifier
       if (fittings) release(fittings)
       upper = undefined
+      motion = undefined
       f.seats = []
-      if (near) {
+      if (near?.area) {
+        fittings = group(base)
+        const k = new Craft()
+        const tag = 'parlour' + near.deck + '-' + near.side
+        const install = near.deck === 3 ? cInterior : suiteInterior
+        install(k, near.side, off, taps, base.userData[tag] ? undefined : f)
+        f.seats = k.seats
+        k.bake(fittings)
+        motion = near.deck === 3 ? cDoors(fittings, near.side) : suiteMotion(fittings, near.side, opened)
+        for (const obj of fittings.children)
+          if (obj.userData.lookingGlass) obj.userData.occluded = near.deck === 3 ? cObscured : obscured
+        base.userData[tag] = true
+      } else if (near) {
         fittings = group(base, near.x, 0, near.z)
         fittings.rotation.y = near.dir === 1 ? pi : 0
         const k = new Craft()
@@ -393,9 +447,18 @@ export function passage(root: T.Group, deck: number, off: Set<string>) {
         base.userData[near.key] = true
       }
     }
+    breeze = motion?.(p, dt) ?? 0
     upper?.(extra.has(open), dt)
     bulb.intensity = near && !off.has(open) ? 6 : 0
     if (near) bulb.position.set(near.x, levels[d] + 2.03, near.z + 2.15 * near.dir)
+    if (near?.area) {
+      bulb.position.set(
+        near.area === 'gallery' ? p.x : near.x,
+        levels[d] + 2.12,
+        near.z + (near.side * near.depth!) / 2,
+      )
+      bulb.intensity = off.has(open) ? 0 : near.depth! < 2.5 ? 1.55 : 5
+    }
     lights.forEach((l, i) => {
       l.intensity = i === 1 ? 4 : 3
       l.position.set(
@@ -403,7 +466,24 @@ export function passage(root: T.Group, deck: number, off: Set<string>) {
         f.height(p.x, p.z) + 2.19,
         Math.abs(p.z) < 4 ? p.z : Math.sign(p.z) * 6,
       )
-      if (current) {
+      l.color.set(0xffbd76)
+      if (d === 2 && p.x > turnAft && p.x < turnFore) l.position.z = Math.sign(p.z) * aisle
+      if (current?.area) {
+        const gallery = current.area === 'gallery'
+        const x = gallery ? clamp(p.x, 9, 21) : current.x
+        const s = current.side,
+          depth = Math.abs(current.z) + current.depth! / 2
+        const on = !off.has(current.key)
+        if (i === 0) l.color.set(0xd8eaff)
+        const day = 1 - (dayglass.uniforms.night.value as number)
+        l.intensity =
+          i === 0 ? (gallery ? 3.7 : d === 3 ? 1.253 : 1.69) * day + 0.09 : on ? (gallery ? 2.65 : 1.53) : 0.14
+        l.position.set(
+          x + (gallery ? (i === 0 ? 0 : i === 1 ? 2 : -2) : i === 1 ? -0.93 : i === 0 ? 0 : 0.93),
+          levels[d] + (i === 0 ? 1.76 : 2.08),
+          s * (i === 0 ? (gallery ? 13.45 : d === 3 ? 13.015 : 9.11) : depth + (i === 1 ? -0.67 : 0.62)),
+        )
+      } else if (current) {
         const powered = !off.has(current.key)
         l.intensity = powered ? [0.65, 1.88, 0.527][i] : [0.051, 1.23, 0.014][i]
         l.position.set(
@@ -415,5 +495,14 @@ export function passage(root: T.Group, deck: number, off: Set<string>) {
     })
     return { current, front }
   }
-  return { floor: (d: number) => load(d).floor, update, initial: load(deck).floor, taps, extra }
+  return {
+    floor: (d: number) => load(d).floor,
+    update,
+    initial: load(deck).floor,
+    taps,
+    extra,
+    get breeze() {
+      return breeze
+    },
+  }
 }

@@ -1,0 +1,260 @@
+import { squashEntrance, squashExitZ } from './racquets.ts'
+import { hallDeck, trunks, layouts, nearestGate, nameOf, type Room } from './manifest.ts'
+import { suiteView } from './parlours.ts'
+import { threshold } from './pilot.ts'
+import { deckDoors } from './hull.ts'
+import { decks, place, outdoor } from './catalog.ts'
+import type { Floor } from './walk.ts'
+
+export type Position = { x: number; z: number }
+type Stop = Position & { extend?: Position; label: string }
+export type Instruction = { toward: Position; distance: number; label: string }
+// Cache a distance field for just the current leg. Furniture is installed
+// on approach, so changes to the floor invalidate the field automatically.
+class Field {
+  width: number
+  rows: number
+  origin: Position
+  distance: Int32Array
+  blocks: number
+  exits: Stop[]
+  spacing: number
+  narrow?: Floor
+  constructor(f: Floor, exits: Stop[], physicalDeck: boolean, tight = false) {
+    // Keep a comfortable distance from furniture. Where that would exclude a
+    // walkable passage, allow a second pass near the actual collision radius.
+    const spacing = (this.spacing = tight ? 0.06 : 0.14)
+    const clearance = tight ? 0.25 : 0.351
+    if (tight) this.narrow = f
+    const [left, right, bot, top] = f.region
+    this.origin = { x: left + clearance, z: bot + clearance }
+    const width = (this.width = Math.floor((right - left - 2 * clearance) / spacing) + 1)
+    const rows = (this.rows = Math.floor((top - bot - 2 * clearance) / spacing) + 1)
+    const dist = (this.distance = new Int32Array(width * rows))
+    dist.fill(-1)
+    this.blocks = f.blocks.length
+    this.exits = exits
+    for (const [l, r, a, b] of f.blocks) {
+      const u = Math.max(0, Math.ceil((l - left - 2 * clearance) / spacing))
+      const v = Math.min(width - 1, Math.floor((r - left) / spacing))
+      if (u > v) continue
+      for (
+        let j = Math.max(0, Math.ceil((a - bot - 2 * clearance) / spacing));
+        j <= Math.min(rows - 1, Math.floor((b - bot) / spacing));
+        j++
+      ) {
+        dist.fill(-2, j * width + u, j * width + v + 1)
+      }
+    }
+    const queue = new Int32Array(width * rows)
+    let end = 0
+    for (const exit of exits) {
+      const cell = this.nearest(exit, -1)
+      if (cell >= 0 && dist[cell] < 0) {
+        dist[cell] = 0
+        queue[end++] = cell
+      }
+    }
+    const offsets = [1, -1, width, -width]
+    for (let i = 0; i < end; i++) {
+      const at = queue[i],
+        col = at % width
+      for (const delta of offsets) {
+        const next = at + delta
+        if (dist[next] !== -1 || (col === 0 && delta === -1) || (col === width - 1 && delta === 1)) continue
+        if (!physicalDeck) {
+          const a = this.point(at),
+            b = this.point(next)
+          if (Math.abs(f.height(a.x, a.z) - f.height(b.x, b.z)) > 0.22) continue
+        }
+        dist[next] = dist[at] + 1
+        queue[end++] = next
+      }
+    }
+  }
+  point(i: number) {
+    const spacing = this.spacing
+    return {
+      x: this.origin.x + (i % this.width) * spacing,
+      z: this.origin.z + Math.floor(i / this.width) * spacing,
+    }
+  }
+  nearest(p: Position, minimum = 0) {
+    const spacing = this.spacing
+    const u = Math.round((p.x - this.origin.x) / spacing)
+    const v = Math.round((p.z - this.origin.z) / spacing)
+    let best = Infinity,
+      chosen = -1
+    for (let x = u - 3; x <= u + 3; x++)
+      for (let z = v - 3; z <= v + 3; z++) {
+        const i = z * this.width + x
+        if (x < 0 || x >= this.width || z < 0 || z >= this.rows || this.distance[i] < minimum) continue
+        const d = (this.origin.x + x * spacing - p.x) ** 2 + (this.origin.z + z * spacing - p.z) ** 2
+        if (d < best) {
+          chosen = i
+          best = d
+        }
+      }
+    return chosen
+  }
+  visible(from: Position, to: Position) {
+    const spacing = this.spacing
+    const dx = to.x - from.x,
+      dz = to.z - from.z
+    const steps = Math.ceil(Math.hypot(dx, dz) / (0.47 * spacing))
+    if (steps === 0) return true
+    let started = false
+    for (let i = 0; i <= steps; i++) {
+      if (this.narrow && !this.narrow.clear(from.x + (dx * i) / steps, from.z + (dz * i) / steps)) return false
+      const x = Math.round((from.x - this.origin.x + (dx * i) / steps) / spacing)
+      const z = Math.round((from.z - this.origin.z + (dz * i) / steps) / spacing)
+      if (this.distance[z * this.width + x] < 0) {
+        if (started || i > 3) return false
+      } else started = true
+    }
+    return true
+  }
+  next(p: Position): Instruction | undefined {
+    let cell = this.nearest(p)
+    if (cell < 0) return
+    const width = this.width,
+      dist = this.distance
+    const path = [cell]
+    while (dist[cell] > 0) {
+      const col = cell % width
+      const next = [width, -width, ...(col > 0 ? [-1] : []), ...(col + 1 < width ? [1] : [])].find(
+        (d) => dist[cell + d] === dist[cell] - 1,
+      )
+      if (!next) return
+      cell += next
+      path.push(cell)
+    }
+    const end = this.point(cell)
+    const exit = this.exits.reduce((best, v) => (length(end, best) < length(end, v) ? best : v))
+    let toward: Position = path.length > 1 ? this.point(path[1]) : exit
+    for (let i = Math.min(path.length - 1, 68); i >= 1; i--) {
+      if (this.visible(p, this.point(path[i]))) {
+        toward = this.point(path[i])
+        break
+      }
+    }
+    if (length(p, exit) < 0.45) toward = exit.extend ?? exit
+    return { toward, label: exit.label, distance: Math.max(length(p, exit), (path.length - 1) * this.spacing) }
+  }
+}
+const length = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.z - b.z)
+function exits(id: string, deck: number, p: Position, room: Room): Stop[] {
+  if (deck < 0) {
+    const label = 'Zum Gang'
+    if (outdoor.has(id)) {
+      return deckDoors(id).map((door) => ({ ...threshold(door, 0.72), label, extend: threshold(door, -0.52) }))
+    }
+    if (id === 'squash') {
+      const dest = room.deck < 7 ? 6 : 7
+      const x = squashEntrance(dest).x
+      return [{ x, z: squashExitZ - 0.66, label: 'Zum ' + decks[dest], extend: { x, z: squashExitZ + 0.4 } }]
+    }
+    const z = place(id).length / 2 - 0.648
+    return [{ x: 0, z, label, extend: { x: 0, z: z + 1 } }]
+  }
+  if (deck !== room.deck) {
+    const step = Math.sign(room.deck - deck)
+    const upper = Math.min(deck, deck + step)
+    const z = upper % 2 ? -1.31 : 1.31
+    const label = (step > 0 ? 'Hinab zum ' : 'Hinauf zum ') + decks[deck + step]
+    const score = (x: number) => Math.abs(p.x - x) + Math.abs(x - room.x)
+    const mid = trunks.reduce((a, b) => (score(a) <= score(b) ? a : b))
+    return [{ x: mid + step * 0.199, z, label, extend: { x: mid - step * 1.12, z } }]
+  }
+  if (room.area) return [{ ...suiteView(room), label: 'Zum Ziel' }]
+  return [
+    {
+      x: room.x,
+      z: room.z + room.dir * (room.target ? -0.523 : 0.674),
+      label: 'Zur Tür',
+      extend: { x: room.x, z: room.z + room.dir * 0.882 },
+    },
+  ]
+}
+
+export type Mark = { tier: number; id: string; x: number; z: number; goal: Room; room?: string; label: string }
+export function markHere(id: string, p: Position, current?: Room, tier = 0): Mark | undefined {
+  const d = hallDeck(id)
+  if (id === 'film' || id === 'orbit' || !id) return
+  const deck = id === 'squash' && p.z > 4.57 && p.x > 0 ? 6 : place(id).deck
+  const goal =
+    d >= 0 ? (current ?? layouts[d].find((c) => !!c.kind)) : nearestGate(deck, id, p.x, Math.sign(p.z))
+  if (!goal) return
+  const label = current
+    ? nameOf(current)
+    : d >= 0
+      ? decks[d] + ' · Gang'
+      : id === 'squash' && deck === 6
+        ? 'Squashgalerie'
+        : place(id).title
+  return {
+    id,
+    x: p.x,
+    z: p.z,
+    goal,
+    room: current?.key,
+    tier,
+    label: tier ? label + ' · Steg ' + Math.abs(tier) : label,
+  }
+}
+export class Navigator {
+  mark?: Mark
+  goal: Room
+  private field?: Field
+  private floor?: Floor
+  private last?: Position
+  private guide?: Instruction
+  constructor(goal: Room, mark?: Mark) {
+    this.goal = goal
+    this.mark = mark
+  }
+  reached(id: string, current: Room | undefined, p: Position, tier = 0) {
+    if (this.mark)
+      return (
+        this.mark.tier === tier &&
+        this.mark.id === id &&
+        this.mark.room === current?.key &&
+        length(p, this.mark) < 0.46
+      )
+    if (this.goal.target === 'squash' && id === 'squash')
+      return this.goal.deck === (p.z > 4.57 && p.x > 0 ? 6 : 7)
+    return this.goal.key === current?.key || this.goal.target === id
+  }
+  next(id: string, f: Floor, p: Position) {
+    if (this.floor !== f || !this.field || this.field.blocks !== f.blocks.length) {
+      const d = hallDeck(id)
+      const tier = this.mark?.id === id ? this.mark.tier : 0
+      const rung = f.ladders.find((l) => l.destination.tier === f.tier + Math.sign(tier - f.tier))
+      const stops =
+        rung && tier !== f.tier
+          ? [
+              {
+                x: rung.x,
+                z: rung.z,
+                extend: { x: 8.9 * rung.side, z: rung.z },
+                label: Math.abs(rung.destination.tier) > Math.abs(f.tier) ? 'Leiter hinauf' : 'Leiter hinab',
+              },
+            ]
+          : this.mark?.id === id
+            ? [{ x: this.mark.x, z: this.mark.z, label: 'Zur Markierung' }]
+            : exits(id, d, p, this.goal)
+      this.field = new Field(f, stops, d >= 0)
+      this.floor = f
+      this.last = undefined
+    }
+    if (!this.last || length(p, this.last) > 0.076 || (this.guide && length(p, this.guide.toward) < 0.09)) {
+      this.guide = this.field.next(p)
+      if (!this.guide && !this.field.narrow) {
+        this.field = new Field(f, this.field.exits, hallDeck(id) >= 0, true)
+        this.guide = this.field.next(p)
+      }
+      this.last = { x: p.x, z: p.z }
+    }
+    return this.guide
+  }
+}

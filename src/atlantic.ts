@@ -1,4 +1,9 @@
 import * as T from 'three'
+import { functions, skyShader, displacement, shading } from './waterView.ts'
+export { oceanY } from './waterView.ts'
+import { floodFunctions, floodShader } from './flood.ts'
+import { fadeAt } from './sequence.ts'
+import type { filmFrame } from './sequence.ts'
 import { Water } from 'three/addons/objects/Water.js'
 import { V, half, rng, pi, clamp } from './craft.ts'
 function ripples() {
@@ -28,118 +33,6 @@ function ripples() {
   t.generateMipmaps = t.needsUpdate = true
   return t
 }
-// Deep water dispersion. Both the swim camera and the displaced grid use the same surface.
-const spectrum = [
-  [0.156, 0.135, 0.106, 1.31],
-  [0.093, -0.18, 0.326, 1.91],
-  [0.084, 0.43, 0.21, 2.17],
-  [0.058, 0.31, -0.64, 2.64],
-  [0.041, 0.798, 0.61, 3.14],
-  [0.028, -1.31, 0.67, 3.81],
-  [0.016, 1.12, 1.635, 4.41],
-  [0.011, 2.05, -1.861, 5.21],
-]
-export function oceanY(x: number, z: number, t: number) {
-  return spectrum.reduce((h, [a, k, l, w], i) => h + a * Math.sin(x * k + z * l + w * t + i * 2.48), 0)
-}
-const functions = `
-uniform float night,haze;
-uniform sampler2D marine;
-vec3 skyColor(vec3 d, float t){
- float h=clamp(d.y,0.,1.);
- float lon=atan(d.z,d.x)*.159154943+.4582;
- vec2 uv=vec2(lon+sin(.0025*t)*.011*h,.506+.493*asin(h)*.63662);
- vec3 image=texture2D(marine,uv).rgb;
- vec3 day=min(vec3(28.),image*vec3(1.19,1.18,1.15));
- float fog=exp(-h*14.);
- day=mix(day,vec3(.57,.702,.826),.51*fog);
- vec3 dusk=mix(vec3(.023,.046,.079),vec3(.0014,.003,.012),pow(h,.42));
- dusk+=min(image,vec3(1.))*.0028;
- return mix(mix(day,dusk,night),mix(vec3(.54,.65,.74),vec3(.02,.04,.065),night),haze*.92);
-}
-`
-const skyShader =
-  functions +
-  `
-varying vec3 ray;
-uniform float t;
-float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
-float stars(vec3 d,float n,float threshold){
- vec2 p=d.xz/(d.y+1.)*n;
- vec2 i=floor(p);
- float w=hash(i);
- vec2 delta=fract(p)-.17-.66*vec2(hash(i+3.),hash(i-5.));
- float sz=clamp(length(fwidth(p))*.31,.052,.29);
- return exp(-dot(delta,delta)/(sz*sz))*smoothstep(threshold,1.,w)*(.45+.55*hash(i*19.));
-}
-void main(){
- vec3 d=normalize(ray);
- vec3 c=skyColor(d,t);
- if(night>.5)c+=vec3(.82,.89,1.)*(stars(d,174.,.963)*1.78+stars(d,423.,.92)*.41)*smoothstep(.018,.37,d.y)*(1.-haze);
- gl_FragColor=vec4(c,1.);
- #include <tonemapping_fragment>
- #include <colorspace_fragment>
-}`
-const displacement = `
-uniform float night;
-varying vec2 slope;
-void swell(inout vec4 point){
- slope=vec2(0.);
- float a=1.-.81*night;
- ${spectrum
-   .map(
-     ([amp, k, l, w], i) => `{
- vec2 k=vec2(${k},${l});
- float phase=dot(k,point.xz)+time*${w}+${(i * 2.48).toFixed(2)};
- point.y+=a*${amp}*sin(phase);
- slope+=a*${amp}*k*cos(phase);}`,
-   )
-   .join('\n')}
-}`
-const shading = `
- vec2 p=worldPosition.xz;
- vec3 dir=normalize(eye-worldPosition.xyz);
- float dist=length(eye-worldPosition.xyz);
- vec2 flow=p+vec2(.93,-.32)*time;
- vec2 noise=texture2D(normalSampler,flow*.0096).rg-.5;
- noise+=.56*(texture2D(normalSampler,mat2(.84,-.54,.54,.84)*(p*.029+time*.021)).rg-.5);
- noise+=.41*(texture2D(normalSampler,p*.096-vec2(.05,.016)*time).rg-.5);
- vec2 gradient=slope+(.71-.46*night)*noise;
- gradient*=1.-.88*smoothstep(200.,970.,dist);
- vec3 n=normalize(vec3(-gradient.x,1.,-gradient.y));
- vec3 r=reflect(-dir,n);
- float facing=clamp(dot(n,dir),.04,1.);
- float fresnel=.024+.891*pow(1.-facing,4.6);
- vec2 uv=mirrorCoord.xy/mirrorCoord.w;
- vec2 bend=n.xz*(.107+min(.163,1.9/dist));
- vec3 planar=texture2D(mirrorSampler,clamp(uv+bend,.001,.999)).rgb;
- vec3 reflected=skyColor(vec3(r.x,abs(r.y),r.z),time);
- float ship=1.-smoothstep(14.,82.,abs(p.y)-max(0.,.05*(135.-p.x)));
- ship*=1.-smoothstep(125.,190.,abs(p.x));
- float under=clamp((.038-r.y)*3.,0.,.75);
- reflected=mix(reflected,min(vec3(7.),planar),ship*(.82-.45*under));
- float light=pow(max(0.,dot(r,sunDirection)),450.);
- float scatter=clamp(.43+worldPosition.y*1.06+gradient.y*.93,.0,1.);
- vec3 deep=mix(vec3(.003,.026,.048),vec3(.014,.116,.157),scatter);
- deep*=1.-.957*night;
- vec3 outgoingLight=mix(deep,reflected,fresnel)+sunColor*(1.-night)*(1.-haze)*light*6.;
- float run=134.5-p.x;
- float width=min(14.08,max(.0,run*.346-.00092*run*run));
- if(p.x<68.)width=14.08;
- float side=abs(p.y)-width;
- float aft=smoothstep(217.,284.,run);
- float trail=smoothstep(-4.,6.,run)*(1.-smoothstep(268.,590.,run));
- vec2 stream=p*vec2(.0041,.015)+vec2(time*.044,0.);
- float cells=(texture2D(normalSampler,stream*.49).r+texture2D(normalSampler,stream*1.13).g-1.)*2.1;
- float wash=exp(-abs(side-.44-aft*(run-191.)*.053+cells*2.3)*(.67-.43*aft));
- wash+=.49*exp(-abs(side+.64)*.218)+aft*exp(-abs(p.y)*.076);
- wash+=.36*exp(-abs(side+.4-.102*run+cells*2.)*.387);
- float foam=trail*wake*smoothstep(.25,1.57,wash+cells*.42+noise.x*1.18);
- foam+=.25*smoothstep(.31,.53,worldPosition.y+noise.y*.64);
- outgoingLight=mix(outgoingLight,vec3(.63,.78,.816)*(1.-.957*night),clamp(foam,0.,.89));
- float edge=smoothstep(280.,2170.,dist);
- outgoingLight=mix(outgoingLight,skyColor(normalize(vec3(-dir.x,.0,-dir.z)),time)*.965,edge);
-`
 export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   const shared = { marine: { value: panorama }, night: { value: 0 }, haze: { value: 0 } }
   const sky = new T.Mesh(
@@ -170,21 +63,37 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   }
   const mat = sea.material,
     u = mat.uniforms
-  Object.assign(u, shared, { wake: { value: 1 } })
+  Object.assign(u, shared, {
+    wake: { value: 1 },
+    flood: { value: 0 },
+    bowPose: { value: new T.Vector4() },
+    sternPose: { value: new T.Vector4() },
+  })
   mat.vertexShader = mat.vertexShader
     .replace('void main()', displacement + '\nvoid main()')
     .replace('worldPosition = mirrorCoord.xyzw;', 'swell(mirrorCoord); worldPosition=mirrorCoord;')
     .replace('modelViewMatrix * vec4( position, 1.0 )', 'viewMatrix*worldPosition')
   mat.fragmentShader =
     functions +
+    floodFunctions +
     '\nuniform float wake; varying vec2 slope;\n' +
-    mat.fragmentShader.replace(/vec4 noise = getNoise[\s\S]*?vec3 outgoingLight = albedo;/, shading)
+    mat.fragmentShader.replace(
+      /vec4 noise = getNoise[\s\S]*?vec3 outgoingLight = albedo;/,
+      shading + floodShader,
+    )
   sea.rotation.x = -half
   scene.add(sky, sea)
   const fog = (scene.fog = new T.FogExp2(0xaccddd))
   return {
     sea,
-    update(t: number, night: boolean, mist: number) {
+    update(t: number, night: boolean, mist: number, frame?: ReturnType<typeof filmFrame> | null) {
+      u.flood.value = frame ? fadeAt(26, 41, t) : 0
+      if (frame)
+        for (const [pose, v] of [
+          [frame.bow, u.bowPose],
+          [frame.stern, u.sternPose],
+        ] as const)
+          v.value.set(pose[0], (pose[1] * pi) / 180, (pose[2] * pi) / 180, pose[3])
       sky.material.uniforms.t.value = u.time.value = t
       shared.night.value = +night
       shared.haze.value = mist / 2
@@ -266,16 +175,48 @@ export function effects(scene: T.Scene) {
       p.material.opacity = 0.139 * (1 - a) * (1 - stop)
       p.visible = p.material.opacity > 0.003
     })
+    // A compact, wind-sheared plume at each actual water contact. Opacity
+    // decays before the cycle wraps, avoiding strings of stationary sprites.
+    const collision = t < 21
+    const contact = collision
+      ? iceX
+      : t < 52
+        ? Math.max(44, 118 - 6.77 * (t - 41))
+        : t < 55.9
+          ? 22
+          : t < 61
+            ? -18
+            : -28 - Math.min(33, 5.42 * (t - 61))
+    const active =
+      film &&
+      (collision
+        ? fadeAt(12.4, 13, t) * (1 - fadeAt(18.9, 19.71, t))
+        : fadeAt(39.81, 46, t) * (1 - fadeAt(69.4, 72.6, t)))
     steam.forEach(({ p, phase, off }, i) => {
-      p.visible = film && t > 11.7 && t < 70.5
-      if (!p.visible) return
-      const a = (t * 0.74 + phase) % 1,
-        s = i % 2 ? 1 : -1
-      const x = t < 21 ? iceX : t < 52 ? 120 - 2.5 * (t - 36) : t < 61 ? 20 : -43
-      const active = t < 19 || t > 41
-      p.position.set(x + off * (t < 21 ? 6 : 31), a * (t < 21 ? 6 : 4), t < 21 ? 13.7 : s * (13 + off * 4))
-      p.scale.setScalar(1 + a * (t < 21 ? 3 : 8))
-      p.material.opacity = active ? 0.144 * (1 - a) : 0
+      p.visible = !!active
+      if (!active) return
+      const a = (t * (collision ? 0.811 : 0.49) + phase) % 1
+      const s = i % 2 ? -1 : 1
+      const drift = 0.58 + a * 0.52
+      const spread = collision ? 4 : t < 55 ? 9 : 13
+      const lift = t > 55.8 && t < 59 ? 5.7 : t < 51 ? 2.21 : 3.74
+      const z = collision
+        ? 13.4 + off
+        : t < 51
+          ? s * (13.6 + phase)
+          : t < 55.7
+            ? (t < 53 ? -17 : 15) + off * 5
+            : t < 66
+              ? s * (12.6 + Math.sin(i))
+              : s * (5.3 + 6 * phase)
+      p.position.set(
+        contact + spread * off * drift - 2.82 * a,
+        lift * a * (0.61 + 0.39 * phase),
+        z + s * a * 2.41,
+      )
+      p.scale.set((3.7 + 4.29 * a) * (1 + phase * 0.47), 1.71 + 3.87 * a, 1)
+      p.material.rotation = 0.38 * off
+      p.material.opacity = (collision ? 0.085 : 0.058) * active * Math.sin(pi * a) ** 1.6
     })
   }
 }

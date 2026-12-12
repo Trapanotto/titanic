@@ -21,7 +21,7 @@ const snap = async (name) => {
 }
 try {
   await mkdir('qa-runs/cabin', { recursive: true })
-  await page.goto('http://127.0.0.1:5188/?test&kabine=C41&blick=spiegel')
+  await page.goto((process.env.URL || 'http://127.0.0.1:5188/') + '?test&kabine=C41&blick=spiegel')
   await page.getByText('C41 betreten').click()
   await page.waitForFunction(() => window.qa?.world.state.reflecting)
   await action('tap')

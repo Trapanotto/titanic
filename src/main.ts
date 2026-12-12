@@ -1,3 +1,6 @@
+import { suiteInfo, suiteView } from './parlours.ts'
+import { Navigator, markHere, type Mark } from './navigator.ts'
+import { apartmentChart } from './deckChart.ts'
 import { roomSide } from './fitout.ts'
 import {
   code,
@@ -25,6 +28,8 @@ const canvas = $<HTMLCanvasElement>('world'),
 const controls = { high: true, night: false, haze: 0, sensitivity: 1 }
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
 let world: Awaited<ReturnType<typeof init>> | undefined
+let route: Navigator | undefined
+const marks: Mark[] = []
 let active = '',
   previous = 'boat',
   loading = false,
@@ -87,6 +92,7 @@ function visibility() {
 function back(end = false) {
   dialog.close()
   active = ''
+  route = undefined
   if (world) {
     world.state.id = ''
     world.state.keys.clear()
@@ -139,10 +145,12 @@ function planDrawing(d: number) {
           '" x="' +
           (c.x - c.w * 0.46) +
           '" y="' +
-          (c.z + (c.dir === 1 ? 0 : -4.5)) +
+          (c.z + (c.dir === 1 ? 0 : -(c.depth ?? 4.5))) +
           '" width="' +
           c.w * 0.92 +
-          '" height="4.5" fill="' +
+          '" height="' +
+          (c.depth ?? 4.5) +
+          '" fill="' +
           (c.kind === 'gate' ? '#f2c886' : c.number ? '#88a8bc' : '#57778a') +
           '"><title>' +
           nameOf(c) +
@@ -177,24 +185,94 @@ function map() {
     )
     .join('')
   const count = berths[menuDeck]
+  const current = onTour() ? world?.state.current : undefined
+  const here =
+    world && current?.area && current.deck === menuDeck ? apartmentChart(current, world.state.view) : ''
+  const canWalk = onTour() && active !== 'orbit' && !world?.state.swimming && !world?.state.climbing
+  const roomButton = (c: (typeof rooms)[number], title: string) =>
+    '<div class="destination"><button data-room="' +
+    c.key +
+    '">' +
+    title +
+    '</button>' +
+    (canWalk && current?.key !== c.key && c.target !== active
+      ? '<button data-walk="' +
+        c.key +
+        '" aria-label="Zu Fuß zu ' +
+        nameOf(c) +
+        '">' +
+        icon('compass') +
+        'Zu Fuß</button>'
+      : '') +
+    '</div>'
+  const selected = route
+    ? '<button class="stop-route" data-action="cancelroute">' +
+      icon('compass') +
+      ' Weg beenden · ' +
+      (route.mark?.label ?? nameOf(route.goal)) +
+      '</button>'
+    : ''
+  const saved = canWalk
+    ? '<div class="pins"><button data-action="pin">' +
+      icon('compass') +
+      ' Standort merken</button>' +
+      marks
+        .map(
+          (m, i) =>
+            '<span><button data-seek="' +
+            i +
+            '" title="Zu Fuß zur Markierung">' +
+            (i + 1) +
+            ' · ' +
+            m.label +
+            icon('right') +
+            '</button><button data-unpin="' +
+            i +
+            '" aria-label="Markierung entfernen">' +
+            icon('close') +
+            '</button></span>',
+        )
+        .join('') +
+      '</div>'
+    : ''
   const list = places
-    .filter((p) => p.deck === menuDeck)
-    .map(
-      (p) =>
-        '<button data-place="' +
+    .filter((p) => p.deck === menuDeck && p.id !== 'suite')
+    .map((p) => {
+      const to = layouts[menuDeck].find((c) => c.target === p.id)
+      return (
+        '<div class="destination"><button data-place="' +
         p.id +
         '" class="' +
         (p.id === active ? 'current' : '') +
         '">' +
         p.title +
         icon('right') +
-        '</button>',
-    )
+        '</button>' +
+        (canWalk && to && p.id !== active
+          ? '<button data-walk="' +
+            to.key +
+            '" aria-label="Zu Fuß zu ' +
+            p.title +
+            '">' +
+            icon('compass') +
+            'Zu Fuß</button>'
+          : '') +
+        '</div>'
+      )
+    })
+    .join('')
+  const parlours = layouts[menuDeck]
+    .filter((c) => c.area === 'salon')
+    .sort((a, b) => a.number - b.number)
+    .map((c) => roomButton(c, code(c) + ' · Parlour Suite ' + (c.side === 1 ? 'Steuerbord' : 'Backbord')))
     .join('')
   showPanel(
     'map',
     heading('Deckplan · 10 Ebenen', decks[menuDeck]) +
       (menuDeck === 0 && !active ? cutaway(menuDeck) : planDrawing(menuDeck)) +
+      here +
+      selected +
+      saved +
       '<div class="chart"><nav>' +
       nav +
       '</nav><div class="list"><button class="enterdeck" data-place="' +
@@ -203,13 +281,22 @@ function map() {
       (count ? ' · ' + count + ' Kabinen' : '') +
       icon('right') +
       '</button><input id="finder" placeholder="Raum oder Kabinennummer suchen" aria-label="Raum auf allen Decks suchen"><div class="list" id="found"></div><div class="list" id="featured">' +
+      parlours +
       list +
       '</div><details id="index"><summary>Alle Räume auf diesem Deck</summary><div class="list" id="directory"></div></details></div></div><button class="inline" data-action="orbit">' +
       icon('orbit') +
       'Schiff von außen</button>',
   )
   const button = (c: (typeof rooms)[number]) =>
-    '<button data-room="' + c.key + '">' + nameOf(c) + '<span>' + decks[c.deck] + '</span></button>'
+    roomButton(
+      c,
+      nameOf(c) +
+        '<span>' +
+        (c.area && !c.number
+          ? 'Suite ' + code(layouts[c.deck].find((a) => a.side === c.side && a.area === 'salon')!)
+          : decks[c.deck]) +
+        '</span>',
+    )
   const sort = (a: (typeof rooms)[number], b: (typeof rooms)[number]) =>
     nameOf(a).localeCompare(nameOf(b), 'de', { numeric: true })
   $('directory').innerHTML = rooms
@@ -302,8 +389,9 @@ async function go(id: string, key?: string) {
       if (qa) Object.assign(window, { qa: { world, go, places, audio } })
       apply()
     }
+    route = undefined
     world.start(id, false, key ? roomByKey.get(key) : undefined)
-    active = id
+    active = world.state.id
     visibility()
     if (id === 'film') {
       scrub.value = '0'
@@ -358,6 +446,10 @@ function act(action: string) {
         const c = destination
         void go(c.target || hallId(c.deck), c.key).then(() => {
           if (!world || c.target) return
+          if (c.area) {
+            Object.assign(world.state.view, suiteView(c, query.get('blick') ?? ''))
+            return
+          }
           const mirror = query.get('blick') === 'spiegel' && c.kind === 'class1'
           Object.assign(world.state.view, {
             x: c.x,
@@ -380,6 +472,31 @@ function act(action: string) {
     case 'map':
       map()
       break
+    case 'pin': {
+      const s = world!.state
+      const pin = markHere(active, s.view, s.current, s.floor.tier)
+      if (!s.floor.clear(s.view.x, s.view.z) || !pin) {
+        dialog.close()
+        notice('Zum Markieren auf einen freien Weg stellen')
+        break
+      }
+      const old = marks.findIndex(
+        (m) =>
+          m.id === pin.id &&
+          m.tier === pin.tier &&
+          m.room === pin.room &&
+          Math.hypot(pin.x - m.x, pin.z - m.z) < 0.46,
+      )
+      if (old >= 0) marks.splice(old, 1)
+      marks.unshift(pin)
+      dialog.close()
+      notice('Standort gemerkt · ' + pin.label)
+      break
+    }
+    case 'cancelroute':
+      route = undefined
+      dialog.close()
+      break
     case 'settings':
       settings()
       break
@@ -391,11 +508,12 @@ function act(action: string) {
             ['Gehen · schneller gehen', 'W A S D · Shift'],
             ['Umsehen', 'Ziehen · ← →'],
             ['Deckplan öffnen', 'M'],
+            ['Position für den Rückweg merken', 'M · Standort merken'],
             ['Rauminfo lesen', 'E'],
             ['Ansprechen · Tür · Gegenstand', 'R'],
             ['An der offenen Reling springen', 'Leertaste'],
             ['Schwimmen · zurück an Bord', 'WASD · R'],
-            ['Treppen und Gänge', 'Zu Fuß · M'],
+            ['Fußweg zu einem Raum', 'M · Ziel suchen · Zu Fuß'],
             ['Außenansicht · an Bord', 'F'],
             ['Tageszeit · Sichtweite', 'N · V'],
             ['Hilfe · Menü', 'H · Esc'],
@@ -460,9 +578,11 @@ function act(action: string) {
           heading(decks[d], c ? nameOf(c) : hallTitle(d)) +
             '<p>' +
             (c
-              ? 'Die Tür führt zurück auf den ' +
-                (c.side > 0 ? 'Steuerbord' : 'Backbord') +
-                'gang. Mit R lässt sich die Deckenleuchte bedienen.'
+              ? c.area
+                ? suiteInfo(c)
+                : 'Die Tür führt zurück auf den ' +
+                  (c.side > 0 ? 'Steuerbord' : 'Backbord') +
+                  'gang. Mit R lässt sich die Deckenleuchte bedienen.'
               : 'Zwei Längsgänge führen durch das Deck. Die Quergänge an den Treppen verbinden Backbord mit Steuerbord. Folge dem Pfeil zur nächsten Treppe. Die Messingschilder zeigen das Ziel jeder Tür.') +
             '</p><button data-action="map" class="inline">Grundriss öffnen</button>',
         )
@@ -523,6 +643,23 @@ document.addEventListener('click', (e) => {
   if (b.dataset.deck) {
     menuDeck = Number(b.dataset.deck)
     map()
+  }
+  if (b.dataset.seek) {
+    const m = marks[Number(b.dataset.seek)]
+    route = new Navigator(m.goal, m)
+    dialog.close()
+    notice('Zu Fuß zur Markierung · ' + m.label)
+  }
+  if (b.dataset.unpin) {
+    const [m] = marks.splice(Number(b.dataset.unpin), 1)
+    if (route?.mark === m) route = undefined
+    map()
+  }
+  if (b.dataset.walk) {
+    const goal = roomByKey.get(b.dataset.walk)!
+    route = new Navigator(goal)
+    dialog.close()
+    notice('Fußweg zu ' + nameOf(goal))
   }
   if (b.dataset.room) jumpTo(b.dataset.room)
   if (b.dataset.place) void go(b.dataset.place)
@@ -625,27 +762,46 @@ function loop(now: number) {
           menuDeck = hallDeck(active) >= 0 ? hallDeck(active) : place(active).deck
         }
         const d = hallDeck(active)
-        const title = s.swimming
-          ? 'Nordatlantik'
-          : s.current
-            ? nameOf(s.current)
-            : d >= 0
-              ? hallTitle(d)
-              : active === 'orbit'
-                ? 'Außenansicht'
-                : place(active).title
+        const onGallery = active === 'squash' && s.floor.height(s.view.x, s.view.z) > 1.4
+        const title = s.floor.tier
+          ? place(active).title + ' · Steg ' + Math.abs(s.floor.tier)
+          : onGallery
+            ? 'Squashgalerie'
+            : s.swimming
+              ? 'Nordatlantik'
+              : s.current
+                ? nameOf(s.current)
+                : d >= 0
+                  ? hallTitle(d)
+                  : active === 'orbit'
+                    ? 'Außenansicht'
+                    : place(active).title
         if ($('location').textContent !== title) $('location').textContent = title
-        const deck = s.swimming
-          ? 'Auf See'
-          : d >= 0
-            ? decks[d]
-            : ['boat', 'orbit'].includes(active)
-              ? 'R.M.S. Titanic'
-              : decks[place(active).deck]
+        const deck = onGallery
+          ? decks[6]
+          : s.swimming
+            ? 'Auf See'
+            : d >= 0
+              ? decks[d]
+              : ['boat', 'orbit'].includes(active)
+                ? 'R.M.S. Titanic'
+                : decks[place(active).deck]
         if ($('deck').textContent !== deck) $('deck').textContent = deck
         $('spray').style.opacity = String(s.splash)
-        $('guide').hidden = d < 0 || !!s.current
-        if (d >= 0) {
+        if (!s.climbing && route?.reached(active, s.current, s.view, s.floor.tier)) {
+          notice('Angekommen · ' + (route.mark?.label ?? nameOf(route.goal)))
+          route = undefined
+        }
+        const guidance = route && !s.swimming && !s.climbing ? route.next(active, s.floor, s.view) : undefined
+        $('guide').hidden = !guidance && (d < 0 || !!s.current)
+        if (guidance && route) {
+          const { x, z } = guidance.toward
+          $('bearing').style.transform =
+            'rotate(' + (s.view.yaw + Math.atan2(x - s.view.x, s.view.z - z)) + 'rad)'
+          const goal = route.mark?.label ?? (route.goal.number ? code(route.goal) : route.goal.title)
+          const text = goal + ' · ' + guidance.label + ' · ' + Math.ceil(guidance.distance) + ' m'
+          if ($('range').textContent !== text) $('range').textContent = text
+        } else if (d >= 0) {
           const p = s.view
           const stair = Math.abs(p.x - 30) < Math.abs(p.x + 53) ? 30 : -53
           const offset = stair - p.x,

@@ -30,6 +30,67 @@ export function enamel(text: string, pale = false) {
   signs.set(key, material)
   return material
 }
+// Brass-rimmed glazing, weather sill, dogged hinges and a lit nameboard.
+// Origin lies on the exterior face of the bulkhead, facing local +Z.
+export function passageDoor(k: Craft, x: number, y: number, z: number, yaw: number, deck: string) {
+  const door = new Craft()
+  door.box('20', 0, 1.074, 0.042, 1.128, 2.148, 0.082)
+  door.box('2', 0, 0.597, 0.094, 0.864, 0.838, 0.033)
+  door.box('1', 0, 1.583, 0.095, 0.864, 0.897, 0.032)
+  door.tube(dark, 0, 1.582, 0.13, 0.323, 0.045, 1, 36, 0, half)
+  door.tube(0x38434d, 0, 1.582, 0.156, 0.289, 0.013, 1, 36, 0, half)
+  door.ring(brass, 0, 1.582, 0.167, 0.313, 0.03)
+  door.ring(brass, 0, 1.582, 0.174, 0.274, 0.01)
+  for (let i = 0; i < 12; i++) {
+    const a = (i * pi) / 6
+    door.ball(brass, 0.314 * Math.cos(a), 1.582 + 0.314 * Math.sin(a), 0.194, 0.012)
+  }
+  for (const s of sides) {
+    door.box('20', s * 0.588, 1.09, 0.123, 0.106, 2.18, 0.226)
+    door.box(brass, s * 0.556, 1.109, 0.242, 0.018, 2.189, 0.017)
+    door.box(cream, s * 0.673, 1.101, 0.067, 0.051, 2.202, 0.131)
+    door.box('1', s * 0.491, 1.04, 0.127, 0.046, 1.994, 0.058)
+    for (const yy of [0.163, 1.051, 1.112, 2.041]) door.box('20', 0, yy, 0.124, 0.943, 0.041, 0.058)
+  }
+  for (const yy of [0.289, 0.963, 1.914]) {
+    door.tube(brass, -0.527, yy, 0.176, 0.031, 0.166)
+    door.box(brass, -0.459, yy, 0.161, 0.169, 0.061, 0.024)
+  }
+  door.box(brass, 0.387, 0.997, 0.161, 0.102, 0.274, 0.021)
+  door.tube(brass, 0.387, 1.012, 0.201, 0.036, 0.092, 1, 14, 0, half)
+  door.ball(brass, 0.387, 1.012, 0.259, 0.054)
+  door.ball(coal, 0.387, 0.938, 0.177, 0.008, 0.017, 0.006)
+  door.box('20', 0, 2.206, 0.114, 1.421, 0.133, 0.244)
+  door.box(brass, 0, 2.36, 0.109, 1.302, 0.234, 0.083)
+  door.box(enamel(deck + '  ·  PASSAGE'), 0, 2.36, 0.16, 1.265, 0.202, 0.026)
+  door.box('20', 0, 2.539, 0.192, 1.484, 0.082, 0.398)
+  door.box(brass, 0, 2.508, 0.384, 1.494, 0.038, 0.041)
+  door.box('20', 0, 0.034, 0.132, 1.349, 0.068, 0.336)
+  door.box(brass, 0, 0.068, 0.171, 1.097, 0.009, 0.188)
+  hangingLamp(door, 0.863, 2.127, 0.236)
+  door.box(brass, 0.863, 2.317, 0.12, 0.083, 0.056, 0.238)
+  k.merge(door, x, y, z, yaw)
+}
+export function companion(k: Craft, x: number, y: number, direction: number) {
+  const a = new Craft()
+  a.box('16/2/1', 0, 1.232, -1.373, 3.243, 2.768, 2.746)
+  a.box(cream, 0, 2.664, -1.349, 3.484, 0.135, 2.966)
+  a.box('21/2/2', 0, 2.743, -1.349, 3.407, 0.056, 2.929)
+  a.box(dark, 0, 0.142, -1.373, 3.27, 0.244, 2.761)
+  for (const s of sides) {
+    a.box(cream, s * 1.557, 1.302, 0.053, 0.118, 2.616, 0.126)
+    a.tube(cream, s * 1.29, 1.29, 0.113, 0.053, 2.58)
+    for (const h of [0.161, 1.232, 2.479]) a.tube(brass, s * 1.29, h, 0.113, 0.065, 0.043)
+    a.rod('20', [s * 1.633, 1.107, -0.026], [s * 1.633, 1.107, -2.708], 0.034)
+    for (let i = 0; i < 6; i++) {
+      const v = s * (0.32 + 0.152 * i)
+      a.box(0x65747a, v, 2.834, -1.377, 0.088, 0.109, 1.13)
+    }
+    a.box(cream, s * 0.831, 2.806, -1.377, 1.389, 0.118, 1.299)
+  }
+  passageDoor(a, 0, 0, 0, 0, 'B DECK')
+  k.merge(a, x, y, 0, direction * half)
+}
 export function deckFittings(k: Craft, a: number, b: number, y: number, w: number) {
   for (const s of sides) {
     const wall = new Craft()

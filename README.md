@@ -8,6 +8,8 @@ Die [lokale Vorschau](http://127.0.0.1:4188/) läuft, solange der Vorschauprozes
 
 ### Direkt ausprobieren
 
+* [Privatpromenade B51](http://127.0.0.1:4188/?kabine=B51&blick=promenade) startet im verglasten Wandelgang. Vor einem Fenster mit R den Schieber absenken. Der Weg zum öffentlichen Gang führt über den Salon oder durch die vordere Doppeltür in die Einschiffung.
+* [B52](http://127.0.0.1:4188/?kabine=B52), [C55](http://127.0.0.1:4188/?kabine=C55) und [C62](http://127.0.0.1:4188/?kabine=C62) öffnen die drei anderen Salons. M zeigt zusätzlich einen anklickbaren Detailplan mit dem Standort.
 * [C41 am Spiegel](http://127.0.0.1:4188/?kabine=C41&blick=spiegel) öffnet den Rundgang nach Klick auf „C41 betreten“ am Waschtisch. Mit R das Wasser aufdrehen, seitlich gehen und dabei das Spiegelbild beobachten.
 * In [C45](http://127.0.0.1:4188/?kabine=C45) bis neben das Bett gehen, zur Wand drehen und mit R die Oberkoje ausklappen. In [C40](http://127.0.0.1:4188/?kabine=C40) lässt sich das Sofa zum Schlafplatz umbauen.
 * Auf dem Bootsdeck zwischen den Rettungsbootgruppen an die offene Reling gehen und die Leertaste drücken. Nach dem Eintauchen mit WASD schwimmen und mit R an Bord zurückkehren.
@@ -32,7 +34,7 @@ npm run dev
 | Umschalt | Schneller gehen |
 | M | Grundriss, Raumsuche und Stationen |
 | E | Informationen zum aktuellen Ort |
-| R | Ansprechen, Tür, Licht, Wasserhahn, Koje, Sitzplatz, Steuerrad, Telegraf, Funk oder Schwimmbad |
+| R | Ansprechen, Tür, Leiter, Schiebefenster, Licht, Wasserhahn, Koje, Sitzplatz, Steuerrad, Telegraf, Funk oder Schwimmbad |
 | F | Außenansicht und Rückkehr |
 | Mausrad oder W und S | Entfernung in der Außenansicht |
 | N und V | Tageszeit und Sicht auf See |
@@ -40,22 +42,30 @@ npm run dev
 | Leertaste an der offenen Reling | Über Bord springen |
 | Leertaste im Film | Pause und Wiedergabe |
 
+### Zu Fuß an Bord
+
+Mit **M** den Plan aufrufen, das Ziel suchen und **Zu Fuß** wählen. Der Pfeil weist den nächsten Abschnitt, die Entfernung endet am angegebenen Zwischenziel. Der Name einer Station oder eines Raums erlaubt weiterhin den Direkteinstieg. Mit **M → Standort merken** lassen sich begehbare Punkte bis zum Neuladen der Seite speichern. Auch Punkte auf übereinanderliegenden Wartungsstegen bleiben getrennt. Eine gespeicherte Position startet den Fußweg dorthin. Der Weg lässt sich im Plan wieder beenden.
+
+Innerhalb der Gänge, Treppen, der vier großen Suiten und der meisten Kabinen bleibt die 3D-Umgebung verbunden. An den Schwellen der separat modellierten Salons und Außendecks lädt beim Vorwärtsgehen der jeweilige Bereich. Eine Rückkehr über eine andere Außentür führt am neuen Ort wieder zum Gang. Beide Seiten der Außendecks sind achtern verbunden. Beim Squashplatz führen Türen nach F und G. Die Treppe hinter dem Spielfeld verbindet die Ebenen. In Maschinen- und Kesselraum führen Leitern links und rechts zu insgesamt zwölf Wartungsstegen. Vor die Sprossen treten und **R** drücken. Der Wegpfeil berücksichtigt die Höhe der Stege.
+
 ### Umfang und Grenzen
 
-Das Verzeichnis umfasst 1.145 Türziele. Davon führen 26 nach draußen. Die 1.119 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 279 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. So teilen sich die Kesselräume ein Modell.
+Das Verzeichnis umfasst 1.163 Ziele. Davon führen 26 nach draußen. Die 1.137 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 297 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. So teilen sich die Kesselräume ein Modell.
 
-In 520 Einträgen gibt es einen Spiegel. Die Reflexion folgt der Position und Blickrichtung. Als Spielfigur dient ein fiktiver Reisender im dunklen Anzug. Die Mimik der sechs Figurentypen ist auf Blinzeln, Kopfbewegung und Blickkontakt beschränkt.
+In 520 Einträgen gibt es einen Spiegel. Die Reflexion folgt der Position und Blickrichtung. Als Spielfigur dient ein fiktiver Reisender im dunklen Anzug. Die sechs Grundmodelle bewegen Augen, Lider, Brauen, Mund und Kopf. Ihre Wege und Gesten wiederholen sich.
 
 Die beiden Längsgänge, Querverbindungen, zwei Treppenwege und die meisten Einzelräume liegen in gemeinsamen Schiffskoordinaten. Die Einrichtung entsteht beim Annähern an die Tür. Die größeren Stationen und Außendecks wechseln beim Durchqueren in eigene Szenen. Der Deckplan ist ein spielbarer Entwurf. Die Archivquellen belegen ausgewählte Maße und Ausstattungen. Das Modell hat wiederkehrende Grundrisse und deutlich weniger individuell ausgearbeitete Räume als das Vorbild. Figuren und Bewegungen sind stilisiert. Die Filminszenierung verdichtet die letzte Nacht.
 
 ## Reproduzierbare Prüfungen
 
-* `npm test` prüft Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
+* `npm test` prüft die Rückwege aller 1.163 Einträge zum jeweiligen Treppenabsatz, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
 * `npm run test:browser` benötigt die Entwicklungsfassung und einen installierten Edge-Browser. `BROWSER=chrome` als Umgebungsvariable wählt Chrome. Mit `ALL=1` werden alle Stationen fotografiert. Ausgaben landen unter `qa-runs/`.
 * `npm run test:tour` prüft im Entwicklungsbuild unter anderem Audio, Sprung, Schwimmen, Deckwechsel, Wasserhahn, Spiegel, Beleuchtung, Kojen und Sitzplätze.
+* `npm run test:all-tours` startet für die Dauer der Prüfung eine lokale Instanz ohne automatisches Neuladen. Die Tests prüfen die Stationen, beide Suitenpaare, den Kompass, das Bedienen der Fenster, die Tonänderung am Fenster, die Leitern und den durchgehenden Fußweg.
+* `node tests/isolated.mjs through` folgt dem sichtbaren Wegpfeil über mehrere Decks und wieder zurück zu einer frei gesetzten Markierung.
 * `npm run test:film` lässt den Film über die laufende Vorschau vollständig abspielen und prüft die Rückkehr zur Freitreppe.
 * `node tests/visual.mjs ansichten` erstellt auf der Entwicklungsfassung vergleichbare Aufnahmen. Weitere Argumente wählen Stationen wie `boat-close`, `stairs`, `fore` und `film13`. Der Name des Zielordners steht an erster Stelle.
 
 ## Dokumentation
 
-[Technischer Audit und offene Arbeit](AUDIT.md) · [Historische Quellen](QUELLEN.md) · [Bildmaterial und Generierungsaufträge](BILDER.md) · [Audio, Himmel und Gesichtsmodell](public/credits/README.txt)
+[Technischer Audit und offene Arbeit](AUDIT.md) · [Historische Quellen](QUELLEN.md) · [Begehbare Flächen und Treppen](WEGE.md) · [Suiten auf C-Deck](C-DECK.md) · [Untergang und Boote](FILM.md) · [Bildmaterial und Generierungsaufträge](BILDER.md) · [Audio, Himmel und Gesichtsmodell](public/credits/README.txt)

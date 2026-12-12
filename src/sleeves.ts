@@ -38,8 +38,17 @@ export function sleeve(arm: T.Group, id: number, s: number, distant = false) {
       const bend = clamp((-y - 0.191) / 0.169)
       const t = bend * bend * (3 - 2 * bend)
       const u = clamp((v - 0.083) * 1.14)
-      const xPixels = lady ? 147 + 55 * u : id === 3 ? 177 + 40 * u : 169 + 43 * u
-      const vs = 63 + u * 436
+      const xPixels = lady
+        ? 147 + 55 * u
+        : id === 3
+          ? 164 + 51 * u
+          : id === 2
+            ? 144 + 55 * u
+            : id === 5 || id === 0
+              ? 172 + 42 * u
+              : 153 + 56 * u
+      const start = id === 2 ? 106 : lady ? 62 : id === 3 ? 105 : id === 5 || id === 0 ? 100 : 88
+      const vs = start + u * (496 - start)
       for (let j = 0; j <= n; j++) {
         const a = (j * pi * 2) / n,
           delta = Math.sin(a)
@@ -52,7 +61,7 @@ export function sleeve(arm: T.Group, id: number, s: number, distant = false) {
         const seam = 0.0018 * Math.exp(-((delta - 0.11) ** 2) / 0.014)
         const extra = crease + (lady ? pleat + 0.013 * Math.exp(-(((v - 0.161) / 0.103) ** 2)) : 0) + seam
         pos.push(s * shapeAt.z + delta * (shapeAt.x + extra), y, Math.cos(a) * (shapeAt.y + extra))
-        const tex = 256 + s * xPixels + delta * (lady ? 20 : 19)
+        const tex = 256 + s * xPixels + delta * (lady ? 19 : id === 2 ? 13 : 16)
         uv.push(((id % 3) * 512 + tex) / 1536, 1 - (vs + (id > 2 ? 512 : 0)) / 1024)
         weights.push(1 - t, t, 0, 0)
         bones.push(0, 1, 0, 0)

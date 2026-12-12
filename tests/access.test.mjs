@@ -3,8 +3,14 @@ import assert from 'node:assert/strict'
 import { layouts, rooms, berths, trunks, hallId, roomByKey } from '../src/manifest.ts'
 import { places, levels } from '../src/catalog.ts'
 import { crossing, floorPlan, localRoom, facingDoor } from '../src/passages.ts'
+import { apartments, onHall, suiteView, aisle, turnAft, walkline, service, parlour } from '../src/parlours.ts'
+import { suiteInterior } from '../src/suite.ts'
 import { fit } from '../src/fitout.ts'
-import { materials, Craft } from '../src/craft.ts'
+import { Group } from 'three'
+import { interior } from '../src/rooms.ts'
+import { cInterior } from '../src/cSuite.ts'
+import { cRooms, crossC, linenC, bathDoor } from '../src/cSuitePlan.ts'
+import { materials, release, Craft } from '../src/craft.ts'
 import { approach, landing } from '../src/pilot.ts'
 import { Swim } from '../src/swim.ts'
 globalThis.Image = class {
@@ -30,18 +36,52 @@ test('all cabin numbers, duplicate keys and public entrances', () => {
     assert.equal(new Set(numbered.map((c) => c.number)).size, numbered.length)
   }
   for (const p of places)
-    if (p.id !== 'road')
+    if (p.id === 'suite')
+      assert.ok(layouts[p.deck].some((c) => c.deck === 2 && c.area === 'salon' && c.number === 51))
+    else if (p.id !== 'road')
       assert.ok(
         layouts[p.deck].some((c) => c.target === p.id),
         p.id,
       )
 })
 test('every doorway has a clear walking path from the cross passage through its threshold and back', () => {
+  let mirrors = 0
   for (const [d, deck] of layouts.entries()) {
     const f = floorPlan(d)
-    for (const c of deck.filter((c) => c.kind)) {
+    if (d === 2 || d === 3)
+      for (const s of [-1, 1]) {
+        const fitted = new Craft()
+        const build = d === 2 ? suiteInterior : cInterior
+        build(fitted, s, new Set(), new Set(), f)
+        mirrors += fitted.panes.length
+      }
+    for (const c of deck.filter((c) => c.kind && onHall(c))) {
       const p = { x: 33.71, z: c.side * 6, yaw: c.dir === 1 ? Math.PI : 0, pitch: 0 }
-      if (!c.target) fit(c, new Craft(), true, (x, z, w, h) => f.add(c.x - x * c.dir, c.z - z * c.dir, w, h))
+      if (!c.target && !c.area) {
+        const fitted = new Craft()
+        fit(c, fitted, true, (x, z, w, h) => f.add(c.x - x * c.dir, c.z - z * c.dir, w, h))
+        mirrors += fitted.panes.length
+      } else if (c.target === 'cabin') {
+        const scene = new Group()
+        interior(
+          scene,
+          places.find((p) => p.id === 'cabin'),
+          [],
+        )
+        scene.traverse((node) => {
+          if (node.userData.lookingGlass) mirrors++
+        })
+        release(scene)
+      }
+      if (d === 2 && c.x < 24) {
+        f.move(p, 24 - p.x, 0)
+        f.move(p, 0, aisle * c.side - p.z)
+        if (c.x < turnAft) {
+          f.move(p, 6.66 - p.x, 0)
+          f.move(p, 0, 6 * c.side - p.z)
+        }
+      }
+      const origin = p.z
       f.move(p, c.x - p.x, 0)
       assert.ok(Math.abs(p.x - c.x) < 0.01, c.key + ' path')
       assert.equal(facingDoor(d, p), c, c.key + ' door')
@@ -54,10 +94,111 @@ test('every doorway has a clear walking path from the cross passage through its 
       } else {
         assert.equal(localRoom(d, p), c, c.key + ' enter')
         assert.ok(Math.abs(p.z - c.z) > 0.94, c.key + ' threshold')
-        f.move(p, 0, c.side * 6 - p.z)
-        assert.ok(Math.abs(p.z - 6 * c.side) < 0.01, c.key + ' exit')
+        f.move(p, 0, origin - p.z)
+        assert.ok(Math.abs(p.z - origin) < 0.01, c.key + ' exit')
       }
     }
+  }
+  assert.equal(mirrors, 520, 'actual mirror panes across all cabins and public suites')
+})
+test('both B-deck apartments connect all ten spaces, the passageway and promenade by foot', () => {
+  const f = floorPlan(2)
+  for (const s of [-1, 1]) {
+    const k = new Craft()
+    suiteInterior(k, s, new Set(), new Set(), f)
+    assert.equal(k.panes.length, 4)
+    assert.ok(k.seats.length >= 27)
+    for (const c of apartments(s)) {
+      const p = suiteView(c)
+      assert.ok(f.clear(p.x, p.z), c.key + ' spawn ' + JSON.stringify(p))
+      assert.equal(localRoom(2, p)?.key, c.key)
+    }
+    const p = { x: parlour, z: s * aisle, yaw: 0, pitch: 0 }
+    function move(x, z, area) {
+      f.move(p, x - p.x, s * z - p.z)
+      assert.ok(
+        Math.hypot(p.x - x, p.z - s * z) < 0.01,
+        area + ' ' + x + ' ' + z + ' from ' + JSON.stringify(p),
+      )
+      assert.equal(localRoom(2, p)?.area, area)
+    }
+    move(parlour, walkline, 'salon')
+    move(parlour, 11.83, 'gallery')
+    move(8.57, 11.83, 'gallery')
+    move(21.84, 11.83, 'gallery')
+    move(24, 11.83, 'boarding')
+    move(24, 6, undefined)
+    move(24, 11.83, 'boarding')
+    move(21.84, 11.83, 'gallery')
+    move(parlour, 11.83, 'gallery')
+    move(parlour, walkline, 'salon')
+    move(16.895, walkline, 'front')
+    move(service, walkline, 'passage')
+    move(service, 8.24, 'bath')
+    move(service, walkline, 'passage')
+    for (const [area, x] of [
+      ['dresser', 14.42],
+      ['wc', service],
+      ['closet', 12.16],
+    ]) {
+      move(x, walkline, 'passage')
+      move(x, 5.32, area)
+      move(x, walkline, 'passage')
+    }
+    move(9.685, walkline, 'rear')
+    move(9.685, aisle, undefined)
+    move(16.895, aisle, undefined)
+    move(16.895, walkline, 'front')
+    move(parlour, walkline, 'salon')
+    move(parlour, aisle, undefined)
+  }
+})
+test('C-deck suites connect both bedrooms to the parlour, wardrobe rooms, bath and WC', () => {
+  for (const side of [-1, 1]) {
+    const rooms = cRooms(side)
+    const k = new Craft(),
+      f = floorPlan(3)
+    cInterior(k, side, new Set(), new Set(), f)
+    assert.equal(k.panes.length, 4)
+    assert.ok(k.seats.length >= 8)
+    for (const c of rooms) {
+      assert.ok(layouts[3].some((slot) => slot.key === c.key))
+      for (const look of ['', 'spiegel']) {
+        const p = suiteView(c, look)
+        assert.ok(f.clear(p.x, p.z), c.key + ' ' + look + ' ' + JSON.stringify(p))
+        assert.equal(localRoom(3, p)?.key, c.key)
+      }
+    }
+    const [salon, front, rear] = rooms
+    const p = { x: salon.x, z: 6 * side, yaw: 0, pitch: 0 }
+    function reach(x, z, area) {
+      f.move(p, x - p.x, side * z - p.z)
+      assert.ok(
+        Math.hypot(p.x - x, p.z - side * z) < 0.01,
+        area + ' ' + x + ' ' + z + ' from ' + JSON.stringify(p),
+      )
+      assert.equal(localRoom(3, p)?.area, area)
+    }
+    reach(salon.x, crossC, 'salon')
+    reach(front.x, crossC, 'front')
+    reach(front.x, linenC, 'front')
+    reach(14.13, linenC, 'dresser')
+    reach(front.x, linenC, 'front')
+    reach(front.x, crossC, 'front')
+    reach(bathDoor, crossC, 'passage')
+    reach(bathDoor, 11.673, 'bath')
+    reach(14.42, 11.673, 'wc')
+    reach(bathDoor, 11.673, 'bath')
+    reach(bathDoor, crossC, 'passage')
+    reach(rear.x, crossC, 'rear')
+    reach(rear.x, linenC, 'rear')
+    reach(12.45, linenC, 'closet')
+    reach(rear.x, linenC, 'rear')
+    reach(rear.x, 6, undefined)
+    reach(front.x, 6, undefined)
+    reach(front.x, crossC, 'front')
+    reach(salon.x, crossC, 'salon')
+    reach(salon.x, 6, undefined)
   }
 })
 test('two stairwells, both directions, every landing', () => {

@@ -65,7 +65,7 @@ test('the body and the davits have the intended counts and projection', () => {
   assert.equal(w.stacks.length, 4)
   assert.ok(beam(0) * 2 > 28 && beam(0) * 2 < 28.2)
   assert.ok(beam(133) < 1 && beam(-134) < 1)
-  for (const id of ['boat', 'fore', 'promenade']) {
+  for (const id of ['boat','fore','promenade']) {
     const f = weatherDeck(id),
       p = { ...f.spawn }
     assert.ok(f.clear(p.x, p.z))
@@ -75,7 +75,7 @@ test('the body and the davits have the intended counts and projection', () => {
 })
 test('each interior has finite geometry, headroom and an accessible approach', () => {
   for (const p of places) {
-    if (['boat', 'fore', 'promenade'].includes(p.id)) continue
+    if (['boat','fore','promenade','suite'].includes(p.id)) continue
     const root = new Group(),
       updates = []
     const f = interior(root, p, updates)

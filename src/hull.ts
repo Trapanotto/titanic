@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { evacuation, passengers, canvasBoat, boatId, type Collapsible } from './evacuation.ts'
+import { fracture, deckhouse } from './fracture.ts'
 import {
   Craft,
   tiles,
@@ -15,13 +17,43 @@ import {
   clamp,
   type XYZ,
 } from './craft.ts'
-import { shipBoat, buoy, deckFittings, hoist, windlass, winch, cover, enamel } from './yard.ts'
+import { shipBoat, buoy, deckFittings, hoist, windlass, winch, cover, companion, passageDoor } from './yard.ts'
 import { Floor } from './walk.ts'
 import { levels } from './catalog.ts'
+import { fadeAt, filmFrame } from './sequence.ts'
 
 export const split = -18,
   funnels = [44, 19, -6, -31],
   B = levels[0]
+// Coordinates on the bulkhead. The yaw points into the ship. Both the
+// modeled threshold and route planner refer to this inventory.
+export type DeckDoor = { x: number; z: number; yaw: number }
+const positions = {
+  boat: [-64.3, -26.9, 0.7, 13.9, 35.9, 57.9],
+  promenade: [-65.8, -26.2, 0.8, 14, 36, 58],
+}
+function thresholdList(id: 'boat' | 'promenade') {
+  const width = id === 'boat' ? 7 : 9.175
+  return sides.flatMap((s) => positions[id].map((x) => ({ x, z: s * width, yaw: s > 0 ? 0 : pi })))
+}
+const exits: Record<string, DeckDoor[]> = {
+  fore: [{ x: 96, z: 0, yaw: half }],
+  stern: [{ x: -102, z: 0, yaw: -half }],
+  boat: thresholdList('boat'),
+  promenade: thresholdList('promenade'),
+}
+export function deckDoors(id: string): DeckDoor[] {
+  return exits[id] ?? []
+}
+const chairAt = (x: number, boat: boolean) =>
+  (boat ? x > -23 && x < 15 : Math.abs(x) < 16 || x < -65) &&
+  !(boat ? positions.boat : positions.promenade).some((dx) => Math.abs(dx - x) < 1.22)
+const foreWindlasses = [
+  [98.35, 2.31],
+  [102, 2.96],
+  [109, 2.44],
+  [116, 2.44],
+]
 const profile = [
   [-134.53, 0.03],
   [-133, 2.2],
@@ -135,6 +167,7 @@ function plating(root: T.Group, start: number, end: number, kit: Craft) {
       cx = x + w / 2
     kit.box('21/13/.24', cx, 12.08 + sheer(cx), 0, beam(cx) * 2, 0.2, w, half)
   }
+  return shell
 }
 function rail(k: Craft, a: number, b: number, y: number, z: number) {
   for (let i = 0; i < 4; i++)
@@ -149,34 +182,25 @@ function rail(k: Craft, a: number, b: number, y: number, z: number) {
     )
   for (let x = a; x <= b; x += 1.45) k.tube(cream, x, y + 0.515, z, 0.036, 1.04, 1, 8)
 }
-function house(k: Craft, a: number, b: number, y: number, h: number, w: number, spacing = 2.2) {
+function house(
+  k: Craft,
+  r: T.Group,
+  folds: T.Group[],
+  a: number,
+  b: number,
+  y: number,
+  h: number,
+  w: number,
+  spacing = 2.2,
+) {
   if (y >= 15) deckFittings(k, a, b, y, w)
-  k.box('16/' + Math.round((b - a) / 3) + '/1', (a + b) / 2, y + h / 2, 0, b - a, h, w)
-  k.box(cream, (a + b) / 2, y + h, 0, b - a + 0.5, 0.16, w + 0.45)
+  deckhouse(k, r, a, b, y, h, w, split, folds)
   for (const s of sides) {
     for (let x = a + 1.1; x < b - 0.7; x += spacing) {
       const z = s * (w / 2 + 0.04)
-      if (Math.abs(x % 13) < 1.25) {
-        k.box('20', x, y + 1.07, z, 1.11, 2.14, 0.09)
-        k.box('2', x, y + 0.61, z + s * 0.06, 0.83, 0.85, 0.04)
-        k.box(ports, x, y + 1.55, z + s * 0.06, 0.8, 0.76, 0.04)
-        k.ball(brass, x + 0.41, y + 1, z + s * 0.12, 0.055)
-        k.box(brass, x, y + 2.36, z, 0.69, 0.194, 0.138)
-        if (y >= 15) {
-          k.box(
-            enamel(y > 17 && x > 23 ? 'OFFICERS' : 'WHITE STAR LINE'),
-            x,
-            y + 2.36,
-            z + 0.073 * s,
-            0.649,
-            0.158,
-            0.014,
-          )
-          for (const side of sides) k.box('20', x + 0.546 * side, y + 1.089, z + s * 0.061, 0.083, 2.218, 0.108)
-          k.box('20', x, y + 2.14, z + s * 0.061, 1.21, 0.126, 0.112)
-          k.box(brass, x + 0.403, y + 1, z + s * 0.1, 0.121, 0.317, 0.023)
-          for (const h of [0.26, 1.63, 1.97]) k.box(brass, x - 0.498, y + h, z + s * 0.145, 0.054, 0.129, 0.025)
-        }
+      const doors = y === B && w === 14 ? positions.boat : y === 15.35 ? positions.promenade : []
+      if (doors.some((dx) => Math.abs(x - dx) < 0.01)) {
+        passageDoor(k, x, y, (s * w) / 2, s > 0 ? 0 : pi, y === B ? 'BOAT DECK' : 'A DECK')
       } else {
         k.box('19', x, y + 1.63, z, 1.36, 1.25, 0.009)
         for (const d of sides) k.box(cream, x + 0.68 * d, y + 1.63, z, 0.023, 1.25, 0.084)
@@ -264,20 +288,23 @@ export function makeVessel(scene: T.Scene) {
   const ship = group(scene),
     fore = group(ship, split, 0),
     aft = group(ship, split, 0)
+  const collapsibles: Collapsible[] = []
+  const damage: ((t: number) => void)[] = [],
+    folds: T.Group[] = []
   const stacks: T.Group[] = [],
     boats: { g: T.Group; x: number; s: number; r: T.Group }[] = []
   for (const front of [true, false]) {
     const r = group(front ? fore : aft, -split),
       k = new Craft()
     const [a, b] = front ? [split, 134.53] : [-134.53, split]
-    plating(r, a, b, k)
+    damage.push(fracture(r, split, front ? 1 : -1, plating(r, a, b, k)))
     const l = Math.max(a, -82),
       h = Math.min(b, 76)
-    house(k, l, h, 12.25, 3.02, 27.3, 1.66)
+    house(k, r, folds, l, h, 12.25, 3.02, 27.3, 1.66)
     const left = Math.max(a, -78),
       right = Math.min(b, 73)
     k.box('21/13/18', (left + right) / 2, 15.25, 0, 27.6, 0.2, right - left, half)
-    house(k, left + 0.1, right - 0.1, 15.35, 3, 18.35)
+    house(k, r, folds, Math.max(-73.5, left + 0.1), right - 0.1, 15.35, 3, 18.35)
     k.box('21/13/18', (left + right) / 2, B - 0.09, 0, 27.65, 0.18, right - left, half)
     for (const s of sides) {
       for (const y of [15.35, B]) rail(k, left, right, y, s * 13.7)
@@ -297,24 +324,15 @@ export function makeVessel(scene: T.Scene) {
         }
       }
       for (let x = left + 2; x < right - 2; x += 5) {
-        if (Math.abs(x) < 16 || x < -65) chair(k, x, 10.18 * s, s, 15.35)
-        if (x > -23 && x < 15 && Math.abs(x % 13) > 1.5) chair(k, x, 8.5 * s, s, B)
+        if (chairAt(x, false)) chair(k, x, 10.18 * s, s, 15.35)
+        if (chairAt(x, true)) chair(k, x, 8.5 * s, s, B)
       }
       for (const x of [-69, -58, -47, -36, 28, 39, 50, 61]) {
         if (x <= a || x >= b) continue
         const g = group(r, x, B + 0.82, s * 11.68)
         if (x === 61) g.scale.setScalar(0.85)
-        const crowd = group(g),
-          crew = new Craft()
-        for (let i = -4; i < 5; i++)
-          for (const side of sides) {
-            const x = i * 0.765,
-              z = side * 0.425
-            crew.ball(i % 3 ? 0x29292d : 0x62463c, x, 1.069, z, 0.235, 0.326, 0.18)
-            crew.ball(0xd6a177, x, 1.431, z, 0.104, 0.14, 0.1)
-            crew.tube(i % 2 ? coal : 0x84674d, x, 1.536, z, 0.116, 0.099)
-          }
-        crew.bake(crowd)
+        const crowd = group(g)
+        passengers(crowd, boatId(x, s))
         crowd.visible = false
         lifeboat().bake(g)
         boats.push({ g, x, s, r })
@@ -329,21 +347,16 @@ export function makeVessel(scene: T.Scene) {
         for (const d of sides) k.box('0', x + d * 2.8, B + 0.268, s * 11.6, 0.2, 0.536, 1.66)
       }
     }
-    house(k, Math.max(-72, a), Math.min(66, b), B, 3.04, 14)
+    house(k, r, folds, Math.max(-72, a), Math.min(66, b), B, 3.04, 14)
     if (front) {
-      house(k, 66, 72.4, B, 3.14, 29.2, 1.4)
+      house(k, r, folds, 66, 72.4, B, 3.14, 29.2, 1.4)
       for (let z = -13; z < 14; z += 1.32) k.box(0x223341, 72.44, B + 1.78, z, 0.08, 1.38, 1.1)
-      for (const s of sides)
-        for (const x of [27, 49]) {
-          const g = group(r, x, B + 3.6, s * 5.55)
-          g.scale.set(0.79, 0.51, 0.79)
-          lifeboat().bake(g)
-        }
+      for (const side of sides) for (const aft of [true, false]) collapsibles.push(canvasBoat(r, B, side, aft))
       k.ball('6/18/4', 32, B + 3.08, 0, 5.54, 2.02, 5.54)
       for (const s of sides) for (let x = 22; x < 59; x += 33) k.box(cream, x, B + 3.81, s * 3.8, 2, 1.65, 1.77)
-      for (let x = 95; x <= 119; x += 7)
+      for (const [x, z] of foreWindlasses)
         for (const s of sides) {
-          windlass(k, x, 12.18 + sheer(x), s * 2)
+          windlass(k, x, 12.18 + sheer(x), s * z)
         }
       cover(k, 103, 12.18 + sheer(103), 0)
       for (const s of sides) {
@@ -423,6 +436,22 @@ export function makeVessel(scene: T.Scene) {
       k.box(cream, -120, 16.7, 0, 3, 0.42, 12)
       for (const z of [-5, -2, 2, 5]) k.box(cream, -120, 15, z, 0.16, 3.4, 0.2)
     }
+    const gate = deckDoors(front ? 'fore' : 'stern')[0]
+    const deckY = 12.18 + sheer(gate.x)
+    companion(k, gate.x, deckY, front ? 1 : -1)
+    // Return rails close each working deck around its companionway.
+    for (const s of sides) {
+      const edge = new Craft()
+      rail(edge, 1.62, beam(gate.x) - 0.013, 0, 0)
+      k.merge(edge, gate.x, deckY, 0, s * half)
+    }
+    if (!front) {
+      for (const y of [B, 15.35]) {
+        const rails = new Craft()
+        rail(rails, -13.68, 13.68, 0, 0)
+        k.merge(rails, -77.86, y, 0, half)
+      }
+    }
     for (const x of funnels)
       if (x > a && x < b) {
         stacks.push(stack(r, x))
@@ -439,7 +468,36 @@ export function makeVessel(scene: T.Scene) {
     cables = new Craft()
   for (let i = 0; i < 4; i++) cables.rod(coal, [-100, 46, i - 1.5], [85, 46, i - 1.5], 0.027)
   cables.bake(wires)
-  return { ship, fore, aft, stacks, boats, wires }
+  const moveBoats = evacuation(ship, B, boats, collapsibles)
+  function animate(t: number | null, frame?: ReturnType<typeof filmFrame>, board?: T.Group) {
+    for (const update of damage) update(t ?? 0)
+    for (const skin of folds) skin.scale.x = 1 - 0.98 * fadeAt(56, 56.6, t ?? 0)
+    if (t === null || !frame || !board) {
+      moveBoats(null)
+      return
+    }
+    wires.visible = t < 52.1
+    for (const object of [board, wires]) {
+      object.rotation.copy(fore.rotation)
+      object.position.set(18, 0, 0).applyQuaternion(fore.quaternion).add(fore.position)
+    }
+    // Each funnel has its own release time. Once down it settles beneath
+    // the surface instead of remaining attached to a rising section.
+    for (const [i, stack] of stacks.entries()) {
+      const [at, side] = [
+        [49.6, -1],
+        [53.1, 1],
+        [56.3, -1],
+        [57.35, 1],
+      ][i]
+      const fall = i === 0 ? frame.fall : fadeAt(at, at + 2.09, t)
+      stack.rotation.x = side * fall * 1.57
+      stack.position.y = B + 3 - (i === 0 ? 7 : 6.2) * fall - 23 * fadeAt(at + 1.41, at + 5.25, t)
+    }
+    ship.updateMatrixWorld(true)
+    moveBoats(t)
+  }
+  return { ship, fore, aft, stacks, boats, wires, animate, collapsibles }
 }
 export function weatherDeck(id: string) {
   const f = new Floor(150, 27)
@@ -456,6 +514,7 @@ export function weatherDeck(id: string) {
     f.region = [-131, -102, -11, 11]
     f.height = (x) => 12.18 + sheer(x)
     for (let x = -131; x < -101; x++) for (const s of sides) f.add(x + 0.5, s * (beam(x) + 6), 1, 12.3)
+    for (const z of [-5, -2, 2, 5]) f.add(-120, z, 0.167, 0.215)
     f.spawn = { x: -111, z: 1.46, yaw: half + 0.12, pitch: 0.03 }
     return f
   }
@@ -468,11 +527,11 @@ export function weatherDeck(id: string) {
       f.add(109, s * 5.15, 2.5, 3)
       f.add(97, s * 7.23, 2.5, 3)
     }
-    for (let x = 95; x <= 119; x += 7) for (const s of sides) f.add(x, s * 2, 1.6, 1.6)
+    for (const [x, z] of foreWindlasses) for (const s of sides) f.add(x, s * z, 1.884, 1.884)
     f.spawn = { x: 115, z: 0.58, yaw: half - 0.028, pitch: 0.086 }
     return f
   }
-  f.add(isBoat ? -3 : -2.5, 0, isBoat ? 138 : 151, isBoat ? 14.45 : 18.8)
+  f.add(isBoat ? -3 : -0.3, 0, isBoat ? 138 : 146.4, isBoat ? 14.45 : 18.8)
   for (const s of sides) {
     if (isBoat) for (const x of [-69, -58, -47, -36, 28, 39, 50, 61]) f.add(x, s * 11.57, 9.4, 3.3)
     for (const [l, r] of [
@@ -480,7 +539,7 @@ export function weatherDeck(id: string) {
       [split, 73],
     ])
       for (let x = l + 2; x < r - 2; x += 5)
-        if (isBoat ? x > -23 && x < 15 && Math.abs(x % 13) > 1.5 : Math.abs(x) < 16 || x < -65) {
+        if (chairAt(x, isBoat)) {
           f.add(x, s * (isBoat ? 8.74 : 10.42), 0.68, 1.95)
           f.seats.push({ x, z: s * (isBoat ? 8.5 : 10.18), yaw: s < 0 ? 0 : pi, pitch: -0.083 })
         }

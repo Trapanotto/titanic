@@ -24,18 +24,22 @@ export function reflectedView(
   return true
 }
 
-// The cabin streaming system admits one fitted room at a time. All panes
-// reuse a single HDR buffer, allocated only for a visible front surface.
+// Linked rooms may expose several mirrors through open doors. Reuse a pool
+// of HDR buffers across rooms, assigning a separate one to each visible pane.
 export function lookingGlass(renderer: T.WebGLRenderer, scene: T.Scene) {
   const cam = new T.PerspectiveCamera()
-  const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 2 })
+  const pool: { target: T.WebGLRenderTarget; mat: T.ShaderMaterial }[] = []
+  const panes: T.Mesh[] = []
+  const visible: T.Mesh[] = []
   const clip = new T.Frustum(),
     matrix = new T.Matrix4()
-  const mat = new T.ShaderMaterial({
-    uniforms: { silver: { value: target.texture } },
-    vertexShader: `varying vec2 coord;
+  function buffer() {
+    const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 2 })
+    const mat = new T.ShaderMaterial({
+      uniforms: { silver: { value: target.texture } },
+      vertexShader: `varying vec2 coord;
    void main(){coord=vec2(1.-uv.x,uv.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 coord;
+      fragmentShader: `varying vec2 coord;
    uniform sampler2D silver;
    void main(){
      vec2 edge=min(coord,1.-coord);
@@ -49,7 +53,9 @@ export function lookingGlass(renderer: T.WebGLRenderer, scene: T.Scene) {
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
    }`,
-  })
+    })
+    return { target, mat }
+  }
   const visitor = new T.Group()
   const { base, head, joints, blink } = dress(visitor, 0)
   visitor.visible = false
@@ -69,20 +75,22 @@ export function lookingGlass(renderer: T.WebGLRenderer, scene: T.Scene) {
     walking: boolean,
     seated: boolean,
   ) => {
-    let pane: T.Mesh | undefined
+    panes.length = visible.length = 0
     room.traverseVisible((o) => {
-      if (o.userData.lookingGlass && o instanceof T.Mesh) pane = o
+      if (o.userData.lookingGlass && o instanceof T.Mesh) panes.push(o)
     })
-    if (!pane) return false
+    if (!panes.length) return false
     eye.updateMatrixWorld()
-    pane.updateWorldMatrix(true, false)
     clip.setFromProjectionMatrix(matrix.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse))
-    if (!clip.intersectsObject(pane)) return false
-    const [w, h] = pane.userData.lookingGlass
-    if (!reflectedView(cam, pane, eye.position, w, h)) return false
-    const resolution = high ? 1024 : 512
-    target.setSize(Math.round((resolution * w) / Math.max(w, h)), Math.round((resolution * h) / Math.max(w, h)))
-    pane.material = mat
+    for (const pane of panes) {
+      pane.updateWorldMatrix(true, false)
+      if (!clip.intersectsObject(pane)) continue
+      const [w, h] = pane.userData.lookingGlass
+      if (!reflectedView(cam, pane, eye.position, w, h)) continue
+      if (pane.userData.occluded?.(eye.position, pane)) continue
+      visible.push(pane)
+    }
+    if (!visible.length) return false
     blink(time)
     visitor.rotation.y = yaw + pi
     visitor.position.copy(eye.position)
@@ -99,13 +107,24 @@ export function lookingGlass(renderer: T.WebGLRenderer, scene: T.Scene) {
     const prev = renderer.getRenderTarget()
     try {
       visitor.visible = true
-      pane.visible = false
-      renderer.setRenderTarget(target)
-      renderer.render(scene, cam)
+      for (const pane of panes) pane.visible = false
+      for (const [i, pane] of visible.entries()) {
+        const [w, h] = pane.userData.lookingGlass
+        reflectedView(cam, pane, eye.position, w, h)
+        const { target, mat } = pool[i] ?? (pool[i] = buffer())
+        const resolution = (high ? 1024 : 512) / (cam.near > 4 ? 2 : 1)
+        target.setSize(
+          Math.round((resolution * w) / Math.max(w, h)),
+          Math.round((resolution * h) / Math.max(w, h)),
+        )
+        pane.material = mat
+        renderer.setRenderTarget(target)
+        renderer.render(scene, cam)
+      }
     } finally {
       renderer.setRenderTarget(prev)
       visitor.visible = false
-      pane.visible = true
+      for (const pane of panes) pane.visible = true
     }
     return true
   }

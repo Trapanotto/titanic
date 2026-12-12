@@ -1,12 +1,13 @@
 import * as T from 'three'
+import { complexion, features, expression } from './expression.ts'
+import { details } from './profile.ts'
 import { bonnet } from './millinery.ts'
 import landmarks from './landmarks.json' with { type: 'json' }
-import { brass, costumes, Craft, half, pi, rng, sides } from './craft.ts'
+import { brass, costumes, Craft, half, pi, sides } from './craft.ts'
 
 // MediaPipe canonical topology (Apache 2.0). Coordinates are in cm.
 // Each vertex is registered to a separate set of measured portrait coordinates.
 const faces = new Map<number, T.BufferGeometry>()
-const skin = new T.MeshStandardMaterial({ map: costumes[2], roughness: 0.84, side: T.DoubleSide })
 const pixels: Uint8ClampedArray[] = []
 export function coordinate(side: number, center: number, v: number, offset: number) {
   if (!pixels[side]) {
@@ -54,8 +55,13 @@ function face(id: number) {
         x = pos[i * 3],
         y = pos[i * 3 + 1] - 0.101,
         z = pos[i * 3 + 2]
-      pos.push(x * Math.cos(angle), 0.101 + y * Math.cos(angle), z * Math.cos(angle) - 0.108 * Math.sin(angle))
-      uv.push(uv[i * 2], uv[i * 2 + 1] + (y < 0 ? -0.003 : 0.005))
+      const d = y < -0.045 ? Math.max(0.05, 0.108 + (y + 0.045) * 0.92) : 0.108
+      pos.push(x * Math.cos(angle), 0.101 + y * Math.cos(angle), z * Math.cos(angle) - d * Math.sin(angle))
+      const nearEar = Math.abs(x) > 0.052
+      const shift = nearEar ? Math.min(38, j * 12) : j * 2
+      const v = landmarks.uv[id][i][1]
+      const u = landmarks.uv[id][i][0]
+      uv.push((u - Math.sign(x) * shift) / 1536, 1 - (v + Math.min(17, j * 4)) / 1024)
       return idx
     })
     for (let i = 0; i < ring.length; i++) {
@@ -64,33 +70,8 @@ function face(id: number) {
     }
     last = next
   }
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  // Morph corresponding upper and lower eyelid vertices towards a common crease.
-  const closed = pos.slice()
-  for (const [upper, lower] of [
-    [246, 7],
-    [161, 163],
-    [160, 144],
-    [159, 145],
-    [158, 153],
-    [157, 154],
-    [173, 155],
-    [398, 382],
-    [384, 381],
-    [385, 380],
-    [386, 374],
-    [387, 373],
-    [388, 390],
-    [466, 249],
-  ]) {
-    for (let a = 0; a < 3; a++) {
-      const edge = pos[upper * 3 + a] * 0.23 + pos[lower * 3 + a] * 0.77
-      closed[upper * 3 + a] = edge
-      closed[lower * 3 + a] = edge
-    }
-  }
-  g.morphAttributes.position = [new T.Float32BufferAttribute(closed, 3)]
+  features(g, pos, id)
   g.setIndex(indices)
   g.computeVertexNormals()
   faces.set(id, g)
@@ -98,7 +79,7 @@ function face(id: number) {
 }
 const hats = new Map<number, T.Group>()
 export function portrait(head: T.Group, id: number, distant = false) {
-  const surface = new T.Mesh(face(id), skin)
+  const surface = new T.Mesh(face(id), complexion)
   surface.castShadow = surface.receiveShadow = true
   head.add(surface)
   if (distant) {
@@ -130,52 +111,18 @@ export function portrait(head: T.Group, id: number, distant = false) {
   // Small accessories share rigid geometry across all copies of a character.
   if (!hats.has(id)) {
     const k = new Craft(),
-      lady = id === 1,
-      rand = rng(41 + id)
-    const hair = lady ? '27/2/1' : [0x57321d, 0x321e17, 0x271915, 0x432e26, 0x523222, 0xbdb3a0][id]
+      lady = id === 1
     const colour = [0x211d1c, 0xc1a477, 0x1a1514, 0x121b2a, 0x4b3e32, 0xd5b384][id]
-    k.ball(0xb57d65, 0, 0.018, -0.018, 0.055, 0.072, 0.067)
-    k.ball(hair, 0, 0.131, -0.032, 0.081, 0.096, 0.091)
-    k.ball(hair, 0, 0.19, 0.016, 0.076, 0.041, 0.068)
-    for (const s of sides) {
-      k.ball(id === 4 ? 0xb3785b : 0xcf9379, s * 0.077, 0.099, 0.013, 0.012, 0.029, 0.016)
-      k.ball(0xbb795e, s * 0.085, 0.1, 0.017, 0.005, 0.017, 0.009)
-      if (lady) k.ball(0xeee4c4, s * 0.083, 0.076, 0.018, 0.006)
-      for (let i = 0; i < 9; i++)
-        k.ball(
-          hair,
-          s * (0.064 + 0.009 * Math.sin(i * 0.31)),
-          0.175 - i * 0.005,
-          0.039 - i * 0.008,
-          0.014,
-          0.023,
-          0.03,
-        )
-    }
-    for (let i = 0; i < 25; i++) {
-      const angle = rand() * pi * 2
-      k.ball(
-        hair,
-        0.068 * Math.sin(angle),
-        0.183 + rand() * 0.021,
-        0.059 * Math.cos(angle) + 0.009,
-        0.016,
-        0.019,
-        0.016,
-      )
-    }
     if (lady) {
-      k.ball(hair, 0, 0.107, -0.113, 0.064, 0.06, 0.047)
-      for (let i = 0; i < 23; i++)
-        k.ball(
-          hair,
-          0.051 * Math.sin(i * 0.28),
-          0.105 + 0.041 * Math.cos(i * 0.28),
-          -0.137,
-          0.014,
-          0.017,
-          0.015,
-        )
+      for (const s of sides) {
+        k.ball(0xeee4c4, s * 0.071, 0.074, 0.017, 0.0048)
+        k.ball(brass, s * 0.071, 0.08, 0.017, 0.0022)
+      }
+      k.ball('27/2/2', 0, 0.108, -0.115, 0.064, 0.062, 0.05)
+      for (let i = 0; i < 14; i++) {
+        const a = (i * 2 * pi) / 14
+        k.ball('27', 0.043 * Math.sin(a), 0.108 + 0.041 * Math.cos(a), -0.137, 0.019, 0.023, 0.021)
+      }
     }
     if (id !== 2 && !lady) {
       const w = [0.131, 0.208, 0, 0.111, 0.104, 0.153][id]
@@ -199,7 +146,18 @@ export function portrait(head: T.Group, id: number, distant = false) {
       k.ball(colour, 0, y + crown * 0.87, 0, id === 3 ? 0.114 : 0.094, id === 0 ? 0.023 : 0.012, 0.111)
       k.tube(lady ? 0x6a192d : 0x211c1a, 0, y + 0.023, 0.001, 0.1, 0.032, 1, 48, 0, 0, 0, 1.16)
       if (id === 3) {
-        k.ball(brass, 0, y + 0.038, 0.121, 0.015, 0.018, 0.004)
+        k.ring(brass, 0, y + 0.041, 0.131, 0.017, 0.002)
+        for (let j = 0; j <= 16; j++) {
+          const a0 = (j - 8) * 0.062,
+            a1 = a0 + 0.061
+          const point = (a: number): [number, number, number] => [
+            0.109 * Math.sin(a),
+            y + 0.016 + 0.024 * a * a,
+            0.128 * Math.cos(a),
+          ]
+          k.rod(brass, point(a0), point(a1), 0.0023)
+        }
+        k.ball(brass, 0, y + 0.038, 0.129, 0.015, 0.018, 0.004)
         k.rod(brass, [-0.065, y + 0.015, 0.096], [0.065, y + 0.015, 0.096], 0.003)
       }
       if (id === 5 || lady) {
@@ -215,9 +173,7 @@ export function portrait(head: T.Group, id: number, distant = false) {
     if (lady) bonnet(g)
     hats.set(id, g)
   }
+  details(head, id)
   head.add(hats.get(id)!.clone())
-  return (t: number) => {
-    const gap = t % 4.617
-    surface.morphTargetInfluences![0] = Math.max(0, 1 - Math.abs(gap - 0.118) / 0.097)
-  }
+  return expression(surface, id)
 }

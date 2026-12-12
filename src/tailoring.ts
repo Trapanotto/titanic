@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { neck } from './profile.ts'
+import { fasten } from './haberdashery.ts'
+import { hand } from './hands.ts'
 import { sleeve } from './sleeves.ts'
 import { portrait, coordinate } from './portrait.ts'
 import { group, pi, sides, costumes } from './craft.ts'
@@ -49,7 +52,11 @@ export function dress(root: T.Group, id: number, distant = false) {
             const px = x * s + w * r * sine
             const pz = h * r * cos + z
             const idx = pos.length / 3
-            pos.push(px, y, pz)
+            const vent =
+              coat && i === 11 && !lady && id !== 2 && id !== 3 && id !== 4
+                ? (back ? 0.033 : 0.067) * Math.exp(-((sine / 0.32) ** 2))
+                : 0
+            pos.push(px, y + vent, pz)
             if (coat && !back) {
               const v = [6, 24, 38, 58, 78, 116, 163, 212, 281, 342, 409, 464, 471][i]
               const radius = [34, 43, 59, 84, 116, 124, 125, 120, 109, 117, 135, 141, 13][i]
@@ -75,9 +82,11 @@ export function dress(root: T.Group, id: number, distant = false) {
     const m = new T.Mesh(geo, cloth)
     m.receiveShadow = m.castShadow = true
     parent.add(m)
+    if (coat && !distant) fasten(parent, geo, id)
   }
   const chin = [101, 121, 96, 99, 91, 96][id]
   const blink = portrait(head, id, distant)
+  if (!distant) neck(base, id)
   const shoulders = lady ? 145 : 121,
     hem = [279, 308, 281, 342, 256, 342][id]
   form(
@@ -88,14 +97,20 @@ export function dress(root: T.Group, id: number, distant = false) {
       [0.566, 0.079, 0.082, chin + 13, 19],
       [0.552, 0.117, 0.104, shoulders + 4, 29],
       [0.529, 0.173, 0.118, shoulders + 13, 51],
-      [0.491, 0.214, 0.132, shoulders + 29, 53],
-      [0.397, 0.194, 0.134, shoulders + 48, 52, 0, 0, 0.004],
-      [0.321, 0.178, 0.136, 197, lady ? 39 : 52, 0, 0, 0.01],
+      [0.491, lady ? 0.197 : 0.209, 0.132, shoulders + 29, 53],
+      [0.397, lady ? 0.184 : 0.197, 0.134, shoulders + 48, 52, 0, 0, 0.004],
+      [0.321, lady ? 0.169 : 0.181, 0.136, 197, lady ? 39 : 52, 0, 0, 0.01],
       [0.226, lady ? 0.122 : 0.161, 0.115, 228, lady ? 29 : 51],
       [0.149, lady ? 0.132 : 0.166, 0.117, 248, lady ? 33 : 51],
-      [0.066, 0.17, 0.132, Math.min(hem - 1, 277), lady ? 47 : 53],
-      [lady ? 0.009 : older || id === 3 ? -0.113 : -0.031, 0.186, 0.131, hem - 1, 53],
-      [lady ? 0.005 : older || id === 3 ? -0.115 : -0.033, 0.012, 0.013, hem - 1, 6],
+      [0.066, lady ? 0.17 : 0.187, lady ? 0.132 : 0.143, Math.min(hem - 1, 277), lady ? 47 : 53],
+      [
+        lady ? 0.009 : older || id === 3 ? -0.113 : -0.04,
+        lady ? 0.186 : 0.198,
+        lady ? 0.131 : 0.152,
+        hem - 1,
+        53,
+      ],
+      [lady ? 0.005 : older || id === 3 ? -0.115 : -0.042, 0.012, 0.013, hem - 1, 6],
     ],
     1,
     true,
@@ -121,46 +136,9 @@ export function dress(root: T.Group, id: number, distant = false) {
     )
   }
   const joints = sides.map((s) => {
-    const arm = group(base, 0.189 * s, 0.461)
+    const arm = group(base, (lady ? 0.179 : 0.186) * s, 0.461)
     const elbow = sleeve(arm, id, s, distant)
-    const palm = id === 4 ? 327 : 337
-    form(
-      elbow,
-      [
-        [-0.211, 0.031, 0.038, palm - 15, 6, 119, 0.013],
-        [-0.267, 0.031, 0.034, palm - 14, 7, 120, 0.013],
-        [-0.303, 0.034, 0.045, palm - 3, 7, 120, 0.012],
-        [-0.336, 0.031, 0.041, palm + 4, 7, 123, 0.011],
-        [distant ? -0.392 : -0.349, 0.026, 0.032, palm + 6, 5, 124, 0.009],
-      ],
-      s,
-    )
-    if (!distant) {
-      for (let i = 0; i < 4; i++) {
-        const len = [0.381, 0.399, 0.404, 0.393][i],
-          z = (i - 1.5) * 0.018
-        form(
-          elbow,
-          [
-            [-0.333, 0.01, 0.011, palm + 2, 3, 123, 0.01, z],
-            [-0.356, 0.01, 0.009, palm + 10, 3, 124, 0.008, z],
-            [-0.371, 0.009, 0.009, palm + 12, 3, 124, 0.003, z],
-            [-len, 0.007, 0.008, palm + 13, 3, 124, -0.013, z],
-            [-len - 0.004, 0.001, 0.001, palm + 13, 2, 124, -0.017, z],
-          ],
-          s,
-        )
-      }
-      form(
-        elbow,
-        [
-          [-0.294, 0.011, 0.013, palm - 6, 3, 120, 0.009, 0.034],
-          [-0.327, 0.012, 0.015, palm - 2, 3, 119, -0.006, 0.05],
-          [-0.351, 0.005, 0.007, palm + 5, 3, 120, -0.013, 0.054],
-        ],
-        s,
-      )
-    }
+    const wrist = hand(elbow, id, s, distant)
     arm.rotation.z = s * 0.049
     const leg = group(root, 0.092 * s, 0.898),
       knee = group(leg, 0, -0.421, 0)
@@ -168,10 +146,10 @@ export function dress(root: T.Group, id: number, distant = false) {
       form(
         leg,
         [
-          [0.102, 0.067, 0.092, 271, 22, 29],
-          [0.052, 0.091, 0.12, 296, 25, 31],
-          [0, 0.094, 0.124, 323, 25, 32],
-          [-0.136, 0.09, 0.117, 364, 24, 34],
+          [0.084, 0.056, 0.082, 271, 22, 29],
+          [0.049, 0.079, 0.101, 296, 25, 31],
+          [0, 0.082, 0.11, 323, 25, 32],
+          [-0.136, 0.086, 0.111, 364, 24, 34],
           [-0.244, 0.084, 0.099, 398, 21, 36],
           [-0.389, 0.07, 0.077, 444, 17, 39],
           [-0.451, 0.068, 0.075, 465, 16, 41],
@@ -189,6 +167,8 @@ export function dress(root: T.Group, id: number, distant = false) {
           [-0.202, 0.071, 0.082, 522, 16, 45],
           [-0.291, 0.069, 0.075, 555, 17, 46],
           [-0.337, 0.072, 0.081, 571, 14, 47],
+          [-0.353, 0.069, 0.074, 575, 14, 47],
+          [-0.371, 0.073, 0.082, 578, 14, 47],
           [-0.394, 0.069, 0.077, 581, 14, 47],
         ],
         s,
@@ -196,8 +176,10 @@ export function dress(root: T.Group, id: number, distant = false) {
         0.023,
       )
     }
+    const ankle = group(knee, 0, -0.394)
+    const shoe = group(ankle, 0, 0.394)
     form(
-      knee,
+      shoe,
       [
         [-0.342, 0.052, 0.071, 580, 12, 47],
         [-0.402, 0.062, 0.104, 593, 13, 49, 0, 0.021],
@@ -208,7 +190,7 @@ export function dress(root: T.Group, id: number, distant = false) {
       ],
       s,
     )
-    return { s, arm, leg, elbow, knee }
+    return { s, arm, leg, elbow, knee, wrist, ankle }
   })
   return { base, head, joints, skirt, blink }
 }

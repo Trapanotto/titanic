@@ -1,13 +1,14 @@
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { climb, ladderAt } from './catwalk.ts'
 import { splash } from './spray.ts'
 import { atmosphere, effects } from './atlantic.ts'
 import { finish, group, V, half, clamp, dayglass, ports, release, materials, pi, type Tick } from './craft.ts'
 import { makeVessel, weatherDeck, B } from './hull.ts'
 import { company } from './company.ts'
 import { interior } from './rooms.ts'
-import { place, outdoor } from './catalog.ts'
+import { levels, place, outdoor } from './catalog.ts'
 import { filmFrame, fadeAt, duration } from './sequence.ts'
 import { Floor } from './walk.ts'
 import { lookingGlass } from './glass.ts'
@@ -17,7 +18,9 @@ import { Sound } from './sound.ts'
 import { fittings } from './lodging.ts'
 import { roomSide } from './fitout.ts'
 import { localRoom, passage, crossing, type Walker } from './passages.ts'
-import { hallDeck, hallId, roomByKey, type Room } from './manifest.ts'
+import { windowAt } from './sashes.ts'
+import { suiteView } from './parlours.ts'
+import { rooms, hallDeck, hallId, roomByKey, type Room } from './manifest.ts'
 import { approach, exposed, landing, type Action } from './pilot.ts'
 import { Swim } from './swim.ts'
 export const audio = new Sound()
@@ -55,6 +58,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     fx = effects(scene),
     s = makeVessel(scene),
     shipTicks: Tick[] = []
+  dayglass.uniforms.normalSampler.value = water.sea.material.uniforms.normalSampler.value
   const board = group(s.ship),
     who = company(board, shipTicks, camera.position)
   for (const a of [-1, 1]) {
@@ -76,13 +80,16 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
   let room = group(scene),
     ticks: Tick[] = []
   let network: ReturnType<typeof passage> | undefined
-  const off = new Set<string>()
+  const off = new Set<string>(),
+    opened = new Set<string>()
   let lastGate: Room | undefined, swim: Swim | undefined, seat: Walker | undefined
+  let climbing: ReturnType<typeof climb> | undefined
   let pool = false
   const state = {
     current: undefined as Room | undefined,
     action: undefined as Action | undefined,
     reflecting: false,
+    climbing: false,
     swimming: false,
     splash: 0,
     nearby: '',
@@ -115,17 +122,23 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       state.keys.clear()
       lastGate = undefined
     }
+    if (id === 'suite') {
+      id = hallId(2)
+      gate = rooms.find((c) => c.deck === 2 && c.number === 51)!
+    }
     const old = state.id
     const prev = { ...state.view }
     state.current = state.action = swim = seat = undefined
     state.splash = 0
+    climbing = undefined
+    state.climbing = false
     state.swimming = pool = false
     const film = id === 'film',
       inside = !outdoor.has(id) && !film
     const fresh = new T.Group(),
       updates: Tick[] = []
     const d = hallDeck(id)
-    network = d < 0 ? undefined : passage(fresh, d, off)
+    network = d < 0 ? undefined : passage(fresh, d, off, opened)
     const floor = network?.initial ?? (inside ? interior(fresh, place(id), updates) : weatherDeck(id))
     if (through) {
       const pos = landing(id, prev, old, gate ?? lastGate)
@@ -133,11 +146,13 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     }
     if (gate) lastGate = gate
     if (network && gate && !through)
-      floor.spawn = { x: gate.x, z: gate.side * 6, yaw: gate.dir === 1 ? pi : 0, pitch: -0.03 }
+      floor.spawn = gate.area
+        ? suiteView(gate)
+        : { x: gate.x, z: gate.side * 6, yaw: gate.dir === 1 ? pi : 0, pitch: -0.03 }
     if (network) {
       const people = company(fresh, updates, camera.position)
       for (const side of [-1, 1])
-        for (const [i, x] of [-56, -16, 17, 51].entries()) {
+        for (const [i, x] of [-56, -16, -33, 51].entries()) {
           const type = d >= 7 ? 'worker' : i % 2 ? 'steward' : d < 5 ? 'guest' : 'lady'
           people(x, side * 6.35, type, half, 6, network.initial.height(x, side * 6.35))
           const person = fresh.children.at(-1)!
@@ -167,10 +182,10 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     water.sea.visible = s.ship.visible = !inside
     board.visible = !film
     s.wires.visible = true
-    s.wires.rotation.z = 0
-    s.wires.position.y = 0
-    board.rotation.z = 0
-    board.position.y = 0
+    s.wires.rotation.set(0, 0, 0)
+    s.wires.position.set(0, 0, 0)
+    board.rotation.set(0, 0, 0)
+    board.position.set(0, 0, 0)
     s.ship.position.y = 0
     s.ship.rotation.set(0, 0, 0)
     camera.fov = inside ? 68 : 64
@@ -190,6 +205,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       g.position.set(x, B + 0.82, a * 11.68)
       g.rotation.set(0, 0, 0)
     }
+    s.animate(null)
     fx(0, false, 0)
   }
   function jump() {
@@ -224,6 +240,12 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         }
         break
       }
+      case 'ladder': {
+        climbing = climb(state.floor, a.ladder!, { ...p })
+        state.climbing = true
+        audio.samples?.play('door-02', 0.126, 0, 0.892, 0.02, 0.21)
+        break
+      }
       case 'through': {
         const c = roomByKey.get(a.target!)!
         if (c) through(c.target, c)
@@ -249,6 +271,13 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
           network?.taps.add(key)
           audio.samples?.play('dip', 0.375, 0.1, 1.38)
         }
+        break
+      }
+      case 'window': {
+        const key = a.target!
+        if (opened.has(key)) opened.delete(key)
+        else opened.add(key)
+        audio.samples?.play('door-02', 0.19, 0, 0.825, 0, 0.46)
         break
       }
       case 'light': {
@@ -322,6 +351,17 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       camera.updateProjectionMatrix()
       return false
     }
+    if (climbing) {
+      const step = climbing(p, dt)
+      camera.position.set(p.x, step.height + 1.633, p.z)
+      camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
+      if (step.floor) {
+        state.floor = step.floor
+        climbing = undefined
+        state.climbing = false
+      }
+      return true
+    }
     const speed =
       (dt * (k.has('ShiftLeft') || k.has('ShiftRight') ? 4.63 : 2.24)) / Math.max(1, Math.hypot(x, z))
     const a = Math.sin(p.yaw),
@@ -368,38 +408,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       part.rotation.set((list * pi) / 180, 0, (trim * pi) / 180)
     }
     board.visible = t < 31
-    s.wires.visible = t < 54
-    s.wires.rotation.z = s.fore.rotation.z
-    s.wires.position.y = s.fore.position.y + Math.sin(s.fore.rotation.z) * 18
-    board.rotation.z = s.fore.rotation.z
-    board.position.y = s.fore.position.y + Math.sin(s.fore.rotation.z) * 18
-    s.stacks[0].rotation.x = frame.fall * 1.52
-    s.stacks[0].position.y = B + 3 - 7 * frame.fall
-    s.ship.updateMatrixWorld(true)
-    s.boats.forEach(({ g, x, s: a, r }, i) => {
-      const t0 = 21 + ((i * 7) % 16) * 1.27,
-        drop = fadeAt(t0 + 1.1, t0 + 5.5, t)
-      g.children[0].visible = t > t0 - 2
-      if (g.parent !== s.ship) s.ship.add(g)
-      const local = new V(x, B + 0.82, a * (11.68 + 5 * fadeAt(t0, t0 + 1.25, t)))
-      r.localToWorld(local)
-      const away = Math.max(0, t - t0 - 5)
-      g.position
-        .copy(local)
-        .lerp(
-          new V(
-            x - away * 0.41,
-            0.256 + 0.086 * Math.sin(t * 1.857 + i),
-            a * (16.68 + away * (0.84 + (i % 3) * 0.29)),
-          ),
-          drop,
-        )
-      g.rotation.set(
-        0.043 * Math.sin(t + i) * drop,
-        Math.sin(away * 0.18 + i) * 0.27 * drop,
-        r.parent!.rotation.z * (1 - drop),
-      )
-    })
+    s.animate(t, frame, board)
     const [x, y, z, ax, ay, az, fov] = frame.lens
     const j =
       fadeAt(11.77, 12.1, t) * (1 - fadeAt(12.36, 16.25, t)) +
@@ -458,10 +467,14 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     if (!film && id !== 'orbit') {
       const p = state.view
       const context = network?.update(hallDeck(state.id), p, dt)
-      if (context?.current !== state.current)
+      if (context?.current !== state.current && !(context?.current?.area && state.current?.area))
         audio.samples?.play(context?.current ? 'door-01' : 'door-02', 0.46)
       state.current = context?.current
-      let a = approach(state.id, p, state.current, context?.front, off, lastGate?.key ?? '')
+      let a =
+        ladderAt(state.floor, p) ??
+        (!state.floor.tier
+          ? approach(state.id, p, state.current, context?.front, off, lastGate?.key ?? '')
+          : undefined)
       if (network && state.current && ['class1', 'officers'].includes(state.current.kind)) {
         const c = state.current
         const depth = (p.z - c.z) * c.dir
@@ -482,6 +495,17 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         if (depth > 1.62 && Math.sin(p.yaw) < -0.45)
           a = { kind: 'berth', label: room.userData.berth ? 'Sofa zurückbauen' : 'Schlafsofa vorbereiten' }
       }
+      if (state.current?.area === 'gallery') {
+        const id = windowAt(p)
+        if (id)
+          a = { kind: 'window', target: id, label: 'Fenster ' + (opened.has(id) ? 'schließen' : 'öffnen') }
+      }
+      if (network && state.current?.area === 'bath' && p.x < 13.52 && Math.sin(p.yaw) > 0.48) {
+        a = {
+          kind: 'tap',
+          label: 'Wasserhahn ' + (network.taps.has(state.current.key) ? 'zudrehen' : 'aufdrehen'),
+        }
+      }
       if (network && state.current?.kind === 'wash') {
         const c = state.current
         if (Math.abs((p.z - c.z) * c.dir - 1.44) < 0.91 && Math.sin(p.yaw) * c.dir > 0.467)
@@ -498,6 +522,10 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         state.nearby = ''
         a = { kind: 'rise', label: pool ? 'Aus dem Becken steigen' : 'Aufstehen' }
       } else if (state.nearby && (!a || ['sit', 'jump'].includes(a.kind))) a = undefined
+      if (climbing) {
+        state.nearby = ''
+        a = undefined
+      }
       state.action = a
       if (a?.near && a.kind !== 'enter' && (state.keys.has('KeyW') || state.keys.has('ArrowUp'))) {
         use()
@@ -507,14 +535,16 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     waves(t, film)
     if (!inside) fx(t, film, frame?.ice ?? 0)
     water.sea.material.uniforms.wake.value = film ? 1 - fadeAt(15, 23, t) : 1
-    water.update(t, night, mist)
+    water.update(t, night, mist, frame)
     ;(finish('19') as T.MeshStandardMaterial).emissive
       .setRGB(5.2, 2.37, 0.62)
       .multiplyScalar(night ? (frame?.power ?? 1) : 0)
     ports.emissive.setRGB(2.85, 1.116, 0.177).multiplyScalar(night ? (frame?.power ?? 1) : 0.018)
     dayglass.uniforms.night.value = +night
-    dayglass.uniforms.time.value = t
-    dayglass.uniforms.mist.value = state.haze
+    dayglass.uniforms.t.value = t
+    dayglass.uniforms.haze.value = state.haze / 2
+    dayglass.uniforms.heightOffset.value = network ? 0 : levels[place(id).deck]
+    const suite = state.current?.area ? state.current : undefined
     fill.color.set(inside ? 0xffedcf : night ? 0x99bbee : 0x9dc2ef)
     fill.groundColor.set(inside ? 0x97705a : night ? 0x374967 : 0x978982)
     fill.intensity = network
@@ -528,6 +558,13 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
           : 0.93
     scene.environmentIntensity =
       network && state.current && off.has(state.current.key) ? 0.06 : inside ? 0.36 : night ? 0.083 : 0.28
+    if (suite) {
+      const lit = !off.has(suite.key)
+      fill.color.set(night ? 0xc1c7e2 : 0xe7f0ff)
+      fill.groundColor.set(night ? 0x624938 : 0x826450)
+      fill.intensity = night ? (lit ? 0.451 : 0.134) : lit ? 0.94 : 0.623
+      scene.environmentIntensity = night ? (lit ? 0.156 : 0.038) : lit ? 0.28 : 0.173
+    }
     sun.color.set(night ? 0x94bafe : 0xffe6c2)
     sun.intensity = inside ? 0.0 : night ? 0.52 : 4.39 - mist * 1.26
     sun.castShadow = !inside && !film && id !== 'orbit' && state.high
@@ -535,6 +572,23 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     aim.y = 10
     sun.target.position.copy(aim)
     sun.position.copy(aim).add(new V(44, 74, 51))
+    // Keep the shadow grid fixed to the apartment. Only the solid sash and
+    // the joinery cast shadows, leaving the glazed openings clear for daylight.
+    const sunlight = !!suite && state.high && !night
+    const radius = sunlight ? 10 : 32
+    if (sun.shadow.camera.right !== radius) {
+      Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius })
+      sun.shadow.camera.updateProjectionMatrix()
+      sun.shadow.normalBias = sunlight ? 0.005 : 0.022
+      sun.shadow.bias = sunlight ? -0.000025 : -0.00017
+    }
+    if (sunlight) {
+      sun.color.set(0xffeed3)
+      sun.castShadow = true
+      sun.intensity = 3.9 - 2.84 * state.haze
+      sun.target.position.set(15.38, 13.1, suite.side * 9.43)
+      sun.position.copy(sun.target.position).add(new V(-27, 12, suite.side * 57))
+    }
     state.reflecting =
       inside && reflect(room, camera, state.view.yaw, state.view.pitch, t, state.high, walking, !!seat)
     if (state.high) grade(scene, camera, night)
@@ -546,6 +600,8 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       running: state.keys.has('ShiftLeft') || state.keys.has('ShiftRight'),
       tap: !!(room.userData.tap || (state.current && network?.taps.has(state.current.key))),
       cabin: !!state.current,
+      gallery: suite?.area === 'gallery',
+      breeze: network?.breeze ?? 0,
       pool,
     })
   }

@@ -58,19 +58,22 @@ export function firstClass(cells: Room[], deck: number, count: number) {
       ? [2, ...pullman[5]]
       : Array.from({ length: count }, (_, i) => i + 1 + (deck <= 3 && i >= 12 ? 1 : 0))
   if (numbers.length !== count) throw Error('First class inventory')
-  const suites = cells.filter((c) => c.kind === 'suite' && !c.title.startsWith('Privatpromenade'))
   // Reserve the large individual scenes before assigning slots to the other doors.
   for (const room of cells) {
-    if (room.target === 'suite') room.number = 51
     if (room.target === 'cabin') room.number = 46
   }
-  if (deck === 2) suites[0].number = 52
-  if (deck === 3) for (const c of suites) c.number = c.side === 1 ? 55 : 62
   const reserved = new Set(cells.map((c) => c.number))
+  // Assign the outboard run forward of C46 before distributing other cabins.
+  const forward = new Map([
+    [44, 27.5],
+    [42, 30.5],
+    [40, 33.5],
+  ])
+  if (deck === 3) numbers.sort((a, b) => (forward.get(a) ?? Infinity) - (forward.get(b) ?? Infinity))
   for (const n of numbers) {
     if (reserved.has(n)) continue
     const side = n % 2 === 1 ? 1 : -1
-    const x = location(deck, n)
+    const x = (deck === 3 ? forward.get(n) : undefined) ?? location(deck, n)
     const inside = inner(deck, n)
     const score = (c: Room) =>
       Math.abs(c.x - x) + (side !== c.side ? 10000 : 0) + (inside === (c.side === c.dir) ? 1000 : 0)

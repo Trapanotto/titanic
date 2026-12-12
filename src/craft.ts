@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { windowShader } from './waterView.ts'
 
 export const V = T.Vector3,
   pi = Math.PI,
@@ -29,8 +30,10 @@ export const dayglass = new T.ShaderMaterial({
   uniforms: {
     marine: { value: null as T.Texture | null },
     night: { value: 0 },
-    time: { value: 0 },
-    mist: { value: 0 },
+    t: { value: 0 },
+    haze: { value: 0 },
+    heightOffset: { value: 0 },
+    normalSampler: { value: null as T.Texture | null },
   },
   vertexShader: `varying vec3 ray;
  void main(){
@@ -38,23 +41,7 @@ export const dayglass = new T.ShaderMaterial({
    ray=world.xyz-cameraPosition;
    gl_Position=projectionMatrix*viewMatrix*world;
  }`,
-  fragmentShader: `uniform sampler2D marine;uniform float night,time,mist;
- varying vec3 ray;
- void main(){
-  vec3 d=normalize(ray);
-  vec3 c=texture2D(marine,vec2(.4582+atan(d.z,d.x)*.15915494,.506+.314*asin(max(d.y,0.)))).rgb;
-  c=mix(c,vec3(.62,.74,.89),.45*exp(-15.*max(d.y,0.)));
-  if(d.y<-.002){
-    vec2 p=vec2(d.x+d.z,1.)*14./max(.008,-d.y);
-    float w=sin(p.y+p.x*.16+time)*cos(p.y*.43-p.x*.36-time);
-    c=mix(vec3(.46,.72,1.),vec3(.026,.146,.29),smoothstep(.0,.22,-d.y));
-    c+=max(0.,w)*.131;
-  }
-  c=mix(c,vec3(.73,.89,1.),mist*.376);
-  gl_FragColor=vec4(mix(c,c*vec3(.008,.022,.052),night),1.);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
- }`,
+  fragmentShader: windowShader,
 })
 const mats = new Map<string, T.Material>()
 export const costumes = [new T.Texture(), new T.Texture(), new T.Texture(), new T.Texture()]
@@ -276,7 +263,7 @@ export class Craft {
     for (const { geometry, material, transforms } of this.bins.values()) {
       const m = new T.InstancedMesh(geometry, material, transforms.length)
       transforms.forEach((tr, i) => m.setMatrixAt(i, tr))
-      m.castShadow = !material.transparent && material !== light && material !== ports
+      m.castShadow = !material.transparent && material !== light && material !== ports && material !== dayglass
       m.receiveShadow = !material.transparent
       parent.add(m)
     }

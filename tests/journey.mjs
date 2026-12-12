@@ -79,7 +79,7 @@ try {
       }
     })
     console.log(id, JSON.stringify(result))
-    if (result.id !== id || !result.clear) errors.push('spawn ' + id)
+    if (result.id !== (id === 'suite' ? 'hall2' : id) || !result.clear) errors.push('spawn ' + id)
     if (
       process.env.ALL ||
       [

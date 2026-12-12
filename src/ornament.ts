@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Craft, brass, cream, dark, light, half, pi, sides, group, type Tick } from './craft.ts'
+import { Craft, brass, dark, light, half, pi, sides, group, type Tick } from './craft.ts'
 import { enamel } from './yard.ts'
 
 function fleur(k: Craft, x: number, y: number, z: number) {
@@ -146,12 +146,6 @@ export function details(k: Craft, id: string, W: number, L: number, H: number) {
   }
   if (id === 'engine' || id === 'boilers') {
     for (const s of sides) {
-      for (const y of [3.7, 6.22, 8.79, 11.4]) {
-        if (y + 0.88 > H) break
-        k.box('24', s * (W - 1.07), y, 0, 2.11, 0.24, L * 2)
-        for (const h of [0.36, 0.69, 1.06]) k.box(brass, s * (W - 2.1), y + h, 0, 0.041, 0.049, L * 2)
-        for (let z = -L + 0.441; z < L; z += 1.28) k.tube(cream, s * (W - 2.1), y + 0.58, z, 0.026, 1.06)
-      }
       for (let z = -L + 1.01; z < L; z += 2.19) {
         k.box('24', s * (W - 0.15), H * 0.5, z, 0.34, H, 0.21)
         for (const y of [1.85, 4.52, 7.118, 9.16]) {

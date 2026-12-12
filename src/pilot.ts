@@ -1,8 +1,9 @@
+import { squashEntrance, squashExitZ } from './racquets.ts'
+import type { Ladder } from './walk.ts'
 import { outdoor, place } from './catalog.ts'
-import { beam } from './hull.ts'
+import { beam, deckDoors, type DeckDoor } from './hull.ts'
 import { hallDeck, nearestGate, hallId, nameOf, roomByKey, type Room } from './manifest.ts'
 import type { Walker } from './passages.ts'
-import { half } from './craft.ts'
 
 export function exposed(id: string, p: Walker) {
   if (!outdoor.has(id) || id === 'orbit') return false
@@ -11,13 +12,23 @@ export function exposed(id: string, p: Walker) {
   if (id === 'promenade' && x > 13) return false
   return Math.abs(z) > 12.08
 }
-export function entrance(id: string, x: number) {
-  const boat = id === 'boat'
-  const left = x < -18 ? (boat ? -72 : -77.9) : boat ? -18 : -17.9
-  const door = left + 1.1 + Math.round((x - left - 1.1) / 2.2) * 2.2
-  return Math.abs(door % 13) < 1.25 && Math.abs(door - x) < 1.16 ? door : undefined
+// Match physical doors by side before comparing along-ship coordinates.
+export function outsideDoor(id: string, gate: Room) {
+  const doors = deckDoors(id)
+  const onSide = doors.filter((d) => !d.z || Math.sign(d.z) === gate.side)
+  return onSide.sort((a, b) => Math.abs(a.x - gate.x) - Math.abs(b.x - gate.x))[0]
 }
-export type Action = { kind: string; label: string; target?: string; near?: boolean; seat?: Walker }
+export function threshold(door: DeckDoor, distance: number) {
+  return { x: door.x + Math.sin(door.yaw) * distance, z: door.z + Math.cos(door.yaw) * distance }
+}
+export type Action = {
+  ladder?: Ladder
+  kind: string
+  label: string
+  target?: string
+  near?: boolean
+  seat?: Walker
+}
 export function approach(
   id: string,
   p: Walker,
@@ -46,15 +57,29 @@ export function approach(
   function corridor(near: boolean) {
     return { kind: 'passage', label: 'Zum Gang', target: hallId(place(id).deck), near }
   }
-  if (id === 'boat' || id === 'promenade') {
-    const wall = id === 'boat' ? 7 : 9.175
-    const door = entrance(id, x)
-    if (door !== undefined && Math.abs(z) < wall + 2.95 && forward * Math.sign(z) > 0.43)
-      return corridor(Math.abs(x - door) < 0.642 && Math.abs(z) < wall + 0.782)
-  } else if (id === 'fore' || id === 'stern') {
-    const dist = id === 'fore' ? x - 96 : -102 - x
-    if (dist < 2.6 && (id === 'fore' ? 1 : -1) * Math.sin(yaw) > 0.38) return corridor(dist < 0.49)
+  if (outdoor.has(id)) {
+    for (const door of deckDoors(id)) {
+      const f = Math.sin(door.yaw),
+        g = Math.cos(door.yaw)
+      const depth = (x - door.x) * f + (z - door.z) * g
+      const lateral = (x - door.x) * g - (z - door.z) * f
+      if (depth > 0 && depth < 2.86 && Math.abs(lateral) < 1.14 && Math.cos(yaw - door.yaw) > 0.43)
+        return corridor(Math.abs(lateral) < 0.66 && depth < 0.82)
+    }
   } else if (id !== 'orbit') {
+    if (id === 'squash') {
+      const deck = x > 0 ? 6 : 7
+      const side = Math.abs(x - squashEntrance(deck).x)
+      const dist = squashExitZ - z
+      if (side < 1.028 && dist < 1.82 && forward < -0.46)
+        return {
+          kind: 'passage',
+          target: hallId(deck),
+          label: deck === 6 ? 'Zum F-Deck' : 'Zum G-Deck',
+          near: dist < 0.817 && side < 0.62,
+        }
+      return
+    }
     const dist = place(id).length / 2 - z
     if (id === 'stairs' && Math.abs(x) > 2.6 && z > -0.52 && z < 1.4 && forward < -0.3)
       return { kind: 'upper', label: 'Zum Bootsdeck', near: z > 0.86 }
@@ -76,18 +101,15 @@ export function approach(
 export function landing(id: string, p: Walker, from: string, gate?: Room) {
   const d = hallDeck(id)
   if (d >= 0) {
-    const c = gate?.target === from && gate.deck === d ? gate : nearestGate(d, from, p.x, Math.sign(p.z))
+    const c =
+      !outdoor.has(from) && gate?.target === from && gate.deck === d
+        ? gate
+        : nearestGate(d, from, p.x, Math.sign(p.z))
     if (c) return { x: c.x, z: c.side * 6, yaw: c.dir === 1 ? 0 : Math.PI, pitch: 0 }
   }
-  if ((id === 'boat' || id === 'promenade') && gate) {
-    const wall = id === 'boat' ? 8.13 : 10.56
-    for (let i = 0; i < 90; i++) {
-      const x = gate.x + Math.ceil(i / 2) * 0.33 * (i % 2 ? 1 : -1)
-      const door = entrance(id, x)
-      if (door !== undefined && door < 65 && door > -71)
-        return { x: door, z: wall * gate.side, yaw: gate.side > 0 ? Math.PI : 0, pitch: 0 }
-    }
+  if (id === 'squash') return squashEntrance(gate?.deck ?? 7)
+  if (outdoor.has(id) && gate) {
+    const door = outsideDoor(id, gate)
+    if (door) return { ...threshold(door, 1.187), yaw: door.yaw + Math.PI, pitch: -0.035 }
   }
-  if (id === 'fore') return { x: 97.1, z: 0, yaw: -half, pitch: 0.06 }
-  if (id === 'stern') return { x: -103.2, z: 0, yaw: half, pitch: 0.06 }
 }

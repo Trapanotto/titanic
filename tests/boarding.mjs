@@ -33,7 +33,7 @@ const waitAction = async (name) =>
   p.waitForFunction((n) => qa.world.state.action?.kind === n, name, { timeout: 5800 })
 try {
   await mkdir('qa-runs/walk', { recursive: true })
-  await p.goto('http://127.0.0.1:5188/?test')
+  await p.goto((process.env.URL || 'http://127.0.0.1:5188/') + '?test')
   await p.click('[data-action=tour]:visible')
   await p.waitForFunction(() => !!window.qa)
   await p.waitForFunction(() => qa.audio.samples.buffers.size === 19, undefined, { timeout: 10000 })

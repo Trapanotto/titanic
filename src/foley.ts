@@ -10,6 +10,8 @@ export type Listener = {
   running: boolean
   tap: boolean
   cabin: boolean
+  gallery: boolean
+  breeze: number
   pool: boolean
 }
 export class Foley {
@@ -89,9 +91,10 @@ export class Foley {
       sub = s?.submerged || 0,
       deck = hallDeck(id)
     const machinery = deck < 0 ? 0 : (deck / 9) ** 2 * Math.exp(-Math.abs((s?.x || 0) + 23) / 63)
-    const quiet = s?.cabin
+    const quiet = s?.cabin,
+      air = s?.breeze ?? 0
     const stop = id === 'film' ? 1 - clamp((t - 12) / 10) : 1
-    const wind = (open ? (wet ? 0.56 : 1.13) : 0.032) * (1 + 0.16 * Math.sin(t * 0.44))
+    const wind = (open ? (wet ? 0.56 : 1.13) : 0.032 + 0.592 * air) * (1 + 0.16 * Math.sin(t * 0.44))
     this.wind.gain.setTargetAtTime(paused ? 0 : wind, now, 0.29)
     this.motor.gain.setTargetAtTime(
       paused ? 0 : (hot ? 0.188 : open ? 0.019 : 0.034 + 0.106 * machinery) * stop,
@@ -99,9 +102,23 @@ export class Foley {
       0.32,
     )
     this.bass.frequency.setTargetAtTime(hot ? 7400 : 135 + machinery * 1070, now, 0.25)
-    this.filter.frequency.setTargetAtTime(open ? 14000 - 13790 * sub : quiet ? 210 : 522, now, 0.09)
+    this.filter.frequency.setTargetAtTime(
+      open ? 14000 - 13790 * sub : quiet ? (s?.gallery ? 691 : 210) + air * 9180 : 522,
+      now,
+      0.09,
+    )
     this.waves.gain.setTargetAtTime(
-      paused ? 0 : wet ? 2.27 : open ? 1.14 : s?.pool ? 0.83 : quiet ? 0.079 : 0.162,
+      paused
+        ? 0
+        : wet
+          ? 2.27
+          : open
+            ? 1.14
+            : s?.pool
+              ? 0.83
+              : quiet
+                ? (s?.gallery ? 0.234 : 0.079) + 0.722 * air
+                : 0.162,
       now,
       0.19,
     )
@@ -124,8 +141,8 @@ export class Foley {
       const i = this.step++ % 4,
         rate = (s?.running ? 1.123 : 0.956) + this.random() * 0.11
       const pan = i % 2 ? 0.123 : -0.123
-      if (open || hot || id === 'bridge' || id === 'gym') {
-        this.play('wood', hot ? 0.55 : 0.81, pan, rate, [0.12, 0.619, 1.13, 1.649][i], 0.368)
+      if (open || hot || s?.gallery || id === 'bridge' || id === 'gym') {
+        this.play('wood', hot || s?.gallery ? 0.55 : 0.81, pan, rate, [0.12, 0.619, 1.13, 1.649][i], 0.368)
       } else {
         this.play('step' + (i + 1), quiet ? 1.89 : 3.27, pan, rate, 0, 0, this.mix, deck >= 5 ? 7400 : 2800)
       }

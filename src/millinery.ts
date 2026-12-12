@@ -45,23 +45,33 @@ export function bonnet(parent: T.Group) {
     const cx = 0.089 + (j % 2) * 0.052,
       cy = 0.053 + Math.floor(j / 2) * 0.045,
       cz = 0.116 - (j % 2) * 0.043
-    for (let i = 0; i < 32; i++) {
-      const a = i * 2.4,
-        r = 0.034 * Math.sqrt(i / 32)
-      ornament.box(
-        j === 1 ? '28' : '26',
-        cx + Math.cos(a) * r,
-        cy + Math.sin(a) * r,
-        cz + 0.018 - r * 0.33,
-        0.029,
-        0.019,
-        0.008,
-        0.37 + rand() * 0.53,
-        0.35,
-        a + pi / 2,
+    const petals = new T.PlaneGeometry(1, 1, 8, 4)
+    const p = petals.attributes.position
+    const silk = (finish(j === 1 ? '28' : '26') as T.MeshStandardMaterial).clone()
+    silk.side = T.DoubleSide
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        y = p.getY(i) + 0.5
+      p.setXYZ(
+        i,
+        x * (0.25 + 0.75 * Math.sin(y * 1.88)),
+        y * (1 - 0.52 * x * x),
+        0.52 * y - 0.79 * y * y + 0.39 * x * x,
       )
     }
-    ornament.ball(brass, cx, cy, cz + 0.021, 0.009)
+    petals.computeVertexNormals()
+    for (let i = 0; i < 21; i++) {
+      const a = i * 2.4
+      const r = 0.011 + 0.036 * Math.sqrt((i + 1) / 21)
+      ornament.put(
+        petals,
+        silk,
+        [cx, cy, cz + 0.025 - (0.016 * i) / 21],
+        [r * 1.111, r, r],
+        [0.836 * (1 - i / 21), 0.58 + rand() * 0.131, a],
+      )
+    }
+    ornament.ball(brass, cx, cy, cz + 0.029, 0.005)
   }
   // The rachis and fine barbs follow a swept cubic curve.
   for (let j = 0; j < 7; j++) {

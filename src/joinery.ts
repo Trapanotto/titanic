@@ -1,5 +1,20 @@
-import { Craft, brass, cream, dark, half, pi, sides } from './craft.ts'
+import { Craft, brass, cream, dark, half, pi, sides, type Finish } from './craft.ts'
 
+export function border(
+  k: Craft,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  mat: Finish,
+  t = 0.028,
+) {
+  for (const q of sides) {
+    k.box(mat, x + (q * w) / 2, y, z, t, h + t, t)
+    k.box(mat, x, y + (q * h) / 2, z, w, t, t)
+  }
+}
 export function rose(k: Craft, x: number, z: number, rich: boolean) {
   const rim = rich ? brass : dark
   for (let i = 0; i < 3; i++) k.tube(rim, x, 2.524 - 0.039 * i, z, 0.291 - 0.046 * i, 0.041, 0.9, 32)

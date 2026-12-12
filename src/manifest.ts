@@ -1,3 +1,5 @@
+import { apartments, turnAft, turnFore, type Space } from './parlours.ts'
+import { aftC, foreC, cRooms } from './cSuitePlan.ts'
 import { firstClass } from './lodging.ts'
 import { decks, places, place } from './catalog.ts'
 
@@ -19,6 +21,8 @@ export type Room = {
   kind: string
   target: string
   number: number
+  area?: Space
+  depth?: number
 }
 export const berths = [0, 34, 97, 148, 100, 180, 188, 93, 0, 0]
 const gates: Record<string, [number, number]> = {
@@ -30,7 +34,6 @@ const gates: Record<string, [number, number]> = {
   lounge: [4, 1],
   smoking: [-34, -1],
   veranda: [-66, 1],
-  suite: [29, 1],
   restaurant: [-40, -1],
   paris: [-40, 1],
   fore: [80, 1],
@@ -78,8 +81,7 @@ const sections: string[][] = [
     '-43|pantry|Anrichte|Weinkammer|Silberkammer',
     '-61|mess|Rauchsalon der zweiten Klasse',
     '-38|office|Restaurantempfang',
-    '28|suite|Salon an Backbord|Privatpromenade|Privatpromenade',
-    '26|wash|Privatbad|Privatbad|Badezimmer|Badezimmer',
+    '26|wash|Badezimmer|Badezimmer',
     '56|linen|Bettwäsche|Handtücher|Garderobe',
     '-73|wash|Waschraum|Toiletten',
   ],
@@ -89,8 +91,7 @@ const sections: string[][] = [
     '91|mess|Seemannsmesse|Heizermesse',
     '88|crew|Matrosenquartier|Decksmannschaft',
     '35|office|Auskunft|Schreibbüro|Zahlmeistergehilfe',
-    '27|suite|Privatsalon an Backbord|Privatsalon an Steuerbord',
-    '9|wash|Privatbad|Bad|Toiletten|Waschraum',
+    '9|wash|Toiletten|Waschraum',
     '-24|pantry|Etagenbüfett|Speisekammer',
     '-40|linen|Wäschekammer|Trockenraum',
     '-69|office|Bibliotheksbüro',
@@ -136,7 +137,7 @@ const sections: string[][] = [
   [
     '104|crew|Oberheizer|Öler|Öler',
     '56|cargo|Reisegepäck|Postsäcke|Paketraum|Wertsendungen',
-    '47|office|Postsortierung|Squashgalerie',
+    '47|office|Postsortierung',
     '22|coal|Querbunker|Seitenbunker|Seitenbunker|Kohlenbunker|Kohlenbunker|Reservekohle',
     '-32|work|Maschinenwerkstatt|Werkzeuglager|Ersatzteile',
     '-46|cargo|Maschinenbedarf|Schiffsvorräte|Kabel und Tauwerk',
@@ -166,12 +167,18 @@ export function deckPlan(deck: number) {
     for (const dir of [side, -side]) {
       const spans =
         dir === side
-          ? [[-end, end]]
-          : [
-              [-end, -58],
-              [-48, 25],
-              [35, end],
-            ]
+          ? deck === 2
+            ? [
+                [-end, turnAft],
+                [turnFore, end],
+              ]
+            : deck === 3
+              ? [
+                  [-end, aftC],
+                  [foreC, end],
+                ]
+              : [[-end, end]]
+          : [[-end, -58], ...(deck === 2 ? [[-48, turnAft]] : [[-48, 25]]), [35, end]]
       for (const [a, b] of spans) {
         const n = Math.floor(
           (b - a) / (deck === 3 ? 2.98 : deck === 5 || deck === 6 ? 3.08 : deck >= 8 ? 5.2 : 3.45),
@@ -203,12 +210,15 @@ export function deckPlan(deck: number) {
     Object.assign(c, { kind, title, target })
     return c
   }
+  if (deck === 2) for (const s of [-1, 1]) cells.push(...apartments(s))
+  if (deck === 3) for (const s of [-1, 1]) cells.push(...cRooms(s))
   let serial = 0
   for (const p of places.filter((p) => p.deck === deck && gates[p.id])) {
     const [x, side] = gates[p.id]
-    const c = assign(x, 'gate', p.title, side, p.id)
-    if (['cabin', 'suite', 'steerage'].includes(p.id)) c.number = ++serial
+    const c = assign(x, 'gate', p.title, side, p.id, p.id === 'cabin')
+    if (['cabin', 'steerage'].includes(p.id)) c.number = ++serial
   }
+  if (deck === 6) assign(48, 'gate', 'Squashgalerie', -1, 'squash')
   if (deck === 9) for (let i = 1; i < 6; i++) assign(-20 + i * 10, 'gate', 'Kesselraum ' + i, 1, 'boilers')
   if (deck <= 1)
     for (const side of [-1, 1])

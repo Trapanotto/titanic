@@ -10,6 +10,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:browser": "node tests/journey.mjs",
     "test:tour": "node tests/boarding.mjs && node tests/cabin.mjs",
+    "test:all-tours": "node tests/isolated.mjs",
     "test:film": "node tests/production.mjs"
   },
   "dependencies": {
