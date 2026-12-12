@@ -4,10 +4,10 @@ import type { Walker } from './passages.ts'
 import type { Action } from './pilot.ts'
 import { enamel } from './yard.ts'
 
-export function catwalks(k: Craft, f: Floor, W: number, L: number, engine: boolean) {
+export function catwalks(k: Craft, f: Floor, W: number, L: number, engine: boolean, bank = 8.875, bias = 0) {
   const heights = engine ? [3.71, 6.081, 8.451, 10.821] : [3.67, 5.983]
-  const rail = 9.264,
-    outer = W - 0.688
+  const rail = bank + 0.389,
+    outer = W - (engine ? 0.688 : 0.142)
   for (const s of sides) {
     let below = f,
       low = 0
@@ -15,16 +15,16 @@ export function catwalks(k: Craft, f: Floor, W: number, L: number, engine: boole
       // Signed levels distinguish the two banks above the same engine room.
       const top = new Floor(1, 1)
       top.tier = s * (i + 1)
-      top.region = [s > 0 ? rail : -outer, s > 0 ? outer : -rail, -L + 0.38, L - 0.38]
+      top.region = [s > 0 ? rail : -outer, s > 0 ? outer : -rail, -L + 0.38 + bias, L - 0.38 + bias]
       top.height = () => y
       const z = (i % 2 === 0 ? 1 : -1) * (engine ? 3.137 : 1.663)
-      const run = { x: 9.727 * s, z, side: s }
+      const run = { x: (rail + 0.463) * s, z, side: s }
       below.ladders.push({ ...run, destination: top })
       top.ladders.push({ ...run, destination: below })
       top.spawn = { x: run.x, z, yaw: 0, pitch: -0.179 }
       // The ladder runs on the inboard face of the catwalk. Its opening
       // alternates between landings, preserving the entire length of the path.
-      const inner = 8.924
+      const inner = rail - 0.34
       for (const q of sides) {
         const u = z + q * 0.321
         k.tube(dark, s * inner, (low + y + 1.058) / 2, u, 0.034, y - low + 1.058)
@@ -39,29 +39,30 @@ export function catwalks(k: Craft, f: Floor, W: number, L: number, engine: boole
         k.rod(dark, [inner * s, h, z - 0.207], [inner * s, h, z + 0.207], 0.028, 12)
       }
       const w = W - rail
-      k.box('24', s * (rail + w / 2), y - 0.091, 0, w, 0.182, 2 * L - 0.22)
-      k.box(0x636467, s * rail, y - 0.085, 0, 0.073, 0.225, 2 * L - 0.22)
-      for (let j = -L + 0.32; j < L - 0.28; j += 0.124)
+      k.box('24', s * (rail + w / 2), y - 0.091, bias, w, 0.182, 2 * L - 0.22)
+      k.box(0x636467, s * rail, y - 0.085, bias, 0.073, 0.225, 2 * L - 0.22)
+      for (let j = -L + bias + 0.32; j < L + bias - 0.28; j += 0.124)
         k.box(0x504f4a, (s * (W + rail - 0.404)) / 2, y + 0.006, j, w - 0.512, 0.019, 0.037)
-      const end = L - 0.328
+      const end = L - 0.328 + bias,
+        start = -L + 0.328 + bias
       const gap = Math.abs(z)
       const spans =
         i < heights.length - 1
           ? [
-              [-end, -gap - 0.414],
+              [start, -gap - 0.414],
               [-gap + 0.414, gap - 0.414],
               [gap + 0.414, end],
             ]
           : [
-              [-end, z - 0.414],
+              [start, z - 0.414],
               [z + 0.414, end],
             ]
       for (const [a, b] of spans) {
         for (const h of [0.28, 0.644, 1.056]) {
           const color = h === 1.056 ? brass : dark
           k.rod(color, [s * rail, y + h, a], [s * rail, y + h, b], 0.026)
-          if (b === end || a === -end) {
-            const finish = b === end ? end : -end
+          if (b === end || a === start) {
+            const finish = b === end ? end : start
             k.rod(color, [s * rail, y + h, finish], [s * (W - 0.421), y + h, finish], 0.024)
           }
         }
@@ -72,10 +73,11 @@ export function catwalks(k: Craft, f: Floor, W: number, L: number, engine: boole
           k.ball(brass, s * rail, y + 1.061, u, 0.039)
         }
       }
-      for (const u of [-L * 0.75, 0, L * 0.75]) {
-        k.box(dark, s * (W - 0.621), y + 1.436, u, 0.109, 0.41, 0.22)
-        k.ball(light, s * (W - 0.719), y + 1.44, u, 0.062, 0.143, 0.068)
-        for (const q of sides) k.box(brass, s * (W - 0.739), y + 1.44 + 0.126 * q, u, 0.123, 0.03, 0.179)
+      for (const u of [bias - L * 0.75, bias, bias + L * 0.75]) {
+        k.box(dark, s * (W - (engine ? 0.621 : 0.067)), y + 1.436, u, 0.109, 0.41, 0.22)
+        k.ball(light, s * (W - (engine ? 0.719 : 0.127)), y + 1.44, u, 0.062, 0.143, 0.068)
+        for (const q of sides)
+          k.box(brass, s * (W - (engine ? 0.739 : 0.147)), y + 1.44 + 0.126 * q, u, 0.123, 0.03, 0.179)
       }
       k.box(enamel('No. ' + (i + 1)), s * rail, y - 0.096, z, 0.079, 0.169, 0.436)
       below = top
@@ -85,7 +87,7 @@ export function catwalks(k: Craft, f: Floor, W: number, L: number, engine: boole
 }
 export function ladderAt(f: Floor, p: Walker): Action | undefined {
   for (const l of f.ladders) {
-    const dx = l.side * p.x - 8.924
+    const dx = l.side * p.x - Math.abs(l.x) + 0.803
     if (dx < 0 || dx > 1.73 || Math.abs(l.z - p.z) > 0.69 || l.side * Math.sin(p.yaw) < 0.536) continue
     const up = Math.abs(l.destination.tier) > Math.abs(f.tier)
     return {
@@ -109,7 +111,7 @@ export function climb(f: Floor, ladder: Ladder, from: Walker) {
     const align = ease(phase / 0.187)
     const lift = ease((phase - 0.193) / 0.61)
     const settle = ease((phase - 0.811) / 0.189)
-    const step = side * 9.149
+    const step = x - side * 0.578
     p.x = from.x + (step - from.x) * align + (x - step) * settle
     p.z = from.z + (z - from.z) * align + 0.016 * Math.sin(phase * 48) * Math.sin(phase * Math.PI)
     p.yaw = from.yaw + align * diff + settle * side * (z > 0 ? -1 : 1) * half

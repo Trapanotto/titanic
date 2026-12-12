@@ -81,12 +81,14 @@ export function complexion(identity: number) {
     vec3 globe=vec3(.458,.411,.378)*(.746-.33*smoothstep(12.,36.,abs(xy.x)));
     vec3 iris=texture2D(map,vSocket.xy+pupil/size).rgb;
     if(irisTone.g>.001)iris=mix(iris,irisTone*dot(iris,vec3(.91,1.35,.86)),.78);
-    vec3 shade=mix(iris*.61,iris,smoothstep(4.,9.,r));
+    vec3 shade=mix(iris*.34,iris,smoothstep(4.,8.,r));
+    shade*=1.-.43*smoothstep(10.,14.,r);
     shade=mix(shade,globe,smoothstep(13.,15.52,r));
     float light=length(pupil-vec2(-3.4,3.));
-    float catchlight=1.-smoothstep(.55,2.27,light);
+    float catchlight=1.-smoothstep(.93,2.83,light);
     shade+=vec3(.088,.13,.16)*(1.-smoothstep(1.,6.,length(pupil-vec2(1.,4.))));
-    shade+=vec3(1.24,1.29,1.34)*catchlight;
+    shade*=.77+.23*smoothstep(-7.,6.,-xy.y);
+    shade+=vec3(1.61,1.74,1.85)*catchlight;
     skin=mix(skin,shade,1.-smoothstep(21.,29.,abs(xy.x)));
   }
   diffuseColor.rgb*=skin;`,
@@ -162,7 +164,11 @@ export function expression(face: T.Mesh, id: number) {
     const cycle = Math.floor((t + 1.54) / interval)
     const gap = ((t + 1.54) % interval) - 0.612 * Math.sin(cycle * 5.121) - 1.21
     const blink = (q: number) => (q < 0 ? clamp(1 + q / 0.067) : clamp(1 - q / 0.124))
-    m[0] = Math.max(blink(gap), cycle % 4 === 0 ? blink(gap - 0.327) : 0)
+    m[0] = Math.max(
+      0.037 + 0.026 * Math.sin(t * 1.73 + id) + 0.052 * interest,
+      blink(gap),
+      cycle % 4 === 0 ? blink(gap - 0.327) : 0,
+    )
     const step = Math.floor(t * 1.13 + 0.15 * Math.cos(4.1 * t))
     const fix = 1 - Math.exp(-dt * 26)
     lookX += (clamp(x, -0.87, 0.87) + (0.326 - 0.271 * focus) * Math.sin(step * 13.86) - lookX) * fix

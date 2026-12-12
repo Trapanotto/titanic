@@ -18,7 +18,7 @@ export async function walkBearing(page, query) {
     const s = qa.world.state,
       path = []
     const frame = () => new Promise(requestAnimationFrame)
-    const stop = performance.now() + 44000
+    const stop = performance.now() + (s.compartment || s.id === 'engine' ? 135000 : 44000)
     const status = document.querySelector('#status')
     const arrow = document.querySelector('#bearing')
     const label = document.querySelector('#range')
@@ -30,7 +30,10 @@ export async function walkBearing(page, query) {
     try {
       while (performance.now() < stop) {
         const position =
-          s.id + (s.id === 'stairs' ? '/' + s.floor.tier : '') + (s.current ? '/' + s.current.key : '')
+          s.id +
+          (s.compartment ? '/' + s.compartment.title : '') +
+          (s.id === 'stairs' ? '/' + s.floor.tier : '') +
+          (s.current ? '/' + s.current.key : '')
         if (path.at(-1) !== position) path.push(position)
         if (status.textContent.startsWith('Angekommen')) {
           arrived = true

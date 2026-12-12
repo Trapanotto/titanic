@@ -201,7 +201,7 @@ test('all twelve maintenance walks can be climbed, traversed and descended on bo
     for (const side of [-1, 1]) {
       const top = id === 'engine' ? 4 : 2
       let f = base
-      const p = { x: side * 9.79, z: 0, yaw: 0, pitch: 0 }
+      const p = { x: base.ladders.find((l) => l.side === side).x, z: 0, yaw: 0, pitch: 0 }
       for (const dir of [1, -1]) {
         for (let i = 0; i < top; i++) {
           const l = f.ladders.find((l) => l.destination.tier === f.tier + dir * side)

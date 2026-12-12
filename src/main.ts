@@ -73,6 +73,7 @@ const roomsByLink = new Map([
   ['speisesaal', 'dining'],
   ['schwimmbad', 'pool'],
   ['bad', 'bath'],
+  ['maschinenraum', 'engine'],
 ])
 const roomQuery = token(query.get('raum') ?? '')
 const boilerEntry = boilerRooms.find((c) => token(c.title) === roomQuery)
@@ -580,7 +581,9 @@ async function beginTour() {
     if (world && stairEntry.deck === 4 && aim === 'empfang')
       Object.assign(world.state.view, { x: 0.05, z: 2.38, yaw: Math.PI, pitch: -0.088 })
   } else {
-    const point = tourStops.find((stop) => stop.id === direct && token(stop.name) === aim)
+    const point = tourStops.find(
+      (stop) => stop.id === direct && (!boilerEntry || stop.goal === boilerEntry) && token(stop.name) === aim,
+    )
     await go(direct ?? 'boat', boilerEntry?.key, point)
   }
   const target = token(query.get('ziel') ?? '')
@@ -847,7 +850,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.point !== undefined) {
     const point = tourStops[Number(b.dataset.point)]
-    void go(point.id, undefined, point)
+    void go(point.id, point.goal.key, point)
   }
   if (b.dataset.room) jumpTo(b.dataset.room)
   if (b.dataset.place) void go(b.dataset.place)

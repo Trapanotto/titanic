@@ -11,7 +11,7 @@ Die [lokale Vorschau](http://127.0.0.1:4188/) läuft, solange der Vorschauprozes
 * [Vom Steuerbordcafé in den Rauchsalon](http://127.0.0.1:4188/?raum=veranda&ziel=kohlenfeuer) führt über die achtere Promenade zum Backbordcafé und durch die Drehtür. Auf dem Weg genügt es, dem Pfeil mit **W** zu folgen und mit der Maus zu lenken.
 * [Vom Schreibzimmer in den Salon](http://127.0.0.1:4188/?raum=schreibzimmer&ziel=salon) führt durch einen gemeinsamen Gang. Am Sekretär lässt sich mit **R** ein Brief schreiben.
 * Auf dem Bootsdeck kann man [am Steuer beginnen](http://127.0.0.1:4188/?raum=bruecke&ziel=gymnastik), am Telegrafen Befehle einstellen und im [Gymnastikraum](http://127.0.0.1:4188/?raum=gymnastik) ein Gerät ausprobieren. In der [Bibliothek auf C](http://127.0.0.1:4188/?raum=bibliothek) liegen vier Bücher zum Aufklappen.
-* Der [Weg von Kesselraum 1 nach Kesselraum 6](http://127.0.0.1:4188/?raum=kesselraum1&ziel=kesselraum6) dient auch zur Kontrolle der Wegführung zwischen zwei ähnlich ausgestatteten Räumen.
+* Der [Weg von Kesselraum 1 nach Kesselraum 6](http://127.0.0.1:4188/?raum=kesselraum1&ziel=kesselraum6) führt direkt durch die Querbunker. Der [Weg vom Feuerstand zum Manöverstand](http://127.0.0.1:4188/?raum=kesselraum2&blick=feuerstand23achtern&ziel=manoeverstand) führt durch Schott K. Vor den [Feuerungen](SCOTCH.md) öffnet und schließt **R** die Tür.
 
 Ein Klick auf die erste Schaltfläche im Hauptmenü startet den Rundgang mit Wegpfeil. Für eine kurze Strecke eignet sich [von der Freitreppe auf D durch den Empfang zum Speisesaal](http://127.0.0.1:4188/?treppe=D&blick=empfang&ziel=speisesaal). Der [Weg vom Kühlraum auf F zum Speisesaal auf D](http://127.0.0.1:4188/?raum=bad&blick=kuehlraum&ziel=speisesaal) führt über E. Weitere Beispiele sind [Schwimmbad bis Umkleide 13](http://127.0.0.1:4188/?raum=schwimmbad&ziel=Umkleide13) und [C41 bis B51](http://127.0.0.1:4188/?kabine=C41&blick=spiegel&ziel=B51). Die Entfernung gilt für die gerade angezeigte Etappe.
 
@@ -63,7 +63,7 @@ Die Gänge, Treppen, vier großen Suiten und die meisten Kabinen liegen in zusam
 
 ### Umfang und Grenzen
 
-Das Verzeichnis umfasst 1.169 Raum- und Zugangseinträge. Davon führen 26 nach draußen. Zusätzlich lassen sich 44 Positionen innerhalb der Stationen suchen. Davon liegen 22 auf F in den beiden Bädern und 22 auf dem Bootsdeck, A und C. Die 1.143 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 303 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. So teilen sich die Kesselräume ein Modell.
+Das Verzeichnis umfasst 1.169 Raum- und Zugangseinträge. Davon führen 26 nach draußen. Zusätzlich lassen sich 100 Positionen innerhalb der Stationen suchen. Davon liegen 22 auf F in den beiden Bädern, 22 auf dem Bootsdeck, A und C sowie 56 in der Maschinenanlage. Die 1.143 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 303 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. Die sechs [Kesselräume](KESSELRAEUME.md) mit ihren 29 Kesseln bilden mit dem [Kolbenmaschinenraum](MASCHINENRAUM.md) einen zusammenhängenden Abschnitt.
 
 Zu den 520 Spiegeln der Kabinen und Suiten kommt der Spiegel im Kühlraum. Die Reflexion folgt der Position und Blickrichtung. Als Spielfigur dient ein fiktiver Reisender im dunklen Anzug. 19 Varianten beruhen auf sechs Porträt- und Kostümvorlagen. Die Figuren bewegen Augen, Lider, Brauen, Mund und Kopf. Auf den Promenaden und in vielen Gesellschaftsräumen folgen sie zeitversetzt ihren Wegen, weichen aus und halten für Gespräche oder Kontrollen an. Figuren und Bewegungsfolgen wiederholen sich.
 
@@ -71,7 +71,7 @@ Die vordere Freitreppe mit sieben Geschossen und fünf Zwischenabsätzen, der Em
 
 ## Reproduzierbare Prüfungen
 
-* `npm test` prüft die Hin- und Rückwege aller 1.169 Einträge zum jeweiligen Treppenabsatz, 1.406 gerichtete Verbindungen innerhalb der gemeinsamen Szene, die 30 Wege zwischen den sechs Kesselräumen, 88 Kartenansichten auf 63 Grundrissen, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
+* `npm test` prüft die Hin- und Rückwege aller 1.169 Einträge zum jeweiligen Treppenabsatz, 1.406 gerichtete Verbindungen innerhalb der gemeinsamen Szene, 42 gerichtete Laufwege in der Maschinenanlage, die Bedienung von 159 Feuerungen, die Erreichbarkeit aller 88 Grundrisse untereinander, 2.138 Kabinenprüfungen, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
 * `npm run test:browser` benötigt die Entwicklungsfassung und einen installierten Edge-Browser. `BROWSER=chrome` als Umgebungsvariable wählt Chrome. Mit `ALL=1` werden alle Stationen fotografiert. Ausgaben landen unter `qa-runs/`.
 * `npm run test:tour` prüft im Entwicklungsbuild unter anderem Audio, Sprung, Schwimmen, Deckwechsel, Wasserhahn, Spiegel, Beleuchtung, Kojen und Sitzplätze.
 * `npm run test:all-tours` startet für die Dauer der Prüfung eine lokale Instanz ohne automatisches Neuladen. Die Tests prüfen die Stationen, beide Suitenpaare, den Kompass, das Bedienen der Fenster, die Tonänderung am Fenster, die Leitern und den durchgehenden Fußweg.

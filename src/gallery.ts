@@ -214,7 +214,7 @@ export function privateDeck(k: Craft, s: number, block: Obstacle, on: boolean) {
   k.box(wood, aft + 0.104, 1.604, s * 11.685, 0.054, 0.906, 1.413)
   k.box('35', aft + 0.137, 1.604, s * 11.685, 0.018, 0.801, 1.296)
   for (const x of [13.257, 21.98]) heater(k, x, s * (porch + 0.186), yaw)
-  const groups = s > 0 ? [10.099, 14.442, 18.656] : [10.442, 14.111, 18.441]
+  const groups = s > 0 ? [10.099, 14.442, 18.656] : [10.121, 14.428, 18.711]
   for (const [i, x] of groups.entries()) {
     k.merge(teaTable(i), x, 0, s * 10.886, s < 0 ? pi : 0)
     block(x, 10.886, 0.762, 0.762)

@@ -309,7 +309,7 @@ export const places: Place[] = [
     'Maschinenraum',
     'Zwei große Kolbendampfmaschinen treiben die äußeren Schrauben an. Ihr Abdampf strömt weiter zur Turbine der mittleren Schraube.',
     74,
-    64,
+    69,
     42,
   ),
 ]

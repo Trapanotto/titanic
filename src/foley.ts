@@ -2,6 +2,9 @@ import { clamp, rng } from './craft.ts'
 import { hallDeck } from './manifest.ts'
 
 export type Listener = {
+  fire?: { x: number; y: number; z: number; phase: number }
+  section?: number
+  listenerY?: number
   x: number
   z: number
   yaw: number
@@ -85,11 +88,31 @@ export class Foley {
     src.start(now, start, length || buf.duration - start)
     return true
   }
+  iron(gain: number, pan: number, rate: number, duration: number) {
+    const c = this.ctx,
+      now = c.currentTime,
+      p = c.createStereoPanner()
+    p.pan.value = pan
+    p.connect(this.mix)
+    const tones = [139, 394, 705, 1184, 2173]
+    for (const [i, hz] of tones.entries()) {
+      const osc = c.createOscillator(),
+        v = c.createGain()
+      osc.frequency.value = hz * rate
+      osc.connect(v).connect(p)
+      v.gain.value = 0.0001
+      v.gain.linearRampToValueAtTime(gain / (1 + i * 0.75), now + 0.003)
+      v.gain.exponentialRampToValueAtTime(0.0001, now + duration / (1 + i * 0.19))
+      osc.start(now)
+      osc.stop(now + duration)
+    }
+  }
   update(id: string, open: boolean, hot: boolean, t: number, paused: boolean, move: boolean, s?: Listener) {
     const now = this.ctx.currentTime
     const wet = s?.wet,
       sub = s?.submerged || 0,
       deck = hallDeck(id)
+    const transmission = Math.exp(-(s?.section ?? 0) * 0.217)
     const machinery = deck < 0 ? 0 : (deck / 9) ** 2 * Math.exp(-Math.abs((s?.x || 0) + 23) / 63)
     const quiet = s?.cabin,
       air = s?.breeze ?? 0
@@ -97,11 +120,11 @@ export class Foley {
     const wind = (open ? (wet ? 0.56 : 1.13) : 0.032 + 0.592 * air) * (1 + 0.16 * Math.sin(t * 0.44))
     this.wind.gain.setTargetAtTime(paused ? 0 : wind, now, 0.29)
     this.motor.gain.setTargetAtTime(
-      paused ? 0 : (hot ? 0.188 : open ? 0.019 : 0.034 + 0.106 * machinery) * stop,
+      paused ? 0 : (hot ? 0.194 * transmission : open ? 0.019 : 0.034 + 0.106 * machinery) * stop,
       now,
       0.32,
     )
-    this.bass.frequency.setTargetAtTime(hot ? 7400 : 135 + machinery * 1070, now, 0.25)
+    this.bass.frequency.setTargetAtTime(hot ? 7400 * transmission : 135 + machinery * 1070, now, 0.25)
     this.filter.frequency.setTargetAtTime(
       open ? 14000 - 13790 * sub : quiet ? (s?.gallery ? 691 : 210) + air * 9180 : 522,
       now,
@@ -141,8 +164,11 @@ export class Foley {
       const i = this.step++ % 4,
         rate = (s?.running ? 1.123 : 0.956) + this.random() * 0.11
       const pan = i % 2 ? 0.123 : -0.123
-      if (open || hot || s?.gallery || id === 'bridge' || id === 'gym') {
-        this.play('wood', hot || s?.gallery ? 0.55 : 0.81, pan, rate, [0.12, 0.619, 1.13, 1.649][i], 0.368)
+      if (hot) {
+        this.play('step' + (i + 1), 2.83, pan, rate * 1.157)
+        this.iron(0.026, pan, rate, 0.193)
+      } else if (open || s?.gallery || id === 'bridge' || id === 'gym') {
+        this.play('wood', s?.gallery ? 0.55 : 0.81, pan, rate, [0.12, 0.619, 1.13, 1.649][i], 0.368)
       } else {
         this.play('step' + (i + 1), quiet ? 1.89 : 3.27, pan, rate, 0, 0, this.mix, deck >= 5 ? 7400 : 2800)
       }

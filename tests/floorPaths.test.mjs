@@ -113,16 +113,17 @@ function walker(id) {
 test('both machinery aisles, the purser’s workplace and both levels of the court admit a walking return', () => {
   for (const id of ['engine', 'boilers']) {
     const { root, f, to } = walker(id)
-    const cross = id === 'engine' ? 8.957 : 6.187
+    const cross = id === 'engine' ? 8.957 : 5.38
+    const side = id === 'engine' ? 9.672 : f.ladders[1].x
     to(0, cross)
     for (const s of [-1, 1]) {
-      to(9.672 * s, cross)
-      to(9.672 * s, -cross)
+      to(side * s, cross)
+      to(side * s, -cross)
       if (id === 'engine') {
         to(0, -cross)
         to(0, cross)
       } else {
-        to(9.672 * s, cross)
+        to(side * s, cross)
         to(0, cross)
       }
     }

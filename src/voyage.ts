@@ -4,21 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { climb, ladderAt } from './catwalk.ts'
 import { splash } from './spray.ts'
 import { atmosphere, effects } from './atlantic.ts'
-import {
-  finish,
-  Craft,
-  brass,
-  group,
-  V,
-  half,
-  clamp,
-  dayglass,
-  ports,
-  release,
-  materials,
-  pi,
-  type Tick,
-} from './craft.ts'
+import { finish, group, V, half, clamp, dayglass, ports, release, materials, pi, type Tick } from './craft.ts'
 import { makeVessel, weatherDeck, B } from './hull.ts'
 import { liftAt, type lifts } from './lifts.ts'
 import { aSuite } from './aDeck.ts'
@@ -47,8 +33,10 @@ import { roomSide } from './fitout.ts'
 import { localRoom, passage, crossing, type Walker } from './passages.ts'
 import { windowAt } from './sashes.ts'
 import { suiteView } from './parlours.ts'
-import { enamel } from './yard.ts'
-import { rooms, boilerRooms, hallDeck, hallId, roomByKey, type Room } from './manifest.ts'
+import { tankTop } from './tank.ts'
+import { isMachinery } from './stokeholds.ts'
+import { scotchAction, scotchUse } from './scotch.ts'
+import { rooms, hallDeck, hallId, roomByKey, type Room } from './manifest.ts'
 import { approach, exposed, type Action } from './pilot.ts'
 import { Swim } from './swim.ts'
 export const audio = new Sound()
@@ -163,31 +151,14 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       : openings[id]
         ? aSuite(fresh, updates, id)
         : undefined
+    const tank = isMachinery(id) ? tankTop(fresh, updates, id, gate) : undefined
     const floor =
+      tank?.current.floor ??
       network?.initial ??
       nextSalons?.rooms[id].floor ??
       (inside ? interior(fresh, place(id), updates) : weatherDeck(id))
-    const compartment = id === 'boilers' ? (gate?.target === 'boilers' ? gate : boilerRooms.at(-1)!) : undefined
-    if (compartment) {
-      const k = new Craft(),
-        L = place(id).length / 2,
-        number = boilerRooms.indexOf(compartment) + 1
-      for (const side of [-1, 1]) {
-        k.box(brass, 0, 2.624, side * (L - 0.161), 1.903, 0.381, 0.117)
-        k.box(
-          enamel('BOILER ROOM  No. ' + number),
-          0,
-          2.624,
-          side * (L - 0.23),
-          1.84,
-          0.318,
-          0.025,
-          side === 1 ? pi : 0,
-        )
-      }
-      k.bake(fresh)
-    }
-    const area = { id, root: fresh, network, salons: nextSalons, floor, updates, compartment }
+    const compartment = tank?.current.compartment
+    const area = { id, root: fresh, network, salons: nextSalons, floor, updates, compartment, tank }
     if (network) {
       const people = company(fresh, updates, camera.position, () => area.floor)
       for (const side of [-1, 1])
@@ -218,16 +189,20 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     ticks = area.updates
     building = area.root
     building.visible = true
-    room = salons?.rooms[id].node ?? building
+    room = area.tank?.current.node ?? salons?.rooms[id].node ?? building
     state.nearby = ''
     state.id = id
     state.floor = floor
     state.action = state.current = doorway = undefined
   }
   function destination({ to, gate }: Gateway) {
-    if (
+    if (other?.tank && isMachinery(to)) {
+      const found = other.tank.focus(to, gate)
+      other.compartment = found.compartment
+      other.floor = found.floor
+      other.id = to
+    } else if (
       !other ||
-      (other.compartment && other.compartment !== gate) ||
       !(other.id === to || other.salons?.rooms[to] || (other.network && hallDeck(to) >= 0))
     ) {
       if (other) release(other.root)
@@ -441,6 +416,11 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         room.userData.angle = (room.userData.angle || 0) + pi * 0.64
         audio.tone(731, 189, 0.217, 0.73, true)
         break
+      case 'furnace': {
+        const open = scotchUse(room, a)
+        audio.furnace(open)
+        break
+      }
       case 'bell':
         room.userData.order?.(p.x, p.z, p.yaw)
         audio.tone(903, 894, 0.49, 1.84)
@@ -512,8 +492,10 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       }
       return true
     }
+    const low = active.tank && !f.tier ? active.tank.headroom(p) : 0
     const speed =
-      (dt * (k.has('ShiftLeft') || k.has('ShiftRight') ? 4.63 : 2.24)) / Math.max(1, Math.hypot(x, z))
+      (dt * (1 - low * 1.03) * (k.has('ShiftLeft') || k.has('ShiftRight') ? 4.63 : 2.24)) /
+      Math.max(1, Math.hypot(x, z))
     const a = Math.sin(p.yaw),
       b = Math.cos(p.yaw)
     const u = p.x,
@@ -586,6 +568,16 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       if (depth <= 0 && Math.abs(side) < 0.282 && depth < doorOffset(link.here, { x: u, z: v }).depth)
         transit(link)
     }
+    if (active.tank && state.id === id) {
+      const target = active.tank.cross(state.floor, p)
+      if (target) {
+        lastGate = target.plan.gate
+        lastSide = undefined
+        active.id = target.id
+        active.compartment = target.compartment
+        activate(active, target.id, target.floor)
+      }
+    }
     if (salons && !seat && state.id === id) {
       const crossing = salons.cross(id, state.floor, p)
       if (crossing) {
@@ -599,7 +591,8 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     camera.position.set(
       p.x,
       state.floor.height(p.x, p.z) +
-        (pool ? 0.106 + 0.035 * Math.sin(state.time * 2.61) : seat ? 1.162 : 1.633) +
+        (pool ? 0.106 + 0.035 * Math.sin(state.time * 2.61) : seat ? 1.162 : 1.633) -
+        (!state.floor.tier ? (active.tank?.headroom(p) ?? 0) : 0) +
         (walking ? (pool ? 0.014 : 0.022) * Math.sin(state.time * (pool ? 13.07 : 14)) : 0),
       p.z,
     )
@@ -698,6 +691,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
               : undefined) ??
         (state.floor.well ? (liftAt(p, state.floor.tier) as Action | undefined) : undefined) ??
         ladderAt(state.floor, p) ??
+        (id === 'boilers' && !state.floor.tier ? scotchAction(p, room) : undefined) ??
         (!state.floor.tier || state.floor.well
           ? approach(state.id, p, state.current, context?.front, off, lastGate?.key ?? '', state.floor.tier)
           : undefined)
@@ -785,6 +779,12 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
           : 0.93
     scene.environmentIntensity =
       network && state.current && off.has(state.current.key) ? 0.06 : inside ? 0.36 : night ? 0.083 : 0.28
+    if (active.tank) {
+      fill.color.set(0xe2efff)
+      fill.groundColor.set(0x885437)
+      fill.intensity = id === 'boilers' ? 0.536 : 0.763
+      scene.environmentIntensity = id === 'boilers' ? 0.232 : 0.315
+    }
     if (suite) {
       const lit = !off.has(suite.key)
       fill.color.set(night ? 0xc1c7e2 : 0xe7f0ff)
@@ -819,6 +819,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     active.floor = state.floor
     door.hide()
     const eyeHeight = camera.position.y - state.floor.height(state.view.x, state.view.z)
+    active.tank?.present(camera, dt)
     if (salons?.present(id, camera, dt)) audio.samples?.play('door-01', 0.21)
     state.reflecting =
       inside && reflect(room, camera, camera.rotation.y, state.view.pitch, t, state.high, walking, !!seat)
@@ -832,7 +833,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         const mapped = across(link.here, there, state.view)
         next.network?.update(link.gate.deck, { ...mapped, ...insideDoor(there, 0.59) }, dt)
         const h = next.floor.height(there.x, there.z)
-        const node = next.salons?.rooms[to]?.node ?? next.root
+        const node = next.tank?.current.node ?? next.salons?.rooms[to]?.node ?? next.root
         const remote = door.camera
         remote.copy(camera, false)
         remote.position.set(mapped.x, h + eyeHeight, mapped.z)
@@ -865,6 +866,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
             if (sea) for (const tick of shipTicks) tick(t, dt)
           }
           for (const tick of next.updates) tick(t, dt)
+          next.tank?.present(remote, 0)
           next.salons?.present(to, remote, 0)
           door.paint(link, room, state.floor.height(link.here.x, link.here.z), node, h)
         } finally {
@@ -898,6 +900,9 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       ),
       cabin: !!state.current,
       gallery: suite?.area === 'gallery',
+      fire: room.userData.fireboxes?.selected,
+      listenerY: camera.position.y,
+      section: active.tank?.current.plan.n,
       breeze: network?.breeze ?? 0,
       pool,
     })

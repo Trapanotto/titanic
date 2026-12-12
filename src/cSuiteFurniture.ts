@@ -309,8 +309,8 @@ export function cFurniture(k: Craft, c: Room, on: boolean, running: boolean, f?:
       else put((a) => couch(a, '28', 1.914), x - 1.366, 8.742, 0.696, 1.962, half)
       const q = c.area === 'rear' ? 1 : -1
       put((a) => luggage(a, 0, 0, 0, s > 0), x + q * 1.084, 7.725, 0.66, 0.403, yaw)
-      chair(k, x - 0.719, s * 13.252, yaw + pi - 0.24 * s, c.number === 57 ? '26' : '33')
-      f?.add(x - 0.719, s * 13.252, 0.581, 0.59)
+      chair(k, x - 0.719, s * 13.504, yaw + pi - 0.24 * s, c.number === 57 ? '26' : '33')
+      f?.add(x - 0.719, s * 13.504, 0.581, 0.59)
       break
     }
     case 'dresser':

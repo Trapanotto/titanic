@@ -25,7 +25,13 @@ globalThis.document = {
 }
 await materials()
 const doors = rooms.filter(linkedGate)
-const floor = (id, deck) => chartFloor({ id, deck, tier: id === 'stairs' ? deck - 1 : 0 })
+const floor = (id, deck, gate) =>
+  chartFloor({
+    id,
+    deck,
+    compartment: id === 'boilers' ? gate : undefined,
+    tier: id === 'stairs' ? deck - 1 : 0,
+  })
 test('each public threshold preserves motion, pitch and lateral position on both sides', () => {
   assert.equal(doors.length, 64)
   const errors = []
@@ -33,7 +39,7 @@ test('each public threshold preserves motion, pitch and lateral position on both
     const { hall, rooms } = gateFrames(gate)
     for (const front of [hall, ...rooms]) {
       const id = front === hall ? hallId(gate.deck) : gate.target
-      const f = floor(id, gate.deck)
+      const f = floor(id, gate.deck, gate)
       const other = front === hall ? rooms.at(-1) : hall
       for (const offset of [-0.256, 0, 0.256]) {
         const p = { ...insideDoor(front, 0.541), yaw: front.yaw - 0.49, pitch: 0.27 }
@@ -67,7 +73,7 @@ test('after crossing any gate the route to a free point remains available', () =
   for (const gate of doors) {
     const { hall, rooms } = gateFrames(gate)
     for (const [door, id] of [[hall, hallId(gate.deck)], ...rooms.map((d) => [d, gate.target])]) {
-      const f = floor(id, gate.deck)
+      const f = floor(id, gate.deck, gate)
       const dest = insideDoor(door, 0.752)
       const mark = markHere(id, dest, undefined, f.tier)
       if (!f.clear(dest.x, dest.z)) continue
@@ -93,8 +99,8 @@ test('a mark in one of the six stokeholds requires the right doorway even at ide
   for (const source of boilerRooms)
     for (const destination of boilerRooms) {
       if (source === destination) continue
-      const room = floor('boilers', 9)
-      const mark = markHere('boilers', room.spawn, undefined, 0, destination)
+      const room = floor('boilers', 9, source)
+      const mark = markHere('boilers', floor('boilers', 9, destination).spawn, undefined, 0, destination)
       assert.equal(mark.goal.key, destination.key)
       const nav = new Navigator(destination, { ...mark, precise: true })
       const p = { ...room.spawn }
@@ -118,7 +124,7 @@ test('a mark in one of the six stokeholds requires the right doorway even at ide
           f.threshold = undefined
           gate = link.gate
           id = link.to
-          f = floor(id, 9)
+          f = floor(id, 9, gate)
           current = id === 'boilers' ? gate : undefined
           count++
         }

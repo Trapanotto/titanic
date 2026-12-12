@@ -19,8 +19,8 @@ globalThis.document = {
   },
 }
 await materials()
-test('88 location choices use 63 floor plans and distinguish each boiler room and gallery', () => {
-  assert.equal(new Set(charts.map((s) => s.id + '/' + s.tier)).size, 63)
+test('88 location choices use 88 floor plans and distinguish each boiler room and gallery', () => {
+  assert.equal(new Set(charts.map(chartFloor)).size, 88)
   assert.equal(charts.length, 88)
   const failures = []
   for (const sheet of charts) {
@@ -37,9 +37,9 @@ test('88 location choices use 63 floor plans and distinguish each boiler room an
 test('free route previews guide around the pool edge and past furniture on both sides of each deck', () => {
   const pool = charts.find((c) => c.id === 'pool')
   assert.equal(chartRoute(pool, { x: 0, z: 0 }), undefined)
-  assert.equal(tourStops.length, bathStops.length + 22)
+  assert.equal(tourStops.length, bathStops.length + 22 + 3 + 53)
   for (const p of tourStops) {
-    const sheet = charts.find((c) => c.id === p.id)
+    const sheet = charts.find((c) => c.id === p.id && (!c.compartment || c.compartment === p.goal))
     const r = chartRoute(sheet, p)
     assert.ok(r, p.name)
     assert.equal(r.m.label, p.name)

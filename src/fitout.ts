@@ -6,6 +6,7 @@ import { bed, chair, desk, cushionForBerth, table } from './furniture.ts'
 import type { Room } from './manifest.ts'
 import { appointments } from './appointments.ts'
 import { luggage } from './joinery.ts'
+import { nightstand, washFront, sofaArms } from './cabinStorage.ts'
 import { helm } from './works.ts'
 
 // Local coordinates are measured from the centre of the threshold, looking into the room.
@@ -75,14 +76,19 @@ export function fit(
   k.tube(brass, 0, 2.431, -2.15, 0.122, 0.207)
   k.ball(lit ? light : cream, 0, 2.29, -2.15, 0.143, 0.16, 0.143)
   k.ring(brass, 0, 2.327, -2.15, 0.153, 0.013, half)
-  function bureau() {
-    desk(k, 0, -4.03)
-    block(0, -3.81, 1.85, 1.41)
-    for (let i = 0; i < 4; i++) k.box(cream, 0.046 * i, 0.807 + i * 0.006, -3.95, 0.27, 0.006, 0.204, i * 0.22)
-    k.ring(brass, -0.63, 1.115, -4.03, 0.18, 0.009, half)
-    k.ring(brass, -0.63, 1.312, -4.03, 0.121, 0.008, half)
-    k.tube(0x152923, 0.519, 0.91, -3.93, 0.064, 0.186)
-    k.rod(brass, [0.504, 0.9, -3.93], [0.382, 1.29, -3.947], 0.007)
+  function bureau(dx = 0) {
+    const writing = new Craft()
+    desk(writing, 0, -4.03)
+    // The chair projects into the room only at the centre of the desk.
+    block(dx, -4.002, 1.72, 0.804)
+    block(dx, -3.218, 0.52, 0.584)
+    for (let i = 0; i < 4; i++)
+      writing.box(cream, 0.046 * i, 0.807 + i * 0.006, -3.95, 0.27, 0.006, 0.204, i * 0.22)
+    writing.ring(brass, -0.63, 1.115, -4.03, 0.18, 0.009, half)
+    writing.ring(brass, -0.63, 1.312, -4.03, 0.121, 0.008, half)
+    writing.tube(0x152923, 0.671, 0.914, -4.094, 0.064, 0.186)
+    writing.rod(brass, [0.671, 0.9, -4.094], [0.577, 1.29, -4.071], 0.007)
+    k.merge(writing, dx)
   }
   function cupboard(s: number, z: number) {
     const x = (W - 0.293) * s
@@ -99,12 +105,22 @@ export function fit(
     const pair = ['crew', 'class3'].includes(kind)
     for (const a of pair ? sides : [s]) {
       const x = a * (W - 0.53)
-      bed(k, x, -2.28, bunk)
-      block(x, -2.28, 0.979, 2.062)
+      const shift = first ? 0 : 0.302
+      bed(k, x, -2.28 + shift, bunk)
+      block(x, -2.28 + shift, 0.982, 2.062)
       for (const y of bunk ? [0.4, 1.39] : [0.51]) {
-        k.box(first ? '32' : kind === 'hospital' ? cream : fabric, x, y + 0.129, -1.88, 0.955, 0.047, 1.118)
-        k.box(cream, x, y + 0.155, -2.4, 0.934, 0.033, 0.211)
-        for (let i = 0; i < 9; i++) k.box(cream, x - 0.411 + i * 0.102, y + 0.151, -1.351, 0.009, 0.004, 0.063)
+        k.box(
+          first ? '32' : kind === 'hospital' ? cream : fabric,
+          x,
+          y + 0.129,
+          -1.88 + shift,
+          0.955,
+          0.047,
+          1.118,
+        )
+        k.box(cream, x, y + 0.155, -2.4 + shift, 0.934, 0.033, 0.211)
+        for (let i = 0; i < 9; i++)
+          k.box(cream, x - 0.411 + i * 0.102, y + 0.151, -1.351 + shift, 0.009, 0.004, 0.063)
       }
     }
     if (first) {
@@ -117,44 +133,61 @@ export function fit(
         for (const q of sides) k.ball(brass, 0.676 * q, 1.679, -4.321, 0.024)
       }
       block((W - 0.29) * s, -0.69, 0.59, 0.91)
-      bureau()
-      if (!feature.pair && !(feature.sofa && made)) luggage(k, -s * (W - 0.408), -2.72, 0.68, rand() > 0.5)
+      // Offset the desk just enough to walk past the chair on the sofa
+      // side. On C deck the inner bedpost limits the available offset.
+      const offset = s * Math.min(0.109, Math.max(0.049, 1.592 - W))
+      bureau(offset)
+      const cabinet = nightstand(k, s, W, offset, wood)
+      block(cabinet.x, cabinet.z, cabinet.width, cabinet.depth)
+      if (!feature.pair && !(feature.sofa && made)) {
+        const casework = new Craft()
+        luggage(casework, 0, 0, 0, rand() > 0.5)
+        k.merge(casework, -s * (W - 0.449), 0.67, -2.04, s * half)
+      }
       for (let i = 0; i < 4; i++) {
-        k.box(i % 2 ? '1' : fabric, 0.37, 0.825 + i * 0.046, -4.093, 0.29, 0.042, 0.231, 0.077 * i)
-        k.box(cream, 0.37, 0.825 + i * 0.046, -4.088, 0.278, 0.032, 0.24, 0.077 * i)
+        k.box(i % 2 ? '1' : fabric, offset + 0.378, 0.909 + i * 0.042, -4.03, 0.249, 0.042, 0.173, 0.077 * i)
+        k.box(cream, offset + 0.378, 0.909 + i * 0.042, -4.025, 0.236, 0.032, 0.174, 0.077 * i)
       }
     } else {
       k.box(wood, 0, 0.45, -4.114, 1.31, 0.855, 0.654)
       k.box(cream, 0, 0.923, -4.114, 1.41, 0.091, 0.68)
+      washFront(k, wood, kind === 'hospital')
       chinaBasin(k, 0.161, 0.974, -4.058)
       k.tube(cream, -0.328, 1.11, -4.129, 0.113, 0.341, 0.59)
       k.ring(cream, -0.445, 1.157, -4.121, 0.089, 0.019)
       block(0, -4.114, 1.44, 0.754)
     }
     if (!pair) {
-      cupboard(-s, -1.433)
+      const cupboardZ = first ? -0.703 : -1.079
+      cupboard(-s, cupboardZ)
       if (kind === 'class2') {
-        k.box('1', -s * (W - 0.621), 1.24, -1.433, 0.044, 1.31, 0.716)
-        k.glass(-s * (W - 0.65), 1.24, -1.433, 0.665, 1.25, s * half)
+        k.box('1', -s * (W - 0.621), 1.24, cupboardZ, 0.044, 1.31, 0.716)
+        k.glass(-s * (W - 0.65), 1.24, cupboardZ, 0.665, 1.25, s * half)
       }
       const x = -s * (W - 0.381)
+      const shift = first ? 0.703 : 0.386
       if (feature.pair || (feature.sofa && made)) {
-        k.box(wood, x, 0.312, -2.777, 0.677, 0.55, 1.77)
-        k.box('32', x, 0.644, -2.777, 0.676, 0.162, 1.77)
-        k.box('33', x, 0.74, -2.187, 0.691, 0.054, 0.591)
-        k.box(cream, x, 0.739, -3.179, 0.658, 0.04, 0.212)
+        k.box(wood, x, 0.312, -2.777 + shift, 0.677, 0.55, 1.77)
+        k.box('32', x, 0.644, -2.777 + shift, 0.676, 0.162, 1.77)
+        k.box('33', x, 0.74, -2.187 + shift, 0.691, 0.054, 0.591)
+        k.box(cream, x, 0.739, -3.179 + shift, 0.658, 0.04, 0.212)
         for (const side of sides) {
-          k.tube(brass, x + 0.315 * side, 0.575, -3.631, 0.022, 0.901)
-          k.ball(brass, x + 0.315 * side, 1.053, -3.631, 0.041)
+          k.tube(brass, x + 0.315 * side, 0.575, -3.631 + shift, 0.022, 0.901)
+          k.ball(brass, x + 0.315 * side, 1.053, -3.631 + shift, 0.041)
         }
-        k.rod(brass, [x + 0.315, 0.956, -3.631], [x - 0.315, 0.956, -3.631], 0.019)
-        cushionForBerth(k, x, 0.816, -3.379, 0.72)
-        block(x, -2.777, 0.7, 1.806)
+        k.rod(brass, [x + 0.315, 0.956, -3.631 + shift], [x - 0.315, 0.956, -3.631 + shift], 0.019)
+        cushionForBerth(k, x, 0.816, -3.379 + shift, 0.72)
+        block(x, -2.777 + shift, 0.7, 1.806)
       } else {
-        k.box(wood, x, 0.312, -2.77, 0.677, 0.55, 1.482)
-        k.box(first ? '34/2/2' : fabric, x, 0.61, -2.77, 0.676, 0.123, 1.52)
-        k.box(first ? '34/3/1' : fabric, x - 0.256 * s, 0.819, -2.77, 0.147, 0.49, 1.51)
-        block(x, -2.77, 0.7, 1.526)
+        k.box(wood, x, 0.312, -2.77 + shift, 0.677, 0.55, first ? 1.771 : 1.482)
+        k.box(first ? '34/2/2' : fabric, x, 0.61, -2.77 + shift, 0.676, 0.123, 1.52)
+        k.box(first ? '34/3/1' : fabric, x - 0.256 * s, 0.819, -2.77 + shift, 0.147, 0.49, 1.51)
+        if (first) {
+          // The end rails fold flat under the prepared berth. Keep the
+          // footprint invariant when the passenger remakes the bed.
+          sofaArms(k, x, -2.777 + shift, wood)
+          block(x, -2.777 + shift, 0.7, 1.806)
+        } else block(x, -2.77 + shift, 0.7, 1.526)
       }
     }
     if (kind === 'hospital') {
@@ -165,20 +198,25 @@ export function fit(
   } else if (kind === 'office' || kind === 'suite' || kind === 'mess') {
     if (kind === 'office') bureau()
     else if (kind === 'suite') {
-      table(k, 0, -3.02, 0.437, 2, 'suite')
-      block(0, -3.02, 2, 1.74)
-      palm(k, -W + 0.536, -3.986, 0.73)
-      block(-W + 0.536, -3.986, 0.646, 0.649)
+      const tea = new Craft()
+      const z = -3.718
+      table(tea, 0, 0, 0.437, 2, 'suite')
+      k.merge(tea, 0, 0, z, half / 2)
+      block(0, z, 0.887, 0.887)
+      for (const s of sides) block(s * 0.833, z, 0.588, 0.82)
+      palm(k, -W + 0.487, -0.466, 0.73)
+      block(-W + 0.487, -0.466, 0.646, 0.649)
     } else {
-      k.tube(wood, 0, 0.391, -3.28, 0.131, 0.764)
-      k.tube(cream, 0, 0.788, -3.28, 0.64, 0.072, 1, 32)
+      k.tube(wood, 0, 0.391, -3.719, 0.131, 0.764)
+      k.tube(cream, 0, 0.788, -3.719, 0.64, 0.072, 1, 32)
       for (const s of sides) {
-        chair(k, s * 0.942, -3.28, s * half, fabric, true)
-        k.tube(cream, s * 0.36, 0.844, -3.28, 0.147, 0.034)
-        k.tube(cream, s * 0.36, 0.915, -3.28, 0.076, 0.124)
-        k.ring(cream, s * 0.449, 0.919, -3.28, 0.038, 0.01)
+        chair(k, s * 0.942, -3.719, -s * half, fabric, true)
+        k.tube(cream, s * 0.36, 0.844, -3.719, 0.147, 0.034)
+        k.tube(cream, s * 0.36, 0.915, -3.719, 0.076, 0.124)
+        k.ring(cream, s * 0.449, 0.919, -3.719, 0.038, 0.01)
       }
-      block(0, -3.28, 2.6, 1.36)
+      block(0, -3.719, 1.286, 1.286)
+      for (const s of sides) block(s * 0.988, -3.719, 0.58, 0.822)
     }
     cupboard(-1, -1.28)
     if (kind === 'suite') {

@@ -1,3 +1,4 @@
+import { chamber, nextBulkhead } from './stokeholds.ts'
 import { deckOnStairs, tierLabel, stepTargets } from './landings.ts'
 import { aExits, openings, insideDoor, doorOffset } from './aDoors.ts'
 import { adjoining, passagePoint, gangX } from './saloonDoors.ts'
@@ -10,7 +11,7 @@ import { decks, place, outdoor } from './catalog.ts'
 import type { Floor } from './walk.ts'
 
 export type Position = { x: number; z: number }
-type Stop = Position & { through?: boolean; extend?: Position; label: string }
+type Stop = Position & { align?: number; through?: boolean; extend?: Position; label: string }
 export type Instruction = { toward: Position; distance: number; label: string }
 // Cache a distance field for just the current leg. Furniture is installed
 // on approach, so changes to the floor invalidate the field automatically.
@@ -147,13 +148,14 @@ class Field {
       const dx = exit.extend.x - exit.x,
         dz = exit.extend.z - exit.z
       const t = Math.max(0, Math.min(1, ((p.x - exit.x) * dx + (p.z - exit.z) * dz) / (dx * dx + dz * dz)))
-      if (Math.hypot(p.x - exit.x - t * dx, p.z - exit.z - t * dz) < 0.45) toward = exit.extend
+      if (Math.hypot(p.x - exit.x - t * dx, p.z - exit.z - t * dz) < (exit.align ?? 0.45)) toward = exit.extend
+      else if (exit.align && length(p, exit) < 0.49) toward = exit
     } else if (length(p, exit) < 0.45) toward = exit.extend ?? exit
     return { toward, label: exit.label, distance: Math.max(length(p, exit), (path.length - 1) * this.spacing) }
   }
 }
 const length = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.z - b.z)
-function exits(id: string, deck: number, p: Position, room: Room): Stop[] {
+function exits(id: string, deck: number, p: Position, room: Room, compartment?: Room): Stop[] {
   if (deck < 0) {
     const label = 'Zum Gang'
     if (outdoor.has(id)) {
@@ -171,7 +173,7 @@ function exits(id: string, deck: number, p: Position, room: Room): Stop[] {
         extend: insideDoor(q, -0.5),
         through: true,
       }))
-    const z = place(id).length / 2 - 0.648
+    const z = (id === 'boilers' ? chamber(compartment).hall : place(id).length / 2) - 0.648
     return gangX(id, room.deck).map((x) => ({ x, z, label, extend: { x, z: z + 1 } }))
   }
   if (deck !== room.deck) {
@@ -274,45 +276,48 @@ export class Navigator {
       const goalId = this.mark?.id ?? this.goal.target
       const opening = openings[id]?.next === goalId ? openings[id] : undefined
       const adjacent = adjoining(id, goalId, f.tier)
-      const stops = opening
-        ? [
-            {
-              ...insideDoor(opening, 0.697),
-              label: 'Zum Durchgang',
-              through: true,
-              extend: insideDoor(opening, -0.54),
-            },
-          ]
-        : id === 'stairs' && wanted !== f.tier
-          ? stepTargets(f.tier, wanted)
-          : id === 'stairs' && !this.mark && this.goal.target === 'stairs'
-            ? [{ ...f.spawn, label: 'Zum Absatz' }]
-            : adjacent
-              ? (id === 'stairs' || adjacent === 'stairs' ? [1] : [-1, 1]).map((side) => ({
-                  ...passagePoint(id, adjacent, 0.69, f.tier, side)!,
-                  through: true,
-                  extend: passagePoint(id, adjacent, -0.5, f.tier, side)!,
-                  label: adjacent === this.goal.target ? 'Zum Eingang' : place(adjacent).title,
-                }))
-              : rung && tier !== f.tier
-                ? [
-                    {
-                      x: rung.x,
-                      z: rung.z,
-                      extend: { x: 8.9 * rung.side, z: rung.z },
-                      label:
-                        Math.abs(rung.destination.tier) > Math.abs(f.tier) ? 'Leiter hinauf' : 'Leiter hinab',
-                    },
-                  ]
-                : local
+      const bulkhead = nextBulkhead(f, this.goal)
+      const stops = bulkhead
+        ? [bulkhead]
+        : opening
+          ? [
+              {
+                ...insideDoor(opening, 0.697),
+                label: 'Zum Durchgang',
+                through: true,
+                extend: insideDoor(opening, -0.54),
+              },
+            ]
+          : id === 'stairs' && wanted !== f.tier
+            ? stepTargets(f.tier, wanted)
+            : id === 'stairs' && !this.mark && this.goal.target === 'stairs'
+              ? [{ ...f.spawn, label: 'Zum Absatz' }]
+              : adjacent
+                ? (id === 'stairs' || adjacent === 'stairs' ? [1] : [-1, 1]).map((side) => ({
+                    ...passagePoint(id, adjacent, 0.69, f.tier, side)!,
+                    through: true,
+                    extend: passagePoint(id, adjacent, -0.5, f.tier, side)!,
+                    label: adjacent === this.goal.target ? 'Zum Eingang' : place(adjacent).title,
+                  }))
+                : rung && tier !== f.tier
                   ? [
                       {
-                        x: local.x,
-                        z: local.z,
-                        label: local.precise ? 'Zum Ziel' : 'Zur Markierung',
+                        x: rung.x,
+                        z: rung.z,
+                        extend: { x: rung.x - 0.827 * rung.side, z: rung.z },
+                        label:
+                          Math.abs(rung.destination.tier) > Math.abs(f.tier) ? 'Leiter hinauf' : 'Leiter hinab',
                       },
                     ]
-                  : exits(id, d, p, this.goal)
+                  : local
+                    ? [
+                        {
+                          x: local.x,
+                          z: local.z,
+                          label: local.precise ? 'Zum Ziel' : 'Zur Markierung',
+                        },
+                      ]
+                    : exits(id, d, p, this.goal, compartment)
       this.field = new Field(f, stops, d >= 0)
       this.floor = f
       this.last = undefined

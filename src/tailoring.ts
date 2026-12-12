@@ -3,6 +3,7 @@ import { cast, fabric } from './cast.ts'
 import { neck } from './profile.ts'
 import { fasten, lapels } from './haberdashery.ts'
 import { hand } from './hands.ts'
+import { breeches } from './trousers.ts'
 import { sleeve } from './sleeves.ts'
 import { portrait, coordinate } from './portrait.ts'
 import { group, pi, sides, costumes } from './craft.ts'
@@ -28,9 +29,10 @@ const cache = new Map<string, T.BufferGeometry>()
 export function dress(root: T.Group, id: number, distant = false, identity = id) {
   const member = cast[identity]
   const lady = id === 1,
+    worker = id === 4,
     older = id === 5
   const base = group(root, 0, 0.91),
-    head = group(base, 0, 0.607, 0.031)
+    head = group(base, 0, worker ? 0.59 : 0.607, 0.031)
   const row = id >= 3 ? 630 : 0,
     center = [208, 625, 1043, 211, 625, 1045][id]
   let index = 0
@@ -51,17 +53,27 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
               sine = Math.sin(angle),
               cos = Math.cos(angle)
             const r = 1 + folds * (Math.cos(15 * angle + y * 2) + 0.45 * Math.sin(8 * angle - 3 * y))
-            const px = x * s + w * r * sine
-            const pz = h * r * cos + z
+            const trouser = !coat && !lady && rows[0][3] === 271
+            const tuck = trouser ? T.MathUtils.smoothstep(y, -0.17, 0.028) : 0
+            const px = x * s + w * r * sine * (1 - (worker ? 0 : 0.105) * tuck) - s * 0.009 * tuck
+            let pz = h * r * cos * (1 - (worker ? 0 : 0.147) * tuck) + z
             const idx = pos.length / 3
             const vent =
               coat && i === 11 && !lady && id !== 2 && id !== 3 && id !== 4
                 ? (back ? 0.033 : 0.067) * Math.exp(-((sine / 0.32) ** 2))
                 : 0
-            pos.push(px, y + vent, pz)
+            // Shape the open throat of the work shirt around the neck.
+            // At the sides the stand rises towards the nape.
+            const opening = worker && coat && i < 4 ? (1 - i / 4) * (0.033 + 0.022 * Math.max(0, cos) ** 4) : 0
+            if (opening) pz += Math.max(0, cos) * opening * 0.18
+            pos.push(px, y + vent - opening, pz)
             if (coat && !back) {
               const v = [6, 24, 38, 58, 78, 116, 163, 212, 281, 342, 409, 464, 471][i]
-              const radius = [34, 43, 59, 84, 116, 124, 125, 120, 109, 117, 135, 141, 13][i]
+              const radius = (
+                worker
+                  ? [53, 65, 83, 103, 130, 145, 144, 140, 134, 131, 137, 145, 13]
+                  : [34, 43, 59, 84, 116, 124, 125, 120, 109, 117, 135, 141, 13]
+              )[i]
               const shift = [0, 0, 9, 13, 9, 11][id]
               uv.push(
                 2 + (512 * (id % 3) + 256 + shift + sine * (lady ? radius * 0.814 : radius)) / 1536,
@@ -79,6 +91,51 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
       geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
       geo.setIndex(indices)
       geo.computeVertexNormals()
+      // Front and back use distinct cloth coordinates, but share the
+      // surface normal at both side seams so the light wraps around them.
+      const normals = geo.attributes.normal
+      const average = new T.Vector3()
+      const half = rows.length * (n + 1)
+      for (let i = 0; i < half; i += n + 1) {
+        for (const offset of [0, n]) {
+          const a = i + offset,
+            b = half + i + n - offset
+          average
+            .set(
+              normals.getX(a) + normals.getX(b),
+              normals.getY(a) + normals.getY(b),
+              normals.getZ(a) + normals.getZ(b),
+            )
+            .normalize()
+          normals.setXYZ(a, average.x, average.y, average.z)
+          normals.setXYZ(b, average.x, average.y, average.z)
+        }
+      }
+      if (lady && !coat && rows[0][3] === 307 && !distant) {
+        // The shoes draw the fabric forwards. The travelling wave reaches
+        // the hem last. Store these displacements once for every skirt.
+        geo.morphTargetsRelative = true
+        geo.morphAttributes.position = [-1, 1, 0].map((side) => {
+          const delta: number[] = []
+          for (let i = 0; i < pos.length; i += 3) {
+            const x = pos[i],
+              y = pos[i + 1],
+              z = pos[i + 2]
+            const depth = T.MathUtils.smoothstep(-y, 0.066, 0.82)
+            const front = T.MathUtils.smoothstep(z, -0.108, 0.124)
+            const bias = Math.exp(-(((x - side * 0.108) / 0.183) ** 2))
+            const ripple = depth * Math.sin(Math.atan2(x, z) * 8 - 5 * y)
+            if (side === 0) delta.push(0.025 * depth + 0.004 * ripple, 0.003 * ripple, 0.014 * depth)
+            else
+              delta.push(
+                -side * 0.008 * depth * bias,
+                depth * (0.031 * bias * front + 0.005 * ripple + 0.008),
+                depth * bias * (0.114 * front - 0.042 * (1 - front)) + 0.007 * ripple,
+              )
+          }
+          return new T.Float32BufferAttribute(delta, 3)
+        })
+      }
       cache.set(key, geo)
     }
     const m = new T.Mesh(
@@ -91,10 +148,11 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
       fasten(parent, geo, id)
       lapels(parent, geo, m.material, id)
     }
+    return m
   }
   const chin = [101, 121, 96, 99, 91, 96][id]
   const blink = portrait(head, identity, distant)
-  if (!distant) neck(base, identity)
+  if (!distant) neck(base, head, identity)
   const shoulders = lady ? 145 : 121,
     hem = [279, 308, 281, 342, 256, 342][id]
   form(
@@ -110,24 +168,30 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
       [0.321, lady ? 0.169 : 0.181, 0.136, 197, lady ? 39 : 52, 0, 0, 0.01],
       [0.226, lady ? 0.122 : 0.161, 0.115, 228, lady ? 29 : 51],
       [0.149, lady ? 0.132 : 0.166, 0.117, 248, lady ? 33 : 51],
-      [0.066, lady ? 0.17 : 0.187, lady ? 0.132 : 0.143, Math.min(hem - 1, 277), lady ? 47 : 53],
       [
-        lady ? 0.009 : older || id === 3 ? -0.113 : -0.04,
-        lady ? 0.186 : 0.198,
-        lady ? 0.131 : 0.152,
+        worker ? 0.079 : 0.066,
+        lady ? 0.17 : worker ? 0.173 : 0.187,
+        lady ? 0.132 : worker ? 0.123 : 0.143,
+        Math.min(hem - 1, 277),
+        lady ? 47 : 53,
+      ],
+      [
+        lady ? 0.009 : older || id === 3 ? -0.113 : worker ? 0.076 : -0.04,
+        lady ? 0.186 : worker ? 0.158 : 0.198,
+        lady ? 0.131 : worker ? 0.113 : 0.152,
         hem - 1,
         53,
       ],
-      [lady ? 0.005 : older || id === 3 ? -0.115 : -0.042, 0.012, 0.013, hem - 1, 6],
+      [lady ? 0.005 : older || id === 3 ? -0.115 : worker ? 0.073 : -0.042, 0.012, 0.013, hem - 1, 6],
     ],
     1,
     true,
     0.009,
   )
-  let skirt: T.Group | undefined
+  let skirt: T.Group | undefined, drape: number[] | undefined
   if (lady) {
     skirt = group(base)
-    form(
+    drape = form(
       skirt,
       [
         [0.058, 0.163, 0.122, 307, 47],
@@ -141,7 +205,7 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
       1,
       false,
       0.025,
-    )
+    ).morphTargetInfluences
   }
   const joints = sides.map((s) => {
     const arm = group(base, (lady ? 0.171 : 0.182) * s, 0.465)
@@ -150,14 +214,17 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
     arm.rotation.z = s * 0.049
     const leg = group(root, 0.092 * s, 0.898),
       knee = group(leg, 0, -0.421, 0)
-    if (!lady) {
+    if (worker && !distant) breeches(root, base, leg, knee, s)
+    if (!lady && (!worker || distant)) {
       form(
         leg,
         [
-          [0.073, 0.042, 0.061, 271, 22, 29],
-          [0.043, 0.062, 0.079, 296, 25, 31],
-          [0, 0.073, 0.095, 323, 25, 32],
-          [-0.136, 0.086, 0.111, 364, 24, 34],
+          [0.088, 0.061, 0.075, 271, 20, 29],
+          [0.069, 0.083, 0.101, 289, 23, 31],
+          [0.035, 0.091, 0.117, 304, 24, 32],
+          [0, 0.093, 0.12, 323, 25, 32],
+          [-0.073, 0.093, 0.121, 345, 24, 33],
+          [-0.136, 0.089, 0.111, 364, 24, 34],
           [-0.244, 0.084, 0.099, 398, 21, 36],
           [-0.389, 0.07, 0.077, 444, 17, 39],
           [-0.451, 0.068, 0.075, 465, 16, 41],
@@ -200,5 +267,5 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
     )
     return { s, arm, leg, elbow, knee, wrist, ankle }
   })
-  return { base, head, joints, skirt, blink }
+  return { base, head, joints, skirt, drape, blink }
 }

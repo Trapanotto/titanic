@@ -12,7 +12,7 @@ Der [Salon](SALON.md) und das [Lese- und Schreibzimmer](SCHREIBZIMMER.md) sind u
 
 ## Eigene Wege im Grundriss
 
-**M → Freies Ziel wählen** öffnet 88 auswählbare Ansichten auf 63 Grundrissen. Darunter sind die zehn Decks mit ihren Kabinen und Gängen, die Treppenabsätze, die öffentlichen Räume, die begehbaren Außenbereiche und die Wartungsstege in der Maschinenanlage. Das Mausrad vergrößert den Ausschnitt am Mauszeiger. Ziehen verschiebt den Ausschnitt. Mit den Tasten neben der Bereichsauswahl kann man ebenfalls zoomen oder den ganzen Grundriss anzeigen.
+**M → Freies Ziel wählen** öffnet 88 einzeln berechnete Grundrisse. Darunter sind die zehn Decks mit ihren Kabinen und Gängen, die Treppenabsätze, die öffentlichen Räume, die begehbaren Außenbereiche und die Wartungsstege in der Maschinenanlage. Das Mausrad vergrößert den Ausschnitt am Mauszeiger. Ziehen verschiebt den Ausschnitt. Mit den Tasten neben der Bereichsauswahl kann man ebenfalls zoomen oder den ganzen Grundriss anzeigen.
 
 Der türkisfarbene Punkt zeigt die Position, der Kegel die Blickrichtung. Auf eine freie Stelle klicken und **Zu Fuß** wählen. Die Spielfigur bleibt an ihrem Standort. Auf dem aktuellen Grundriss zeigt die goldene Linie den vorgeschlagenen Weg. Für andere Bereiche prüft die Anwendung zunächst den Weg vom dortigen Einstieg zum Ziel. Der Kompass führt danach etappenweise von der aktuellen Position zum Ziel. Mit **Punkt merken** kann man ein entferntes Ziel in der Sitzung speichern. Über **Standort merken** lässt sich die aktuelle Position unabhängig davon festhalten.
 
@@ -26,7 +26,7 @@ Der [zeitgenössische Bericht über die Passagierbereiche](https://www.encyclope
 
 ## Arbeitsgänge
 
-Im Modell führen die Seitengänge in den Maschinenräumen um die Stirnseiten der Aggregate. Im Kesselraum liegt der Quergang am Eingang. Für die jetzt sichtbaren äußeren Kesselenden sind Feuerungstüren, Niete, Sockel und Rohrleitungen modelliert. Der [britische Untersuchungsbericht über die Maschinenanlage](https://titanicinquiry.org/BOTInq/BOTReport/botRepMach.php) unterscheidet einseitig und doppelseitig befeuerte Kessel. Die Szene zeigt ein gemeinsames Modell mit doppelseitiger Feuerung. Ausführung, Zahl und Anordnung der Kessel sind für den Rundgang vereinfacht. Jeder der sechs Kesselräume hat einen eigenen Zugang. Das Verzeichnis unterscheidet die Räume und ihre Stege auch bei denselben lokalen Koordinaten. Im Maschinenraum liegen auf jeder Seite vier Ebenen, im Kesselraum zwei. Neben den Sprossen löst R den Auf- oder Abstieg aus. Höhe, Anordnung und Leitern sind für den Rundgang entworfen.
+In der [Maschinenanlage](KESSELRAEUME.md) lassen sich die sechs Kesselräume und der Kolbenmaschinenraum direkt durchqueren. Die niedrigen Durchgänge zwischen den Kesselsätteln sind ebenso begehbar wie die äußeren Seitengänge. Über **M** sind 53 Feuerstände, der Manöverstand, der Kurbeltrieb und der Kreuzkopf als Fußwegziele wählbar. Die 32 Wartungsstege sind über Leitern zugänglich. Mit **R** vor der Leiter auf- oder absteigen. Wer eine Feuertür anblickt, kann sie mit **R** öffnen oder schließen.
 
 ## Flächenprüfung
 
@@ -38,6 +38,8 @@ Der Test in `tests/floorPaths.test.mjs` zerlegt den Boden entlang der Kollisions
 
 `tests/gateways.test.mjs` prüft die Türrahmen mittig und mit seitlichem Versatz, die Blickrichtung bei schrägem Eintritt, die Wiedergabe durch die Tür, die freie Zielwahl an den Schwellen und alle 30 gerichteten Wege zwischen den Kesselräumen. `tests/doorways.mjs` geht im Browser mit **W** durch alle 64 öffentlichen Gangtüren und jeweils mit **S** zurück. Die Kamera wird nur für die Ausgangsposition vor der Tür gesetzt. Der Test überspringt die Bildausgabe in der Bewegungsschleife. `tests/deckA.mjs` folgt dem sichtbaren Kompass bei laufender Grafik bis zum Kohlenfeuer und später zum Sekretär. `tests/stokeholds.mjs` merkt sich den Standort in Kesselraum 1, folgt dem Pfeil in Kesselraum 6 und kehrt zum zuvor markierten Punkt zurück.
 
-`tests/floorChart.test.mjs` prüft die 63 Grundrisse, die Badziele und ausgewählte Kabinen. `tests/floorChart.mjs` klickt im Browser eine Umkleide an, merkt sich einen Punkt im Kühlraum und führt den Besucher von dort zu einem frei gewählten Platz auf D.
+`tests/clearance.mjs` zerlegt begehbare Flächen an jeder Kollisionskante in Streifen. Benachbarte Intervalle müssen sich über eine positive Länge berühren. `tests/cabinSpace.test.mjs` prüft die 1.069 regulär eingerichteten Räume in beiden Kojenzuständen. `tests/shipwide.test.mjs` prüft alle 88 Grundrisse auf isolierte Flächen und erzeugt aus begehbaren Schwellen, Treppen und Leitern einen gerichteten Graphen. Für jedes geordnete Paar verschiedener Grundrisse muss ein Weg existieren. Das sind 7.656 Verbindungen auf Ebene der Grundrisse. Höhe und Bewegungsrichtung einzelner Laufwege prüfen weitere Bewegungs- und Browsertests.
+
+`tests/floorChart.test.mjs` prüft die 88 Grundrisse, die Badziele und ausgewählte Kabinen. `tests/floorChart.mjs` klickt im Browser eine Umkleide an, merkt sich einen Punkt im Kühlraum und führt den Besucher von dort zu einem frei gewählten Platz auf D.
 
 Der Test zur Flächenprüfung bezieht sich auf die im Spiel definierten Kollisionsflächen der separat geladenen Innenräume. Er kann weder die historische Anordnung belegen noch feststellen, ob jede sichtbare Fläche als betretbarer Boden erfasst wurde. Für die verknüpften Decks, Kabinen und Suiten gibt es eigene Tests.

@@ -1,3 +1,4 @@
+import { chamber } from './stokeholds.ts'
 import { outsideDoor } from './pilot.ts'
 import { place, outdoor } from './catalog.ts'
 import { layouts, hallDeck, hallId, type Room } from './manifest.ts'
@@ -19,10 +20,11 @@ export function gateFrames(gate: Room) {
     const door = outsideDoor(id, gate)!
     rooms = [{ ...door, ...insideDoor(door, 0.332) }]
   } else if (a.length) rooms = a.map((q) => ({ ...q, ...insideDoor(q, 0.188) }))
+  else if (id === 'boilers') rooms = [{ x: 0, z: chamber(gate).hall - 0.35, yaw: Math.PI }]
   else if (id === 'squash') rooms = [{ x: squashEntrance(gate.deck).x, z: squashExitZ - 0.33, yaw: Math.PI }]
   else {
     const trim =
-      id === 'boilers' || id === 'engine'
+      id === 'engine'
         ? 0.68
         : id === 'stairs' || id === 'pool' || id === 'bath' || id === 'reception' || id === 'dining'
           ? 0.427

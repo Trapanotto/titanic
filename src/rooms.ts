@@ -32,12 +32,15 @@ import { poolRoom } from './pool.ts'
 import { baths } from './baths.ts'
 import { lifts } from './lifts.ts'
 import { grand } from './stair.ts'
-import { machinery, overhead } from './works.ts'
+import { stokeholdRoom } from './stokehold.ts'
+import { chamber } from './stokeholds.ts'
+import { engineRoom } from './engineRoom.ts'
+import { overhead } from './works.ts'
 import { fit } from './fitout.ts'
 import { reception } from './reception.ts'
 import { racquets } from './racquets.ts'
 import { luggage } from './joinery.ts'
-import { rooms } from './manifest.ts'
+import { rooms, type Room } from './manifest.ts'
 import { company } from './company.ts'
 import { dining } from './dining.ts'
 const elegant = [
@@ -156,7 +159,7 @@ function enclosure(k: Craft, p: Place) {
       }
   }
 }
-export function interior(root: T.Group, p: Place, ticks: Tick[]) {
+export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: Room) {
   const { id, height: H, width, length } = p,
     W = width / 2,
     L = length / 2,
@@ -165,6 +168,8 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
   const who = company(root, ticks, undefined, id === 'stairs' ? undefined : f)
   f.spawn.z = Math.max(0.52, L - 1.12)
   const completeRoom = [
+    'engine',
+    'boilers',
     'bridge',
     'library',
     'gym',
@@ -359,10 +364,10 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
       who(0.66, -0.926, 'worker', -0.638)
       break
     case 'engine':
+      engineRoom(k, f, root, ticks, p)
+      break
     case 'boilers':
-      machinery(root, k, f, ticks, id, W, L, H)
-      who(-1.066, -1.21, 'worker', -1.419)
-      who(0.948, -L * 0.676, 'worker', 1.467)
+      stokeholdRoom(k, f, root, ticks, chamber(compartment))
       break
   }
   k.bake(root)

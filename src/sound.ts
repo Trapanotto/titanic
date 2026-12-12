@@ -11,6 +11,8 @@ export class Sound {
   motor?: GainNode
   wind?: GainNode
   buffer?: AudioBuffer
+  draught?: GainNode
+  flue?: StereoPannerNode
   lastFoot = 0
   lastFilm = 0
   wake() {
@@ -45,6 +47,10 @@ export class Sound {
       src.start()
       return vol
     }
+    const combustion = (this.draught = loop(1580))
+    combustion.disconnect()
+    this.flue = c.createStereoPanner()
+    combustion.connect(this.flue).connect(mix)
     this.tap = loop(4720)
     this.sea = loop(620)
     this.wind = loop(2300)
@@ -84,6 +90,12 @@ export class Sound {
     src.start()
     src.stop(c.currentTime + length + 0.01)
   }
+  furnace(open: boolean) {
+    if (!this.enabled || !this.ctx) return
+    this.samples?.iron(open ? 0.096 : 0.147, 0, open ? 1 : 0.772, open ? 0.356 : 0.684)
+    this.tone(open ? 3250 : 2267, 171, open ? 0.138 : 0.218, open ? 0.49 : 0.214, true)
+    if (open) this.tone(529, 91, 0.185, 1.319, true)
+  }
   morse(message: string) {
     const c = this.ctx
     if (!c || !this.enabled) return
@@ -120,6 +132,25 @@ export class Sound {
     this.samples?.update(id, open, hot, t, paused, moving, listener)
     const run = paused ? 0 : 1
     const swell = 0.77 + 0.16 * Math.sin(t * 0.94) + 0.12 * Math.sin(t * 0.436)
+    const fire = listener?.fire
+    const dx = fire && listener ? fire.x - listener.x : 0,
+      dz = fire && listener ? fire.z - listener.z : 0
+    const reach = fire?.phase
+      ? fire.phase / Math.max(1, Math.hypot(dx, dz, fire.y - (listener?.listenerY ?? 1.63)))
+      : 0
+    const flicker = 1 + 0.16 * Math.sin(31.51 * t) + 0.116 * Math.sin(17.61 * t) + 0.097 * Math.sin(27 * t)
+    this.draught!.gain.setTargetAtTime(run * reach * flicker * 0.326, c.currentTime, 0.086)
+    this.flue!.pan.setTargetAtTime(
+      listener
+        ? clamp(
+            (dx * Math.cos(listener.yaw) - dz * Math.sin(listener.yaw)) / Math.max(1, Math.hypot(dx, dz)),
+            -1,
+            1,
+          )
+        : 0,
+      c.currentTime,
+      0.066,
+    )
     this.tap!.gain.setTargetAtTime(
       listener?.tap ? 0.084 * run * (1 + 0.077 * Math.sin(26 * t) + 0.057 * Math.sin(37 * t)) : 0,
       c.currentTime,

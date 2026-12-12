@@ -45,7 +45,8 @@ const cache = new Map<string, Floor>()
 // furniture hasn't been streamed into the walking scene yet.
 export function chartFloor(sheet: Sheet) {
   const { id, tier, deck } = sheet
-  const key = id + '/' + tier
+  const prefix = (sheet.compartment?.key ?? id) + '/'
+  const key = prefix + tier
   const known = cache.get(key)
   if (known) return known
   if (hallDeck(id) >= 0) {
@@ -61,9 +62,9 @@ export function chartFloor(sheet: Sheet) {
   else {
     const temp = new Group()
     try {
-      const f = interior(temp, place(id), [])
+      const f = interior(temp, place(id), [], sheet.compartment)
       const add = (floor: Floor) => {
-        const k = id + '/' + floor.tier
+        const k = prefix + floor.tier
         if (cache.has(k)) return
         cache.set(k, floor)
         for (const l of floor.ladders) add(l.destination)
@@ -93,7 +94,11 @@ export function chartRoute(sheet: Sheet, target: Position, origin?: Position) {
   if (!m) return
   m.precise = true
   const named = tourStops.find(
-    (q) => q.id === id && Math.hypot(q.x - target.x, q.z - target.z) < (id === 'pool' ? 0.46 : 1.21),
+    (q) =>
+      q.id === id &&
+      (!sheet.compartment || sheet.compartment === q.goal) &&
+      !sheet.tier &&
+      Math.hypot(q.x - target.x, q.z - target.z) < (id === 'pool' ? 0.46 : 1.21),
   )
   if (named) m.label = named.name
   if (id === 'stairs') m.label = 'Freitreppe · ' + tierLabel(tier)
@@ -103,9 +108,11 @@ export function chartRoute(sheet: Sheet, target: Position, origin?: Position) {
   const line: Position[] = [{ ...p }]
   let distance = 0
   for (let n = 0; n < 1600; n++) {
-    if (nav.reached(id, d < 0 ? undefined : localRoom(d, { ...p, yaw: 0, pitch: 0 }), p, tier))
+    if (
+      nav.reached(id, d < 0 ? undefined : localRoom(d, { ...p, yaw: 0, pitch: 0 }), p, tier, sheet.compartment)
+    )
       return { m, line, distance }
-    const guide = nav.next(id, f, p)
+    const guide = nav.next(id, f, p, sheet.compartment)
     if (!guide) return
     const dx = guide.toward.x - p.x,
       dz = guide.toward.z - p.z
@@ -204,10 +211,13 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
     }
     if (scale > 30)
       for (const q of tourStops)
-        if (q.id === sheet.id) {
+        if (q.id === sheet.id && !sheet.tier && (!sheet.compartment || q.goal === sheet.compartment)) {
           ctx.fillStyle = '#ffe4af'
           ctx.fillText(
-            q.name.replace('Umkleide ', '').replace('Wasch- und Massageraum', 'Massage'),
+            q.name
+              .replace('Feuerstand ', '')
+              .replace('Umkleide ', '')
+              .replace('Wasch- und Massageraum', 'Massage'),
             ...project(q.x, q.z),
             scale * (sheet.id === 'pool' ? 1.19 : 3.1),
           )

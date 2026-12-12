@@ -63,19 +63,25 @@ export function coiffure(identity: number) {
         0.54 * Math.cos(10 * a - 4 * v) + 0.37 * Math.sin(13 * a + 6 * v) + 0.17 * Math.sin(24 * a + 4 * v)
       const temple = Math.max(0, 1 - Math.abs(c - 0.357) * 6.1)
       const low =
-        115 + 55 * c - 4 * (1 - c) - 17 * temple + 2.46 * ripple + 3.1 * Math.sin(3 * a + 0.385) * c * c
+        112 +
+        54 * c -
+        3 * (1 - c) -
+        17 * temple +
+        1.95 * ripple +
+        2.7 * Math.sin(3 * a + 0.385) * c * c +
+        5 * Math.max(0, -c) ** 2
       const start = Math.asin((low - 116) / (top - 116))
       const b = start + (pi * 0.5 - start) * v
-      const neckline = Math.max(0, -c) ** 2 * (1 - clamp(v * 6))
-      const r = Math.max(0, Math.cos(b)) * (1 - 0.134 * neckline)
+      const neckline = Math.max(0, -c) ** 2 * (1 - clamp(v * 4.5))
+      const r = Math.max(0, Math.cos(b)) * (1 - 0.26 * neckline)
       const swell = (lady ? 6 : wave) * ripple
       point(
-        r * (radius + swell) * s - 5 * side * v,
-        116 + Math.sin(b) * (top - 116) + swell * r,
-        -13 + c * r * ((c > 0 ? 133 : 108) + swell),
+        r * (radius + swell + 2.4) * s - 5 * side * v,
+        116 + Math.sin(b) * (top - 116) + swell * r - 6 * neckline,
+        -13 + c * r * ((c > 0 ? 142 : 111) + swell) + 16 * neckline,
         j * 25 + side * v * 156 + 22 * Math.sin(a * 4 + v),
         v,
-        0.674 + 0.22 * ripple,
+        (0.66 + 0.17 * ripple) * (0.76 + 0.24 * clamp(v * 9)),
       )
       join(n, i, j)
     }
@@ -109,7 +115,7 @@ export function coiffure(identity: number) {
       const up = new T.Vector3(p.x, p.y - 117, p.z + 12).normalize()
       const across = new T.Vector3().crossVectors(along, up).normalize()
       up.crossVectors(across, along).normalize()
-      const w = 0.016 + 0.984 * Math.sin(pi * t) ** 0.69
+      const w = 0.016 + 0.984 * Math.sin(pi * t) ** (width > 4 ? 1.02 : 0.69)
       for (let j = 0; j <= count; j++) {
         const q = (j / count) * 2 - 1,
           h = 1 - 1.37 * q * q
@@ -130,17 +136,34 @@ export function coiffure(identity: number) {
     }
   }
 
+  // Thin, staggered wisps at the leading edge, following the sweep of
+  // the fringe rather than standing vertically like a row of bristles.
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 63 - 0.5) * 2.12,
+      c = Math.cos(a)
+    const y = 112 + 54 * c - 3 * (1 - c) + Math.cos(a * 11) * 1.3
+    const p: XYZ[] = []
+    for (let j = 0; j <= 4; j++) {
+      const t = j / 4,
+        b = a + side * (0.018 + 0.1 * t + 0.076 * t * t) + 0.009 * random()
+      const h = y - 3.9 * random() + t * (bare ? 23 : 17)
+      const f = Math.sqrt(Math.max(0, 1 - ((h - 116) / (top - 116)) ** 2))
+      p.push([(radius + 1.6) * f * Math.sin(b), h, -13 + (140 + 1.9 * Math.sin(pi * t)) * f * Math.cos(b)])
+    }
+    lock(p, 0.25 + random() * 0.48, 0.31, 0.63 + random() * 0.78, 6)
+  }
+
   // Offset part with a long wave combed over the forehead. Stagger the
   // fine strands so the silhouette breaks softly at the temples.
   const loose = [2, 10, 12, 15].includes(identity)
-  const lift = bare ? (loose ? 5 : 16) : lady ? 8 : 12
+  const lift = bare ? (loose ? 5 : member.coat === 4 ? 7 : 12) : lady ? 8 : 12
   for (let i = 0; i < (bare || lady ? 15 : 0); i++) {
     const q = i / 14,
       h = q * 36 + lift
     const line: XYZ[] = [
       [side * (38 + q * 7), 173 + h * 0.66, 69 - 19 * q],
-      [side * (16 + q * 18), 177 + h, 96 - 26 * q],
-      [side * (-15 + q * 34), (loose ? 168 : 174) + h * 1.15, 100 - 28 * q],
+      [side * (16 + q * 18), 177 + h, 96 - 38 * q],
+      [side * (-15 + q * 34), (loose ? 168 : 174) + h * 1.08, 100 - 40 * q],
       [side * (-47 + q * 24), 170 + h * 0.95, 83 - 16 * q],
       [side * (-70 + q * 15), 163 + h * 0.84, 54 - 12 * q],
       [side * -72, 140 + h * 0.73, 19 - 18 * q],
@@ -241,7 +264,7 @@ export function coiffure(identity: number) {
         const y = 69.8 - 7 * q
         lock(
           [
-            [s * 0.55, y + 0.5, 101],
+            [s * 0.09, y + 0.5, 101],
             [s * (8 + 3 * t), y + 1.4, 101 + 2 * t],
             [s * (19 + t), y - 2, 95 + 2 * t],
             [s * 28, y - 7.8, 87 + t],

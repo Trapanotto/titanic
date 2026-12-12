@@ -4,11 +4,11 @@ import type { Member } from './cast.ts'
 
 const crystal = new T.MeshPhysicalMaterial({
   color: 0xbfd8e6,
-  roughness: 0.14,
-  opacity: 0.105,
+  roughness: 0.09,
+  opacity: 0.036,
   transparent: true,
   depthWrite: false,
-  clearcoat: 0.36,
+  clearcoat: 0.21,
 })
 export function spectacles(k: Craft, m: Member) {
   const tone = m.face === 4 ? 0x807566 : brass
@@ -40,13 +40,39 @@ export function spectacles(k: Craft, m: Member) {
 // Shape both the lip and the crown from curved sections. Raise the sides
 // on a bowler, pinch the front of a felt crown and fold a cap over its peak.
 const headgear = new Map<number, T.BufferGeometry>()
+// Pieced herringbone wool, darker along the eight panel seams.
+const tweed = new T.MeshStandardMaterial({ color: 0x634d39, roughness: 0.84, side: T.DoubleSide })
+tweed.onBeforeCompile = (shader) => {
+  shader.vertexShader =
+    'varying vec2 weave;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+  weave=uv;`,
+    )
+  shader.fragmentShader =
+    'varying vec2 weave;\n' +
+    shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+  float tile=abs(fract(weave.x*8.)-.5);
+  float stripe=abs(fract(weave.x*91.)-.5);
+  float pattern=weave.y*195.+stripe*3.;
+  float grain=fract(sin(dot(floor(weave*vec2(1180.,510.)),vec2(12.9898,78.233)))*43758.545);
+  float seam=1.-smoothstep(.47,.497,tile);
+  float stitch=smoothstep(.432,.465,tile)*smoothstep(.2,.4,fract(weave.y*44.));
+  float visible=1.-smoothstep(.17,.94,fwidth(weave.x)*154.);
+  diffuseColor.rgb*=.68+.37*seam+visible*(.13*sin(pattern*6.283)+.39*(grain-.5)+.33*stitch);
+  `,
+    )
+}
 export function hat(k: Craft, m: Member, identity: number) {
   const straw = m.hat === 'straw',
     flat = m.hat === 'flat',
     fedora = m.hat === 'fedora'
   const material: Finish = straw ? '25/8/2' : (m.hatTone ?? (flat ? 0x513b2b : 0x2d2621))
   const band = m.ribbon ?? (straw ? 0x2a221b : 0x1d1817)
-  const y = flat ? 0.166 : 0.183
+  const y = flat ? 0.174 : 0.183
   const w = straw ? 0.149 : fedora ? 0.155 : flat ? 0.104 : 0.136
   if (!headgear.has(identity)) {
     const g = new T.BufferGeometry()
@@ -104,7 +130,7 @@ export function hat(k: Craft, m: Member, identity: number) {
       [0.103, 0.003, 1.138],
       ...crown,
     ]
-    const count = 76
+    const count = flat ? 128 : 76
     for (const [i, [r, h, d]] of profile.entries())
       for (let j = 0; j <= count; j++) {
         const angle = (j / count) * pi * 2 + pi,
@@ -120,7 +146,13 @@ export function hat(k: Craft, m: Member, identity: number) {
           : 0
         const tip = flat && i < 6 ? 0.031 * Math.max(0, c) ** 2 : 0
         const v = p.length / 3
-        p.push((r - crease) * s, h + lip - (flat ? c * r * 0.161 : 0), (r - crease) * d * c + tip)
+        const gather =
+          flat && i > 6
+            ? Math.min(0.0036, r * 0.37) *
+              (0.31 * Math.cos(8 * angle) - Math.max(0, Math.cos(8 * angle)) ** 8 - 0.15 * Math.sin(14 * angle))
+            : 0
+        const slope = flat ? c * r * 0.167 + s * r * 0.063 + (0.0018 * Math.sin(angle * 3) * r) / 0.111 : 0
+        p.push((r - crease + gather) * s, h + lip - slope + gather * 0.81, (r - crease + gather) * d * c + tip)
         uv.push(j / count, i / profile.length)
         if (i && j) indices.push(v - count - 2, v - count - 1, v, v - count - 2, v, v - 1)
       }
@@ -130,11 +162,11 @@ export function hat(k: Craft, m: Member, identity: number) {
     g.computeVertexNormals()
     headgear.set(identity, g)
   }
-  const fabric = finish(material)
+  const fabric = flat ? tweed : finish(material)
   fabric.side = T.DoubleSide
   k.put(headgear.get(identity)!, fabric, [0, y, 0.001], [1, 1, 1])
   if (flat) {
-    k.ball(material, 0, y + 0.076, 0, 0.008, 0.005, 0.008)
+    k.ball(0x503e2c, 0, y + 0.076, 0, 0.008, 0.005, 0.008)
     return
   }
   const r = straw ? 0.103 : 0.106

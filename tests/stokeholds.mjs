@@ -19,9 +19,10 @@ try {
   await page.keyboard.press('m')
   await page.click('[data-action="pin"]')
   const r = await walkBearing(page, 'Kesselraum 6')
-  assert.deepEqual(r.path, ['boilers', 'hall9', 'boilers'])
+  const expected = Array.from({ length: 6 }, (_, i) => 'boilers/Kesselraum ' + (i + 1))
+  assert.deepEqual(r.path, expected)
   assert.equal(await page.textContent('#location'), 'Kesselraum 6')
-  await follow(page)
+  assert.deepEqual((await follow(page)).path, expected.reverse())
   assert.equal(await page.textContent('#location'), 'Kesselraum 1')
   assert.deepEqual(errors, [])
 } finally {

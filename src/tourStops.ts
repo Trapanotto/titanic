@@ -1,4 +1,5 @@
 import { bathStops } from './bathStops.ts'
+import { sections } from './stokeholds.ts'
 import { rooms } from './manifest.ts'
 import type { Mark } from './navigator.ts'
 
@@ -30,6 +31,9 @@ const points: [string, string, number, number, number, number][] = [
   ['library', 'Lesepult', -6.782, 1.524, pi / 2, -0.337],
   ['library', 'Bücherschrank', 0.034, -3.426, 0.009, -0.094],
   ['library', 'Konsolspiegel', 2.294, 4.822, 3.135, -0.056],
+  ['engine', 'Manöverstand', 0.241, 6.254, -1.207, -0.023],
+  ['engine', 'Kurbeltrieb', 0.122, 1.875, -1.545, 0.305],
+  ['engine', 'Kreuzkopf', -9.781, 6.29, -1.141, 0.216],
 ]
 export const tourStops: TourStop[] = [
   ...bathStops,
@@ -47,3 +51,22 @@ export const tourStops: TourStop[] = [
     label: name,
   })),
 ]
+// Each working face has its own bearing and an approachable centre door.
+for (const { n, single, centres, gate, barrel } of sections.slice(1))
+  for (const [i, x] of centres.entries())
+    for (const side of single ? [1] : [1, -1]) {
+      const name = 'Feuerstand ' + n + '.' + (i + 1) + (single ? '' : side === 1 ? ' vorn' : ' achtern')
+      tourStops.push({
+        id: 'boilers',
+        name,
+        label: name,
+        goal: gate,
+        index: tourStops.length,
+        x,
+        z: side * (barrel + (single ? 1.211 : 1.717)),
+        yaw: side === 1 ? 0 : pi,
+        pitch: single ? -0.32 : -0.224,
+        tier: 0,
+        precise: true,
+      })
+    }

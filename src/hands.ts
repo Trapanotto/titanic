@@ -1,19 +1,24 @@
 import * as T from 'three'
-import { clamp, pi } from './craft.ts'
+import { clamp, pi, costumes } from './craft.ts'
 
 // The reference images end at the cuff. Sculpt the wrist and fingers in
 // centimetre-scale rings instead of stretching sleeve pixels across the palm.
 type Section = [length: number, x: number, z: number, radius: number, depth: number, light: number]
 const known = new Map<string, T.BufferGeometry>()
 const skin = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 })
+const work = new T.MeshStandardMaterial({ map: costumes[3], vertexColors: true, roughness: 0.77 })
 const colours = [0xd2987d, 0xe3b29b, 0xd59c85, 0xc18d73, 0xa96f57, 0xce987e]
-function handShape(id: number, side: number, distant: boolean) {
-  const key = [id, side, distant].join('/')
+function handShape(id: number, side: number, distant: boolean, worker: boolean) {
+  const key = [id, side, distant, worker].join('/')
   if (known.has(key)) return known.get(key)!
   const pos: number[] = [],
     index: number[] = [],
     rgb: number[] = []
-  const flesh = new T.Color(colours[id])
+  const flesh = new T.Color(worker ? 0xfff9f5 : colours[id])
+  const uv: number[] = []
+  const relaxed: number[] = []
+  const gesture: number[] = []
+  let fingerNumber = -1
   function rings(rows: Section[], count: number, finger = false) {
     for (let i = 0; i < rows.length; i++) {
       const [y, x, z, w, d, value] = rows[i]
@@ -32,8 +37,29 @@ function handShape(id: number, side: number, distant: boolean) {
         const r = w * u * (1 + tendon)
         const p = pos.length / 3
         pos.push(side * (x + cos * r), -y + sin * r, z + v * d)
+        if (!distant) {
+          const thumb = fingerNumber === 4
+          const t = finger ? clamp((y - (thumb ? 0.044 : 0.097)) / (thumb ? 0.086 : 0.075)) : 0
+          const fold = (0.036 - 0.003 * fingerNumber) * t
+          // Independent flexion from the knuckles to the fingertips.
+          // A relaxed palm cups, an explanatory gesture opens the hand.
+          relaxed.push(-side * fold * (1 - 0.24 * t), fold * t, thumb ? -0.026 * t : -0.001 * t)
+          gesture.push(
+            side * t * (thumb ? 0.013 : 0.022),
+            -0.004 * t,
+            thumb ? 0.007 * t : (fingerNumber - 1.5) * 0.006 * t,
+          )
+        }
+        if (worker) {
+          // Register the back of the hand to the rolled-sleeve portrait.
+          // Keep nail beds slightly pinker and darken the palm creases.
+          uv.push(
+            ((side < 0 ? 537 : 994) + (z + v * d) * 247 + 3 * u) / 1536,
+            1 - (984 - y * 471 + u * 6) / 1024,
+          )
+        }
         const nail = finger && i > rows.length - 6 && Math.abs(v) < 0.601 && u > 0.5
-        const shade = value * (1 - 0.16 * clamp(-u)) * (nail ? 1.24 : 1)
+        const shade = (worker ? 0.16 + 0.87 * value : value) * (1 - 0.16 * clamp(-u)) * (nail ? 1.24 : 1)
         rgb.push(flesh.r * shade, flesh.g * shade * (nail ? 1.06 : 1), flesh.b * shade * (nail ? 1.16 : 1))
         if (!i) continue
         const a1 = p,
@@ -102,8 +128,10 @@ function handShape(id: number, side: number, distant: boolean) {
           v,
         ])
       }
+      fingerNumber = i
       rings(rows, 16, true)
     }
+    fingerNumber = 4
     rings(
       [
         [0.031, -0.003, 0.018, 0.012, 0.013, 0.886],
@@ -125,8 +153,16 @@ function handShape(id: number, side: number, distant: boolean) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+  if (worker) g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setIndex(index)
   g.computeVertexNormals()
+  if (!distant) {
+    g.morphTargetsRelative = true
+    g.morphAttributes.position = [
+      new T.Float32BufferAttribute(relaxed, 3),
+      new T.Float32BufferAttribute(gesture, 3),
+    ]
+  }
   known.set(key, g)
   return g
 }
@@ -136,7 +172,7 @@ const enamel = new T.MeshStandardMaterial({ color: 0xf2e9d9, roughness: 0.61 })
 const link = new T.SphereGeometry(0.005, 10, 8)
 const gold = new T.MeshStandardMaterial({ color: 0xb68647, roughness: 0.31, metalness: 0.55 })
 export function hand(elbow: T.Bone, id: number, s: number, distant: boolean, face = id) {
-  const wrist = new T.Mesh(handShape(face, s, distant), skin)
+  const wrist = new T.Mesh(handShape(face, s, distant, id === 4), id === 4 ? work : skin)
   wrist.name = 'Hand'
   wrist.position.set(s * 0.014, -0.247, -0.004)
   if (id === 1) wrist.scale.setScalar(0.898)

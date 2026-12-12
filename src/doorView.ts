@@ -59,13 +59,28 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   )
   screen.name = 'Durchblick'
   screen.visible = screen.frustumCulled = false
-  function leaf(type: 'utility' | 'deck' | 'salon') {
+  function leaf(type: 'utility' | 'deck' | 'salon' | 'iron') {
     const hinge = new T.Group()
     hinge.visible = false
     const k = new Craft()
-    k.box(type === 'utility' ? cream : '20', 0.548, 1.017, 0, 1.102, 2.047, 0.043)
+    k.box(type === 'iron' ? '24' : type === 'utility' ? cream : '20', 0.548, 1.017, 0, 1.102, 2.047, 0.043)
     for (const s of sides) {
-      if (type !== 'salon') {
+      if (type === 'iron') {
+        k.box(0x404c4a, 0.548, 1.016, s * 0.022, 1.053, 1.985, 0.025)
+        for (const a of sides) {
+          const x = 0.548 + a * 0.486
+          k.box(0x282d30, x, 1.016, s * 0.045, 0.052, 1.963, 0.041)
+          for (let j = 1; j < 16; j++) k.tube(0x838079, x, j * 0.124, s * 0.072, 0.011, 0.013, 1, 6, 0, half)
+        }
+        for (const y of [0.156, 0.677, 1.276, 1.914]) {
+          k.box(0x242629, 0.548, y, s * 0.048, 0.911, 0.054, 0.047)
+          k.box(0x77796e, 0.548, y + 0.014, s * 0.072, 0.91, 0.009, 0.01)
+          k.tube(brass, 0.039, y, s * 0.067, 0.033, 0.149)
+        }
+        k.tube(0x18272b, 0.548, 1.609, s * 0.044, 0.183, 0.035, 1, 32, 0, half)
+        k.ring(brass, 0.548, 1.609, s * 0.068, 0.183, 0.019)
+        k.rod(brass, [0.943, 1.046, s * 0.098], [0.806, 1.046, s * 0.098], 0.015)
+      } else if (type !== 'salon') {
         const rim = type === 'utility' ? dark : brass
         k.box(type === 'deck' ? '2' : '16', 0.548, 0.571, 0.031 * s, 0.888, 0.859, 0.027)
         k.tube(dark, 0.548, 1.498, s * 0.047, 0.302, 0.074, 1, 28, 0, half)
@@ -92,6 +107,7 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
     return hinge
   }
   const work = leaf('utility'),
+    steel = leaf('iron'),
     deck = leaf('deck'),
     salon = leaf('salon')
   scene.add(screen)
@@ -105,7 +121,7 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   }
   const size = new T.Vector2()
   function paint({ here, there, gate }: Gateway, source: T.Group, y: number, dest: T.Group, height: number) {
-    const hinge = outdoor.has(gate.target) ? deck : gate.deck >= 7 ? work : salon
+    const hinge = outdoor.has(gate.target) ? deck : gate.deck === 9 ? steel : gate.deck >= 7 ? work : salon
     const yaw = there.yaw + dest.rotation.y
     const normal = new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw))
     const center = dest.localToWorld(new T.Vector3(there.x, height, there.z))

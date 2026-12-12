@@ -1,3 +1,4 @@
+import { chamber } from './stokeholds.ts'
 import { aExits, openings, insideDoor, facesOpening } from './aDoors.ts'
 import { squashEntrance, squashExitZ } from './racquets.ts'
 import type { Ladder } from './walk.ts'
@@ -94,7 +95,7 @@ export function approach(
         if (gang) return corridor(gang.near)
       }
     }
-    const dist = place(id).length / 2 - z
+    const dist = (id === 'boilers' ? chamber(roomByKey.get(gate)).hall : place(id).length / 2) - z
     if (id === 'stairs' && isFlight(tier)) return
     if (['stairs', 'reception', 'dining', 'bath', 'pool'].includes(id)) {
       for (const target of ['reception', 'dining', 'stairs', 'pool', 'bath']) {

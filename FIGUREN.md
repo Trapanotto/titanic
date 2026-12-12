@@ -7,8 +7,12 @@ Auf dem Bootsdeck führen die beiden Personen nahe der mittleren Reling ein Gesp
 Die Besetzung umfasst 19 fiktive Varianten. 17 davon sind auf Bootsdeck und Promenade vertreten. Grundlage bleiben sechs Porträts und sechs Kostümschnitte. Die Varianten teilen daher einzelne Gesichtszüge und können mehrmals an Bord vorkommen.
 
 - `src/cast.ts` kombiniert Gesicht, Körperbau und Schnitt. Die zugehörigen Geometrien variieren an Kinn, Wangen, Stirn, Nase und Augen. Die Porträts liegen als Texturen auf beweglichen 3D-Köpfen. Für einige Gesichter werden zwei Vorlagen über gemeinsame anatomische Bezugspunkte gemischt.
+- `src/portrait.ts` rundet den Unterkiefer vom Kinn zu den Ohren. `src/profile.ts` bindet den Hals an zwei Gelenke. Der Kragen bleibt am Oberkörper und der Nacken folgt der Drehung und Neigung des Kopfs.
 - `src/barber.ts` formt Scheitel, Schläfen, Dutt und Bart aus gebogenen, sich verjüngenden Strähnen. `src/outfitter.ts` und `src/millinery.ts` modellieren unter anderem Melone, Filzhut, Schiebermütze, Strohhut, Rosetten und Drahtbrillen.
 - `src/tailoring.ts`, `src/sleeves.ts` und `src/haberdashery.ts` passen Oberkörper, Ärmel, Revers und Fliege aneinander an. Das Revers folgt den gemessenen Nähten des jeweiligen Schnitts. Mehrere Anzüge und Kleider verwenden neu gefärbte Stoffe.
+
+- `src/trousers.ts` modelliert die Arbeitshose mit gemeinsamer Mittelnaht bis zur Schrittgabel. Die Gewichte verteilen die Bewegung auf Becken, Oberschenkel und Knie. Über dem offenen Arbeitshemd liegen gewölbte Hosenträger mit Lederriemen und Schnallen. Die Schiebermütze hat acht Bahnen mit Nähten und einem prozeduralen Webmuster.
+- `src/hands.ts` biegt die Finger bei Inspektionen oder im Gespräch und öffnet die Hand bei Gesten. Der Rocksaum hat getrennte Formen für beide Schritte und eine seitliche Auslenkung, die verzögert auf Richtungswechsel reagiert.
 
 Die Erweiterung verwendet die vorhandenen Projekttexturen und eigene Geometrie. Die Herkunft der vorhandenen Gesichtstopologie ist in `public/credits/README.txt` dokumentiert. Bei größerer Entfernung wechselt die Darstellung zu vereinfachten Modellen. Einzelne feine Accessoires und Haare entfallen dabei.
 
@@ -22,6 +26,10 @@ Die Erweiterung verwendet die vorhandenen Projekttexturen und eigene Geometrie. 
 Das Verhalten veranschaulicht mögliche Situationen an Bord. Die Dienstwege sind keine historisch belegten Tagesabläufe einzelner Menschen. Die Personen bleiben in ihrem jeweiligen Bereich. Die kurze Untergangsinszenierung hat eine eigene Regie. Die Kollisionsprüfung verwendet Grundrisse und Körperabstände. Sie simuliert keine Berührungen einzelner Finger, Stoffe oder Hutkrempen.
 
 ## Lokal prüfen
+
+`node tests/people.mjs people-final` speichert sieben Spielansichten vom Bootsdeck, aus dem Maschinenraum und dem Kesselraum unter `qa-runs/people-final/`. Die Kamera richtet sich nach den aktuellen Positionen des Maschinenpersonals. Für den Direktvergleich von Kopf und Körper unter konstantem Licht eignet sich die separate Figurenansicht.
+
+`node --experimental-strip-types --test tests/people.test.mjs` prüft die Mittelnaht beim Beugen, den Hals bei Kopfdrehungen und die unabhängige Bewegung der Finger und des Rocksaums.
 
 `node --experimental-strip-types --test tests/motion.test.mjs tests/traffic.test.mjs` prüft Fußkontakt, Schritttempo bei unterschiedlichen Bildraten, alle Außenrouten, die Gänge auf zehn Decks, Begegnungen und Mimik.
 

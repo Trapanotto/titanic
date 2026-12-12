@@ -14,7 +14,7 @@ const pixels: Uint8ClampedArray[] = []
 export function coordinate(side: number, center: number, v: number, offset: number) {
   if (!pixels[side]) {
     const img = costumes[side].image as HTMLImageElement
-    if (!img.naturalWidth) return center + offset
+    if (!img?.naturalWidth) return center + offset
     const c = document.createElement('canvas')
     c.width = c.height = 1254
     const g = c.getContext('2d', { willReadFrequently: true })!
@@ -59,12 +59,12 @@ function face(identity: number, distant: boolean) {
       scale *
       (1 + jaw * ((member.jaw ?? 1) - 1.036) + brow * ((member.brow ?? 1) - 1) + eye * ((member.eyes ?? 1) - 1))
     const px = x * 0.0101 * breadth
-    const py = 0.101 + y * 0.01033 + 0.0085 * chin - 0.0005 * jaw + eye * (y - 2.66) * 0.00091
+    const py = 0.101 + y * 0.01033 + 0.011 * chin - 0.0005 * jaw + eye * (y - 2.66) * 0.00091
     const pz =
       0.038 +
       z * 0.0106 +
       0.028 * nose * ((member.nose ?? 1) - 1) +
-      chin * ((member.chin ?? 1) * 0.042 - 0.049) -
+      chin * ((member.chin ?? 1) * 0.037 - 0.041) -
       0.0028 * jaw +
       0.0009 * eye
     pos.push(px, py, pz)
@@ -74,25 +74,28 @@ function face(identity: number, distant: boolean) {
   // Round the temples back into the hairline and close the lower jaw.
   const ring = landmarks.rings[0]
   let last = ring
-  for (let j = 1; j <= 6; j++) {
-    const angle = (j * pi) / 12
+  const count = distant ? 6 : 14
+  for (let j = 1; j <= count; j++) {
+    const angle = (j * pi) / (2 * count)
     const next = ring.map((i) => {
       const idx = pos.length / 3,
         x = pos[i * 3],
         y = pos[i * 3 + 1] - 0.101,
         z = pos[i * 3 + 2]
-      const d = y < -0.045 ? Math.max(0.05, 0.108 + (y + 0.045) * 0.92) : 0.108
-      const drop = y < -0.039 ? Math.max(0, 0.023 - Math.abs(x) * 0.36) * Math.sin(angle * 2) : 0
-      pos.push(
-        x * Math.cos(angle),
-        0.101 + y * Math.cos(angle) + drop,
-        z * Math.cos(angle) - d * Math.sin(angle),
-      )
+      // The underside turns under the chin first, then rises into the
+      // digastric triangle. The broad mandibular angle meets the ear.
+      const c = Math.cos(angle),
+        s = Math.sin(angle)
+      const jaw = T.MathUtils.smoothstep(-y, 0.024, 0.069)
+      const under = jaw * Math.exp(-((x / 0.044) ** 2))
+      const d = 0.106 - 0.007 * jaw
+      const py = 0.101 + y * c + under * (0.006 * Math.sin(2 * angle) - 0.004 * Math.sin(4 * angle))
+      pos.push(x * c * (1 - 0.14 * jaw * s), py, z * c - d * s)
       const nearEar = Math.abs(x) > 0.052
-      const shift = nearEar ? Math.min(38, j * 12) : j * 2
+      const shift = nearEar ? Math.min(38, s * 53) : s * 13
       const v = landmarks.uv[id][i][1]
       const u = landmarks.uv[id][i][0]
-      uv.push((u - Math.sign(x) * shift) / 1536, 1 - (v + Math.min(17, j * 4)) / 1024)
+      uv.push((u - Math.sign(x) * shift) / 1536, 1 - (v + Math.min(13, s * 19)) / 1024)
       secondary.push(0, 0, 0)
       return idx
     })

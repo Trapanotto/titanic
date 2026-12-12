@@ -32,8 +32,20 @@ const reference = [
   ],
 ]
 const skin = new T.MeshStandardMaterial({ map: costumes[2], roughness: 0.78, side: T.DoubleSide })
+const workSkin = new T.MeshStandardMaterial({
+  map: costumes[3],
+  vertexColors: true,
+  roughness: 0.71,
+  side: T.DoubleSide,
+})
 const parts = new Map<number, T.Group>()
-const necks = new Map<number, T.Mesh>()
+const necks = new Map<number, T.BufferGeometry>()
+const throat = new T.MeshStandardMaterial({
+  map: costumes[2],
+  vertexColors: true,
+  roughness: 0.73,
+  side: T.DoubleSide,
+})
 function shell(pos: number[], uv: number[], ind: number[], mat: T.Material) {
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
@@ -106,8 +118,9 @@ export function details(head: T.Group, id: number) {
   head.add(parts.get(id)!.clone())
 }
 
-export function neck(base: T.Group, identity: number) {
+export function neck(base: T.Group, head: T.Group, identity: number) {
   const id = cast[identity].face
+  const worker = cast[identity].coat === 4
   if (!necks.has(identity)) {
     const [cx, cy] = [
       [171, 489],
@@ -121,30 +134,69 @@ export function neck(base: T.Group, identity: number) {
       uv: number[] = [],
       ind: number[] = []
     const slices = [
-      [0.523, 0.078, 0.09, -0.011],
-      [0.555, 0.066, 0.078, -0.009],
-      [0.591, 0.057, 0.064, 0],
-      [0.613, 0.052, 0.057, 0.006],
-      [0.643, 0.053, 0.059, 0.008],
-      [0.688, 0.059, 0.058, 0.009],
+      [0.501, 0.084, 0.102, -0.01],
+      [0.534, 0.074, 0.087, -0.009],
+      [0.563, 0.063, 0.076, -0.005],
+      [0.59, 0.055, 0.066, 0],
+      [0.608, 0.05, 0.057, 0.004],
+      [0.624, 0.05, 0.055, 0.007],
+      [0.638, 0.053, 0.054, 0.008],
+      [0.651, 0.056, 0.054, 0.01],
+      [0.664, 0.057, 0.052, 0.013],
+      [0.676, 0.055, 0.051, 0.013],
+      [0.694, 0.042, 0.044, 0.017],
+      [0.708, 0.001, 0.001, 0.017],
     ]
+    const rgb: number[] = [],
+      indices: number[] = [],
+      weights: number[] = []
+    const tint = new T.Color(cast[identity].complexion ?? 0xfff9f4)
     for (const [i, [y, w, d, z]] of slices.entries()) {
       for (let j = 0; j <= 40; j++) {
         const a = (j * pi) / 20,
           c = Math.cos(a),
           u = Math.sin(a)
-        const muscle = Math.exp(-((Math.abs(c) - 0.48 + (y - 0.61) * 3) ** 2) / 0.025) * 0.0025
+        const muscle = Math.exp(-((c - 0.46 + (y - 0.61) * 5.1) ** 2) / 0.034) * 0.0038
+        const larynx =
+          Math.exp(-((u / 0.24) ** 2 + ((y - 0.603) / 0.017) ** 2)) *
+          Math.max(c, 0) *
+          (id === 1 ? 0.001 : 0.0035)
+        const ao = 1 - (0.24 + 0.18 * Math.max(c, 0)) * T.MathUtils.smoothstep(y, 0.61, 0.664)
+        const blend = T.MathUtils.smoothstep(y, 0.603, 0.692)
+        rgb.push(tint.r * ao, tint.g * ao, tint.b * ao)
+        indices.push(0, 1, 0, 0)
+        weights.push(1 - blend, blend, 0, 0)
         const width = id === 1 ? 0.91 : 1
         const p = pos.length / 3
-        pos.push((w + muscle) * width * u, y, z + (d + muscle) * width * c)
-        uv.push(
-          (cx + u * (id >= 3 ? 15 : 30)) / 1536,
-          1 - (cy + Math.sin(a * 1.5) * 4 + (y - 0.61) * 99) / 1024,
-        )
+        pos.push((w + muscle) * width * u, y, z + (d + muscle + larynx) * width * c)
+        if (worker) {
+          // The work shirt is open. Continue the skin from the very same
+          // garment atlas, leaving the registration fixed at the collar.
+          const t = T.MathUtils.smoothstep(y, 0.565, 0.689)
+          uv.push((772 + u * (44 - 23 * t)) / 1536, 1 - (519 + t * 33 + 3 * Math.sin(4 * a + 4 * t)) / 1024)
+        } else
+          uv.push(
+            (cx + u * (id >= 3 ? 15 : 30)) / 1536,
+            1 - (cy + Math.sin(a * 2) * 4 + (y - 0.61) * 99) / 1024,
+          )
         if (i && j) ind.push(p - 42, p - 41, p, p - 42, p, p - 1)
       }
     }
-    necks.set(identity, shell(pos, uv, ind, skinFor(identity)))
+    const g = shell(pos, uv, ind, throat).geometry
+    g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+    g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
+    g.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4))
+    necks.set(identity, g)
   }
-  base.add(necks.get(identity)!.clone())
+  // The lower ring is sewn into the collar. Upper rings move with the
+  // cranium. Bind in this character's *actual* rest frame on the ship.
+  const low = new T.Bone(),
+    high = new T.Bone()
+  base.add(low)
+  head.add(high)
+  const mesh = new T.SkinnedMesh(necks.get(identity)!, worker ? workSkin : throat)
+  mesh.receiveShadow = mesh.castShadow = true
+  base.add(mesh)
+  base.updateWorldMatrix(true, true)
+  mesh.bind(new T.Skeleton([low, high]))
 }

@@ -55,16 +55,38 @@ export function sleeve(arm: T.Group, id: number, s: number, distant = false, tin
           delta = Math.sin(a)
         const p = pos.length / 3
         const pleat =
-          0.0045 * Math.sin(a * 11 + 0.53 * Math.sin(v * 23)) * Math.exp(-(((v - 0.154) / 0.151) ** 2))
+          0.0038 * Math.sin(a * 11 + 0.53 * Math.sin(v * 23)) * Math.exp(-(((v - 0.154) / 0.151) ** 2))
         const crease =
           (0.0011 + 0.0037 * Math.exp(-(((v - 0.59) / 0.116) ** 2))) *
           Math.sin(v * 55 + 2 * Math.sin(a * 2 + v * 6))
         const seam = 0.0018 * Math.exp(-((delta - 0.11) ** 2) / 0.014)
-        const extra = crease + (lady ? pleat + 0.009 * Math.exp(-(((v - 0.161) / 0.103) ** 2)) : 0) + seam
-        pos.push(s * shapeAt.z + delta * (shapeAt.x + extra), y, Math.cos(a) * (shapeAt.y + extra))
-        const tex = 256 + s * xPixels + delta * (lady ? 17 - 5 * u : id === 2 ? 13 : 16)
+        const strength = id === 4 ? 1 - clamp((v - 0.656) / 0.088) : 1
+        const roll =
+          id === 4
+            ? 0.005 * Math.exp(-(((v - 0.626) / 0.063) ** 2)) * (1.12 + Math.sin(v * 130 + Math.cos(a)))
+            : 0
+        const extra =
+          strength * (crease + (lady ? pleat + 0.006 * Math.exp(-(((v - 0.135) / 0.101) ** 2)) : 0) + seam) +
+          roll
+        const reduction = id === 4 ? 1 - 0.389 * clamp((v - 0.74) / 0.216) : lady ? 0.924 : 1
+        const armWidth = shapeAt.x * reduction
+        const armDepth = shapeAt.y * (id === 4 ? 1 - 0.284 * clamp((v - 0.76) / 0.223) : lady ? 0.929 : 1)
+        pos.push(s * shapeAt.z + delta * (armWidth + extra), y, Math.cos(a) * (armDepth + extra))
+        const tex = 256 + s * xPixels + delta * (lady ? 25 - 9 * u : id === 2 ? 16 : 21)
         const drape = Math.sin(v * pi) * ((lady ? 18 : 9) * Math.cos(a + v * 3.4) + 3 * Math.sin(a * 2 + v * 7))
-        uv.push(((id % 3) * 512 + tex) / 1536, 1 - (vs + drape + (id > 2 ? 512 : 0)) / 1024)
+        const skinFade = id === 4 ? T.MathUtils.smoothstep(v, 0.727, 0.947) : 0
+        const face = Math.cos(a)
+        const wristX = (s < 0 ? 537 : 994) + 9 * delta + 3 * face
+        const u0 = (id % 3) * 512 + tex,
+          v0 = vs + drape + (id > 2 ? 512 : 0)
+        // Remap both sides to their own patch of bare forearm; keep the
+        // UVs on skin all the way to the narrowing wrist.
+        const inside = id === 4 ? T.MathUtils.smoothstep(v, 0.685, 0.799) : 0
+        const skinU = s === -1 ? 548 + 18 * delta : 983 + 17 * delta
+        const skinV = 837 + (v - 0.685) * 485 + 5 * face
+        const sample = (1 - inside) * u0 + inside * skinU
+        const blend = skinFade
+        uv.push(((1 - blend) * sample + blend * wristX) / 1536, 1 - ((1 - inside) * v0 + inside * skinV) / 1024)
         weights.push(1 - t, t, 0, 0)
         bones.push(0, 1, 0, 0)
         if (i && j) ind.push(p - n - 2, p, p - n - 1, p - n - 2, p - 1, p)

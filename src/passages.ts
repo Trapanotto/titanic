@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { cPlan } from './cSuitePlan.ts'
+import { aftC, foreC, cPlan } from './cSuitePlan.ts'
 import { cDoors, cCorridor, cInterior } from './cSuite.ts'
 import { cObscured, obscured, onHall, suitePlan, turnAft, turnFore, aisle } from './parlours.ts'
 import { suiteMotion } from './sashes.ts'
@@ -98,9 +98,30 @@ function floorPlan(d: number) {
       f.add(x - w / 2, z + c.dir * 2.32, 0.104, 4.65)
       f.add(x + w / 2, z + c.dir * 2.32, 0.104, 4.65)
       f.add(x, z + c.dir * 4.57, w, 0.118)
-    } else f.add(x, z, w, 0.197)
+    } else {
+      // A blank panel has no floor behind it. Public doors lead to a
+      // separate room, reached only through the threshold in Floor.clear.
+      f.add(x, z + 2.31 * c.dir, w, 4.817)
+    }
   }
   for (const mid of trunks) for (const side of sides) f.add(mid + side * 5, 0, 0.104, 9.6)
+  // The centre seam is enclosed by the backs of the inboard cabins. The
+  // transverse landings cut right through it. B and C extend outboard only
+  // along the two pairs of apartments.
+  let from = -end
+  for (const mid of [...trunks, end + 5]) {
+    f.add((from + mid - 5) / 2, 0, mid - 5 - from, 0.46)
+    from = mid + 5
+  }
+  if (d === 2) f.add((turnAft + turnFore) / 2, 0, turnFore - turnAft, 2.92)
+  if (d === 2 || d === 3)
+    for (const s of sides) {
+      const left = aftC,
+        right = d === 2 ? turnFore : foreC
+      f.add((-end + left) / 2, s * 12.897, left + end, 2.316)
+      f.add((end + right) / 2, s * 12.897, end - right, 2.316)
+      if (d === 2) f.add((turnAft + left) / 2, s * 9.47, left - turnAft, 4.54)
+    }
   return f
 }
 export { floorPlan }
