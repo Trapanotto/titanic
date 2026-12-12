@@ -21,13 +21,17 @@ import type { Place } from './catalog.ts'
 import { Floor } from './walk.ts'
 import { table, palm, bed, desk, chandelier } from './furniture.ts'
 import { carving, details } from './ornament.ts'
+import { portal } from './foyer.ts'
+import { lifts } from './lifts.ts'
 import { grand } from './stair.ts'
 import { machinery, bridge, overhead } from './works.ts'
 import { fit } from './fitout.ts'
+import { reception } from './reception.ts'
 import { racquets } from './racquets.ts'
 import { luggage } from './joinery.ts'
 import { rooms } from './manifest.ts'
 import { company } from './company.ts'
+import { dining } from './dining.ts'
 const elegant = [
   'writing',
   'lounge',
@@ -165,6 +169,11 @@ function enclosure(k: Craft, p: Place) {
       }
       k.merge(a, end ? 0 : side * W, 0, end ? side * L : 0, end ? (side > 0 ? pi : 0) : -side * half)
     }
+  if (id === 'pool' || id === 'bath') {
+    const entrance = new Craft()
+    portal(entrance, 0, 0, -0.245, 'STAIRCASE')
+    k.merge(entrance, 0, 0, -L, pi)
+  }
   if (service.includes(id) || ['gym', 'pool', 'wireless', 'bridge'].includes(id)) overhead(k, H, W, L)
   if (rich && !stairs && id !== 'cabin') {
     const count = Math.ceil(L / 2.35),
@@ -183,10 +192,13 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
     L = length / 2,
     k = new Craft(),
     f = new Floor(width - 0.45, length - 0.54)
-  const who = company(root, ticks)
+  const who = company(root, ticks, undefined, id === 'stairs' ? undefined : f)
   f.spawn.z = Math.max(0.52, L - 1.12)
-  enclosure(k, p)
-  details(k, id, W, L, H)
+  const saloon = id === 'dining' || id === 'reception'
+  if (id !== 'stairs' && !saloon) {
+    enclosure(k, p)
+    details(k, id, W, L, H)
+  }
   const plant = (x: number, z: number) => {
     palm(k, x, z)
     f.add(x, z, 0.72, 0.72)
@@ -207,9 +219,10 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
   switch (id) {
     case 'stairs':
       grand(k, f, W, L, H)
+      root.userData.lifts = lifts(root, k)
       carving(k, root, ticks)
-      who(-3.53, 2.93, 'lady', 1.38)
-      who(-2.67, 3.08, 'guest', -1.78)
+      who(-3.33, 3.51, 'lady', 1.38)
+      who(-2.44, 3.61, 'guest', -1.78)
       who(1.82, -3.49, 'steward', -0.6, 0, 1.665)
       break
     case 'bridge':
@@ -249,11 +262,13 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
       }
       who(-0.49, -2.25, 'steward', 0.33)
       break
+    case 'reception':
+      reception(k, f, root, ticks, p)
+      break
     case 'writing':
     case 'library':
     case 'lounge':
     case 'smoking':
-    case 'reception':
       grid(0.548, 4, 4.3, 4.1)
       for (const s of sides) plant(s * (W - 0.79), -L + 0.99)
       if (id === 'writing') writing(0, -L + 0.684)
@@ -346,16 +361,13 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
       who(0.93, 0.4, 'guest', pi)
       break
     }
-    case 'restaurant':
     case 'dining':
+      dining(k, f, root, ticks, p)
+      break
+    case 'restaurant':
     case 'second':
     case 'third':
-      grid(
-        id === 'restaurant' ? 0.625 : 0.761,
-        id === 'third' ? 4 : 6,
-        id === 'second' || id === 'dining' ? 3.885 : 3.633,
-        3.47,
-      )
+      grid(id === 'restaurant' ? 0.625 : 0.761, id === 'third' ? 4 : 6, id === 'second' ? 3.885 : 3.633, 3.47)
       for (const s of sides)
         for (let z = -L + 3.63; z < L - 1; z += 6.94) {
           k.tube(cream, s * 3.87, H / 2, z, 0.147, H)
@@ -446,18 +458,22 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
   f.seats.push(...k.seats)
   const rich = elegant.includes(id)
   const y = Math.min(H - 0.62, 3.76)
-  for (const a of sides)
-    for (const b of sides)
-      lit(
-        root,
-        a * W * 0.46,
-        y,
-        b * Math.min(4, L * 0.53),
-        Math.min(rich ? 6 : 4, W * L * 0.466),
-        9,
-        rich ? 0xffca88 : 0xffdfa6,
-      )
-  if (id === 'stairs') lit(root, 0, 4.38, -2, 16, 11)
+  if (!saloon)
+    for (const a of sides)
+      for (const b of sides)
+        lit(
+          root,
+          a * W * 0.46,
+          y,
+          b * Math.min(4, L * 0.53),
+          Math.min(rich ? 6 : 4, W * L * 0.466),
+          9,
+          rich ? 0xffca88 : 0xffdfa6,
+        )
+  if (id === 'stairs') {
+    lit(root, 0, 4.38, -2, 16, 11)
+    for (const y of [-1.05, -4.24, -7.41, -10.12, -13.04]) lit(root, 0, y, 2.2, 11, 6)
+  }
   if (!f.clear(f.spawn.x, f.spawn.z)) throw Error('Einstieg versperrt · ' + p.title)
   return f
 }

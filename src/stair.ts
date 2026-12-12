@@ -1,28 +1,27 @@
+import { makeWell } from './landings.ts'
+import { foyers } from './foyer.ts'
 import * as T from 'three'
-import { finish, Craft, brass, cream, dark, half, pi, sides, light, clamp } from './craft.ts'
+import { finish, Craft, brass, dark, half, pi, sides, light } from './craft.ts'
 import { chandelier, palm } from './furniture.ts'
 import type { Floor } from './walk.ts'
 
+const rim = new T.Shape()
+rim.moveTo(-6.48, -7.03)
+rim.lineTo(6.48, -7.03)
+rim.lineTo(6.48, 7.03)
+rim.lineTo(-6.48, 7.03)
+rim.closePath()
+const cut = new T.Path()
+cut.absarc(0, -0.67, 4.828, 0, 2 * pi, true)
+rim.holes.push(cut)
+const coffer = new T.ShapeGeometry(rim, 64)
 const glass = new T.SphereGeometry(1, 64, 24, 0, 2 * pi, 0, half)
 export function grand(k: Craft, f: Floor, W: number, L: number, H: number) {
   const oak = '0',
     panel = '2',
     rail = '1'
-  f.spawn = { x: 0, z: 6.21, yaw: 0, pitch: 0.21 }
-  // Centre flight to the clock landing. Two return flights flank it.
-  for (let j = 0; j < 11; j++) {
-    const h = (j + 1) * 0.15,
-      z = 1.3 - (j + 0.5) * 0.292
-    k.box(oak, 0, h / 2, z, 4.86, h, 0.293)
-    k.box('11/5/1', 0, h + 0.012, z, 4.76, 0.028, 0.307)
-    k.box(oak, 0, h + 0.004, z + 0.145, 4.86, 0.045, 0.043)
-    for (const s of sides) {
-      k.box(oak, s * 3.56, (3.3 - h + 0.15) / 2, z, 2.21, 3.3 - h + 0.15, 0.294)
-      k.box('11/3/1', s * 3.56, 3.312 - h + 0.15, z, 2.17, 0.028, 0.3)
-    }
-  }
-  k.box(oak, 0, 0.825, -3.56, 9.4, 1.65, 3.3)
-  k.box('11/10/4', 0, 1.65, -3.56, 9.4, 0.03, 3.31)
+  makeWell(f)
+  foyers(k, W, L, H)
   k.box('2/7/3', 0, 3.27, -5.28, 9.55, 6.55, 0.18)
   k.box('4', 0, 3.36, -5.125, 2.63, 2.63, 0.19)
   for (const s of sides) {
@@ -47,32 +46,42 @@ export function grand(k: Craft, f: Floor, W: number, L: number, H: number) {
       k.box(panel, x, y1 + 0.567, 1.37, 0.338, 1.15, 0.338)
       k.box(oak, x, y1 + 1.156, 1.37, 0.43, 0.114, 0.43)
       k.ball(brass, x, y1 + 1.31, 1.37, 0.135)
-      f.add(x, -0.22, 0.21, 3.21)
     }
     k.box('11/2/7', s * 5.48, 3.195, -1.99, 1.4, 0.23, 6.64)
     k.box(oak, s * 4.758, 1.68, -1.95, 0.18, 3.38, 6.6)
-    f.add(s * 5.54, -2, 1.56, 6.81)
+
     for (const z of [-3.84, 1.55, 5.47]) {
       const x = s * 4.96
+      if (s < 0 && z > 5) continue
       k.tube(oak, x, H / 2, z, 0.23, H, 1, 32)
       for (const y of [0.13, 0.56, 3.07, 3.35, H - 0.35, H - 0.167]) k.tube(oak, x, y, z, 0.331, 0.136)
-      f.add(x, z, 0.6, 0.6)
     }
-    palm(k, s * 4.94, 3.33, 1.15)
-    f.add(s * 4.94, 3.33, 0.72, 0.72)
+    if (s > 0) palm(k, s * 4.94, 3.33, 1.15)
   }
   for (const s of sides) {
     k.box('11/4/6', 4.36 * s, 3.19, 4.246, 3.89, 0.23, 5.8)
     k.box('2/5/1', 2.455 * s, 3.03, 4.246, 0.19, 0.48, 5.8)
-    for (let i = 0; i <= 18; i++) {
+    for (let i = 0; i <= 11; i++) {
       k.tube(dark, 2.455 * s, 3.77, 1.45 + i * 0.3, 0.026, 0.94)
       k.ring(brass, 2.455 * s, 3.81, 1.45 + i * 0.3, 0.119, 0.022, 0, half)
     }
-    k.box(oak, 2.455 * s, 4.236, 4.246, 0.127, 0.107, 5.8)
-    k.box('2/2/3', s * 3.575, 1.59, 1.385, 2.17, 3.18, 0.14)
+    k.box(oak, 2.455 * s, 4.236, 3.132, 0.127, 0.107, 3.56)
   }
-  for (const s of sides) k.box(cream, s * 5.61, H - 1.73, 0, 1.68, 0.21, L * 2)
-  for (const s of sides) k.box(cream, 0, H - 1.73, s * 5.89, 9.63, 0.21, 3.61)
+  k.put(coffer, '14/.33/.33', [0, H - 1.7, 0], [1, 1, 1], [half, 0, 0])
+  k.box('2/9/3', 0, 3.14, -5.491, 2 * W, 6.74, 0.21)
+  for (const s of sides) {
+    k.box('2', 5.54 * s, 4.826, -5.26, 1.65, 3.18, 0.178)
+    k.box('22', 5.534 * s, 4.857, -5.136, 1.114, 1.74, 0.097)
+    for (const h of [3.482, 4.119, H - 1.933]) k.box(oak, s * (W - 0.052), h, -2, 0.173, 0.083, 6.763)
+    for (let j = 0; j < 9; j++) {
+      const z = 1.365 - j * 0.78
+      k.tube(oak, s * 4.76, 3.801, z, 0.047, 1.017)
+      k.ball(brass, s * 4.76, 4.242, z, 0.068)
+      k.box('22', s * 4.76, 3.781, z - 0.36, 0.072, 0.715, 0.685)
+    }
+    k.box('20', s * 4.76, 4.248, -1.917, 0.137, 0.121, 6.578)
+    k.box('2', s * 4.76, 3.48, -1.917, 0.144, 0.118, 6.578)
+  }
   // Glazed dome with concentric bronze ribs.
   const dome = finish('6/16/3')
   dome.side = T.DoubleSide
@@ -102,14 +111,5 @@ export function grand(k: Craft, f: Floor, W: number, L: number, H: number) {
       k.tube(brass, x, base + 0.38, z, 0.049, 0.76)
       k.ball(light, x, base + 0.83, z, 0.146, 0.236, 0.146)
     }
-  f.add(0, -5.85, W * 2, 1.71)
-  for (const s of sides) f.add(s * 3.575, 1.4, 2.18, 0.16)
-  f.height = (x, z) =>
-    z > 1.33
-      ? 0
-      : z < -1.91
-        ? 1.65
-        : Math.abs(x) < 2.45
-          ? clamp((1.3 - z) / 3.21) * 1.65
-          : 3.3 - clamp((1.3 - z) / 3.21) * 1.65
+  // Collision patches for all floors are defined in landings.ts.
 }

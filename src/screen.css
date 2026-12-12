@@ -1008,3 +1008,38 @@ dialog.plan {
     max-width: 88vw;
   }
 }
+.lift-panel {
+  display: grid;
+  gap: 7px;
+  margin-top: 1.4rem;
+}
+.lift-panel button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #be985617;
+  border: 1px solid #cbae7a52;
+  border-radius: 7px;
+  padding: 8px 14px;
+  color: inherit;
+}
+.lift-panel button:hover {
+  background: #be98562b;
+}
+.lift-panel button strong {
+  font:
+    600 20px Georgia,
+    serif;
+  color: #eed4a6;
+  border: 1px solid #cbae7a99;
+  border-radius: 50%;
+  width: 38px;
+  line-height: 36px;
+}
+.lift-panel button:disabled {
+  opacity: 0.46;
+  pointer-events: none;
+}
+.lift-panel svg {
+  margin-left: auto;
+}

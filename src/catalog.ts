@@ -71,10 +71,10 @@ export const places: Place[] = [
     'stairs',
     1,
     'Große Freitreppe',
-    'Die vordere Treppe verbindet das Bootsdeck mit dem E-Deck. Über dem oberen Absatz thront eine Uhr, flankiert von den Allegorien der Ehre und des Ruhms. Tageslicht fällt durch die Glaskuppel.',
+    'Die vordere Treppe verbindet das Bootsdeck mit dem E-Deck. Ein schmaler Lauf führt zum F-Deck. Von A bis E verkehren drei Aufzüge. Über dem oberen Absatz thront eine Uhr, flankiert von den Allegorien der Ehre und des Ruhms. Tageslicht fällt durch die Glaskuppel.',
     42,
     46,
-    23,
+    26.5,
   ),
   stop(
     'promenade',

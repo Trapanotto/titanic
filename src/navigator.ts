@@ -1,3 +1,5 @@
+import { deckOnStairs, tierLabel, stepTargets } from './landings.ts'
+import { adjoining, passagePoint } from './saloonDoors.ts'
 import { squashEntrance, squashExitZ } from './racquets.ts'
 import { hallDeck, trunks, layouts, nearestGate, nameOf, type Room } from './manifest.ts'
 import { suiteView } from './parlours.ts'
@@ -155,7 +157,7 @@ function exits(id: string, deck: number, p: Position, room: Room): Stop[] {
       return [{ x, z: squashExitZ - 0.66, label: 'Zum ' + decks[dest], extend: { x, z: squashExitZ + 0.4 } }]
     }
     const z = place(id).length / 2 - 0.648
-    return [{ x: 0, z, label, extend: { x: 0, z: z + 1 } }]
+    return (id === 'dining' ? [-3.78, 3.78] : [0]).map((x) => ({ x, z, label, extend: { x, z: z + 1 } }))
   }
   if (deck !== room.deck) {
     const step = Math.sign(room.deck - deck)
@@ -181,7 +183,8 @@ export type Mark = { tier: number; id: string; x: number; z: number; goal: Room;
 export function markHere(id: string, p: Position, current?: Room, tier = 0): Mark | undefined {
   const d = hallDeck(id)
   if (id === 'film' || id === 'orbit' || !id) return
-  const deck = id === 'squash' && p.z > 4.57 && p.x > 0 ? 6 : place(id).deck
+  const deck =
+    id === 'stairs' ? deckOnStairs(tier) : id === 'squash' && p.z > 4.57 && p.x > 0 ? 6 : place(id).deck
   const goal =
     d >= 0 ? (current ?? layouts[d].find((c) => !!c.kind)) : nearestGate(deck, id, p.x, Math.sign(p.z))
   if (!goal) return
@@ -199,7 +202,8 @@ export function markHere(id: string, p: Position, current?: Room, tier = 0): Mar
     goal,
     room: current?.key,
     tier,
-    label: tier ? label + ' · Steg ' + Math.abs(tier) : label,
+    label:
+      id === 'stairs' ? label + ' · ' + tierLabel(tier) : tier ? label + ' · Steg ' + Math.abs(tier) : label,
   }
 }
 export class Navigator {
@@ -221,6 +225,7 @@ export class Navigator {
         this.mark.room === current?.key &&
         length(p, this.mark) < 0.46
       )
+    if (this.goal.target === 'stairs' && id === 'stairs') return this.goal.deck === tier + 1 && p.z > 1.63
     if (this.goal.target === 'squash' && id === 'squash')
       return this.goal.deck === (p.z > 4.57 && p.x > 0 ? 6 : 7)
     return this.goal.key === current?.key || this.goal.target === id
@@ -230,19 +235,32 @@ export class Navigator {
       const d = hallDeck(id)
       const tier = this.mark?.id === id ? this.mark.tier : 0
       const rung = f.ladders.find((l) => l.destination.tier === f.tier + Math.sign(tier - f.tier))
+      const wanted = this.mark?.id === 'stairs' ? this.mark.tier : Math.min(6, this.goal.deck) - 1
+      const adjacent = adjoining(id, this.goal.target, f.tier)
       const stops =
-        rung && tier !== f.tier
-          ? [
-              {
-                x: rung.x,
-                z: rung.z,
-                extend: { x: 8.9 * rung.side, z: rung.z },
-                label: Math.abs(rung.destination.tier) > Math.abs(f.tier) ? 'Leiter hinauf' : 'Leiter hinab',
-              },
-            ]
-          : this.mark?.id === id
-            ? [{ x: this.mark.x, z: this.mark.z, label: 'Zur Markierung' }]
-            : exits(id, d, p, this.goal)
+        id === 'stairs' && wanted !== f.tier
+          ? stepTargets(f.tier, wanted)
+          : id === 'stairs' && !this.mark && this.goal.target === 'stairs'
+            ? [{ ...f.spawn, label: 'Zum Absatz' }]
+            : adjacent
+              ? (id === 'stairs' || adjacent === 'stairs' ? [1] : [-1, 1]).map((side) => ({
+                  ...passagePoint(id, adjacent, 0.69, f.tier, side)!,
+                  extend: passagePoint(id, adjacent, -0.5, f.tier, side)!,
+                  label: adjacent === this.goal.target ? 'Zum Eingang' : place(adjacent).title,
+                }))
+              : rung && tier !== f.tier
+                ? [
+                    {
+                      x: rung.x,
+                      z: rung.z,
+                      extend: { x: 8.9 * rung.side, z: rung.z },
+                      label:
+                        Math.abs(rung.destination.tier) > Math.abs(f.tier) ? 'Leiter hinauf' : 'Leiter hinab',
+                    },
+                  ]
+                : this.mark?.id === id
+                  ? [{ x: this.mark.x, z: this.mark.z, label: 'Zur Markierung' }]
+                  : exits(id, d, p, this.goal)
       this.field = new Field(f, stops, d >= 0)
       this.floor = f
       this.last = undefined

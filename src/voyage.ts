@@ -6,7 +6,10 @@ import { splash } from './spray.ts'
 import { atmosphere, effects } from './atlantic.ts'
 import { finish, group, V, half, clamp, dayglass, ports, release, materials, pi, type Tick } from './craft.ts'
 import { makeVessel, weatherDeck, B } from './hull.ts'
-import { company } from './company.ts'
+import { liftAt, type lifts } from './lifts.ts'
+import { menuAt } from './menuCard.ts'
+import { crossWell } from './landings.ts'
+import { company, moveAmong } from './company.ts'
 import { interior } from './rooms.ts'
 import { levels, place, outdoor } from './catalog.ts'
 import { filmFrame, fadeAt, duration } from './sequence.ts'
@@ -60,7 +63,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     shipTicks: Tick[] = []
   dayglass.uniforms.normalSampler.value = water.sea.material.uniforms.normalSampler.value
   const board = group(s.ship),
-    who = company(board, shipTicks, camera.position)
+    who = company(board, shipTicks, camera.position, 'weather')
   for (const a of [-1, 1]) {
     for (let i = 0; i < 7; i++)
       who(
@@ -128,6 +131,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     }
     const old = state.id
     const prev = { ...state.view }
+    if (seat) room.userData.piano?.(undefined, audio)
     state.current = state.action = swim = seat = undefined
     state.splash = 0
     climbing = undefined
@@ -139,7 +143,17 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       updates: Tick[] = []
     const d = hallDeck(id)
     network = d < 0 ? undefined : passage(fresh, d, off, opened)
-    const floor = network?.initial ?? (inside ? interior(fresh, place(id), updates) : weatherDeck(id))
+    let floor = network?.initial ?? (inside ? interior(fresh, place(id), updates) : weatherDeck(id))
+    if (floor.well)
+      floor = floor.well.get(
+        through && (old === 'pool' || old === 'bath')
+          ? 5
+          : through && old === 'reception'
+            ? 3
+            : gate?.target === 'stairs'
+              ? gate.deck - 1
+              : 0,
+      )!
     if (through) {
       const pos = landing(id, prev, old, gate ?? lastGate)
       if (pos && floor.clear(pos.x, pos.z)) floor.spawn = pos
@@ -150,7 +164,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         ? suiteView(gate)
         : { x: gate.x, z: gate.side * 6, yaw: gate.dir === 1 ? pi : 0, pitch: -0.03 }
     if (network) {
-      const people = company(fresh, updates, camera.position)
+      const people = company(fresh, updates, camera.position, () => state.floor)
       for (const side of [-1, 1])
         for (const [i, x] of [-56, -16, -33, 51].entries()) {
           const type = d >= 7 ? 'worker' : i % 2 ? 'steward' : d < 5 ? 'guest' : 'lady'
@@ -217,6 +231,17 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     audio.tone(170, 70, 0.19, 0.26, true)
     return true
   }
+  function takeLift(deck: number) {
+    const a = state.action
+    if (state.id !== 'stairs' || a?.kind !== 'lift' || state.climbing) return
+    const journey = room.userData.lifts as ReturnType<typeof lifts>
+    climbing = journey(Number(a.target), state.floor, deck, { ...state.view }, audio)
+    if (climbing) {
+      state.action = undefined
+      state.keys.clear()
+      state.climbing = true
+    }
+  }
   function use() {
     const a = state.action
     if (!a) return
@@ -253,9 +278,6 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       }
       case 'passage':
         through(a.target!)
-        break
-      case 'upper':
-        through('boat')
         break
       case 'berth': {
         const key = state.current!.key
@@ -312,7 +334,10 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       case 'pool':
         seat = { ...p }
         pool = a.kind === 'pool'
-        if (a.seat) Object.assign(p, a.seat)
+        if (a.seat) {
+          Object.assign(p, a.seat)
+          room.userData.piano?.(a.seat, audio)
+        }
         if (pool) {
           Object.assign(p, { x: 0, z: 3.69, yaw: 0, pitch: 0 })
           audio.samples?.play('splash', 0.924)
@@ -322,6 +347,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         if (seat) {
           Object.assign(p, seat)
           seat = undefined
+          room.userData.piano?.(undefined, audio)
           pool = false
         }
         break
@@ -379,7 +405,33 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     if (pool) {
       p.x = clamp(p.x + dx * 0.5, -1.66, 1.66)
       p.z = clamp(p.z + dz * 0.5, -4.13, 4.13)
-    } else if (!seat) f.move(p, dx, dz)
+    } else if (!seat) {
+      moveAmong(
+        f,
+        p,
+        dx,
+        dz,
+        network ||
+          [
+            'reception',
+            'dining',
+            'restaurant',
+            'second',
+            'third',
+            'writing',
+            'library',
+            'lounge',
+            'smoking',
+            'bridge',
+            'road',
+          ].includes(id)
+          ? room
+          : id === 'boat' || id === 'promenade'
+            ? board
+            : undefined,
+      )
+      if (f.well) state.floor = crossWell(f, p)
+    }
     if (network) {
       const d = hallDeck(id)
       const next = crossing(p.x, p.z, d)
@@ -470,10 +522,12 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       if (context?.current !== state.current && !(context?.current?.area && state.current?.area))
         audio.samples?.play(context?.current ? 'door-01' : 'door-02', 0.46)
       state.current = context?.current
-      let a =
+      let a: Action | undefined =
+        (id === 'dining' ? menuAt(p) : undefined) ??
+        (state.floor.well ? (liftAt(p, state.floor.tier) as Action | undefined) : undefined) ??
         ladderAt(state.floor, p) ??
-        (!state.floor.tier
-          ? approach(state.id, p, state.current, context?.front, off, lastGate?.key ?? '')
+        (!state.floor.tier || state.floor.well
+          ? approach(state.id, p, state.current, context?.front, off, lastGate?.key ?? '', state.floor.tier)
           : undefined)
       if (network && state.current && ['class1', 'officers'].includes(state.current.kind)) {
         const c = state.current
@@ -605,5 +659,5 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       pool,
     })
   }
-  return { state, start, resize, render, renderer, use, jump }
+  return { state, start, resize, render, renderer, use, jump, takeLift }
 }

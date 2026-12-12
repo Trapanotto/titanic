@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { places, decks, adjacent, levels } from '../src/catalog.ts'
+import { crossWell } from '../src/landings.ts'
 import { Floor } from '../src/walk.ts'
 import { filmFrame, duration, shots } from '../src/sequence.ts'
 import { weatherDeck, beam, makeVessel } from '../src/hull.ts'
@@ -65,7 +66,7 @@ test('the body and the davits have the intended counts and projection', () => {
   assert.equal(w.stacks.length, 4)
   assert.ok(beam(0) * 2 > 28 && beam(0) * 2 < 28.2)
   assert.ok(beam(133) < 1 && beam(-134) < 1)
-  for (const id of ['boat','fore','promenade']) {
+  for (const id of ['boat', 'fore', 'promenade']) {
     const f = weatherDeck(id),
       p = { ...f.spawn }
     assert.ok(f.clear(p.x, p.z))
@@ -75,7 +76,7 @@ test('the body and the davits have the intended counts and projection', () => {
 })
 test('each interior has finite geometry, headroom and an accessible approach', () => {
   for (const p of places) {
-    if (['boat','fore','promenade','suite'].includes(p.id)) continue
+    if (['boat', 'fore', 'promenade', 'suite'].includes(p.id)) continue
     const root = new Group(),
       updates = []
     const f = interior(root, p, updates)
@@ -100,12 +101,22 @@ test('each interior has finite geometry, headroom and an accessible approach', (
     })
     if (p.id === 'stairs') {
       const v = { ...start }
-      f.move(v, 0, -9)
-      assert.equal(f.height(v.x, v.z), 1.65)
-      f.move(v, 3.5, 0)
-      f.move(v, 0, 3.7)
-      assert.ok(f.height(v.x, v.z) > 2.8)
-      assert.equal(approach(p.id, { ...v, yaw: Math.PI }, undefined, undefined, new Set(), '')?.kind, 'upper')
+      f.move(v, 1, 0)
+      f.move(v, 0, -5.5)
+      const turn = crossWell(f, v)
+      turn.move(v, 0, -3.6)
+      assert.equal(turn.height(v.x, v.z), 1.65)
+      turn.move(v, 2.5, 0)
+      turn.move(v, 0, 4.1)
+      const boat = crossWell(turn, v)
+      assert.equal(boat.tier, -1)
+      boat.move(v, 0, 5.42)
+      assert.ok(boat.height(v.x, v.z) > 3.2)
+      boat.move(v, -3.5, 0)
+      assert.equal(
+        approach(p.id, { ...v, yaw: Math.PI }, undefined, undefined, new Set(), '', boat.tier)?.target,
+        'hall0',
+      )
     }
     release(root)
   }

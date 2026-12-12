@@ -43,6 +43,7 @@ export function carving(k: Craft, root: T.Group, ticks: Tick[]) {
         for (const d of [-1, 1]) k.ball(brass, d * 2.206, j * 0.15 + 0.083, z + 0.023, 0.021)
       }
     for (const z of [-3.84, 1.55, 5.47]) {
+      if (s < 0 && z > 5) continue
       const dx = s * 4.96
       for (let j = 0; j < 16; j++) {
         const a = (j * pi) / 8

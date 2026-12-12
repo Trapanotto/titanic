@@ -1,6 +1,8 @@
 import { squashEntrance, squashExitZ } from './racquets.ts'
 import type { Ladder } from './walk.ts'
-import { outdoor, place } from './catalog.ts'
+import { connection, passagePoint } from './saloonDoors.ts'
+import { deckOnStairs, isFlight } from './landings.ts'
+import { outdoor, place, decks } from './catalog.ts'
 import { beam, deckDoors, type DeckDoor } from './hull.ts'
 import { hallDeck, nearestGate, hallId, nameOf, roomByKey, type Room } from './manifest.ts'
 import type { Walker } from './passages.ts'
@@ -36,6 +38,7 @@ export function approach(
   front: Room | undefined,
   off: Set<string>,
   gate: string,
+  tier = 0,
 ): Action | undefined {
   const { x, z, yaw } = p
   const forward = Math.cos(yaw)
@@ -81,10 +84,34 @@ export function approach(
       return
     }
     const dist = place(id).length / 2 - z
-    if (id === 'stairs' && Math.abs(x) > 2.6 && z > -0.52 && z < 1.4 && forward < -0.3)
-      return { kind: 'upper', label: 'Zum Bootsdeck', near: z > 0.86 }
-    if (dist < 2.04 && Math.abs(x) < 1.45 && forward < -0.36) {
-      const link = corridor(dist < 0.811 && Math.abs(x) < 0.86)
+    if (id === 'stairs' && isFlight(tier)) return
+    if (['stairs', 'reception', 'dining', 'bath', 'pool'].includes(id)) {
+      for (const target of ['reception', 'dining', 'stairs', 'pool', 'bath']) {
+        const door = connection(id, target, tier)
+        if (!door) continue
+        const depth = place(id).length / 2 - door.sign * z
+        const offset = Math.abs((door.sign === 1 ? x : Math.abs(x)) - door.x)
+        if (depth < 2.28 && offset < 1.21 && forward * door.sign < -0.38)
+          return {
+            kind: 'passage',
+            label: place(target).title + ' betreten',
+            target,
+            near: depth < 0.82 && offset < 0.93,
+          }
+      }
+      if (id === 'stairs' && dist < 2.04 && Math.abs(x) < 1.45 && forward < -0.36) {
+        const level = deckOnStairs(tier)
+        return {
+          kind: 'passage',
+          target: hallId(level),
+          label: 'Zum Gang · ' + decks[level],
+          near: dist < 0.81 && Math.abs(x) < 0.86,
+        }
+      }
+    }
+    const offset = id === 'dining' ? Math.abs(Math.abs(x) - 3.78) : Math.abs(x)
+    if (dist < 2.04 && offset < 1.45 && forward < -0.36) {
+      const link = corridor(dist < 0.811 && offset < 0.86)
       const c = roomByKey.get(gate)
       if (c?.target === id) link.target = hallId(c.deck)
       return link
@@ -107,6 +134,14 @@ export function landing(id: string, p: Walker, from: string, gate?: Room) {
         : nearestGate(d, from, p.x, Math.sign(p.z))
     if (c) return { x: c.x, z: c.side * 6, yaw: c.dir === 1 ? 0 : Math.PI, pitch: 0 }
   }
+  const point = passagePoint(
+    id,
+    from,
+    1.12,
+    id === 'stairs' ? (from === 'pool' || from === 'bath' ? 5 : 3) : 0,
+    p.x > 0 ? -1 : 1,
+  )
+  if (point) return point
   if (id === 'squash') return squashEntrance(gate?.deck ?? 7)
   if (outdoor.has(id) && gate) {
     const door = outsideDoor(id, gate)

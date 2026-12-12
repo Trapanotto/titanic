@@ -1,12 +1,16 @@
 # Titanic · 1912
 
-Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 nummerierten Kabineneinträgen. Ein eigener 74-sekündiger Kurzfilm zeigt den Untergang. Das Modell läuft mit TypeScript, Three.js und WebGL 2. Für einen Spielstart sind keine Dienste oder Schlüssel erforderlich. Bilder, Schriften, 19 Tondateien und Audioerzeugung sind lokal.
+Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 nummerierten Kabineneinträgen. Ein eigener 74-sekündiger Kurzfilm zeigt den Untergang. Das Modell läuft mit TypeScript, Three.js und WebGL 2. Für einen Spielstart sind keine Dienste oder Schlüssel erforderlich. Bilder, Schriften, 24 Tondateien und Audioerzeugung sind lokal.
 
 ## Auf diesem Rechner
 
 Die [lokale Vorschau](http://127.0.0.1:4188/) läuft, solange der Vorschauprozess aktiv ist. Die [Entwicklungsfassung](http://127.0.0.1:5188/) ist separat gestartet. Die alte Anwendung liegt weiterhin im Branch `main`. Der Neubau hat eine unabhängige Historie im Branch `neubau-1912`.
 
 ### Direkt ausprobieren
+
+* [Freitreppe auf dem Bootsdeck](http://127.0.0.1:4188/?treppe=Boot) öffnet den oberen Eingang. Neben dem Geländer beginnen die beiden Läufe zur Uhr. Für einen vollständigen Abstieg mit **M** nach „Freitreppe F-Deck“ suchen und **Zu Fuß** wählen. Auf F geht es links und rechts der Gangtür zum [Schwimmbad](http://127.0.0.1:4188/?raum=schwimmbad) und zum [türkischen Bad](http://127.0.0.1:4188/?raum=bad).
+* Auf dem [A-Deck](http://127.0.0.1:4188/?treppe=A) zur linken Wand drehen, vor ein Aufzugsgitter treten, **R** drücken und D auswählen. Durch die Tür mit dem Schild „Reception“ gelangt man in den [Empfangssalon](http://127.0.0.1:4188/?raum=empfang). **R** an der Klavierbank setzt die Musik in Gang.
+* Die beiden Türen neben der Tapisserie öffnen den [Speisesaal](http://127.0.0.1:4188/?raum=speisesaal). Vor dem Buffet unter der Uhr öffnet **R** die Speisekarte.
 
 * [Privatpromenade B51](http://127.0.0.1:4188/?kabine=B51&blick=promenade) startet im verglasten Wandelgang. Vor einem Fenster mit R den Schieber absenken. Der Weg zum öffentlichen Gang führt über den Salon oder durch die vordere Doppeltür in die Einschiffung.
 * [B52](http://127.0.0.1:4188/?kabine=B52), [C55](http://127.0.0.1:4188/?kabine=C55) und [C62](http://127.0.0.1:4188/?kabine=C62) öffnen die drei anderen Salons. M zeigt zusätzlich einen anklickbaren Detailplan mit dem Standort.
@@ -34,7 +38,7 @@ npm run dev
 | Umschalt | Schneller gehen |
 | M | Grundriss, Raumsuche und Stationen |
 | E | Informationen zum aktuellen Ort |
-| R | Ansprechen, Tür, Leiter, Schiebefenster, Licht, Wasserhahn, Koje, Sitzplatz, Steuerrad, Telegraf, Funk oder Schwimmbad |
+| R | Ansprechen, Tür, Leiter, Aufzug, Speisekarte, Schiebefenster, Licht, Wasserhahn, Koje, Sitzplatz, Steuerrad, Telegraf, Funk oder Schwimmbad |
 | F | Außenansicht und Rückkehr |
 | Mausrad oder W und S | Entfernung in der Außenansicht |
 | N und V | Tageszeit und Sicht auf See |
@@ -50,22 +54,23 @@ Innerhalb der Gänge, Treppen, der vier großen Suiten und der meisten Kabinen b
 
 ### Umfang und Grenzen
 
-Das Verzeichnis umfasst 1.163 Ziele. Davon führen 26 nach draußen. Die 1.137 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 297 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. So teilen sich die Kesselräume ein Modell.
+Das Verzeichnis umfasst 1.169 Ziele. Davon führen 26 nach draußen. Die 1.143 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 303 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. So teilen sich die Kesselräume ein Modell.
 
-In 520 Einträgen gibt es einen Spiegel. Die Reflexion folgt der Position und Blickrichtung. Als Spielfigur dient ein fiktiver Reisender im dunklen Anzug. Die sechs Grundmodelle bewegen Augen, Lider, Brauen, Mund und Kopf. Ihre Wege und Gesten wiederholen sich.
+In 520 Einträgen gibt es einen Spiegel. Die Reflexion folgt der Position und Blickrichtung. Als Spielfigur dient ein fiktiver Reisender im dunklen Anzug. Die sechs Grundmodelle bewegen Augen, Lider, Brauen, Mund und Kopf. Auf den Promenaden und in vielen Gesellschaftsräumen folgen sie zeitversetzt ihren Wegen, weichen aus und halten für Gespräche oder Kontrollen an. Figuren und Bewegungsfolgen wiederholen sich.
 
-Die beiden Längsgänge, Querverbindungen, zwei Treppenwege und die meisten Einzelräume liegen in gemeinsamen Schiffskoordinaten. Die Einrichtung entsteht beim Annähern an die Tür. Die größeren Stationen und Außendecks wechseln beim Durchqueren in eigene Szenen. Der Deckplan ist ein spielbarer Entwurf. Die Archivquellen belegen ausgewählte Maße und Ausstattungen. Das Modell hat wiederkehrende Grundrisse und deutlich weniger individuell ausgearbeitete Räume als das Vorbild. Figuren und Bewegungen sind stilisiert. Die Filminszenierung verdichtet die letzte Nacht.
+Die vier Bereiche der vorderen Freitreppe, des Empfangs, des Speisesaals und der Bäder sind durch Türen verbunden. Im Treppenhaus liegen sieben Geschosse und fünf Zwischenabsätze in einer gemeinsamen Szene. Die beiden Längsgänge, Querverbindungen, zwei weitere Treppenwege und die meisten Einzelräume liegen in gemeinsamen Schiffskoordinaten. Die Einrichtung entsteht beim Annähern an die Tür. Die größeren Stationen und Außendecks wechseln beim Durchqueren in eigene Szenen. Der Deckplan ist ein spielbarer Entwurf. Die Archivquellen belegen ausgewählte Maße und Ausstattungen. Das Modell hat wiederkehrende Grundrisse und deutlich weniger individuell ausgearbeitete Räume als das Vorbild. Figuren und Bewegungen sind stilisiert. Die Filminszenierung verdichtet die letzte Nacht.
 
 ## Reproduzierbare Prüfungen
 
-* `npm test` prüft die Rückwege aller 1.163 Einträge zum jeweiligen Treppenabsatz, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
+* `npm test` prüft die Rückwege aller 1.169 Einträge zum jeweiligen Treppenabsatz, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
 * `npm run test:browser` benötigt die Entwicklungsfassung und einen installierten Edge-Browser. `BROWSER=chrome` als Umgebungsvariable wählt Chrome. Mit `ALL=1` werden alle Stationen fotografiert. Ausgaben landen unter `qa-runs/`.
 * `npm run test:tour` prüft im Entwicklungsbuild unter anderem Audio, Sprung, Schwimmen, Deckwechsel, Wasserhahn, Spiegel, Beleuchtung, Kojen und Sitzplätze.
 * `npm run test:all-tours` startet für die Dauer der Prüfung eine lokale Instanz ohne automatisches Neuladen. Die Tests prüfen die Stationen, beide Suitenpaare, den Kompass, das Bedienen der Fenster, die Tonänderung am Fenster, die Leitern und den durchgehenden Fußweg.
 * `node tests/isolated.mjs through` folgt dem sichtbaren Wegpfeil über mehrere Decks und wieder zurück zu einer frei gesetzten Markierung.
+* `node tests/foyers.mjs` öffnet einen eigenen QA-Server und fotografiert die Treppenabsätze sowie eine Fahrt mit dem Aufzug. `node tests/isolated.mjs descent` führt den Abstieg mit beiden Bädern und den Rückweg über den Speisesaal aus.
 * `npm run test:film` lässt den Film über die laufende Vorschau vollständig abspielen und prüft die Rückkehr zur Freitreppe.
 * `node tests/visual.mjs ansichten` erstellt auf der Entwicklungsfassung vergleichbare Aufnahmen. Weitere Argumente wählen Stationen wie `boat-close`, `stairs`, `fore` und `film13`. Der Name des Zielordners steht an erster Stelle.
 
 ## Dokumentation
 
-[Technischer Audit und offene Arbeit](AUDIT.md) · [Historische Quellen](QUELLEN.md) · [Begehbare Flächen und Treppen](WEGE.md) · [Suiten auf C-Deck](C-DECK.md) · [Untergang und Boote](FILM.md) · [Bildmaterial und Generierungsaufträge](BILDER.md) · [Audio, Himmel und Gesichtsmodell](public/credits/README.txt)
+[Technischer Audit und offene Arbeit](AUDIT.md) · [Historische Quellen](QUELLEN.md) · [Wege](WEGE.md) · [Freitreppe und Aufzüge](FREITREPPE.md) · [Empfang](EMPFANG.md) · [Speisesaal](SPEISESAAL.md) · [Reisende und Besatzung](FIGUREN.md) · [Suiten auf C-Deck](C-DECK.md) · [Untergang und Boote](FILM.md) · [Bildmaterial und Generierungsaufträge](BILDER.md) · [Audio, Himmel und Gesichtsmodell](public/credits/README.txt)

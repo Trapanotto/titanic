@@ -4,6 +4,7 @@ export type Seat = { x: number; z: number; yaw: number; pitch: number }
 export type Ladder = { side: number; x: number; z: number; destination: Floor }
 export class Floor {
   tier = 0
+  well?: Map<number, Floor>
   ladders: Ladder[] = []
   seats: Seat[] = []
   seatAt(p: Seat) {

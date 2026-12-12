@@ -100,7 +100,8 @@ export function features(g: T.BufferGeometry, pos: number[], id: number) {
     smile = pos.slice(),
     raise = pos.slice(),
     side = pos.slice(),
-    up = pos.slice()
+    up = pos.slice(),
+    speak = pos.slice()
   for (const [upper, lower] of eyePairs) {
     for (let a = 0; a < 3; a++) {
       const edge = pos[upper * 3 + a] * 0.23 + pos[lower * 3 + a] * 0.77
@@ -112,6 +113,13 @@ export function features(g: T.BufferGeometry, pos: number[], id: number) {
       y = pos[i + 1],
       z = pos[i + 2]
     if (z < 0.046) continue
+    // Articulate the jaw about the hinge near the ears. Preserve the lip
+    // corners while opening the lower lip and tucking the chin back.
+    const jaw = clamp((0.06 - y) / 0.005) * clamp((z - 0.046) / 0.041)
+    const lip = Math.exp(-((x / 0.019) ** 2 + ((y - 0.058) / 0.012) ** 2))
+    speak[i + 1] -= jaw * 0.0056
+    speak[i + 2] += lip * 0.0015 - jaw * Math.max(0, 0.057 - y) * 0.046
+    speak[i] -= pos[i] * lip * 0.095
     const corners = Math.exp(-(((x - 0.024) / 0.012) ** 2 + ((y - 0.057) / 0.012) ** 2))
     const cheek = Math.exp(-(((x - 0.041) / 0.023) ** 2 + ((y - 0.089) / 0.022) ** 2))
     smile[i] += Math.sign(pos[i]) * 0.0027 * corners
@@ -123,7 +131,9 @@ export function features(g: T.BufferGeometry, pos: number[], id: number) {
     side[i] += 0.00043 * lid
     up[i + 1] += 0.00166 * lid
   }
-  g.morphAttributes.position = [closed, smile, raise, side, up].map((v) => new T.Float32BufferAttribute(v, 3))
+  g.morphAttributes.position = [closed, smile, raise, side, up, speak].map(
+    (v) => new T.Float32BufferAttribute(v, 3),
+  )
 }
 
 export function expression(face: T.Mesh, id: number) {
@@ -131,7 +141,7 @@ export function expression(face: T.Mesh, id: number) {
   let lookX = 0,
     lookY = 0,
     interest = 0
-  return (t: number, x = 0, y = 0, focus = 0, dt = 1 / 60) => {
+  return (t: number, x = 0, y = 0, focus = 0, dt = 1 / 60, speaking = 0) => {
     const interval = 3.86 + Math.cos(id * 2.53) * 0.847
     const cycle = Math.floor((t + 1.54) / interval)
     const gap = ((t + 1.54) % interval) - 0.612 * Math.sin(cycle * 5.121) - 1.21
@@ -146,5 +156,10 @@ export function expression(face: T.Mesh, id: number) {
     m[2] = (0.33 + 0.22 * Math.sin(t * 2.733)) * interest + 0.115 * Math.sin(1.16 * t)
     m[3] = lookX
     m[4] = lookY
+    // Short syllable clusters with breathing pauses. This is visual
+    // conversational timing, independent of the ambient sound bed.
+    const phrase = clamp(1.4 + Math.sin(t * 2.62) * 1.43 + Math.sin(t * 3.85) * 0.73)
+    const vowel = clamp(0.47 + 0.31 * Math.sin(t * 21.91) + 0.22 * Math.sin(t * 29.157))
+    m[5] = speaking * phrase * vowel
   }
 }

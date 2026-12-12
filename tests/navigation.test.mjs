@@ -124,7 +124,7 @@ test('every standalone public station has a walkable exit to a real corridor and
       id = station.id
     const f = interior(root, station, [])
     const p = { ...f.spawn }
-    const nav = new Navigator(navTarget)
+    const nav = new Navigator(id === 'stairs' ? rooms.find((c) => c.deck === 1 && c.number === 2) : navTarget)
     let reached = false
     for (let i = 0; i < 500; i++) {
       step(f, p, nav.next(id, f, p))
@@ -253,7 +253,7 @@ test('a marked point beyond a narrow gap remains routable in both directions', (
     assert.ok(nav.reached('hall1', undefined, p), JSON.stringify(p))
   }
 })
-test('all 1163 room and gate approaches can follow the guide back to a common stair landing on their deck', () => {
+test('all 1169 room and gate approaches can follow the guide back to a common stair landing on their deck', () => {
   const failures = []
   let visited = 0
   for (const [deck, entries] of layouts.entries()) {
@@ -293,7 +293,7 @@ test('all 1163 room and gate approaches can follow the guide back to a common st
       visited++
     }
   }
-  assert.equal(visited, 1163)
+  assert.equal(visited, 1169)
   assert.deepEqual(failures, [])
 })
 test('only the twenty-three sliding windows respond to a direct gaze', () => {

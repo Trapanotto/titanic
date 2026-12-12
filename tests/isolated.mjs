@@ -15,9 +15,31 @@ try {
   const env = { ...process.env, URL: 'http://127.0.0.1:' + port + '/' }
   for (const suite of selected.length
     ? selected
-    : ['journey', 'boarding', 'cabin', 'guidance', 'suites', 'cSuites', 'ladders', 'through']) {
+    : [
+        'journey',
+        'boarding',
+        'cabin',
+        'guidance',
+        'suites',
+        'cSuites',
+        'ladders',
+        'through',
+        'descent',
+        'reception',
+      ]) {
     if (
-      !['journey', 'boarding', 'cabin', 'guidance', 'suites', 'cSuites', 'through', 'ladders'].includes(suite)
+      ![
+        'journey',
+        'boarding',
+        'cabin',
+        'guidance',
+        'suites',
+        'cSuites',
+        'through',
+        'ladders',
+        'descent',
+        'reception',
+      ].includes(suite)
     )
       throw Error('Test fehlt ' + suite)
     console.log('Browserprüfung', suite)

@@ -1,5 +1,7 @@
 import { suiteInfo, suiteView } from './parlours.ts'
 import { Navigator, markHere, type Mark } from './navigator.ts'
+import { deckOnStairs, isFlight } from './landings.ts'
+import { menuHTML } from './menuCard.ts'
 import { apartmentChart } from './deckChart.ts'
 import { roomSide } from './fitout.ts'
 import {
@@ -44,6 +46,22 @@ const requestedCabin = query
   ?.toUpperCase()
   .replace(/[ .-]/g, '')
   .replace(/^([A-G])(\d)$/, '$10$2')
+const roomsByLink = new Map([
+  ['empfang', 'reception'],
+  ['speisesaal', 'dining'],
+  ['schwimmbad', 'pool'],
+  ['bad', 'bath'],
+])
+const direct = roomsByLink.get(query.get('raum')?.toLowerCase() ?? '')
+if (direct)
+  document.querySelector('#home [data-action=tour]')!.textContent =
+    (direct === 'dining' ? 'Speisesaal' : place(direct).title) + ' betreten'
+const entry = query.get('treppe')?.toUpperCase()
+const stairEntry = rooms.find(
+  (c) => c.target === 'stairs' && (c.deck === 0 ? 'BOOT' : decks[c.deck][0]) === entry,
+)
+if (stairEntry)
+  document.querySelector('#home [data-action=tour]')!.textContent = 'Freitreppe · ' + decks[stairEntry.deck]
 const destination = rooms.find((c) => c.number && code(c) === requestedCabin)
 if (destination)
   document.querySelector('#home [data-action=tour]')!.textContent = code(destination) + ' betreten'
@@ -189,13 +207,14 @@ function map() {
   const here =
     world && current?.area && current.deck === menuDeck ? apartmentChart(current, world.state.view) : ''
   const canWalk = onTour() && active !== 'orbit' && !world?.state.swimming && !world?.state.climbing
+  const stairDeck = active === 'stairs' ? deckOnStairs(world!.state.floor.tier) : -1
   const roomButton = (c: (typeof rooms)[number], title: string) =>
     '<div class="destination"><button data-room="' +
     c.key +
     '">' +
     title +
     '</button>' +
-    (canWalk && current?.key !== c.key && c.target !== active
+    (canWalk && current?.key !== c.key && (c.target !== active || (active === 'stairs' && c.deck !== stairDeck))
       ? '<button data-walk="' +
         c.key +
         '" aria-label="Zu Fuß zu ' +
@@ -261,11 +280,14 @@ function map() {
       )
     })
     .join('')
-  const parlours = layouts[menuDeck]
-    .filter((c) => c.area === 'salon')
-    .sort((a, b) => a.number - b.number)
-    .map((c) => roomButton(c, code(c) + ' · Parlour Suite ' + (c.side === 1 ? 'Steuerbord' : 'Backbord')))
-    .join('')
+  const stairGate = layouts[menuDeck].find((c) => c.target === 'stairs' && menuDeck !== 1)
+  const parlours =
+    (stairGate ? roomButton(stairGate, stairGate.title) : '') +
+    layouts[menuDeck]
+      .filter((c) => c.area === 'salon')
+      .sort((a, b) => a.number - b.number)
+      .map((c) => roomButton(c, code(c) + ' · Parlour Suite ' + (c.side === 1 ? 'Steuerbord' : 'Backbord')))
+      .join('')
   showPanel(
     'map',
     heading('Deckplan · 10 Ebenen', decks[menuDeck]) +
@@ -309,7 +331,12 @@ function map() {
     $('featured').hidden = $('index').hidden = !!q
     $('found').innerHTML = q
       ? rooms
-          .filter((c) => nameOf(c).toLowerCase().replace(/[ .-]/g, '').includes(q))
+          .filter((c) =>
+            (nameOf(c) + ' ' + decks[c.deck])
+              .toLowerCase()
+              .replace(/[ ·.-]/g, '')
+              .includes(q),
+          )
           .sort(sort)
           .map(button)
           .join('') || '<p>Kein Treffer</p>'
@@ -321,7 +348,7 @@ function map() {
 }
 function jumpTo(key: string) {
   const c = roomByKey.get(key)!
-  void go(hallId(c.deck), key)
+  void go(c.target === 'stairs' ? 'stairs' : hallId(c.deck), key)
 }
 function settings() {
   showPanel(
@@ -458,7 +485,8 @@ function act(action: string) {
             pitch: mirror ? -0.246 : -0.211,
           })
         })
-      } else void go('boat')
+      } else if (stairEntry) void go('stairs', stairEntry.key)
+      else void go(direct ?? 'boat')
       break
     case 'movie':
       void go('film')
@@ -539,7 +567,39 @@ function act(action: string) {
     case 'meet': {
       const s = world!.state
       if (s.action) {
-        if (s.action.kind === 'morse') {
+        if (s.action.kind === 'menu') showPanel('menu', menuHTML)
+        else if (s.action.kind === 'lift') {
+          const d = deckOnStairs(s.floor.tier)
+          showPanel(
+            'lift',
+            heading('Erste Klasse · ' + decks[d], 'Aufzug ' + (Number(s.action.target) + 1)) +
+              '<div class="lift-panel">' +
+              [1, 2, 3, 4, 5]
+                .map(
+                  (i) =>
+                    '<button data-lift="' +
+                    i +
+                    '" ' +
+                    (i === d ? 'disabled' : '') +
+                    '><strong>' +
+                    decks[i][0] +
+                    '</strong><span>' +
+                    [
+                      '',
+                      'Promenade',
+                      'Parlour Suiten',
+                      'Zahlmeister',
+                      'Empfang und Speisesaal',
+                      'Scotland Road',
+                    ][i] +
+                    '</span>' +
+                    icon('right') +
+                    '</button>',
+                )
+                .join('') +
+              '</div>',
+          )
+        } else if (s.action.kind === 'morse') {
           showPanel(
             'morse',
             heading('Marconi-Station', 'Telegramm') +
@@ -595,7 +655,7 @@ function act(action: string) {
       const p = place(active)
       showPanel(
         'read',
-        heading(decks[p.deck], p.title) +
+        heading(decks[active === 'stairs' ? deckOnStairs(world!.state.floor.tier) : p.deck], p.title) +
           '<p>' +
           p.description +
           '</p><button data-action="next" class="inline">Weiter zu „' +
@@ -640,6 +700,10 @@ function act(action: string) {
 document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button')
   if (!b) return
+  if (b.dataset.lift) {
+    world?.takeLift(+b.dataset.lift)
+    dialog.close()
+  }
   if (b.dataset.deck) {
     menuDeck = Number(b.dataset.deck)
     map()
@@ -763,29 +827,39 @@ function loop(now: number) {
         }
         const d = hallDeck(active)
         const onGallery = active === 'squash' && s.floor.height(s.view.x, s.view.z) > 1.4
-        const title = s.floor.tier
-          ? place(active).title + ' · Steg ' + Math.abs(s.floor.tier)
-          : onGallery
-            ? 'Squashgalerie'
-            : s.swimming
-              ? 'Nordatlantik'
-              : s.current
-                ? nameOf(s.current)
-                : d >= 0
-                  ? hallTitle(d)
-                  : active === 'orbit'
-                    ? 'Außenansicht'
-                    : place(active).title
+        const stairDeck = active === 'stairs' ? deckOnStairs(s.floor.tier) : -1
+        if (stairDeck >= 0 && !dialog.open) menuDeck = stairDeck
+        const title =
+          stairDeck >= 0
+            ? isFlight(s.floor.tier)
+              ? 'Große Freitreppe · Zwischenabsatz'
+              : 'Große Freitreppe'
+            : s.floor.tier
+              ? place(active).title + ' · Steg ' + Math.abs(s.floor.tier)
+              : onGallery
+                ? 'Squashgalerie'
+                : s.swimming
+                  ? 'Nordatlantik'
+                  : s.current
+                    ? nameOf(s.current)
+                    : d >= 0
+                      ? hallTitle(d)
+                      : active === 'orbit'
+                        ? 'Außenansicht'
+                        : place(active).title
         if ($('location').textContent !== title) $('location').textContent = title
-        const deck = onGallery
-          ? decks[6]
-          : s.swimming
-            ? 'Auf See'
-            : d >= 0
-              ? decks[d]
-              : ['boat', 'orbit'].includes(active)
-                ? 'R.M.S. Titanic'
-                : decks[place(active).deck]
+        const deck =
+          stairDeck >= 0
+            ? decks[stairDeck]
+            : onGallery
+              ? decks[6]
+              : s.swimming
+                ? 'Auf See'
+                : d >= 0
+                  ? decks[d]
+                  : ['boat', 'orbit'].includes(active)
+                    ? 'R.M.S. Titanic'
+                    : decks[place(active).deck]
         if ($('deck').textContent !== deck) $('deck').textContent = deck
         $('spray').style.opacity = String(s.splash)
         if (!s.climbing && route?.reached(active, s.current, s.view, s.floor.tier)) {

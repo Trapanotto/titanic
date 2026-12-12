@@ -87,9 +87,11 @@ test('all public-room floor areas link back to the entry', () => {
     if (outdoor.has(p.id) || ['road', 'suite'].includes(p.id)) continue
     const root = new Group()
     const f = interior(root, p, [])
-    const groups = areas(f)
-    if (groups.length > 1) failures.push({ id: p.id, groups })
-    if (process.env.SURFACES) console.log(p.id, JSON.stringify(groups))
+    for (const patch of f.well?.values() ?? [f]) {
+      const groups = areas(patch)
+      if (groups.length > 1) failures.push({ id: p.id, tier: patch.tier, groups })
+      if (process.env.SURFACES) console.log(p.id, patch.tier, JSON.stringify(groups))
+    }
     release(root)
   }
   assert.deepEqual(failures, [])

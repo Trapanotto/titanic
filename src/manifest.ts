@@ -276,6 +276,7 @@ export function deckPlan(deck: number) {
       n += 2
     }
   }
+  if (deck <= 6 && deck !== 1) assign(35, 'gate', 'Große Freitreppe · ' + decks[deck], 0, 'stairs')
   return cells
 }
 export const layouts = decks.map((_, i) => deckPlan(i))

@@ -44,3 +44,17 @@ test('independent facial controls blink, follow the visitor and settle', () => {
     assert.ok(Math.abs(m[3]) < 0.33 && Math.abs(m[4]) < 0.221)
   }
 })
+
+test('conversation opens the jaw in short bursts and settles on listening', () => {
+  const weights = Array(6).fill(0)
+  const animate = expression({ morphTargetInfluences: weights }, 1)
+  const jaw = []
+  for (let frame = 0; frame < 300; frame++) {
+    animate(frame / 60, 0, 0, 0, 1 / 60, 1)
+    jaw.push(weights[5])
+  }
+  assert.ok(Math.max(...jaw) > 0.78)
+  assert.ok(jaw.filter((v) => v < 0.12).length > 20)
+  animate(5, 0, 0, 0, 1 / 60, 0)
+  assert.equal(weights[5], 0)
+})

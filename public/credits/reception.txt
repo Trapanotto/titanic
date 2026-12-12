@@ -1,0 +1,17 @@
+Empfangssalon auf D-Deck
+
+Klaviersamples
+Alexander Holm, Salamander Grand Piano v3
+https://github.com/sfzinstruments/SalamanderGrandPiano
+Creative Commons Namensnennung 3.0 Unported
+https://creativecommons.org/licenses/by/3.0/
+
+Die MP3-Aufnahmen der fünf Einzeltöne C3, A3, Ds4, A4 und Ds5 stammen aus der Fassung von Tone.js.
+https://tonejs.github.io/audio/salamander/
+Die Dateien sind unverändert. Die Anwendung transponiert, gewichtet und dämpft die Töne zur Laufzeit für zwei eigene kurze Walzerkadenzen.
+
+Wandteppich
+Le Retour de la chasse, April der Chasses de Maximilien, Louvre OA 7315.
+Bildnachweis und Public Domain Mark auf Wikimedia Commons
+https://commons.wikimedia.org/wiki/File%3ALe_mois_d%27avril_ou_Le_signe_du_taureau_ou_Le_Retour_de_la_chasse%2C_de_la_tenture_dite_des_Chasses_de_Maximilien_-_Mus%C3%A9e_du_Louvre_Objets_d%27Art_OA_7315.jpg
+Das Motiv ist als Ausschnitt des gemeinfreien Entwurfszyklus dargestellt. Die Reproduktion zeigt ein Vergleichsstück zur Bordtapisserie.
