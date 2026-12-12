@@ -775,3 +775,86 @@ dialog.plan {
     top: 3%;
   }
 }
+#guide {
+  position: absolute;
+  left: 50%;
+  top: 5%;
+  transform: translateX(-50%);
+  background: #081824d9;
+  border: 1px solid #e3c99966;
+  color: var(--ivory);
+  font-size: 13px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 17px;
+  border-radius: 22px;
+  pointer-events: none;
+}
+#bearing {
+  display: inline-block;
+  font-size: 21px;
+  color: var(--gold);
+  line-height: 1.2;
+}
+#spray {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, #63acae99, #10596ce6 64%, #06293c),
+    radial-gradient(ellipse at 40% 80%, #dcffffdd, transparent);
+  backdrop-filter: blur(14px);
+  opacity: 0;
+}
+#finder,
+#telegram {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  background: #050f1d94;
+  color: white;
+  font: inherit;
+  padding: 12px 14px;
+}
+#found,
+#directory {
+  max-height: 33vh;
+  overflow: auto;
+}
+#directory {
+  margin-top: 10px;
+}
+#found button span,
+#directory button span {
+  opacity: 0.63;
+  font-size: 12px;
+  min-width: max-content;
+}
+#finder::placeholder {
+  color: #b7c4d5;
+}
+#index summary,
+.list .enterdeck {
+  color: var(--gold);
+  cursor: pointer;
+  padding: 12px;
+}
+.outline {
+  width: 100%;
+  margin-bottom: 16px;
+}
+.outline [data-keyroom]:hover {
+  fill: white;
+  cursor: pointer;
+}
+@media (max-width: 780px) {
+  #guide {
+    top: 14vh;
+    font-size: 11px;
+  }
+  #meet {
+    max-width: 88vw;
+  }
+}

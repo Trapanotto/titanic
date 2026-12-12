@@ -1,6 +1,24 @@
 export type Rect = [number, number, number, number]
 type Point = { x: number; z: number }
+export type Seat = { x: number; z: number; yaw: number; pitch: number }
 export class Floor {
+  seats: Seat[] = []
+  seatAt(p: Seat) {
+    let chosen: Seat | undefined
+    let best = 1.85
+    for (const s of this.seats) {
+      const x = p.x - s.x,
+        z = p.z - s.z,
+        d = Math.hypot(x, z)
+      const toward = x * Math.sin(p.yaw) + z * Math.cos(p.yaw)
+      const score = d + 0.72 * (d - toward)
+      if (toward > 0.4 * d && score < best) {
+        best = score
+        chosen = s
+      }
+    }
+    return chosen
+  }
   region: Rect
   blocks: Rect[] = []
   spawn = { x: 0, z: 0, yaw: 0, pitch: 0 }

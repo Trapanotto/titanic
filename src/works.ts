@@ -114,18 +114,25 @@ export function machinery(
   const glow = lit(root, 0, 1.7, 1, 14, 10, engine ? 0xffb461 : 0xff5616)
   ticks.push((t) => (glow.intensity = 18 + 3 * Math.sin(16 * t) + 2 * Math.cos(23 * t)))
 }
-export function bridge(k: Craft, f: Floor) {
+export function bridge(k: Craft, f: Floor, root: T.Group, ticks: Tick[]) {
   f.spawn = { x: -1.28, z: 1.54, yaw: -0.49, pitch: -0.07 }
   k.box('0', 0, 0.455, -0.063, 0.31, 0.92, 0.384)
-  helm(k, 0, 1.21, 0, 0.586, '20')
+  const wheel = group(root, 0, 1.21, 0),
+    spokes = new Craft()
+  helm(spokes, 0, 0, 0, 0.586, '20')
+
+  ticks.push((_, dt) => {
+    wheel.rotation.z += ((root.userData.angle || 0) - wheel.rotation.z) * Math.min(1, dt * 4)
+  })
   k.ring(brass, 0, 1.21, 0.036, 0.563, 0.009)
   k.ring(brass, 0, 1.21, 0.037, 0.611, 0.007)
   k.ring(brass, 0, 1.21, 0.067, 0.089, 0.014)
   for (let i = 0; i < 10; i++) {
     const a = (i * pi) / 5
-    k.ball(brass, 0.588 * Math.sin(a), 1.21 + 0.588 * Math.cos(a), 0.039, 0.014)
-    k.ball('20', 0.697 * Math.sin(a), 1.21 + 0.697 * Math.cos(a), 0, 0.036)
+    spokes.ball(brass, 0.588 * Math.sin(a), 0.588 * Math.cos(a), 0.039, 0.014)
+    spokes.ball('20', 0.697 * Math.sin(a), 0.697 * Math.cos(a), 0, 0.036)
   }
+  spokes.bake(wheel)
   k.box(enamel('R.M.S. TITANIC'), 0, 0.595, 0.204, 0.29, 0.069, 0.025)
   k.box(brass, 0, 0.814, 0, 0.388, 0.059, 0.484)
   k.box(brass, 0, 0.058, 0, 0.456, 0.114, 0.504)

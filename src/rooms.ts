@@ -14,6 +14,7 @@ import {
   half,
   lit,
   group,
+  release,
   type Tick,
 } from './craft.ts'
 import type { Place } from './catalog.ts'
@@ -22,6 +23,8 @@ import { table, palm, bed, desk, chair, chandelier } from './furniture.ts'
 import { carving, details } from './ornament.ts'
 import { grand } from './stair.ts'
 import { machinery, bridge, overhead } from './works.ts'
+import { fit } from './fitout.ts'
+import { rooms } from './manifest.ts'
 import { company } from './company.ts'
 const elegant = [
   'writing',
@@ -97,7 +100,7 @@ function enclosure(k: Craft, p: Place) {
       const windows =
         !end &&
         !service.includes(id) &&
-        !['squash', 'stairs', 'bath', 'bridge', 'wireless', 'pool'].includes(id) &&
+        !['cabin', 'squash', 'stairs', 'bath', 'bridge', 'wireless', 'pool'].includes(id) &&
         (side === -1 || W > 6)
       for (let i = 0; i < steps; i++) {
         const x = (i + 0.5) * dx - span / 2
@@ -135,7 +138,7 @@ function enclosure(k: Craft, p: Place) {
           a.box(cream, x, 1.04, 0.062, 0.784, 1.88, 0.041)
           a.tube(dark, x, 1.6, 0.1, 0.146, 0.064, 1, 18, 0, half)
           a.ball(brass, x + 0.314, 0.979, 0.15, 0.041)
-        } else if (rich && i % 3 === 1 && !stairs && (!end || Math.abs(x) > 1.3)) {
+        } else if (rich && id !== 'cabin' && i % 3 === 1 && !stairs && (!end || Math.abs(x) > 1.3)) {
           a.box(brass, x, 1.68, 0.157, 0.073, 0.388, 0.21)
           for (const s of sides) a.ball(light, x + s * 0.109, 1.835, 0.234, 0.077, 0.138, 0.077)
         }
@@ -146,12 +149,15 @@ function enclosure(k: Craft, p: Place) {
       if (rich) {
         for (const h of [0.281, 0.815, 0.89, H - 0.28, H - 0.364])
           a.box(h === 0.89 ? brass : trim, 0, h, 0.057, span, 0.047, 0.128)
-        if (end && side < 0 && !stairs && !bath) {
+        if (end && side < 0 && !stairs && !bath && id !== 'cabin') {
           a.box('1', 0, 1.79, 0.151, 2.01, 1.45, 0.144)
-          a.box(picture, 0, 1.79, 0.237, 1.848, 1.319, 0.035)
+          if (id === 'suite') {
+            a.box(brass, 0, 1.79, 0.231, 1.912, 1.36, 0.031)
+            a.glass(0, 1.79, 0.248, 1.848, 1.319)
+          } else a.box(picture, 0, 1.79, 0.237, 1.848, 1.319, 0.035)
         }
       }
-      if (end && side > 0 && id !== 'squash') {
+      if (end && side > 0) {
         for (const s of sides) {
           a.box(rich ? '1' : 0x5c5950, s * 0.451, 1.083, 0.149, 0.89, 2.16, 0.136)
           a.box(rich ? '2' : '0', s * 0.451, 1.108, 0.228, 0.746, 1.916, 0.052)
@@ -161,7 +167,7 @@ function enclosure(k: Craft, p: Place) {
       k.merge(a, end ? 0 : side * W, 0, end ? side * L : 0, end ? (side > 0 ? pi : 0) : -side * half)
     }
   if (service.includes(id) || ['gym', 'pool', 'wireless', 'bridge'].includes(id)) overhead(k, H, W, L)
-  if (rich && !stairs) {
+  if (rich && !stairs && id !== 'cabin') {
     const count = Math.ceil(L / 2.35),
       nx = Math.ceil(W / 2.54)
     for (let i = 0; i < count; i++)
@@ -208,7 +214,7 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
       who(1.82, -3.49, 'steward', -0.6, 0, 1.665)
       break
     case 'bridge':
-      bridge(k, f)
+      bridge(k, f, root, ticks)
       who(3.74, 0.418, 'officer', pi + 0.34)
       who(-5.74, 0.194, 'officer', half, 2.14)
       break
@@ -290,20 +296,40 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
       for (const s of sides) plant(s * (W - 0.74), -L + 0.79)
       if (id !== 'suite') who(0.467, -2.87, 'lady', 0.87)
       break
-    case 'cabin':
+    case 'cabin': {
+      const c = rooms.find((r) => r.target === 'cabin')!
+      let suite: T.Group | undefined
+      root.userData.refresh = () => {
+        const a = new Craft(),
+          first = !suite
+        if (suite) release(suite)
+        suite = group(root, 0, 0, L)
+        fit(
+          { ...c, w: width, kind: 'class1' },
+          a,
+          true,
+          (x, z, w, h) => {
+            if (first) f.add(x, z + L, w, h)
+          },
+          root.userData.tap,
+          root.userData.berth,
+        )
+        f.seats = a.seats.map((v) => ({ ...v, z: v.z + L }))
+        a.bake(suite)
+      }
+      root.userData.refresh()
+      f.spawn.z = L - 0.62
+      f.spawn.pitch = -0.197
+      break
+    }
     case 'steerage':
     case 'berths':
       for (const s of sides) {
-        if (s === 1 && id === 'cabin') continue
         const x = s * (W - 0.602)
         for (let z = -L + 1.3; z < L - 0.88; z += 2.6) {
-          bed(k, x, z, id !== 'cabin')
+          bed(k, x, z, true)
           f.add(x, z, 0.966, 2.024)
         }
-      }
-      if (id === 'cabin') {
-        writing(0.646, -L + 0.72)
-        f.spawn.x = 0.21
       }
       break
     case 'purser':
@@ -415,6 +441,7 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
       break
   }
   k.bake(root)
+  f.seats.push(...k.seats)
   const rich = elegant.includes(id)
   const y = Math.min(H - 0.62, 3.76)
   for (const a of sides)

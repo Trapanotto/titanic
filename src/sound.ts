@@ -1,9 +1,12 @@
+import { Foley, type Listener } from './foley.ts'
 import { rng, clamp } from './craft.ts'
 import { fadeAt } from './sequence.ts'
 export class Sound {
   enabled = true
+  samples?: Foley
   ctx?: AudioContext
   mix?: GainNode
+  tap?: GainNode
   sea?: GainNode
   motor?: GainNode
   wind?: GainNode
@@ -20,7 +23,11 @@ export class Sound {
     const c = (this.ctx = new AudioContext()),
       mix = (this.mix = c.createGain())
     mix.gain.value = 0.52
-    mix.connect(c.destination)
+    const compressor = c.createDynamicsCompressor()
+    compressor.threshold.value = -12
+    compressor.ratio.value = 3
+    mix.connect(compressor).connect(c.destination)
+    this.samples = new Foley(c, mix)
     this.buffer = c.createBuffer(1, c.sampleRate * 6, c.sampleRate)
     const rand = rng(27),
       data = this.buffer.getChannelData(0)
@@ -38,6 +45,7 @@ export class Sound {
       src.start()
       return vol
     }
+    this.tap = loop(4720)
     this.sea = loop(620)
     this.wind = loop(2300)
     const motor = (this.motor = c.createGain())
@@ -76,23 +84,56 @@ export class Sound {
     src.start()
     src.stop(c.currentTime + length + 0.01)
   }
-  update(id: string, t: number, moving: boolean, paused: boolean) {
+  morse(message: string) {
+    const c = this.ctx
+    if (!c || !this.enabled) return
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+    const code =
+      '.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----.'.split(
+        ' ',
+      )
+    let t = c.currentTime
+    for (const ch of message.toUpperCase()) {
+      for (const pulse of code[alphabet.indexOf(ch)] ?? '') {
+        const length = pulse === '.' ? 0.068 : 0.204
+        const osc = c.createOscillator(),
+          v = c.createGain()
+        osc.frequency.value = 731
+        osc.connect(v).connect(this.mix!)
+        v.gain.setValueAtTime(0, t)
+        v.gain.linearRampToValueAtTime(0.18, t + 0.006)
+        v.gain.setValueAtTime(0.18, t + length - 0.006)
+        v.gain.linearRampToValueAtTime(0, t + length)
+        osc.start(t)
+        osc.stop(t + length)
+        t += length + 0.068
+      }
+      t += ch === ' ' ? 0.272 : 0.136
+    }
+  }
+  update(id: string, t: number, moving: boolean, paused: boolean, listener?: Listener) {
     const c = this.ctx
     if (!c) return
     const film = id === 'film',
-      open = ['boat', 'promenade', 'fore', 'orbit', 'film'].includes(id),
+      open = ['boat', 'promenade', 'fore', 'stern', 'orbit', 'film'].includes(id),
       hot = ['engine', 'boilers'].includes(id)
+    this.samples?.update(id, open, hot, t, paused, moving, listener)
     const run = paused ? 0 : 1
     const swell = 0.77 + 0.16 * Math.sin(t * 0.94) + 0.12 * Math.sin(t * 0.436)
-    this.sea!.gain.setTargetAtTime(run * (open ? 0.27 : hot ? 0.142 : 0.034) * swell, c.currentTime, 0.22)
-    this.wind!.gain.setTargetAtTime(run * (open ? 0.043 : hot ? 0.021 : 0.005) * swell, c.currentTime, 0.19)
+    this.tap!.gain.setTargetAtTime(
+      listener?.tap ? 0.084 * run * (1 + 0.077 * Math.sin(26 * t) + 0.057 * Math.sin(37 * t)) : 0,
+      c.currentTime,
+      0.049,
+    )
+    this.sea!.gain.setTargetAtTime(run * (open ? 0.134 : hot ? 0.142 : 0.034) * swell, c.currentTime, 0.22)
+    this.wind!.gain.setTargetAtTime(run * (open ? 0.022 : hot ? 0.021 : 0.005) * swell, c.currentTime, 0.19)
     this.motor!.gain.setTargetAtTime(
-      run * (hot ? 0.097 : 0.024) * (film ? 1 - fadeAt(15, 19, t) : 1),
+      run * (hot ? 0.043 : 0.008) * (film ? 1 - fadeAt(15, 19, t) : 1),
       c.currentTime,
       0.19,
     )
     if (paused) return
-    if (moving && c.currentTime - this.lastFoot > 0.435) {
+    if (moving && !this.samples?.buffers.has('wood') && c.currentTime - this.lastFoot > 0.435) {
       this.tone(hot ? 1760 : 585, 97, 0.255, 0.206, true)
       this.lastFoot = c.currentTime
     }

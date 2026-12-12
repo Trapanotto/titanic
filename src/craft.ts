@@ -26,18 +26,24 @@ export type Finish = number | string | T.Material
 export const light = new T.MeshBasicMaterial({ color: new T.Color(4, 2.35, 1.04) })
 export const ports = new T.MeshStandardMaterial({ color: 0x2b404b, roughness: 0.21, metalness: 0.3 })
 export const dayglass = new T.ShaderMaterial({
-  uniforms: { night: { value: 0 }, time: { value: 0 }, mist: { value: 0 } },
+  uniforms: {
+    marine: { value: null as T.Texture | null },
+    night: { value: 0 },
+    time: { value: 0 },
+    mist: { value: 0 },
+  },
   vertexShader: `varying vec3 ray;
  void main(){
    vec4 world=modelMatrix*instanceMatrix*vec4(position,1.);
    ray=world.xyz-cameraPosition;
    gl_Position=projectionMatrix*viewMatrix*world;
  }`,
-  fragmentShader: `uniform float night,time,mist;
+  fragmentShader: `uniform sampler2D marine;uniform float night,time,mist;
  varying vec3 ray;
  void main(){
   vec3 d=normalize(ray);
-  vec3 c=mix(vec3(1.4,1.61,1.76),vec3(.22,.58,1.06),smoothstep(0.,.45,d.y));
+  vec3 c=texture2D(marine,vec2(.4582+atan(d.z,d.x)*.15915494,.506+.314*asin(max(d.y,0.)))).rgb;
+  c=mix(c,vec3(.62,.74,.89),.45*exp(-15.*max(d.y,0.)));
   if(d.y<-.002){
     vec2 p=vec2(d.x+d.z,1.)*14./max(.008,-d.y);
     float w=sin(p.y+p.x*.16+time)*cos(p.y*.43-p.x*.36-time);
@@ -51,23 +57,26 @@ export const dayglass = new T.ShaderMaterial({
  }`,
 })
 const mats = new Map<string, T.Material>()
+export const costumes = [new T.Texture(), new T.Texture(), new T.Texture(), new T.Texture()]
 export const tiles: T.CanvasTexture[] = []
-export const panorama = new T.Texture()
 export async function materials() {
-  const [atelier, yard, sky, tailor] = await Promise.all(
-    ['atelier', 'yard', 'atlantic', 'tailor'].map(async (name) => {
+  const [atelier, yard, front, back, portraits, coats, trims, cabinet] = await Promise.all(
+    ['atelier', 'yard', 'cast', 'backs', 'portraits', 'coats', 'trims', 'cabinet'].map(async (name) => {
       const img = new Image()
       img.src = './' + name + '.png'
       await img.decode()
       return img
     }),
   )
-  panorama.image = sky
-  panorama.colorSpace = T.SRGBColorSpace
-  panorama.wrapS = T.RepeatWrapping
-  panorama.needsUpdate = true
-  for (const img of [atelier, yard, tailor]) {
-    const n = img === atelier ? 4 : 3,
+  for (const [i, img] of [front, back, portraits, coats].entries()) {
+    const t = costumes[i]
+    t.image = img
+    t.anisotropy = 8
+    t.colorSpace = T.SRGBColorSpace
+    t.needsUpdate = true
+  }
+  for (const img of [atelier, yard, trims, cabinet]) {
+    const n = img === atelier ? 4 : img === trims ? 2 : 3,
       size = img.width / n
     for (let i = 0; i < n * n; i++) {
       const c = document.createElement('canvas')
@@ -104,6 +113,7 @@ export function finish(f: Finish) {
     })
   } else {
     const [i, u = 1, v = 1] = f.split('/').map(Number)
+    if (!tiles[i]) throw new Error('Material ' + i + ' fehlt')
     const map = tiles[i].clone()
     map.repeat.set(u, v)
     map.needsUpdate = true
@@ -147,7 +157,13 @@ function contact() {
   return shadow
 }
 // Builders only collect local transforms. Shared shapes are allocated once per application.
+const mirrorBack = new T.MeshBasicMaterial({ color: 0x62767b })
 export class Craft {
+  panes: { x: number; y: number; z: number; w: number; h: number; yaw: number }[] = []
+  seats: { x: number; z: number; yaw: number; pitch: number }[] = []
+  glass(x: number, y: number, z: number, w: number, h: number, yaw = 0) {
+    this.panes.push({ x, y, z, w, h, yaw })
+  }
   bins = new Map<string, { geometry: T.BufferGeometry; material: T.Material; transforms: T.Matrix4[] }>()
   put(g: T.BufferGeometry, f: Finish, p: XYZ, size: XYZ = [1, 1, 1], rot: XYZ | T.Quaternion = [0, 0, 0]) {
     const material = finish(f),
@@ -231,6 +247,14 @@ export class Craft {
       .makeRotationY(yaw)
       .scale(new V(scale, scale, scale))
       .setPosition(x, y, z)
+    for (const a of other.panes) {
+      const p = new V(a.x, a.y, a.z).applyMatrix4(tr)
+      this.glass(p.x, p.y, p.z, a.w * scale, a.h * scale, a.yaw + yaw)
+    }
+    for (const a of other.seats) {
+      const p = new V(a.x, 0, a.z).applyMatrix4(tr)
+      this.seats.push({ x: p.x, z: p.z, yaw: a.yaw + yaw, pitch: a.pitch })
+    }
     for (const [key, bin] of other.bins) {
       if (!this.bins.has(key)) this.bins.set(key, { ...bin, transforms: [] })
       const dest = this.bins.get(key)!.transforms
@@ -238,6 +262,17 @@ export class Craft {
     }
   }
   bake(parent: T.Object3D) {
+    for (const { x, y, z, w, h, yaw } of this.panes) {
+      const pane = new T.Mesh(
+        shape('pane' + w + ':' + h, () => new T.PlaneGeometry(w, h)),
+        mirrorBack,
+      )
+      pane.position.set(x, y, z)
+      pane.rotation.y = yaw
+      pane.userData.lookingGlass = [w, h]
+      parent.add(pane)
+    }
+    this.panes.length = 0
     for (const { geometry, material, transforms } of this.bins.values()) {
       const m = new T.InstancedMesh(geometry, material, transforms.length)
       transforms.forEach((tr, i) => m.setMatrixAt(i, tr))
@@ -250,6 +285,7 @@ export class Craft {
 }
 export function release(o: T.Object3D) {
   o.traverse((m) => {
+    if (m instanceof T.SkinnedMesh) m.skeleton.dispose()
     if (m instanceof T.InstancedMesh) m.dispose()
     if (m.userData.privateMap && m instanceof T.Mesh) {
       m.material.map?.dispose()

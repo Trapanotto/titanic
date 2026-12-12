@@ -1,3 +1,5 @@
+import { bouquet } from './botany.ts'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { Craft, half, pi, light, brass, red, cream, dark, linen, sides, type Finish } from './craft.ts'
 
 export function chandelier(k: Craft, x: number, y: number, z: number, size = 1) {
@@ -27,6 +29,21 @@ export function chandelier(k: Craft, x: number, y: number, z: number, size = 1) 
   a.ball(brass, 0, -0.883, 0, 0.057)
   k.merge(a, x, y, z, 0, size)
 }
+const cushion = new RoundedBoxGeometry(1, 1, 1, 4, 0.25)
+const mattress = new RoundedBoxGeometry(1, 1, 1, 3, 0.125)
+const pillow = new RoundedBoxGeometry(0.822, 0.154, 0.46, 9, 0.076)
+{
+  const p = pillow.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i),
+      y = p.getY(i)
+    const crown = (1 - (x / 0.415) ** 2) * (1 - (z / 0.235) ** 2)
+    const pinch = Math.sin(x * 56 + z * 8) * Math.cos(z * 41 + x * 3) * 0.007
+    p.setY(i, y * (0.6 + 0.96 * crown) + pinch + 0.033 * Math.pow(x / 0.41, 4))
+  }
+  pillow.computeVertexNormals()
+}
 export function chair(k: Craft, x: number, z: number, yaw: number, color: Finish = red, wide = false) {
   const a = new Craft(),
     frame = wide ? '1' : '0'
@@ -38,17 +55,18 @@ export function chair(k: Craft, x: number, z: number, yaw: number, color: Finish
       a.ball(frame, s * w * 0.438, 0.31, q * 0.202, 0.042, 0.076, 0.042)
     }
     if (wide) {
-      a.box(color, s * w * 0.49, 0.525, 0, 0.122, 0.253, 0.49)
-      a.ball(color, s * w * 0.49, 0.642, 0, 0.075, 0.068, 0.297)
+      a.put(cushion, '34', [s * w * 0.49, 0.525, 0], [0.122, 0.253, 0.49])
+      a.put(cushion, '34', [s * w * 0.49, 0.658, 0], [0.144, 0.111, 0.542])
     }
   }
   a.box(frame, 0, 0.378, 0, w, 0.079, 0.46)
-  a.box(color, 0, 0.441, 0, w, 0.102, 0.47)
+  a.put(cushion, wide ? '34/2/2' : color, [0, 0.441, 0], [w, 0.114, 0.47])
   a.box(frame, 0, 0.73, -0.245, w, 0.436, 0.083, 0, -0.136)
-  a.box(color, 0, 0.728, -0.213, w - 0.061, 0.365, 0.087, 0, -0.136)
+  a.put(cushion, wide ? '34/2/2' : color, [0, 0.728, -0.208], [w - 0.061, 0.365, 0.108], [-0.136, 0, 0])
   a.ball(frame, 0, 0.94, -0.277, w * 0.54, 0.056, 0.051)
   a.shade(0, 0, w * 1.84, 1.12)
   k.merge(a, x, 0, z, yaw)
+  k.seats.push({ x, z, yaw: yaw - pi, pitch: -0.21 })
 }
 export function table(k: Craft, x: number, z: number, r: number, count: number, type: string) {
   const low = ['lounge', 'smoking', 'suite', 'reception', 'library'].includes(type)
@@ -100,43 +118,12 @@ export function table(k: Craft, x: number, z: number, r: number, count: number, 
     k.tube(type === 'restaurant' ? 0xed9a88 : 0x416859, x, y + 0.39, z, 0.167, 0.191, 0.66)
     k.ball(light, x, y + 0.298, z, 0.064)
   } else if (type !== 'third') {
-    k.tube(0x819286, x, y + 0.088, z, 0.056, 0.17, 0.68)
-    for (let i = 0; i < 7; i++) {
-      const a = i * 2.4,
-        X = x + Math.cos(a) * 0.073,
-        Z = z + Math.sin(a) * 0.073,
-        Y = y + 0.22 + (0.108 * (i % 3)) / 3
-      k.rod(0x47633b, [x, y + 0.14, z], [X, Y, Z], 0.006)
-      k.ball(i % 2 ? red : cream, X, Y, Z, 0.046)
-    }
+    bouquet(k, x, y, z)
   }
 }
-export function palm(k: Craft, x: number, z: number, scale = 1) {
-  const a = new Craft()
-  a.shade(0, 0, 1.15)
-  a.tube(brass, 0, 0.264, 0, 0.21, 0.53, 1.47)
-  a.tube(dark, 0, 0.532, 0, 0.295, 0.016)
-  a.ring(brass, 0, 0.53, 0, 0.31, 0.024, half)
-  for (let j = 0; j < 19; j++) {
-    const u = Math.cos(j * 2.4),
-      v = Math.sin(j * 2.4),
-      h = 1.08 + (j % 7) * 0.126
-    const c = j % 3 ? 0x315933 : 0x4b7134
-    a.rod(c, [0, 0.443, 0], [u * 0.326, h, v * 0.326], 0.014)
-    for (let i = 0; i < 13; i++) {
-      const r = 0.218 + 0.032 * i,
-        y = h - 0.57 * (i / 13) ** 2
-      for (const s of sides)
-        a.rod(
-          c,
-          [u * r, y, v * r],
-          [u * (r + 0.12) + v * s * 0.103, y - 0.128, v * (r + 0.12) - u * s * 0.103],
-          0.022,
-          5,
-        )
-    }
-  }
-  k.merge(a, x, 0, z, 0, scale)
+export { palm } from './botany.ts'
+export function cushionForBerth(k: Craft, x: number, y: number, z: number, scale: number) {
+  k.put(pillow, linen, [x, y, z], [scale, 0.76, 0.82], [0.13, -0.049, 0.015])
 }
 export function bed(k: Craft, x: number, z: number, bunk: boolean) {
   k.shade(x, z, 1.82, 3.1)
@@ -147,9 +134,9 @@ export function bed(k: Craft, x: number, z: number, bunk: boolean) {
     }
   for (const y of bunk ? [0.4, 1.39] : [0.51]) {
     k.box(bunk ? dark : '0', x, y - 0.11, z, 0.946, 0.105, 1.96)
-    k.box(linen, x, y, z, 0.93, 0.167, 1.938)
-    k.box(bunk ? 0x767b72 : '9', x, y + 0.08, z + 0.194, 0.945, 0.058, 1.56)
-    k.ball(cream, x, y + 0.146, z - 0.727, 0.372, 0.113, 0.224)
+    k.put(mattress, linen, [x, y, z], [0.93, 0.167, 1.938])
+    k.box(bunk ? 0x767b72 : '32', x, y + 0.08, z + 0.194, 0.945, 0.058, 1.56)
+    k.put(pillow, linen, [x, y + 0.191, z - 0.698], [1, 1, 1], [0.238, -0.039, 0.021])
     for (const t of sides)
       k.rod(brass, [x - 0.46, y + 0.33, z + t * 0.971], [x + 0.46, y + 0.33, z + t * 0.971], 0.023)
   }

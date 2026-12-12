@@ -155,6 +155,14 @@ export const places: Place[] = [
     125,
   ),
   stop(
+    'stern',
+    2,
+    'Achterdeck',
+    'Auf dem erhöhten Achterdeck hat die dritte Klasse Platz für Spaziergänge. Darüber steht die kleine Manövrierbrücke mit Blick auf die Festmachanlagen.',
+    63,
+    105,
+  ),
+  stop(
     'cabin',
     3,
     'Kabine der ersten Klasse',
@@ -305,7 +313,7 @@ export const places: Place[] = [
     42,
   ),
 ]
-export const outdoor = new Set(['boat', 'promenade', 'fore', 'orbit'])
+export const outdoor = new Set(['boat', 'promenade', 'fore', 'stern', 'orbit'])
 export function place(id: string) {
   return places.find((p) => p.id === id) ?? places[0]
 }

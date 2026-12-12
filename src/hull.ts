@@ -236,8 +236,8 @@ function chair(k: Craft, x: number, z: number, s: number, y: number) {
     m.tube(brass, side * 0.35, 0.361, -0.065, 0.045, 0.038, 1, 10, 0, 0, half)
   }
   if (Math.cos(x * 5) > 0.17) {
-    m.box('32', 0, 0.497, 0.25, 0.45, 0.083, 0.306)
-    m.box('32', 0, 0.445, 0.581, 0.45, 0.065, 0.456, 0, 0.26)
+    m.box('9', 0, 0.497, 0.25, 0.45, 0.083, 0.306)
+    m.box('9', 0, 0.445, 0.581, 0.45, 0.065, 0.456, 0, 0.26)
     for (const d of [-0.12, 0.12]) m.box(0xe3cd94, d, 0.545, 0.256, 0.017, 0.01, 0.293)
     m.box('20', 0.053, 0.566, 0.228, 0.192, 0.042, 0.138, 0.23)
     m.box(cream, 0.053, 0.566, 0.233, 0.189, 0.03, 0.138, 0.23)
@@ -452,6 +452,13 @@ export function weatherDeck(id: string) {
     pitch: isBoat ? 0.108 : 0,
   }
   f.height = () => (isBoat ? B : 15.35)
+  if (id === 'stern') {
+    f.region = [-131, -102, -11, 11]
+    f.height = (x) => 12.18 + sheer(x)
+    for (let x = -131; x < -101; x++) for (const s of sides) f.add(x + 0.5, s * (beam(x) + 6), 1, 12.3)
+    f.spawn = { x: -111, z: 1.46, yaw: half + 0.12, pitch: 0.03 }
+    return f
+  }
   if (id === 'fore') {
     f.region = [96, 130, -11, 11]
     f.height = (x) => 12.18 + sheer(x)
@@ -473,8 +480,10 @@ export function weatherDeck(id: string) {
       [split, 73],
     ])
       for (let x = l + 2; x < r - 2; x += 5)
-        if (isBoat ? x > -23 && x < 15 && Math.abs(x % 13) > 1.5 : Math.abs(x) < 16 || x < -65)
+        if (isBoat ? x > -23 && x < 15 && Math.abs(x % 13) > 1.5 : Math.abs(x) < 16 || x < -65) {
           f.add(x, s * (isBoat ? 8.74 : 10.42), 0.68, 1.95)
+          f.seats.push({ x, z: s * (isBoat ? 8.5 : 10.18), yaw: s < 0 ? 0 : pi, pitch: -0.083 })
+        }
   }
   return f
 }

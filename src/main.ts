@@ -1,4 +1,18 @@
-import { cutaway, exitAt, encounter } from './encounters.ts'
+import { roomSide } from './fitout.ts'
+import {
+  code,
+  hallDeck,
+  hallId,
+  hallTitle,
+  layouts,
+  nameOf,
+  roomByKey,
+  rooms,
+  trunks,
+  halfLength,
+  berths,
+} from './manifest.ts'
+import { cutaway, encounter } from './encounters.ts'
 import { initIcons, icon } from './icons.ts'
 import { decks, places, place, adjacent } from './catalog.ts'
 import { duration } from './sequence.ts'
@@ -19,6 +33,15 @@ let active = '',
   tip = 0,
   filmButtons = 0
 const onTour = () => active !== '' && active !== 'film'
+const query = new URLSearchParams(location.search)
+const requestedCabin = query
+  .get('kabine')
+  ?.toUpperCase()
+  .replace(/[ .-]/g, '')
+  .replace(/^([A-G])(\d)$/, '$10$2')
+const destination = rooms.find((c) => c.number && code(c) === requestedCabin)
+if (destination)
+  document.querySelector('#home [data-action=tour]')!.textContent = code(destination) + ' betreten'
 initIcons()
 const actionButtons = (action: string, symbol: string, label: string) => {
   document.querySelectorAll<HTMLButtonElement>('[data-action="' + action + '"]').forEach((b) => {
@@ -55,6 +78,8 @@ function visibility() {
   clearTimeout(filmButtons)
   $('cinema').classList.remove('show')
   $('tip').classList.remove('show')
+  $('guide').hidden = true
+  $('spray').style.opacity = '0'
   $('meet').hidden = true
   $('status').classList.remove('show')
   if (active !== 'film') canvas.style.cursor = ''
@@ -94,6 +119,56 @@ dialog.addEventListener('click', (e) => {
   }
 })
 const heading = (s: string, h: string) => '<small>' + s + '</small><h2 id="modalTitle">' + h + '</h2>'
+function planDrawing(d: number) {
+  const cells = layouts[d],
+    end = halfLength[d],
+    point = world && hallDeck(active) === d ? world.state.view : undefined
+  return (
+    '<svg class="outline" viewBox="-115 -15 230 30" aria-label="Grundriss mit Treppen und Standort">' +
+    '<rect x="' +
+    -end +
+    '" y="-12" width="' +
+    2 * end +
+    '" height="24" rx="2" fill="#254157"/>' +
+    cells
+      .filter((c) => c.kind)
+      .map(
+        (c) =>
+          '<rect data-keyroom="' +
+          c.key +
+          '" x="' +
+          (c.x - c.w * 0.46) +
+          '" y="' +
+          (c.z + (c.dir === 1 ? 0 : -4.5)) +
+          '" width="' +
+          c.w * 0.92 +
+          '" height="4.5" fill="' +
+          (c.kind === 'gate' ? '#f2c886' : c.number ? '#88a8bc' : '#57778a') +
+          '"><title>' +
+          nameOf(c) +
+          '</title></rect>',
+      )
+      .join('') +
+    trunks
+      .map(
+        (x) =>
+          '<rect x="' +
+          (x - 3) +
+          '" y="-3" width="6" height="6" fill="#d0a35f"/><path stroke="#322616" stroke-width=".44" d="M' +
+          (x - 2) +
+          ' -2h4m-4 2h4m-4 2h4"/>',
+      )
+      .join('') +
+    (point
+      ? '<circle cx="' +
+        point.x +
+        '" cy="' +
+        point.z +
+        '" r="1.8" fill="#ff6747" stroke="white" stroke-width=".58"/>'
+      : '') +
+    '</svg>'
+  )
+}
 function map() {
   const nav = decks
     .map(
@@ -101,6 +176,7 @@ function map() {
         '<button data-deck="' + i + '" class="' + (menuDeck === i ? 'active' : '') + '">' + d + '</button>',
     )
     .join('')
+  const count = berths[menuDeck]
   const list = places
     .filter((p) => p.deck === menuDeck)
     .map(
@@ -118,15 +194,47 @@ function map() {
   showPanel(
     'map',
     heading('Deckplan · 10 Ebenen', decks[menuDeck]) +
-      cutaway(menuDeck) +
+      (menuDeck === 0 && !active ? cutaway(menuDeck) : planDrawing(menuDeck)) +
       '<div class="chart"><nav>' +
       nav +
-      '</nav><div class="list">' +
+      '</nav><div class="list"><button class="enterdeck" data-place="' +
+      hallId(menuDeck) +
+      '">Gang betreten' +
+      (count ? ' · ' + count + ' Kabinen' : '') +
+      icon('right') +
+      '</button><input id="finder" placeholder="Raum oder Kabinennummer suchen" aria-label="Raum auf allen Decks suchen"><div class="list" id="found"></div><div class="list" id="featured">' +
       list +
-      '</div></div><button class="inline" data-action="orbit">' +
+      '</div><details id="index"><summary>Alle Räume auf diesem Deck</summary><div class="list" id="directory"></div></details></div></div><button class="inline" data-action="orbit">' +
       icon('orbit') +
       'Schiff von außen</button>',
   )
+  const button = (c: (typeof rooms)[number]) =>
+    '<button data-room="' + c.key + '">' + nameOf(c) + '<span>' + decks[c.deck] + '</span></button>'
+  const sort = (a: (typeof rooms)[number], b: (typeof rooms)[number]) =>
+    nameOf(a).localeCompare(nameOf(b), 'de', { numeric: true })
+  $('directory').innerHTML = rooms
+    .filter((c) => c.deck === menuDeck)
+    .sort(sort)
+    .map(button)
+    .join('')
+  $<HTMLInputElement>('finder').oninput = () => {
+    const q = $<HTMLInputElement>('finder').value.toLowerCase().replace(/[ .-]/g, '')
+    $('featured').hidden = $('index').hidden = !!q
+    $('found').innerHTML = q
+      ? rooms
+          .filter((c) => nameOf(c).toLowerCase().replace(/[ .-]/g, '').includes(q))
+          .sort(sort)
+          .map(button)
+          .join('') || '<p>Kein Treffer</p>'
+      : ''
+  }
+  $('inner')
+    .querySelectorAll<SVGRectElement>('[data-keyroom]')
+    .forEach((r) => (r.onclick = () => jumpTo(r.dataset.keyroom!)))
+}
+function jumpTo(key: string) {
+  const c = roomByKey.get(key)!
+  void go(hallId(c.deck), key)
 }
 function settings() {
   showPanel(
@@ -180,7 +288,7 @@ function screenError(err: unknown) {
     ? 'Für das 3D-Modell wird WebGL 2 benötigt. Bitte prüfe die Hardwarebeschleunigung im Browser.'
     : String(err)
 }
-async function go(id: string) {
+async function go(id: string, key?: string) {
   if (loading) return
   dialog.close()
   loading = true
@@ -191,10 +299,10 @@ async function go(id: string) {
     if (!world) {
       await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())))
       world = await init(canvas, () => back(true))
-      if (qa) Object.assign(window, { qa: { world, go, places } })
+      if (qa) Object.assign(window, { qa: { world, go, places, audio } })
       apply()
     }
-    world.start(id)
+    world.start(id, false, key ? roomByKey.get(key) : undefined)
     active = id
     visibility()
     if (id === 'film') {
@@ -207,7 +315,7 @@ async function go(id: string) {
         p = place(id)
       if (!orbit) {
         previous = id
-        menuDeck = p.deck
+        menuDeck = hallDeck(id) >= 0 ? hallDeck(id) : p.deck
       }
       $('location').textContent = orbit ? 'Außenansicht' : p.title
       $('deck').textContent = orbit || id === 'boat' ? 'R.M.S. Titanic' : decks[p.deck]
@@ -215,7 +323,7 @@ async function go(id: string) {
       if (first || orbit) {
         $('tip').textContent = orbit
           ? 'Ziehen zum Drehen · Mausrad zum Zoomen'
-          : 'WASD zum Gehen · Ziehen zum Umsehen'
+          : 'WASD · Ziehen zum Umsehen · R für Aktionen'
         $('tip').classList.add('show')
         clearTimeout(tip)
         tip = window.setTimeout(() => $('tip').classList.remove('show'), 5500)
@@ -246,7 +354,19 @@ function act(action: string) {
       back()
       break
     case 'tour':
-      void go('boat')
+      if (destination) {
+        const c = destination
+        void go(c.target || hallId(c.deck), c.key).then(() => {
+          if (!world || c.target) return
+          const mirror = query.get('blick') === 'spiegel' && c.kind === 'class1'
+          Object.assign(world.state.view, {
+            x: c.x,
+            z: c.z + c.dir * (mirror ? 0.79 : 0.55),
+            yaw: mirror ? (c.dir * roomSide(c) * Math.PI) / 2 : c.dir === 1 ? Math.PI : 0,
+            pitch: mirror ? -0.246 : -0.211,
+          })
+        })
+      } else void go('boat')
       break
     case 'movie':
       void go('film')
@@ -272,7 +392,10 @@ function act(action: string) {
             ['Umsehen', 'Ziehen · ← →'],
             ['Deckplan öffnen', 'M'],
             ['Rauminfo lesen', 'E'],
-            ['Person ansprechen · Tür benutzen', 'R'],
+            ['Ansprechen · Tür · Gegenstand', 'R'],
+            ['An der offenen Reling springen', 'Leertaste'],
+            ['Schwimmen · zurück an Bord', 'WASD · R'],
+            ['Treppen und Gänge', 'Zu Fuß · M'],
             ['Außenansicht · an Bord', 'F'],
             ['Tageszeit · Sichtweite', 'N · V'],
             ['Hilfe · Menü', 'H · Esc'],
@@ -287,8 +410,8 @@ function act(action: string) {
         'info',
         heading('10. bis 15. April 1912', 'Die Jungfernfahrt') +
           '<p>Am 10. April 1912 verlässt die Titanic Southampton. Über Cherbourg und Queenstown nimmt sie Kurs auf New York.</p><p>Am 14. April um 23.40 Uhr trifft sie im Nordatlantik auf einen Eisberg. Um 2.20 Uhr am folgenden Morgen versinkt das Schiff. Rund 1.500 Menschen verlieren ihr Leben.</p><p>Der Rundgang führt zu ' +
-          places.length +
-          ' Stationen an Bord. Der kurze Film erzählt die letzten Stunden in Zeitraffer.</p><p><a href="https://www.rmg.co.uk/stories/maritime-history/rms-titanic-facts" target="_blank" rel="noopener noreferrer">Royal Museums Greenwich ↗</a></p>',
+          berths.reduce((a, b) => a + b, 0) +
+          ' Kabinen auf den Decks A bis G. Auf zehn Ebenen kannst du auch die öffentlichen Räume und die Arbeitsbereiche erkunden. Der kurze Film erzählt die letzten Stunden in Zeitraffer.</p><p><a href="https://www.rmg.co.uk/stories/maritime-history/rms-titanic-facts" target="_blank" rel="noopener noreferrer">Royal Museums Greenwich ↗</a></p>',
       )
       break
     case 'prev':
@@ -297,11 +420,19 @@ function act(action: string) {
       break
     case 'meet': {
       const s = world!.state
-      if (s.nearby) {
+      if (s.action) {
+        if (s.action.kind === 'morse') {
+          showPanel(
+            'morse',
+            heading('Marconi-Station', 'Telegramm') +
+              '<input id="telegram" aria-label="Nachricht" value="MGY" maxlength="48"><button class="inline" data-action="send">Morsezeichen abspielen</button>',
+          )
+        } else world!.use()
+      } else if (s.nearby) {
         const talk = encounter(active, s.nearby, controls.night)
         showPanel(
           'talk',
-          heading(place(active).title, talk.name) +
+          heading(hallDeck(active) >= 0 ? hallTitle(hallDeck(active)) : place(active).title, talk.name) +
             '<p>„' +
             talk.opening +
             '“</p><button class="inline" data-place="' +
@@ -311,13 +442,32 @@ function act(action: string) {
             icon('right') +
             '</button>',
         )
-      } else {
-        const target = exitAt(active, s.view.x, s.view.z, s.view.yaw)
-        if (target) void go(target)
       }
       break
     }
+    case 'send': {
+      const msg = $<HTMLInputElement>('telegram').value
+      dialog.close()
+      audio.morse(msg)
+      break
+    }
     case 'read': {
+      const d = hallDeck(active)
+      if (d >= 0) {
+        const c = world!.state.current
+        showPanel(
+          'read',
+          heading(decks[d], c ? nameOf(c) : hallTitle(d)) +
+            '<p>' +
+            (c
+              ? 'Die Tür führt zurück auf den ' +
+                (c.side > 0 ? 'Steuerbord' : 'Backbord') +
+                'gang. Mit R lässt sich die Deckenleuchte bedienen.'
+              : 'Zwei Längsgänge führen durch das Deck. Die Quergänge an den Treppen verbinden Backbord mit Steuerbord. Folge dem Pfeil zur nächsten Treppe. Die Messingschilder zeigen das Ziel jeder Tür.') +
+            '</p><button data-action="map" class="inline">Grundriss öffnen</button>',
+        )
+        break
+      }
       if (active === 'orbit') {
         void go(previous)
         break
@@ -374,6 +524,7 @@ document.addEventListener('click', (e) => {
     menuDeck = Number(b.dataset.deck)
     map()
   }
+  if (b.dataset.room) jumpTo(b.dataset.room)
   if (b.dataset.place) void go(b.dataset.place)
   if (b.dataset.action) act(b.dataset.action)
   b.blur()
@@ -396,6 +547,11 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault()
       if (!e.repeat) act('pause')
     }
+    return
+  }
+  if (e.code === 'Space') {
+    e.preventDefault()
+    if (!e.repeat && !world?.state.swimming && !world?.jump()) notice('Gehe an eine freie Stelle der Reling.')
     return
   }
   if (shortcuts[e.code]) {
@@ -462,14 +618,44 @@ function loop(now: number) {
     if (world) {
       world.render(now)
       if (onTour()) {
-        const s = world.state,
-          p = s.view,
-          link = exitAt(active, p.x, p.z, p.yaw)
-        const label = s.nearby
-          ? encounter(active, s.nearby, controls.night).name + ' ansprechen'
-          : link
-            ? place(link).title + ' betreten'
-            : ''
+        const s = world.state
+        if (active !== s.id) {
+          active = s.id
+          previous = active
+          menuDeck = hallDeck(active) >= 0 ? hallDeck(active) : place(active).deck
+        }
+        const d = hallDeck(active)
+        const title = s.swimming
+          ? 'Nordatlantik'
+          : s.current
+            ? nameOf(s.current)
+            : d >= 0
+              ? hallTitle(d)
+              : active === 'orbit'
+                ? 'Außenansicht'
+                : place(active).title
+        if ($('location').textContent !== title) $('location').textContent = title
+        const deck = s.swimming
+          ? 'Auf See'
+          : d >= 0
+            ? decks[d]
+            : ['boat', 'orbit'].includes(active)
+              ? 'R.M.S. Titanic'
+              : decks[place(active).deck]
+        if ($('deck').textContent !== deck) $('deck').textContent = deck
+        $('spray').style.opacity = String(s.splash)
+        $('guide').hidden = d < 0 || !!s.current
+        if (d >= 0) {
+          const p = s.view
+          const stair = Math.abs(p.x - 30) < Math.abs(p.x + 53) ? 30 : -53
+          const offset = stair - p.x,
+            distance = Math.hypot(offset, p.z)
+          $('bearing').style.transform = 'rotate(' + (p.yaw + Math.atan2(offset, p.z)) + 'rad)'
+          const text = 'Treppe · ' + Math.round(distance) + ' m'
+          if ($('range').textContent !== text) $('range').textContent = text
+        }
+        const label =
+          s.action?.label ?? (s.nearby ? encounter(active, s.nearby, controls.night).name + ' ansprechen' : '')
         if ($('meet').dataset.label !== label) {
           $('meet').hidden = !label
           $('meet').dataset.label = label

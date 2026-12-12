@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build --base=./",
     "preview": "vite preview --host 127.0.0.1 --port 4188 --strictPort",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:browser": "node tests/journey.mjs"
+    "test:browser": "node tests/journey.mjs",
+    "test:tour": "node tests/boarding.mjs && node tests/cabin.mjs",
+    "test:film": "node tests/production.mjs"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "5.3.1",

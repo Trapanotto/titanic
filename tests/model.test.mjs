@@ -4,7 +4,8 @@ import { places, decks, adjacent, levels } from '../src/catalog.ts'
 import { Floor } from '../src/walk.ts'
 import { filmFrame, duration, shots } from '../src/sequence.ts'
 import { weatherDeck, beam, makeVessel } from '../src/hull.ts'
-import { encounter, exitAt } from '../src/encounters.ts'
+import { approach } from '../src/pilot.ts'
+import { encounter } from '../src/encounters.ts'
 import { interior } from '../src/rooms.ts'
 import { materials, release } from '../src/craft.ts'
 import { Group, Scene } from 'three'
@@ -104,7 +105,7 @@ test('each interior has finite geometry, headroom and an accessible approach', (
       f.move(v, 3.5, 0)
       f.move(v, 0, 3.7)
       assert.ok(f.height(v.x, v.z) > 2.8)
-      assert.equal(exitAt(p.id, v.x, v.z, Math.PI), 'boat')
+      assert.equal(approach(p.id, { ...v, yaw: Math.PI }, undefined, undefined, new Set(), '')?.kind, 'upper')
     }
     release(root)
   }

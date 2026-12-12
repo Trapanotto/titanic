@@ -1,5 +1,3 @@
-import { places } from './catalog.ts'
-
 export type Encounter = { name: string; opening: string; answer: string; target: string }
 const meetings: Record<string, Encounter> = {
   officer: {
@@ -75,47 +73,6 @@ export function encounter(id: string, role: string, night: boolean) {
       target: 'stairs',
     }
   return meetings[role]
-}
-// The walking guide treats an exit as a station link. Distances apply inside the current scene.
-export function exitAt(id: string, x: number, z: number, yaw: number) {
-  const toward = Math.cos(yaw)
-  if (id === 'orbit' || id === 'film') return ''
-  if (id === 'stairs' && z < 1.3 && z > -0.7 && Math.abs(x) > 2.6 && toward < -0.32) return 'boat'
-  if (id === 'boat' || id === 'promenade') {
-    const d = id === 'boat' ? 7 : 9.175
-    if (Math.abs(z) - d > 2.85 || Math.sin(yaw) * Math.sign(z) < 0.46) return ''
-    const start = x < -18 ? (id === 'boat' ? -72 : -77.9) : id === 'boat' ? -18 : -17.9
-    const i = Math.round((x - start - 1.1) / 2.2),
-      door = start + 1.1 + 2.2 * i
-    if (Math.abs(door % 13) >= 1.25 || Math.abs(door - x) > 1.46) return ''
-    if (id === 'boat')
-      return door > 50
-        ? 'bridge'
-        : door > 37
-          ? 'wireless'
-          : door > 23
-            ? 'stairs'
-            : door > 9
-              ? 'gym'
-              : 'promenade'
-    return door > 25
-      ? 'stairs'
-      : door > 6
-        ? 'writing'
-        : door > -21
-          ? 'lounge'
-          : door > -53
-            ? 'smoking'
-            : 'veranda'
-  }
-  const p = places.find((p) => p.id === id)
-  if (!p || id === 'fore' || id === 'squash' || z < p.length / 2 - 2 || Math.abs(x) > 1.37 || toward > -0.5)
-    return ''
-  return ['boat', 'promenade', 'suite', 'purser', 'reception', 'road', 'pool', 'mail', 'store', 'engine'][
-    p.deck
-  ] === id
-    ? 'boat'
-    : ['boat', 'promenade', 'suite', 'purser', 'reception', 'road', 'pool', 'mail', 'store', 'engine'][p.deck]
 }
 export function cutaway(deck: number) {
   const level = 78 + deck * 6.2

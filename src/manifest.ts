@@ -1,0 +1,280 @@
+import { firstClass } from './lodging.ts'
+import { decks, places, place } from './catalog.ts'
+
+export const trunks = [-53, 30]
+export const halfLength = [68, 74, 82, 104, 110, 110, 110, 108, 102, 100]
+export const hallId = (deck: number) => (deck === 5 ? 'road' : 'hall' + deck)
+export const hallDeck = (id: string) => (id === 'road' ? 5 : /^hall[0-9]$/.test(id) ? Number(id[4]) : -1)
+export const hallTitle = (deck: number) =>
+  deck === 5 ? 'Scotland Road' : deck >= 8 ? 'Maschinengang' : 'Passagiergänge'
+export type Room = {
+  deck: number
+  x: number
+  side: number
+  dir: number
+  w: number
+  z: number
+  key: string
+  title: string
+  kind: string
+  target: string
+  number: number
+}
+export const berths = [0, 34, 97, 148, 100, 180, 188, 93, 0, 0]
+const gates: Record<string, [number, number]> = {
+  bridge: [65, 1],
+  wireless: [40, -1],
+  gym: [23, 1],
+  stairs: [36, 1],
+  writing: [19, -1],
+  lounge: [4, 1],
+  smoking: [-34, -1],
+  veranda: [-66, 1],
+  suite: [29, 1],
+  restaurant: [-40, -1],
+  paris: [-40, 1],
+  fore: [80, 1],
+  stern: [-80, -1],
+  cabin: [22, -1],
+  purser: [33, 1],
+  library: [-67, -1],
+  reception: [27, 1],
+  dining: [5, -1],
+  second: [-65, 1],
+  berths: [78, -1],
+  pool: [41, 1],
+  bath: [24, 1],
+  third: [4, -1],
+  mail: [57, 1],
+  squash: [48, -1],
+  steerage: [83, 1],
+  store: [-75, -1],
+  boilers: [37, -1],
+  engine: [-35, 1],
+}
+// Order points are longitudinal metres. Keep factual counts separate from generative placement.
+const sections: string[][] = [
+  [
+    '62|office|Kartenraum|Navigationszimmer',
+    '56|suite|Kapitänskajüte',
+    '50|officers|Erster Offizier|Leitender Offizier|Zweiter Offizier|Dritter Offizier|Vierter Offizier|Fünfter Offizier|Sechster Offizier|Funkerkabine',
+    '43|wash|Offiziersbad|Waschraum',
+    '39|electric|Funkmaschinenraum|Akkumulatoren',
+    '30|linen|Garderobe|Rettungsgürtel',
+    '-55|office|Eingang der zweiten Klasse',
+    '45|mess|Offiziersmesse',
+  ],
+  [
+    '42|wash|Badezimmer|Waschraum|Toiletten',
+    '-28|office|Achteres Treppenhaus',
+    '-19|pantry|Salonbüfett|Gläserkammer|Teeküche',
+    '-57|mess|Verandacafé an Backbord',
+    '14|linen|Garderobe|Wäscheschrank|Bettwäsche',
+    '-35|pantry|Bar im Rauchsalon',
+    '-24|wash|Toiletten|Waschraum',
+  ],
+  [
+    '-49|galley|Restaurantküche|Kalte Küche|Spülküche',
+    '-43|pantry|Anrichte|Weinkammer|Silberkammer',
+    '-61|mess|Rauchsalon der zweiten Klasse',
+    '-38|office|Restaurantempfang',
+    '28|suite|Salon an Backbord|Privatpromenade|Privatpromenade',
+    '26|wash|Privatbad|Privatbad|Badezimmer|Badezimmer',
+    '56|linen|Bettwäsche|Handtücher|Garderobe',
+    '-73|wash|Waschraum|Toiletten',
+  ],
+  [
+    '99|work|Ankerwinde|Festmachgeschirr',
+    '95|galley|Mannschaftsküche|Backstube',
+    '91|mess|Seemannsmesse|Heizermesse',
+    '88|crew|Matrosenquartier|Decksmannschaft',
+    '35|office|Auskunft|Schreibbüro|Zahlmeistergehilfe',
+    '27|suite|Privatsalon an Backbord|Privatsalon an Steuerbord',
+    '9|wash|Privatbad|Bad|Toiletten|Waschraum',
+    '-24|pantry|Etagenbüfett|Speisekammer',
+    '-40|linen|Wäschekammer|Trockenraum',
+    '-69|office|Bibliotheksbüro',
+    '-94|mess|Rauchraum der dritten Klasse|Gemeinschaftsraum',
+    '-101|work|Rudermaschine|Verholspill',
+    '-99|electric|Lampenraum',
+  ],
+  [
+    '103|crew|Heizerwache I|Heizerwache II|Heizerunterkunft|Heizerunterkunft',
+    '95|wash|Brausebad|Waschraum|Toiletten',
+    '-16|pantry|Anrichte erster Klasse|Porzellanlager|Silberputzraum|Tafelsilber|Kaffeeküche|Spülraum',
+    '-34|galley|Hauptküche|Bratenküche|Gemüseküche|Fischküche|Bäckerei|Konditorei|Suppenküche|Metzgerei|Speiseeis',
+    '-42|electric|Notdynamos',
+    '-51|hospital|Krankenstation|Isolierzimmer|Behandlungszimmer|Apotheke',
+    '-48|officers|Schiffsarzt|Assistenzarzt|Krankenpfleger',
+    '-50|pantry|Anrichte zweiter Klasse|Spülküche',
+    '-106|wash|Waschraum|Toiletten|Badezimmer',
+    '41|linen|Wäschekammer|Garderobe',
+  ],
+  [
+    '101|crew|Kohlenzieher I|Kohlenzieher II|Kohlenzieher III|Matrosen|Matrosen',
+    '81|wash|Seemannsbad|Waschraum|Toiletten|Mannschaftsbad',
+    '54|crew|Decksleute|Bootsleute|Quartiermeister|Stewards|Stewards|Stewardessen',
+    '9|mess|Ingenieursmesse|Messe der Stewards|Messe der Unteroffiziere',
+    '-19|officers|Leitender Ingenieur|Zweiter Ingenieur|Maschinisten|Elektriker',
+    '-24|work|Maschinenzugang|Schreinerei|Heizertunnel',
+    '-66|wash|Badezimmer|Toiletten|Waschraum',
+    '-86|linen|Wäscherei|Trockenraum|Leinenlager',
+  ],
+  [
+    '104|crew|Heizerwache III|Heizerunterkunft',
+    '41|linen|Badewäsche|Umkleide|Umkleide',
+    '23|wash|Dampfbad|Warmbad|Heißluftbad|Brauseraum|Privatbad',
+    '22|crew|Stewards|Bademeister|Stewardessen',
+    '-10|mess|Speisesaal achtern',
+    '-19|galley|Küche der dritten Klasse|Spülküche|Bäckerei',
+    '-20|pantry|Anrichte|Geschirrkammer',
+    '-32|officers|Ingenieure|Maschinenassistenten',
+    '-49|wash|Toiletten|Waschraum|Badezimmer',
+    '-77|linen|Bettwäsche|Handtücher',
+    '17|electric|Lüfterraum|Lüfterraum',
+  ],
+  [
+    '104|crew|Oberheizer|Öler|Öler',
+    '56|cargo|Reisegepäck|Postsäcke|Paketraum|Wertsendungen',
+    '47|office|Postsortierung|Squashgalerie',
+    '22|coal|Querbunker|Seitenbunker|Seitenbunker|Kohlenbunker|Kohlenbunker|Reservekohle',
+    '-32|work|Maschinenwerkstatt|Werkzeuglager|Ersatzteile',
+    '-46|cargo|Maschinenbedarf|Schiffsvorräte|Kabel und Tauwerk',
+    '-59|pantry|Trockenvorräte|Getränkelager|Lebensmittel',
+    '-97|wash|Waschraum|Toiletten',
+  ],
+  [
+    '85|cargo|Vorpiek|Frachtraum 1|Frachtraum 2|Frachtraum 3|Frachtraum 4|Frachtraum 5|Frachtraum 6',
+    '72|cargo|Unteres Orlop · Gepäck|Unteres Orlop · Ladung|Postlager|Wertsachen',
+    '18|coal|Reservebunker|Reservebunker|Reservebunker|Reservebunker',
+    '-76|cargo|Frachtraum 7|Achterschiffsvorräte|Schiffsausrüstung|Wäschereiartikel',
+    '-64|pantry|Mehlkammer|Weinkeller|Obstkammer|Kartoffeln|Butter und Käse|Trockenlager|Konserven',
+    '-72|cold|Kühlraum Fleisch|Kühlraum Fisch|Geflügel|Milchprodukte|Eiskammer|Gefrierraum',
+  ],
+  [
+    '89|work|Heizergang|Pumpenraum|Rohrtunnel',
+    '-47|electric|Turbinenraum|Lichtmaschinen|Schaltraum|Kondensatoren',
+    '-73|work|Wellentunnel Backbord|Wellentunnel Steuerbord|Mittlerer Wellentunnel|Lenzpumpen',
+    '-93|cargo|Achterpiek|Wellenlager',
+    '25|coal|Bunker 6|Bunker 5|Bunker 4|Bunker 3|Bunker 2|Bunker 1',
+  ],
+]
+export function deckPlan(deck: number) {
+  const cells: Room[] = []
+  const end = halfLength[deck]
+  for (const side of [-1, 1])
+    for (const dir of [side, -side]) {
+      const spans =
+        dir === side
+          ? [[-end, end]]
+          : [
+              [-end, -58],
+              [-48, 25],
+              [35, end],
+            ]
+      for (const [a, b] of spans) {
+        const n = Math.floor(
+          (b - a) / (deck === 3 ? 2.98 : deck === 5 || deck === 6 ? 3.08 : deck >= 8 ? 5.2 : 3.45),
+        )
+        const w = (b - a) / n
+        for (let i = 0; i < n; i++) {
+          const x = a + w * (i + 0.5)
+          cells.push({
+            deck,
+            side,
+            dir,
+            w,
+            x,
+            z: 6 * side + 1.2 * dir,
+            key: deck + '-' + cells.length,
+            title: '',
+            kind: '',
+            target: '',
+            number: 0,
+          })
+        }
+      }
+    }
+  function assign(x: number, kind: string, title: string, side = 0, target = '', outer = false) {
+    const score = (c: Room) =>
+      Math.abs(c.x - x) + (side && side !== c.side ? 1000 : 0) + (outer && c.dir !== side ? 1000 : 0)
+    const c = cells.filter((c) => !c.kind).sort((a, b) => score(a) - score(b))[0]
+    if (!c) throw Error('Kein Platz auf ' + decks[deck])
+    Object.assign(c, { kind, title, target })
+    return c
+  }
+  let serial = 0
+  for (const p of places.filter((p) => p.deck === deck && gates[p.id])) {
+    const [x, side] = gates[p.id]
+    const c = assign(x, 'gate', p.title, side, p.id)
+    if (['cabin', 'suite', 'steerage'].includes(p.id)) c.number = ++serial
+  }
+  if (deck === 9) for (let i = 1; i < 6; i++) assign(-20 + i * 10, 'gate', 'Kesselraum ' + i, 1, 'boilers')
+  if (deck <= 1)
+    for (const side of [-1, 1])
+      for (const x of [-64, -26, 0, 13, 37, 57]) {
+        const id = deck ? 'promenade' : 'boat'
+        assign(x, 'gate', place(id).title, side, id, true)
+      }
+  for (const row of sections[deck]) {
+    const [x, kind, ...names] = row.split('|')
+    for (const name of names)
+      assign(
+        +x,
+        kind,
+        name,
+        name.endsWith('Steuerbord') ? 1 : name.endsWith('Backbord') ? -1 : 0,
+        '',
+        kind === 'suite' && deck > 0,
+      )
+  }
+  if (deck > 0 && deck <= 5) {
+    firstClass(cells, deck, deck === 5 ? 12 : deck === 4 ? 50 : berths[deck])
+    serial = cells.filter((c) => c.number).length
+  }
+  const cabins = (n: number, category: number, x: number, side = 0) => {
+    for (let i = 0; i < n; i++)
+      assign(x, 'class' + category, 'Kabine · ' + category + '. Klasse', side).number = ++serial
+  }
+  if (deck === 4) {
+    cabins(38, 2, -84)
+    cabins(12, 3, -107)
+  } else if (deck === 5) {
+    cabins(19, 2, -59, 1)
+    cabins(75, 3, 78)
+    cabins(74, 3, -78)
+  } else if (deck === 6) {
+    cabins(64, 2, -59)
+    cabins(62, 3, 80)
+    cabins(62, 3, -100)
+  } else if (deck === 7) {
+    cabins(32, 3, 90)
+    cabins(60, 3, -89)
+  }
+
+  const used = new Set(
+    cells.filter((c) => c.number && !['class2', 'class3'].includes(c.kind)).map((c) => c.number),
+  )
+  const numbers = cells
+    .filter((c) => c.number && ['class2', 'class3'].includes(c.kind))
+    .sort((a, b) => b.x - a.x || b.side - a.side || b.dir - a.dir)
+  for (const side of [-1, 1]) {
+    let n = side === 1 ? 1 : 2
+    for (const c of numbers.filter((c) => c.side === side)) {
+      while (used.has(n)) n += 2
+      c.number = n
+      n += 2
+    }
+  }
+  return cells
+}
+export const layouts = decks.map((_, i) => deckPlan(i))
+export const code = (c: Room) => decks[c.deck][0] + String(c.number).padStart(2, '0')
+export const nameOf = (c: Room) => (c.number ? code(c) + ' · ' + c.title : c.title)
+export const rooms = layouts.flat().filter((c) => c.kind)
+export const roomByKey = new Map(rooms.map((c) => [c.key, c]))
+export function nearestGate(deck: number, target: string, x: number, side: number) {
+  return layouts[deck]
+    .filter((c) => c.target === target)
+    .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x) + (b.side - a.side) * side * 100)[0]
+}

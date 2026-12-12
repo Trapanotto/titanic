@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { splash } from './spray.ts'
 import { atmosphere, effects } from './atlantic.ts'
@@ -9,12 +10,23 @@ import { interior } from './rooms.ts'
 import { place, outdoor } from './catalog.ts'
 import { filmFrame, fadeAt, duration } from './sequence.ts'
 import { Floor } from './walk.ts'
+import { lookingGlass } from './glass.ts'
 import { optics } from './lens.ts'
 import { Sound } from './sound.ts'
 
+import { fittings } from './lodging.ts'
+import { roomSide } from './fitout.ts'
+import { localRoom, passage, crossing, type Walker } from './passages.ts'
+import { hallDeck, hallId, roomByKey, type Room } from './manifest.ts'
+import { approach, exposed, landing, type Action } from './pilot.ts'
+import { Swim } from './swim.ts'
 export const audio = new Sound()
 export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
-  await materials()
+  const [panorama] = await Promise.all([new HDRLoader().loadAsync('./horizon.hdr'), materials()])
+  panorama.wrapS = T.RepeatWrapping
+  panorama.generateMipmaps = true
+  panorama.minFilter = T.LinearMipMapLinearFilter
+  dayglass.uniforms.marine.value = panorama
   const renderer = new T.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: true })
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
@@ -28,6 +40,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
   scene.environment = pmrem.fromScene(studio, 0.04).texture
   studio.dispose()
   pmrem.dispose()
+  const reflect = lookingGlass(renderer, scene)
   const sun = new T.DirectionalLight(0xffe9c6, 3.4),
     fill = new T.HemisphereLight(0xe3f2ff, 0x897664, 1.71)
   sun.castShadow = true
@@ -38,12 +51,12 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
   sun.shadow.normalBias = 0.022
   scene.add(sun, sun.target, fill)
   const waves = splash(scene),
-    water = atmosphere(scene),
+    water = atmosphere(scene, panorama),
     fx = effects(scene),
     s = makeVessel(scene),
     shipTicks: Tick[] = []
   const board = group(s.ship),
-    who = company(board, shipTicks)
+    who = company(board, shipTicks, camera.position)
   for (const a of [-1, 1]) {
     for (let i = 0; i < 7; i++)
       who(
@@ -62,7 +75,16 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
   }
   let room = group(scene),
     ticks: Tick[] = []
+  let network: ReturnType<typeof passage> | undefined
+  const off = new Set<string>()
+  let lastGate: Room | undefined, swim: Swim | undefined, seat: Walker | undefined
+  let pool = false
   const state = {
+    current: undefined as Room | undefined,
+    action: undefined as Action | undefined,
+    reflecting: false,
+    swimming: false,
+    splash: 0,
     nearby: '',
     id: '',
     night: false,
@@ -88,13 +110,44 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
   resize()
   window.addEventListener('resize', resize)
   const aim = new V()
-  function start(id: string) {
-    state.keys.clear()
+  function start(id: string, through = false, gate?: Room) {
+    if (!through) {
+      state.keys.clear()
+      lastGate = undefined
+    }
+    const old = state.id
+    const prev = { ...state.view }
+    state.current = state.action = swim = seat = undefined
+    state.splash = 0
+    state.swimming = pool = false
     const film = id === 'film',
       inside = !outdoor.has(id) && !film
     const fresh = new T.Group(),
       updates: Tick[] = []
-    const floor = inside ? interior(fresh, place(id), updates) : weatherDeck(id)
+    const d = hallDeck(id)
+    network = d < 0 ? undefined : passage(fresh, d, off)
+    const floor = network?.initial ?? (inside ? interior(fresh, place(id), updates) : weatherDeck(id))
+    if (through) {
+      const pos = landing(id, prev, old, gate ?? lastGate)
+      if (pos && floor.clear(pos.x, pos.z)) floor.spawn = pos
+    }
+    if (gate) lastGate = gate
+    if (network && gate && !through)
+      floor.spawn = { x: gate.x, z: gate.side * 6, yaw: gate.dir === 1 ? pi : 0, pitch: -0.03 }
+    if (network) {
+      const people = company(fresh, updates, camera.position)
+      for (const side of [-1, 1])
+        for (const [i, x] of [-56, -16, 17, 51].entries()) {
+          const type = d >= 7 ? 'worker' : i % 2 ? 'steward' : d < 5 ? 'guest' : 'lady'
+          people(x, side * 6.35, type, half, 6, network.initial.height(x, side * 6.35))
+          const person = fresh.children.at(-1)!
+          const walk = updates.pop()!
+          updates.push((t, dt) => {
+            walk(t, dt)
+            person.position.y = state.floor.height(person.position.x, person.position.z)
+          })
+        }
+    }
     release(room)
     room = fresh
     ticks = updates
@@ -139,6 +192,113 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     }
     fx(0, false, 0)
   }
+  function jump() {
+    if (swim || seat || !exposed(state.id, state.view)) return false
+    swim = new Swim(state.view, state.floor.height(state.view.x, state.view.z))
+    state.swimming = true
+    camera.near = 0.035
+    camera.updateProjectionMatrix()
+    audio.tone(170, 70, 0.19, 0.26, true)
+    return true
+  }
+  function use() {
+    const a = state.action
+    if (!a) return
+    const p = state.view
+    const through = (id: string, gate?: Room) => {
+      audio.samples?.play('door-01', 0.46)
+      start(id, true, gate)
+    }
+    if (state.id === 'cabin' && (a.kind === 'tap' || a.kind === 'berth')) {
+      room.userData[a.kind] = !room.userData[a.kind]
+      room.userData.refresh()
+      audio.samples?.play(a.kind === 'tap' ? 'dip' : 'door-02', 0.26)
+      state.action = undefined
+      return
+    }
+    switch (a.kind) {
+      case 'enter': {
+        const c = roomByKey.get(a.target!)!
+        if (c) {
+          Object.assign(p, { x: c.x, z: c.z + c.dir * 0.75, yaw: c.dir === 1 ? pi : 0, pitch: 0 })
+        }
+        break
+      }
+      case 'through': {
+        const c = roomByKey.get(a.target!)!
+        if (c) through(c.target, c)
+        break
+      }
+      case 'passage':
+        through(a.target!)
+        break
+      case 'upper':
+        through('boat')
+        break
+      case 'berth': {
+        const key = state.current!.key
+        if (network?.extra.has(key)) network.extra.delete(key)
+        else network?.extra.add(key)
+        audio.samples?.play('door-02', 0.24, 0, 0.71)
+        break
+      }
+      case 'tap': {
+        const key = state.current!.key
+        if (network?.taps.has(key)) network.taps.delete(key)
+        else {
+          network?.taps.add(key)
+          audio.samples?.play('dip', 0.375, 0.1, 1.38)
+        }
+        break
+      }
+      case 'light': {
+        const key = state.current!.key
+        if (off.has(key)) off.delete(key)
+        else off.add(key)
+        audio.tone(2617, 167, 0.21, 0.106, true)
+        break
+      }
+      case 'jump':
+        jump()
+        break
+      case 'return':
+        if (swim) {
+          Object.assign(p, swim.shore)
+          swim = undefined
+          state.swimming = false
+          state.splash = 0
+          camera.near = 0.108
+          camera.updateProjectionMatrix()
+        }
+        break
+      case 'helm':
+        room.userData.angle = (room.userData.angle || 0) + pi * 0.64
+        audio.tone(731, 189, 0.217, 0.73, true)
+        break
+      case 'bell':
+        audio.tone(903, 894, 0.49, 1.84)
+        audio.tone(1409, 1405, 0.22, 1.29)
+        break
+      case 'sit':
+      case 'pool':
+        seat = { ...p }
+        pool = a.kind === 'pool'
+        if (a.seat) Object.assign(p, a.seat)
+        if (pool) {
+          Object.assign(p, { x: 0, z: 3.69, yaw: 0, pitch: 0 })
+          audio.samples?.play('splash', 0.924)
+        }
+        break
+      case 'rise':
+        if (seat) {
+          Object.assign(p, seat)
+          seat = undefined
+          pool = false
+        }
+        break
+    }
+    state.action = undefined
+  }
   function move(dt: number) {
     const { keys: k, view: p, id, floor: f } = state
     const key = (...keys: string[]) => Number(keys.some((s) => k.has(s)))
@@ -168,11 +328,32 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       b = Math.cos(p.yaw)
     const u = p.x,
       v = p.z
-    f.move(p, (b * x - a * z) * speed, (-a * x - b * z) * speed)
+    const dx = (b * x - a * z) * speed,
+      dz = (-a * x - b * z) * speed
+    if (swim) {
+      state.splash = swim.update(p, dt, state.time, dx, dz, state.night, audio)
+      camera.position.set(p.x, swim.height, p.z)
+      camera.rotation.set(p.pitch, p.yaw, 0.028 * Math.sin(state.time * 1.33), 'YXZ')
+      return false
+    }
+    if (pool) {
+      p.x = clamp(p.x + dx * 0.5, -1.66, 1.66)
+      p.z = clamp(p.z + dz * 0.5, -4.13, 4.13)
+    } else if (!seat) f.move(p, dx, dz)
+    if (network) {
+      const d = hallDeck(id)
+      const next = crossing(p.x, p.z, d)
+      if (next !== d) {
+        state.id = hallId(next)
+        state.floor = network.floor(next)
+      }
+    }
     const walking = Math.hypot(p.x - u, p.z - v) > 0.0001
     camera.position.set(
       p.x,
-      f.height(p.x, p.z) + 1.633 + (walking ? 0.022 * Math.sin(state.time * 14) : 0),
+      f.height(p.x, p.z) +
+        (pool ? 0.43 + 0.039 * Math.sin(state.time * 2.61) : seat ? 1.162 : 1.633) +
+        (walking ? 0.022 * Math.sin(state.time * 14) : 0),
       p.z,
     )
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
@@ -256,6 +437,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     state.nearby = ''
     if (!film && id !== 'orbit') {
       let distance = 2.82
+      const hidden = !!(network && localRoom(hallDeck(state.id), state.view))
       for (const person of (inside ? room : board).children) {
         const role = person.userData.role
         if (!role) continue
@@ -263,11 +445,63 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         const dx = pos.x - camera.position.x,
           dz = pos.z - camera.position.z
         const d = Math.hypot(dx, dz)
+        const dy = pos.y + 1.641 * person.scale.y - camera.position.y
+        person.userData.watch(dx, hidden ? 10 : dy, dz, dt)
+        if (hidden) continue
         const forward = -Math.sin(state.view.yaw) * dx - Math.cos(state.view.yaw) * dz
         if (d < distance && forward > 0.28 * d && Math.abs(pos.y + 1.64 - camera.position.y) < 1.4) {
           distance = d
           state.nearby = role
         }
+      }
+    }
+    if (!film && id !== 'orbit') {
+      const p = state.view
+      const context = network?.update(hallDeck(state.id), p, dt)
+      if (context?.current !== state.current)
+        audio.samples?.play(context?.current ? 'door-01' : 'door-02', 0.46)
+      state.current = context?.current
+      let a = approach(state.id, p, state.current, context?.front, off, lastGate?.key ?? '')
+      if (network && state.current && ['class1', 'officers'].includes(state.current.kind)) {
+        const c = state.current
+        const depth = (p.z - c.z) * c.dir
+        const facing = Math.sin(p.yaw) * c.dir * roomSide(c)
+        const features = fittings(c)
+        const open = network.extra.has(c.key)
+        if (depth < 1.58 && facing > 0.45)
+          a = { kind: 'tap', label: 'Wasserhahn ' + (network.taps.has(c.key) ? 'zudrehen' : 'aufdrehen') }
+        else if (depth > 1.35 && features.pullman && facing > 0.42)
+          a = { kind: 'berth', label: 'Oberkoje ' + (open ? 'einklappen' : 'ausklappen') }
+        else if (depth > 1.62 && features.sofa && facing < -0.45)
+          a = { kind: 'berth', label: open ? 'Sofa zurückbauen' : 'Schlafsofa vorbereiten' }
+      }
+      if (state.id === 'cabin') {
+        const depth = place('cabin').length / 2 - p.z
+        if (depth < 1.56 && Math.sin(p.yaw) > 0.45)
+          a = { kind: 'tap', label: 'Wasserhahn ' + (room.userData.tap ? 'zudrehen' : 'aufdrehen') }
+        if (depth > 1.62 && Math.sin(p.yaw) < -0.45)
+          a = { kind: 'berth', label: room.userData.berth ? 'Sofa zurückbauen' : 'Schlafsofa vorbereiten' }
+      }
+      if (network && state.current?.kind === 'wash') {
+        const c = state.current
+        if (Math.abs((p.z - c.z) * c.dir - 1.44) < 0.91 && Math.sin(p.yaw) * c.dir > 0.467)
+          a = { kind: 'tap', label: 'Wasserhahn ' + (network.taps.has(c.key) ? 'zudrehen' : 'aufdrehen') }
+      }
+      if ((!a || (a.kind === 'light' && p.pitch < -0.26)) && !seat && !swim) {
+        const chair = state.floor.seatAt(p)
+        if (chair) a = { kind: 'sit', label: 'Platz nehmen', seat: chair }
+      }
+      if (swim) {
+        state.nearby = ''
+        a = swim.impact < 0 ? undefined : { kind: 'return', label: 'Zurück an Bord' }
+      } else if (seat) {
+        state.nearby = ''
+        a = { kind: 'rise', label: pool ? 'Aus dem Becken steigen' : 'Aufstehen' }
+      } else if (state.nearby && (!a || ['sit', 'jump'].includes(a.kind))) a = undefined
+      state.action = a
+      if (a?.near && a.kind !== 'enter' && (state.keys.has('KeyW') || state.keys.has('ArrowUp'))) {
+        use()
+        return
       }
     }
     waves(t, film)
@@ -283,18 +517,37 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     dayglass.uniforms.mist.value = state.haze
     fill.color.set(inside ? 0xffedcf : night ? 0x99bbee : 0x9dc2ef)
     fill.groundColor.set(inside ? 0x97705a : night ? 0x374967 : 0x978982)
-    fill.intensity = inside ? 0.84 : night ? 0.52 : 0.93
-    scene.environmentIntensity = inside ? 0.36 : night ? 0.083 : 0.28
-    sun.color.set(night ? 0x94bafe : 0xffcb8d)
+    fill.intensity = network
+      ? state.current && off.has(state.current.key)
+        ? 0.15
+        : 1.12
+      : inside
+        ? 0.84
+        : night
+          ? 0.52
+          : 0.93
+    scene.environmentIntensity =
+      network && state.current && off.has(state.current.key) ? 0.06 : inside ? 0.36 : night ? 0.083 : 0.28
+    sun.color.set(night ? 0x94bafe : 0xffe6c2)
     sun.intensity = inside ? 0.0 : night ? 0.52 : 4.39 - mist * 1.26
     sun.castShadow = !inside && !film && id !== 'orbit' && state.high
     aim.copy(camera.position)
     aim.y = 10
     sun.target.position.copy(aim)
-    sun.position.copy(aim).add(new V(65, 23, 74))
+    sun.position.copy(aim).add(new V(44, 74, 51))
+    state.reflecting =
+      inside && reflect(room, camera, state.view.yaw, state.view.pitch, t, state.high, walking, !!seat)
     if (state.high) grade(scene, camera, night)
     else renderer.render(scene, camera)
-    audio.update(id, t, walking, false)
+    audio.update(id, t, walking && !pool, false, {
+      ...state.view,
+      wet: !!swim,
+      submerged: state.splash,
+      running: state.keys.has('ShiftLeft') || state.keys.has('ShiftRight'),
+      tap: !!(room.userData.tap || (state.current && network?.taps.has(state.current.key))),
+      cabin: !!state.current,
+      pool,
+    })
   }
-  return { state, start, resize, render, renderer }
+  return { state, start, resize, render, renderer, use, jump }
 }

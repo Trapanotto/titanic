@@ -1,0 +1,135 @@
+import { clamp, rng } from './craft.ts'
+import { hallDeck } from './manifest.ts'
+
+export type Listener = {
+  x: number
+  z: number
+  yaw: number
+  wet: boolean
+  submerged: number
+  running: boolean
+  tap: boolean
+  cabin: boolean
+  pool: boolean
+}
+export class Foley {
+  buffers = new Map<string, AudioBuffer>()
+  wind: GainNode
+  motor: GainNode
+  waves: GainNode
+  filter: BiquadFilterNode
+  bass: BiquadFilterNode
+  ctx: AudioContext
+  mix: GainNode
+  step = 0
+  stride = 0
+  next = 0
+  count = 0
+  random = rng(73802)
+  constructor(c: AudioContext, mix: GainNode) {
+    this.ctx = c
+    this.mix = mix
+    this.wind = c.createGain()
+    this.motor = c.createGain()
+    this.waves = c.createGain()
+    this.filter = c.createBiquadFilter()
+    this.bass = c.createBiquadFilter()
+    this.wind.connect(this.filter)
+    this.waves.connect(this.filter)
+    this.filter.connect(mix)
+    this.motor.connect(this.bass).connect(mix)
+    this.wind.gain.value = this.motor.gain.value = this.waves.gain.value = 0
+    const names = ['wind', 'engine', 'splash', 'dip', 'wood', 'door-01', 'door-02']
+    for (let i = 1; i <= 4; i++) names.push('step' + i, 'wave' + i, 'ocean' + i)
+    for (const name of names) void this.load(name)
+  }
+  async load(name: string) {
+    try {
+      const res = await fetch('./audio/' + name + '.mp3')
+      if (!res.ok) return
+      const buf = await this.ctx.decodeAudioData(await res.arrayBuffer())
+      this.buffers.set(name, buf)
+      if (name === 'wind' || name === 'engine') {
+        const s = this.ctx.createBufferSource()
+        s.buffer = buf
+        s.loop = true
+        s.playbackRate.value = name === 'wind' ? 0.94 : 0.71
+        s.connect(name === 'wind' ? this.wind : this.motor)
+        s.start()
+      }
+    } catch {
+      /* The synthetic ambience also works without a decoder. */
+    }
+  }
+  play(name: string, volume: number, pan = 0, rate = 1, start = 0, length = 0, out = this.mix, low = 18200) {
+    const buf = this.buffers.get(name)
+    if (!buf) return false
+    const c = this.ctx,
+      src = c.createBufferSource(),
+      g = c.createGain(),
+      p = c.createStereoPanner(),
+      f = c.createBiquadFilter()
+    src.buffer = buf
+    src.playbackRate.value = rate
+    p.pan.value = clamp(pan, -1, 1)
+    f.frequency.value = low
+    const span = (length || buf.duration - start) / rate,
+      now = c.currentTime
+    g.gain.setValueAtTime(0, now)
+    g.gain.linearRampToValueAtTime(volume, now + Math.min(0.012, span * 0.16))
+    g.gain.setValueAtTime(volume, now + span * 0.79)
+    g.gain.linearRampToValueAtTime(0, now + span)
+    src.connect(g).connect(f).connect(p).connect(out)
+    src.start(now, start, length || buf.duration - start)
+    return true
+  }
+  update(id: string, open: boolean, hot: boolean, t: number, paused: boolean, move: boolean, s?: Listener) {
+    const now = this.ctx.currentTime
+    const wet = s?.wet,
+      sub = s?.submerged || 0,
+      deck = hallDeck(id)
+    const machinery = deck < 0 ? 0 : (deck / 9) ** 2 * Math.exp(-Math.abs((s?.x || 0) + 23) / 63)
+    const quiet = s?.cabin
+    const stop = id === 'film' ? 1 - clamp((t - 12) / 10) : 1
+    const wind = (open ? (wet ? 0.56 : 1.13) : 0.032) * (1 + 0.16 * Math.sin(t * 0.44))
+    this.wind.gain.setTargetAtTime(paused ? 0 : wind, now, 0.29)
+    this.motor.gain.setTargetAtTime(
+      paused ? 0 : (hot ? 0.188 : open ? 0.019 : 0.034 + 0.106 * machinery) * stop,
+      now,
+      0.32,
+    )
+    this.bass.frequency.setTargetAtTime(hot ? 7400 : 135 + machinery * 1070, now, 0.25)
+    this.filter.frequency.setTargetAtTime(open ? 14000 - 13790 * sub : quiet ? 210 : 522, now, 0.09)
+    this.waves.gain.setTargetAtTime(
+      paused ? 0 : wet ? 2.27 : open ? 1.14 : s?.pool ? 0.83 : quiet ? 0.079 : 0.162,
+      now,
+      0.19,
+    )
+    if (paused) return
+    if (now >= this.next) {
+      const type = this.count++ % 2 ? 'wave' : 'ocean'
+      const pan = s ? Math.cos(s.yaw) * 0.47 * Math.sign(s.z) : 0
+      this.play(
+        type + (1 + Math.floor(this.random() * 4)),
+        0.84,
+        pan + this.random() * 0.69 - 0.345,
+        0.73 + this.random() * 0.35,
+        0,
+        0,
+        this.waves,
+      )
+      this.next = now + (wet ? 0.41 : 0.71) + this.random() * 0.51
+    }
+    if (move && now >= this.stride) {
+      const i = this.step++ % 4,
+        rate = (s?.running ? 1.123 : 0.956) + this.random() * 0.11
+      const pan = i % 2 ? 0.123 : -0.123
+      if (open || hot || id === 'bridge' || id === 'gym') {
+        this.play('wood', hot ? 0.55 : 0.81, pan, rate, [0.12, 0.619, 1.13, 1.649][i], 0.368)
+      } else {
+        this.play('step' + (i + 1), quiet ? 1.89 : 3.27, pan, rate, 0, 0, this.mix, deck >= 5 ? 7400 : 2800)
+      }
+      this.stride = now + (s?.running ? 0.284 : 0.456)
+    }
+  }
+}
