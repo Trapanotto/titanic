@@ -18,7 +18,8 @@ import {
 } from './craft.ts'
 import type { Place } from './catalog.ts'
 import { Floor } from './walk.ts'
-import { table, palm, bed, desk, chandelier } from './furniture.ts'
+import { ritz } from './ritz.ts'
+import { bed, desk, chandelier } from './furniture.ts'
 import { carving, details } from './ornament.ts'
 import { gym } from './gym.ts'
 import { library } from './library.ts'
@@ -39,7 +40,9 @@ import { overhead } from './works.ts'
 import { fit } from './fitout.ts'
 import { reception } from './reception.ts'
 import { racquets } from './racquets.ts'
-import { luggage } from './joinery.ts'
+import { parisien } from './parisien.ts'
+import { secondDining } from './secondDining.ts'
+import { thirdDining } from './thirdDining.ts'
 import { rooms, type Room } from './manifest.ts'
 import { company } from './company.ts'
 import { dining } from './dining.ts'
@@ -168,6 +171,10 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
   const who = company(root, ticks, undefined, id === 'stairs' ? undefined : f)
   f.spawn.z = Math.max(0.52, L - 1.12)
   const completeRoom = [
+    'restaurant',
+    'paris',
+    'second',
+    'third',
     'engine',
     'boilers',
     'bridge',
@@ -186,22 +193,9 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
     enclosure(k, p)
     details(k, id, W, L, H)
   }
-  const plant = (x: number, z: number) => {
-    palm(k, x, z)
-    f.add(x, z, 0.72, 0.72)
-  }
   const writing = (x: number, z: number) => {
     desk(k, x, z)
     f.add(x, z + 0.32, 1.77, 1.45)
-  }
-  const grid = (radius: number, chairs: number, dx: number, dz: number) => {
-    for (const s of sides)
-      for (let x = dx * 0.585; x < W - radius - 0.9; x += dx) {
-        for (let z = -L + dz * 0.56; z < L - radius - 0.88; z += dz) {
-          table(k, x * s, z, radius, chairs, id)
-          f.add(x * s, z, 2 * radius + 1.15, 2 * radius + 1.15)
-        }
-      }
   }
   switch (id) {
     case 'stairs':
@@ -252,13 +246,7 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
       palmCourts(k, f, root, ticks, p)
       break
     case 'paris':
-      for (let z = -L + 1.8; z < L - 1.94; z += 2.45) {
-        table(k, -1.054, z, 0.437, 2, id)
-        f.add(-1.089, z, 1.65, 1.77)
-      }
-      if (id === 'paris') f.spawn.x = 0.68
-      for (const s of sides) plant(s * (W - 0.74), -L + 0.79)
-      who(0.467, -2.87, 'lady', 0.87)
+      parisien(k, f, root, ticks, p)
       break
     case 'cabin': {
       const c = rooms.find((r) => r.target === 'cabin')!
@@ -282,12 +270,6 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
         a.bake(suite)
       }
       root.userData.refresh()
-      // Stow trunks in the narrow bays between desk and lining.
-      for (const sign of sides) {
-        const x = sign * (W - 0.432)
-        luggage(k, x, -L + 0.574, 0.028, sign === 1)
-        f.add(x, -L + 0.574, 0.643, 0.41)
-      }
       f.spawn.z = L - 0.62
       f.spawn.pitch = -0.197
       break
@@ -322,18 +304,13 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
       dining(k, f, root, ticks, p)
       break
     case 'restaurant':
+      ritz(k, f, root, ticks, p)
+      break
     case 'second':
+      secondDining(k, f, root, ticks, p)
+      break
     case 'third':
-      grid(id === 'restaurant' ? 0.625 : 0.761, id === 'third' ? 4 : 6, id === 'second' ? 3.885 : 3.633, 3.47)
-      for (const s of sides)
-        for (let z = -L + 3.63; z < L - 1; z += 6.94) {
-          k.tube(cream, s * 3.87, H / 2, z, 0.147, H)
-          k.tube(brass, s * 3.87, H - 0.239, z, 0.167, 0.321, 1.81)
-          f.add(s * 3.87, z, 0.38, 0.38)
-        }
-      who(0.397, 0, 'steward', 0, L * 0.69)
-      who(-0.528, -L * 0.46, 'guest', 0.6)
-      who(0.61, -L * 0.37, 'lady', -1.84)
+      thirdDining(k, f, root, ticks, p)
       break
     case 'road':
       for (let j = -L + 7; j < L - 12; j += 18) who(0.541, j, j > 0 ? 'worker' : 'steward', 0, 4)

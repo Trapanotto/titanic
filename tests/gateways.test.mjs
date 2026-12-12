@@ -33,7 +33,7 @@ const floor = (id, deck, gate) =>
     tier: id === 'stairs' ? deck - 1 : 0,
   })
 test('each public threshold preserves motion, pitch and lateral position on both sides', () => {
-  assert.equal(doors.length, 64)
+  assert.equal(doors.length, 65)
   const errors = []
   for (const gate of doors) {
     const { hall, rooms } = gateFrames(gate)
@@ -154,9 +154,9 @@ test('the oblique camera clips the door backing while preserving both horizontal
   }
 })
 
-test('both A deck passages preserve the world camera and can be walked in both directions', () => {
+test('paired A and B deck passages preserve the world camera and can be walked in both directions', () => {
   const root = new Group()
-  for (const base of ['lounge', 'smoking']) {
+  for (const base of ['lounge', 'smoking', 'restaurant']) {
     const area = aSuite(root, [], base)
     const twin = openings[base].next
     for (const id of [base, twin]) {

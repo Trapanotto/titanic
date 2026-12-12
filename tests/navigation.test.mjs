@@ -130,7 +130,7 @@ test('every standalone public station has a walkable exit to a real corridor and
       step(f, p, nav.next(id, f, p))
       const a = approach(id, p, undefined, undefined, new Set(), '')
       if (a?.kind === 'passage' && a.near) {
-        const deck = id === 'squash' ? 6 : station.deck
+        const deck = id === 'third' ? 5 : id === 'squash' ? 6 : station.deck
         assert.equal(a.target, hallId(deck))
         const h = landing(a.target, p, id)
         assert.ok(h && decks[deck].clear(h.x, h.z), id)
@@ -253,7 +253,7 @@ test('a marked point beyond a narrow gap remains routable in both directions', (
     assert.ok(nav.reached('hall1', undefined, p), JSON.stringify(p))
   }
 })
-test('the common landing and all 1169 entries are mutually reachable with the displayed guidance', () => {
+test('the common landing and all 1170 entries are mutually reachable with the displayed guidance', () => {
   const failures = []
   let visited = 0
   for (const [deck, entries] of layouts.entries()) {
@@ -322,7 +322,7 @@ test('the common landing and all 1169 entries are mutually reachable with the di
       visited++
     }
   }
-  assert.equal(visited, 1169)
+  assert.equal(visited, 1170)
   assert.deepEqual(failures, [])
 })
 test('only the twenty-three sliding windows respond to a direct gaze', () => {

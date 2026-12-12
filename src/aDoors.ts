@@ -1,3 +1,4 @@
+import { lobbyDoor } from './mealDoors.ts'
 import { place } from './catalog.ts'
 import type { Walker } from './passages.ts'
 const half = Math.PI / 2
@@ -28,12 +29,16 @@ export function across(from: Frame, to: Frame, p: Walker): Walker {
   }
 }
 export const openings: Record<string, Frame & { next: string; span: number }> = {
+  restaurant: { next: 'paris', x: -place('restaurant').width / 2, z: 0, yaw: half, span: 0.93 },
+  paris: { next: 'restaurant', x: place('paris').width / 2, z: 0, yaw: -half, span: 0.93 },
   lounge: { next: 'writing', x: loungeOpening, z: -place('lounge').length / 2, yaw: 0, span: 0.98 },
   writing: { next: 'lounge', x: -writingEnd, z: passageCentre, yaw: half, span: 0.98 },
   smoking: { next: 'veranda', x: turnstile, z: -place('smoking').length / 2, yaw: 0, span: 0.8 },
   veranda: { next: 'smoking', x: turnstile, z: place('veranda').length / 2, yaw: Math.PI, span: 0.8 },
 }
 export function aExits(id: string): Frame[] {
+  if (id === 'restaurant' || id === 'paris')
+    return [{ x: 0, z: id === 'paris' ? place('paris').length / 2 : lobbyDoor, yaw: Math.PI }]
   if (id === 'writing') return [{ x: writingEnd, z: passageCentre, yaw: -half }]
   const pair =
     id === 'lounge'

@@ -1,3 +1,4 @@
+import { thirdDeckAt, thirdDoor } from './mealDoors.ts'
 import { chamber, nextBulkhead } from './stokeholds.ts'
 import { deckOnStairs, tierLabel, stepTargets } from './landings.ts'
 import { aExits, openings, insideDoor, doorOffset } from './aDoors.ts'
@@ -161,6 +162,19 @@ function exits(id: string, deck: number, p: Position, room: Room, compartment?: 
     if (outdoor.has(id)) {
       return deckDoors(id).map((door) => ({ ...threshold(door, 0.72), label, extend: threshold(door, -0.52) }))
     }
+    if (id === 'third') {
+      if (room.target === 'third') return [{ x: 0, z: room.deck === 5 ? -6.37 : -0.962, label: 'Zur Treppe' }]
+      const dest = room.deck <= 5 ? 5 : 6
+      const door = thirdDoor(dest)
+      return [
+        {
+          ...insideDoor(door, 0.545),
+          label: dest === 5 ? 'Zur Scotland Road' : 'Zum F-Deck',
+          extend: insideDoor(door, -0.447),
+          through: true,
+        },
+      ]
+    }
     if (id === 'squash') {
       const dest = room.deck < 7 ? 6 : 7
       const x = squashEntrance(dest).x
@@ -176,6 +190,8 @@ function exits(id: string, deck: number, p: Position, room: Room, compartment?: 
     const z = (id === 'boilers' ? chamber(compartment).hall : place(id).length / 2) - 0.648
     return gangX(id, room.deck).map((x) => ({ x, z, label, extend: { x, z: z + 1 } }))
   }
+  if (deck === 5 && room.target === 'third' && room.deck === 6)
+    room = layouts[5].find((c) => c.target === 'third')!
   if (deck !== room.deck) {
     const step = Math.sign(room.deck - deck)
     const upper = Math.min(deck, deck + step)
@@ -216,7 +232,13 @@ export function markHere(
   const d = hallDeck(id)
   if (id === 'film' || id === 'orbit' || !id) return
   const deck =
-    id === 'stairs' ? deckOnStairs(tier) : id === 'squash' && p.z > 4.57 && p.x > 0 ? 6 : place(id).deck
+    id === 'third'
+      ? thirdDeckAt(p)
+      : id === 'stairs'
+        ? deckOnStairs(tier)
+        : id === 'squash' && p.z > 4.57 && p.x > 0
+          ? 6
+          : place(id).deck
   const goal =
     d >= 0
       ? (current ?? layouts[d].find((c) => !!c.kind))
@@ -261,6 +283,7 @@ export class Navigator {
         length(p, this.mark) < (this.mark.precise ? 0.27 : 0.46)
       )
     if (this.goal.target === 'stairs' && id === 'stairs') return this.goal.deck === tier + 1 && p.z > 1.63
+    if (this.goal.target === 'third' && id === 'third') return this.goal.deck === thirdDeckAt(p)
     if (this.goal.target === 'squash' && id === 'squash')
       return this.goal.deck === (p.z > 4.57 && p.x > 0 ? 6 : 7)
     return this.goal.key === current?.key || this.goal.target === id

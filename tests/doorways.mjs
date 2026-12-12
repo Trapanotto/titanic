@@ -75,7 +75,7 @@ try {
     return { tested, failures }
   })
   console.log('Gangtüren', result.tested, 'Hin- und Rückwege', result.tested * 2)
-  assert.equal(result.tested, 64)
+  assert.equal(result.tested, 65)
   assert.deepEqual(result.failures, [])
   assert.deepEqual(errors, [])
 } finally {

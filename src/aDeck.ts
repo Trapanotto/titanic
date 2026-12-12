@@ -9,7 +9,14 @@ import type { Walker } from './passages.ts'
 function expose(id: string, f: Floor) {
   const d = openings[id]
   const [l, r, b] = f.region
-  if (id === 'writing') {
+  if (id === 'restaurant' || id === 'paris') {
+    const left = id === 'restaurant',
+      end = f.region[3]
+    f.region[left ? 0 : 1] = d.x + (left ? -0.48 : 0.48)
+    const u = d.x + (left ? -0.066 : 0.066)
+    f.add(u, (b - d.span) / 2, 0.28, -d.span - b)
+    f.add(u, (end + d.span) / 2, 0.28, end - d.span)
+  } else if (id === 'writing') {
     f.region[0] = d.x - 0.48
     f.add(d.x - 0.067, (b + d.z - d.span) / 2, 0.261, d.z - d.span - b)
   } else {
@@ -22,7 +29,11 @@ function expose(id: string, f: Floor) {
 type RoomPart = { node: T.Group; floor: Floor }
 export function aSuite(root: T.Group, ticks: Tick[], first: string) {
   const rooms: Record<string, RoomPart> = {}
-  const base = ['lounge', 'writing'].includes(first) ? 'lounge' : 'smoking'
+  const base = ['restaurant', 'paris'].includes(first)
+    ? 'restaurant'
+    : ['lounge', 'writing'].includes(first)
+      ? 'lounge'
+      : 'smoking'
   for (const id of [base, openings[base].next]) {
     const node = group(root)
     if (id !== base) {
@@ -34,6 +45,7 @@ export function aSuite(root: T.Group, ticks: Tick[], first: string) {
     const floor = interior(node, place(id), ticks)
     // The closed leaf backs the live aperture until a visitor approaches.
     for (const door of aExits(id)) {
+      if (base === 'restaurant') continue
       const frame = group(node, door.x, 0, door.z)
       frame.rotation.y = door.yaw
       const k = new Craft()
@@ -63,6 +75,13 @@ export function aSuite(root: T.Group, ticks: Tick[], first: string) {
     const node = rooms[id].node
     camera.position.applyQuaternion(node.quaternion).add(node.position)
     camera.rotation.y += node.rotation.y
+    if (rooms.restaurant)
+      return (
+        rooms.restaurant.node.userData.slide?.(
+          Math.hypot(camera.position.x - openings.restaurant.x, camera.position.z),
+          _dt,
+        ) ?? false
+      )
     if (rooms.smoking) {
       view.x = camera.position.x
       view.z = camera.position.z

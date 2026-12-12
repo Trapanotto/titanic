@@ -1,3 +1,4 @@
+import { thirdDeckAt, thirdDoor } from './mealDoors.ts'
 import { chamber } from './stokeholds.ts'
 import { aExits, openings, insideDoor, facesOpening } from './aDoors.ts'
 import { squashEntrance, squashExitZ } from './racquets.ts'
@@ -72,6 +73,18 @@ export function approach(
         return corridor(Math.abs(lateral) < 0.66 && depth < 0.82)
     }
   } else if (id !== 'orbit') {
+    if (id === 'third') {
+      const deck = thirdDeckAt(p)
+      const link = facesOpening(p, thirdDoor(deck), 0.719)
+      if (link)
+        return {
+          kind: 'passage',
+          label: deck === 5 ? 'Zur Scotland Road' : 'Zum F-Deck',
+          target: hallId(deck),
+          ...link,
+        }
+      return
+    }
     if (id === 'squash') {
       const deck = x > 0 ? 6 : 7
       const side = Math.abs(x - squashEntrance(deck).x)
@@ -168,6 +181,10 @@ export function landing(id: string, p: Walker, from: string, gate?: Room) {
     p.x > 0 ? -1 : 1,
   )
   if (point) return point
+  if (id === 'third') {
+    const frame = thirdDoor(gate?.deck ?? 6)
+    return { ...insideDoor(frame, 0.668), yaw: Math.PI + frame.yaw, pitch: -0.151 }
+  }
   if (id === 'squash') return squashEntrance(gate?.deck ?? 7)
   if (outdoor.has(id) && gate) {
     const door = outsideDoor(id, gate)

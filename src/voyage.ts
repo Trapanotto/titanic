@@ -434,6 +434,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
           Object.assign(p, a.seat)
           room.userData.piano?.(a.seat, audio)
           room.userData.read?.(a.seat)
+          room.userData.dine?.(a.seat)
         }
         if (pool) {
           Object.assign(p, ladderView(p, true))
@@ -447,6 +448,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
           seat = undefined
           room.userData.piano?.(undefined, audio)
           room.userData.read?.()
+          room.userData.dine?.()
           pool = false
         }
         break
@@ -533,6 +535,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
             'reception',
             'dining',
             'restaurant',
+            'paris',
             'second',
             'third',
             'writing',

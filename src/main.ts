@@ -74,6 +74,12 @@ const roomsByLink = new Map([
   ['schwimmbad', 'pool'],
   ['bad', 'bath'],
   ['maschinenraum', 'engine'],
+  ['restaurant', 'restaurant'],
+  ['paris', 'paris'],
+  ['cafeparisien', 'paris'],
+  ['zweiteklasse', 'second'],
+  ['dritteklasse', 'third'],
+  ['scotlandroad', 'road'],
 ])
 const roomQuery = token(query.get('raum') ?? '')
 const boilerEntry = boilerRooms.find((c) => token(c.title) === roomQuery)
@@ -595,7 +601,7 @@ async function beginTour() {
       (c) =>
         (c.number && token(code(c)) === target) ||
         token(nameOf(c)) === target ||
-        (c.target && c.target === roomsByLink.get(target)),
+        (c.target && c.target === roomsByLink.get(target) && (c.target !== 'third' || c.deck === 6)),
     )
   if (goal) {
     route = new Navigator(goal, point)
@@ -953,9 +959,11 @@ function loop(now: number) {
           menuDeck = hallDeck(active) >= 0 ? hallDeck(active) : place(active).deck
         }
         const d = hallDeck(active)
+        const upperDining = active === 'third' && s.floor.height(s.view.x, s.view.z) > 1.32
         const onGallery = active === 'squash' && s.floor.height(s.view.x, s.view.z) > 1.4
         const stairDeck = active === 'stairs' ? deckOnStairs(s.floor.tier) : -1
         if (stairDeck >= 0 && !dialog.open) menuDeck = stairDeck
+        if (!dialog.open && active === 'third') menuDeck = upperDining ? 5 : 6
         const title =
           stairDeck >= 0
             ? isFlight(s.floor.tier)
@@ -965,28 +973,32 @@ function loop(now: number) {
               ? (s.compartment?.title ?? place(active).title) + ' · Steg ' + Math.abs(s.floor.tier)
               : onGallery
                 ? 'Squashgalerie'
-                : s.swimming
-                  ? 'Nordatlantik'
-                  : s.current
-                    ? nameOf(s.current)
-                    : d >= 0
-                      ? hallTitle(d)
-                      : active === 'orbit'
-                        ? 'Außenansicht'
-                        : (s.compartment?.title ?? localBathTitle(active, s.view) ?? place(active).title)
+                : upperDining
+                  ? 'Treppe zur Scotland Road'
+                  : s.swimming
+                    ? 'Nordatlantik'
+                    : s.current
+                      ? nameOf(s.current)
+                      : d >= 0
+                        ? hallTitle(d)
+                        : active === 'orbit'
+                          ? 'Außenansicht'
+                          : (s.compartment?.title ?? localBathTitle(active, s.view) ?? place(active).title)
         if ($('location').textContent !== title) $('location').textContent = title
         const deck =
           stairDeck >= 0
             ? decks[stairDeck]
             : onGallery
               ? decks[6]
-              : s.swimming
-                ? 'Auf See'
-                : d >= 0
-                  ? decks[d]
-                  : ['boat', 'orbit'].includes(active)
-                    ? 'R.M.S. Titanic'
-                    : decks[place(active).deck]
+              : upperDining
+                ? decks[5]
+                : s.swimming
+                  ? 'Auf See'
+                  : d >= 0
+                    ? decks[d]
+                    : ['boat', 'orbit'].includes(active)
+                      ? 'R.M.S. Titanic'
+                      : decks[place(active).deck]
         if ($('deck').textContent !== deck) $('deck').textContent = deck
         $('spray').style.opacity = String(s.splash)
         if (!s.climbing && route?.reached(active, s.current, s.view, s.floor.tier, s.compartment)) {

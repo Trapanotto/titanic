@@ -277,6 +277,7 @@ export function deckPlan(deck: number) {
     }
   }
   if (deck <= 6 && deck !== 1) assign(35, 'gate', 'Große Freitreppe · ' + decks[deck], 0, 'stairs')
+  if (deck === 5) assign(4, 'gate', 'Treppe zum Speisesaal der dritten Klasse', -1, 'third')
   return cells
 }
 export const layouts = decks.map((_, i) => deckPlan(i))
