@@ -16,13 +16,13 @@ Der Salon hat 15 Tischgruppen, 66 auswählbare Sitzplätze einschließlich der K
 
 An der Klavierbank mit **R** Platz nehmen. Bei eingeschaltetem Ton erklingt eine von zwei eigens geschriebenen kurzen Walzerpassagen in Es-Dur. Die 52 weißen und 36 schwarzen Tasten folgen dem Audiotakt. Erneutes **R** zum Aufstehen dämpft den Klang. Die gedruckten Noten auf dem Pult übertragen Tonhöhen und Taktpositionen aus denselben beiden Passagen in ein vereinfachtes Notenbild.
 
-Das Bild wird erst beim Eintritt geladen. Die fünf unveränderten MP3-Aufnahmen von [Alexander Holms Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano) in der [Fassung von Tone.js](https://tonejs.github.io/audio/salamander/) kommen erst beim ersten Hinsetzen mit Ton hinzu. Die Anwendung passt Tonhöhe, Lautstärke und Ausklang beim Abspielen an. Für die Aufnahmen gilt [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Die genaue Zuordnung steht in [public/credits/reception.txt](public/credits/reception.txt).
+Das Bild wird beim ersten Aufbau der verbundenen Räume geladen. Die fünf unveränderten MP3-Aufnahmen von [Alexander Holms Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano) in der [Fassung von Tone.js](https://tonejs.github.io/audio/salamander/) kommen erst beim ersten Hinsetzen mit Ton hinzu. Die Anwendung passt Tonhöhe, Lautstärke und Ausklang beim Abspielen an. Für die Aufnahmen gilt [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Die genaue Zuordnung steht in [public/credits/reception.txt](public/credits/reception.txt).
 
 ## Grenzen der Rekonstruktion
 
 Die veröffentlichten Ansichten von 1911 zeigen im Wesentlichen das Schwesterschiff *Olympic*. [Thomas Andrews’ Aufzeichnungen mit Mark Chirnsides Kommentar](https://markchirnside.co.uk/wp-content/uploads/2022/12/Thomas-Andrews-Notes-1911.pdf) verweisen auf die Vergrößerung des Empfangsraums für die *Titanic*. Die Außenmaße folgen dem historischen Bericht. Stützenraster, Schachtverkleidung, Tischpositionen, Leuchten, Muster, Farbwerte und Türbreiten sind für die begehbare Fassung ausgearbeitet. Die Bildwirkerei ist eine Annäherung an das beschriebene Motiv. Ein Beleg für genau diesen Monat an Bord fehlt.
 
-An den vier Schwellen wechselt das lokale Raummodell. Die gemeinsame Wand zum Speisesaal besitzt zwei aufeinander abgestimmte Zugänge. Die historische offene Sicht in das Treppenhaus ist durch eine Verbindungstür ersetzt. Die lokale Gangtür bildet die bestehende Rundgangsführung ab. Der Flügel ist ein eigenes 3D-Modell. Klang und Musik sind eine heutige Inszenierung ohne nachgewiesenen Bezug zur konkreten Aufführung an Bord.
+Die offene Halle gibt den Blick auf die Freitreppe frei. Die Sichtachse zur Tapisserie folgt der [Beschreibung des Empfangs in The Shipbuilder](https://www.encyclopedia-titanica.org/passenger-accommodation.html). Beide Türen zum Speisesaal bewegen sich bei Annäherung. Nur an der seitlichen Gangtür wechselt die Szene. Der Flügel ist ein eigenes 3D-Modell. Klang und Musik sind eine heutige Inszenierung ohne nachgewiesenen Bezug zur konkreten Aufführung an Bord.
 
 ## Prüfung
 

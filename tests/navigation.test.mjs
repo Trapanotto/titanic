@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Navigator, markHere } from '../src/navigator.ts'
 import { layouts, rooms, code, hallId } from '../src/manifest.ts'
-import { crossing, floorPlan, localRoom } from '../src/passages.ts'
+import { crossing, floorPlan, localRoom, facingDoor } from '../src/passages.ts'
 import { weatherDeck, deckDoors } from '../src/hull.ts'
 import { places, outdoor, place as placeFor } from '../src/catalog.ts'
 import { interior } from '../src/rooms.ts'
@@ -253,7 +253,7 @@ test('a marked point beyond a narrow gap remains routable in both directions', (
     assert.ok(nav.reached('hall1', undefined, p), JSON.stringify(p))
   }
 })
-test('all 1169 room and gate approaches can follow the guide back to a common stair landing on their deck', () => {
+test('the common landing and all 1169 entries are mutually reachable with the displayed guidance', () => {
   const failures = []
   let visited = 0
   for (const [deck, entries] of layouts.entries()) {
@@ -290,6 +290,35 @@ test('all 1169 room and gate approaches can follow the guide back to a common st
         if (Math.hypot(a - p.x, b - p.z) < 0.001) break
       }
       if (!nav.reached(id, localRoom(deck, p), p)) failures.push({ room: c.key, deck, x: p.x, z: p.z })
+      // The inverse walk uses independent fields. At a door to a separate
+      // interior, require the actual activation event, not just proximity.
+      const guide = new Navigator(c)
+      const v = { ...f.spawn }
+      let arrived = false
+      for (let i = 0; i < 560; i++) {
+        const next = guide.next(id, f, v)
+        if (!next) break
+        const dx = next.toward.x - v.x,
+          dz = next.toward.z - v.z
+        const distance = Math.hypot(dx, dz)
+        if (distance < 0.0001) break
+        const ratio = Math.min(1, (Math.abs(v.x - c.x) < 2 ? 0.141 : 1.23) / distance)
+        v.yaw = Math.atan2(-dx, -dz)
+        f.move(v, dx * ratio, dz * ratio)
+        assert.equal(crossing(v.x, v.z, deck), deck)
+        const current = localRoom(deck, v)
+        const front = facingDoor(deck, v)
+        const action = front?.target ? approach(id, v, current, front, new Set(), '') : undefined
+        if (action?.near) {
+          arrived = action.kind === 'through' && action.target === c.key
+          break
+        }
+        if (guide.reached(id, current, v)) {
+          arrived = true
+          break
+        }
+      }
+      if (!arrived) failures.push({ to: c.key, deck, x: v.x, z: v.z })
       visited++
     }
   }

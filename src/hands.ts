@@ -135,8 +135,8 @@ const cuff = new T.CylinderGeometry(0.036, 0.034, 0.027, 24)
 const enamel = new T.MeshStandardMaterial({ color: 0xf2e9d9, roughness: 0.61 })
 const link = new T.SphereGeometry(0.005, 10, 8)
 const gold = new T.MeshStandardMaterial({ color: 0xb68647, roughness: 0.31, metalness: 0.55 })
-export function hand(elbow: T.Bone, id: number, s: number, distant: boolean) {
-  const wrist = new T.Mesh(handShape(id, s, distant), skin)
+export function hand(elbow: T.Bone, id: number, s: number, distant: boolean, face = id) {
+  const wrist = new T.Mesh(handShape(face, s, distant), skin)
   wrist.name = 'Hand'
   wrist.position.set(s * 0.014, -0.247, -0.004)
   if (id === 1) wrist.scale.setScalar(0.898)

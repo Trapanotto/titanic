@@ -1,3 +1,4 @@
+import { gangway, stairOpening, bathAxis, bathSpan, lowerLobbyWidth } from './saloonDoors.ts'
 import { torch } from './torch.ts'
 import * as T from 'three'
 import { Craft, brass, dark, light, half, pi, sides, type Finish } from './craft.ts'
@@ -150,18 +151,20 @@ function electro(k: Craft, y: number) {
     }
   }
 }
-export function portal(k: Craft, x: number, y: number, z: number, title: string) {
+export function portal(k: Craft, x: number, y: number, z: number, title: string, open = false) {
   for (const s of sides) {
-    k.box(mahogany, x + 0.468 * s, y + 1.124, z, 0.927, 2.248, 0.179)
-    k.box('2', x + 0.467 * s, y + 0.558, z - 0.104, 0.723, 0.799, 0.056)
-    k.box('22', x + 0.467 * s, y + 0.559, z - 0.14, 0.579, 0.661, 0.031)
-    k.box('5', x + 0.467 * s, y + 1.592, z - 0.097, 0.732, 1.009, 0.039)
-    for (let j = -1; j <= 1; j++) {
-      k.box(oak, x + 0.467 * s + j * 0.209, y + 1.592, z - 0.132, 0.022, 1.017, 0.037)
-      k.box(oak, x + 0.467 * s, y + 1.592 + j * 0.257, z - 0.132, 0.734, 0.021, 0.037)
+    if (!open) {
+      k.box(mahogany, x + 0.468 * s, y + 1.124, z, 0.927, 2.248, 0.179)
+      k.box('2', x + 0.467 * s, y + 0.558, z - 0.104, 0.723, 0.799, 0.056)
+      k.box('22', x + 0.467 * s, y + 0.559, z - 0.14, 0.579, 0.661, 0.031)
+      k.box('5', x + 0.467 * s, y + 1.592, z - 0.097, 0.732, 1.009, 0.039)
+      for (let j = -1; j <= 1; j++) {
+        k.box(oak, x + 0.467 * s + j * 0.209, y + 1.592, z - 0.132, 0.022, 1.017, 0.037)
+        k.box(oak, x + 0.467 * s, y + 1.592 + j * 0.257, z - 0.132, 0.734, 0.021, 0.037)
+      }
+      k.box(brass, x + 0.117 * s, y + 1.014, z - 0.136, 0.079, 0.267, 0.028)
+      k.ball(brass, x + 0.117 * s, y + 1.03, z - 0.211, 0.058)
     }
-    k.box(brass, x + 0.117 * s, y + 1.014, z - 0.136, 0.079, 0.267, 0.028)
-    k.ball(brass, x + 0.117 * s, y + 1.03, z - 0.211, 0.058)
     k.box(oak, x + 1.006 * s, y + 1.157, z - 0.047, 0.157, 2.312, 0.247)
     k.box(brass, x + 0.952 * s, y + 1.157, z - 0.179, 0.021, 2.3, 0.021)
   }
@@ -173,7 +176,7 @@ export function foyers(k: Craft, W: number, L: number, H: number) {
     const y = wellY(d)
     const height = (d === 0 ? H - 1.7 : wellY(d - 1)) - y
     const wall = d === 4 ? '3' : '2'
-    const width = d === 6 ? 4.746 : W
+    const width = d === 6 ? lowerLobbyWidth : W
     const deck = d === 0 ? 'BOAT DECK' : String.fromCharCode(64 + d) + ' DECK'
     if (d > 0 && d <= 5) flights(k, d)
     // Each level is built around an open well instead of a solid floor.
@@ -190,19 +193,60 @@ export function foyers(k: Craft, W: number, L: number, H: number) {
       }
       k.box(oak, 0, y + 0.968, 4.868, 4.98, 0.112, 0.135)
     }
-    k.box(wall + '/9/2', 0, y + height / 2, L + 0.065, width * 2, height, 0.133)
-    for (const h of [0.1, 0.721, height - 0.125]) k.box(oak, 0, y + h, L - 0.067, width * 2, 0.083, 0.134)
-    for (let i = -4; i <= 4; i++) k.box(oak, (width * i) / 4.11, y + height / 2, L - 0.069, 0.09, height, 0.108)
-    portal(k, 0, y, L - 0.157, deck)
-    if (d > 0 && d < 4) torch(k, 0, y, 1.521, d === 1 ? 1 : 0.829)
-    if (d === 6) {
-      portal(k, 2.97, y, L - 0.157, 'SWIMMING BATH')
-      portal(k, -2.97, y, L - 0.157, 'TURKISH BATHS')
-    }
     if (d === 4) {
-      portal(k, 3.5, y, L - 0.157, 'RECEPTION')
+      for (const s of sides) {
+        k.box(
+          wall,
+          (s * (width + stairOpening)) / 2,
+          y + height / 2,
+          L + 0.052,
+          width - stairOpening,
+          height,
+          0.105,
+        )
+        k.box(
+          '3',
+          (s * (width + stairOpening)) / 2,
+          y + height - 0.257,
+          L - 0.01,
+          width - stairOpening,
+          0.5,
+          0.077,
+        )
+      }
+      portal(k, gangway, y, L - 0.158, deck)
       electro(k, y)
+    } else if (d === 6) {
+      const span = bathAxis - bathSpan
+      k.box(wall + '/7/2', 0, y + height / 2, L - 0.093, span * 2, height, 0.137)
+      for (const h of [0.091, 0.802, height - 0.125]) k.box(oak, 0, y + h, L - 0.16, span * 2, 0.081, 0.104)
+      portal(k, 0, y, L - 0.157, deck)
+      for (const s of sides) {
+        const border = bathAxis + bathSpan
+        k.box(wall, (s * (border + width)) / 2, y + height / 2, L - 0.093, width - border, height, 0.137)
+        k.box(wall, s * bathAxis, y + (height + 2.237) / 2, L - 0.093, bathSpan * 2, height - 2.237, 0.137)
+        portal(k, s * bathAxis, y, L - 0.157, s > 0 ? 'SWIMMING BATH' : 'TURKISH BATHS', true)
+        for (const x of [1.881, 3.515]) {
+          k.box('22', s * x, y + 1.476, L - 0.154, 1.269, 1.747, 0.059)
+          for (const a of sides) k.box(oak, s * x + a * 0.637, y + 1.348, L - 0.157, 0.071, 2.696, 0.117)
+          for (const h of [0.166, 2.471]) k.box(oak, s * x, y + h, L - 0.154, 1.227, 0.09, 0.128)
+        }
+        const sideWidth = width - 4.746
+        k.box(wall, s * (width - sideWidth / 2), y + height / 2, 1.358, sideWidth, height, 0.14)
+        k.box('22', s * (width - sideWidth / 2), y + 1.241, 1.45, sideWidth - 0.232, 2.14, 0.083)
+        k.box('14/2/5', s * (width - sideWidth / 2), y + height - 0.094, 4.18, sideWidth, 0.184, 5.753)
+        k.box(wall, s * (4.746 + 0.059), y + height / 2, -2.906, 0.142, height, 8.51)
+        k.tube(brass, s * bathAxis, y + height - 0.27, 4.879, 0.201, 0.177, 0.8)
+        k.ball(light, s * bathAxis, y + height - 0.408, 4.879, 0.143, 0.166, 0.143)
+      }
+    } else {
+      k.box(wall + '/9/2', 0, y + height / 2, L + 0.065, width * 2, height, 0.133)
+      for (const h of [0.1, 0.721, height - 0.125]) k.box(oak, 0, y + h, L - 0.067, width * 2, 0.083, 0.134)
+      for (let i = -4; i <= 4; i++)
+        k.box(oak, (width * i) / 4.11, y + height / 2, L - 0.069, 0.09, height, 0.108)
+      portal(k, 0, y, L - 0.157, deck)
     }
+    if (d > 0 && d < 4) torch(k, 0, y, 1.521, d === 1 ? 1 : 0.829)
 
     for (const s of sides) {
       if (d === 0 || d === 6 || s > 0)
@@ -266,12 +310,12 @@ export function foyers(k: Craft, W: number, L: number, H: number) {
   }
   for (const s of sides) {
     for (const z of [2.34, 3.846, 5.374]) {
-      k.box('0', s * 4.653, y + 1.31, z, 0.126, 2.36, 1.403)
-      k.box('2', s * 4.569, y + 1.42, z, 0.076, 1.885, 1.251)
-      k.tube(oak, s * 4.551, y + 1.291, z - 0.691, 0.079, 2.54)
+      k.box('0', s * (lowerLobbyWidth - 0.093), y + 1.31, z, 0.126, 2.36, 1.403)
+      k.box('2', s * (lowerLobbyWidth - 0.177), y + 1.42, z, 0.076, 1.885, 1.251)
+      k.tube(oak, s * (lowerLobbyWidth - 0.195), y + 1.291, z - 0.691, 0.079, 2.54)
     }
-    k.box(mahogany, s * 4.472, y + 0.792, 4.171, 0.089, 0.085, 5.115)
-    k.box(brass, s * 4.427, y + 0.825, 4.171, 0.022, 0.034, 5.118)
+    k.box(mahogany, s * (lowerLobbyWidth - 0.274), y + 0.792, 4.171, 0.089, 0.085, 5.115)
+    k.box(brass, s * (lowerLobbyWidth - 0.319), y + 0.825, 4.171, 0.022, 0.034, 5.118)
     k.box('22', 3.534 * s, y + 1.17, 1.358, 1.839, 2.146, 0.101)
   }
   for (const z of [-3, 0, 3.14, 5.469]) {

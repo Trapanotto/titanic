@@ -5,6 +5,9 @@ export async function follow(page, query) {
     await page.fill('#finder', query)
     await page.locator('#found [data-walk]').first().click()
   } else await page.click('[data-seek="0"]')
+  return walkBearing(page, query)
+}
+export async function walkBearing(page, query) {
   await page.waitForFunction(
     () =>
       document.querySelector('#range').textContent.includes(' · ') && !document.querySelector('#guide').hidden,

@@ -1,4 +1,5 @@
 import { decks, levels } from './catalog.ts'
+import { lowerLobbyWidth } from './saloonDoors.ts'
 import { Floor } from './walk.ts'
 
 export const wellY = (d: number) => (d === 0 ? 3.3 : levels[d] - levels[1])
@@ -30,8 +31,10 @@ export function makeWell(a: Floor) {
     f.spawn = { x: 0, z: 5.83, yaw: 0, pitch: d === 1 ? 0.21 : -0.07 }
     all.set(f.tier, f)
     if (d === 6) {
-      f.region[0] = -4.75
-      f.region[1] = 4.75
+      f.region[0] = -lowerLobbyWidth
+      f.region[1] = lowerLobbyWidth
+      for (const sign of [-1, 1])
+        f.add(sign * (lowerLobbyWidth + 4.75) * 0.5, -1.867, lowerLobbyWidth - 4.75, 6.574)
       f.add(2.45, -0.97, 0.21, 5.07)
       f.add(-3.4, -1.87, 2.81, 6.58)
       f.add(3.57, 1.39, 2.21, 0.17)

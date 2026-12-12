@@ -1,3 +1,4 @@
+import { cast, casting } from './cast.ts'
 import { planted } from './gait.ts'
 import { dress } from './tailoring.ts'
 import * as T from 'three'
@@ -6,6 +7,15 @@ import { traffic, type Site } from './errands.ts'
 export { moveAmong } from './errands.ts'
 export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?: Site) {
   const assign = traffic(site, eye)
+  const choose = casting(
+    site === 'weather'
+      ? 0
+      : typeof site === 'function'
+        ? 2
+        : site
+          ? Math.round(site.region[1] * 25 + site.region[3] * 8)
+          : 1,
+  )
   let index = 0
   return function person(
     x: number,
@@ -17,26 +27,26 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
   ) {
     const id = index++,
       g = group(root, x, y, z)
-    const model =
-      role === 'guest'
-        ? id % 2
-          ? 5
-          : 0
-        : role === 'lady'
-          ? 1
-          : role === 'steward'
-            ? 2
-            : role === 'officer'
-              ? 3
-              : 4
+    const identity = choose(role)
+    const member = cast[identity],
+      model = member.coat
+    g.userData.identity = identity
     g.userData.role = role
     g.scale.setScalar((model === 1 ? 0.957 : 1) + 0.022 * Math.sin(id * 23))
     const near = group(g),
       far = group(g)
-    const full = dress(near, model)
-    const reduced = eye ? dress(far, model, true) : full
+    const full = dress(near, model, false, identity)
+    const reduced = eye ? dress(far, model, true, identity) : full
     far.visible = false
-    full.head.scale.set(1 + 0.024 * Math.sin(id * 1.719), 1 + 0.02 * Math.cos(id * 1.251), 1)
+    const build = member.build ?? 1
+    for (const body of eye ? [full, reduced] : [full]) {
+      body.base.scale.set(build, 1, 1 + (build - 1) * 0.9)
+      body.head.scale.set(
+        (1 + 0.017 * Math.sin(id * 1.719)) / build,
+        1 + 0.014 * Math.cos(id * 1.251),
+        1 / body.base.scale.z,
+      )
+    }
     let attention = 0,
       turn = 0,
       nod = 0,
@@ -121,7 +131,7 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
       blink(
         t * (1 + 0.067 * Math.cos(id * 2)) + id * 1.41,
         eyeX + aside * 0.65 * free,
-        eyeY + down * 0.55,
+        eyeY - down * 0.55,
         Math.max(attention, Math.abs(aside), down),
         dt,
         speaking,
@@ -129,7 +139,8 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
       base.rotation.y = 0.085 * counter + 0.052 * shift * (1 - attention) + 0.184 * turn + 0.16 * aside * free
       base.rotation.z = 0.013 * shift + 0.011 * counter
       base.position.x = 0.014 * counter + 0.018 * shift * (1 - gait)
-      base.rotation.x = 0.018 * gait + 0.008 * breathe + 0.017 * greeting + 0.117 * inspect + 0.035 * check
+      base.rotation.x =
+        0.018 * gait + 0.036 * listen + 0.008 * breathe + 0.017 * greeting + 0.117 * inspect + 0.035 * check
       const scan =
         0.212 * Math.sin(beat * 0.57) + 0.167 * Math.cos(beat * 0.949) + 0.047 * Math.sin(beat * 1.63)
       head.rotation.y = (scan * (1 - 0.8 * gesture) + aside) * free + 0.732 * turn - 0.078 * counter
@@ -157,6 +168,14 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
         wrist.rotation.x = 0.055 * Math.sin(beat * 1.5 + s) - signal * 0.152
         wrist.rotation.z = -s * (0.093 + 0.064 * Math.sin(beat * 0.87 + s) + signal * 0.204)
         wrist.rotation.y = -s * (0.158 + 0.19 * signal + 0.076 * Math.cos(beat * 0.744 + s))
+        // On the listening beat, relax one forearm across the waistcoat.
+        if (exchange && s === 1) {
+          const settle = listen * (0.66 + 0.21 * Math.cos(beat * 0.938))
+          arm.rotation.x -= settle * 0.131
+          elbow.rotation.x -= settle * 1.289
+          elbow.rotation.y -= settle * 0.75
+          wrist.rotation.z -= settle * 0.3
+        }
         // Bring up the left cuff, turn the wrist to catch the light.
         if (s < 0 && check) {
           arm.rotation.x -= check * 0.54

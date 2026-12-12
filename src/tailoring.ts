@@ -1,6 +1,7 @@
 import * as T from 'three'
+import { cast, fabric } from './cast.ts'
 import { neck } from './profile.ts'
-import { fasten } from './haberdashery.ts'
+import { fasten, lapels } from './haberdashery.ts'
 import { hand } from './hands.ts'
 import { sleeve } from './sleeves.ts'
 import { portrait, coordinate } from './portrait.ts'
@@ -24,7 +25,8 @@ cloth.onBeforeCompile = (s) => {
     )
 }
 const cache = new Map<string, T.BufferGeometry>()
-export function dress(root: T.Group, id: number, distant = false) {
+export function dress(root: T.Group, id: number, distant = false, identity = id) {
+  const member = cast[identity]
   const lady = id === 1,
     older = id === 5
   const base = group(root, 0, 0.91),
@@ -79,14 +81,20 @@ export function dress(root: T.Group, id: number, distant = false) {
       geo.computeVertexNormals()
       cache.set(key, geo)
     }
-    const m = new T.Mesh(geo, cloth)
+    const m = new T.Mesh(
+      geo,
+      fabric(cloth, coat ? member.jacket : rows[0][3] >= 580 ? undefined : member.lower),
+    )
     m.receiveShadow = m.castShadow = true
     parent.add(m)
-    if (coat && !distant) fasten(parent, geo, id)
+    if (coat && !distant) {
+      fasten(parent, geo, id)
+      lapels(parent, geo, m.material, id)
+    }
   }
   const chin = [101, 121, 96, 99, 91, 96][id]
-  const blink = portrait(head, id, distant)
-  if (!distant) neck(base, id)
+  const blink = portrait(head, identity, distant)
+  if (!distant) neck(base, identity)
   const shoulders = lady ? 145 : 121,
     hem = [279, 308, 281, 342, 256, 342][id]
   form(
@@ -136,9 +144,9 @@ export function dress(root: T.Group, id: number, distant = false) {
     )
   }
   const joints = sides.map((s) => {
-    const arm = group(base, (lady ? 0.179 : 0.186) * s, 0.461)
-    const elbow = sleeve(arm, id, s, distant)
-    const wrist = hand(elbow, id, s, distant)
+    const arm = group(base, (lady ? 0.171 : 0.182) * s, 0.465)
+    const elbow = sleeve(arm, id, s, distant, member.jacket)
+    const wrist = hand(elbow, id, s, distant, member.face)
     arm.rotation.z = s * 0.049
     const leg = group(root, 0.092 * s, 0.898),
       knee = group(leg, 0, -0.421, 0)

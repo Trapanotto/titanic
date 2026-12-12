@@ -1,8 +1,9 @@
 import * as T from 'three'
+import { fabric } from './cast.ts'
 import { costumes, pi, clamp } from './craft.ts'
 const material = new T.MeshStandardMaterial({ map: costumes[3], roughness: 0.86 })
 const known = new Map<number, T.BufferGeometry>()
-export function sleeve(arm: T.Group, id: number, s: number, distant = false) {
+export function sleeve(arm: T.Group, id: number, s: number, distant = false, tint?: number) {
   const key = (distant ? 100 : 0) + id * 2 + (s + 1) / 2
   const lady = id === 1
   let geo = known.get(key)
@@ -14,8 +15,8 @@ export function sleeve(arm: T.Group, id: number, s: number, distant = false) {
       bones: number[] = []
     // Width, depth, and lateral drift of the sleeve, shoulder to cuff.
     const shape = new T.CatmullRomCurve3([
-      new T.Vector3(0.004, 0.008, -0.033),
-      new T.Vector3(0.051, 0.074, -0.014),
+      new T.Vector3(0.004, 0.008, -0.041),
+      new T.Vector3(0.058, 0.077, -0.021),
       new T.Vector3(0.069, 0.09, -0.004),
       new T.Vector3(0.067, 0.087, 0.009),
       new T.Vector3(0.062, 0.073, 0.017),
@@ -37,9 +38,9 @@ export function sleeve(arm: T.Group, id: number, s: number, distant = false) {
         shapeAt = shape.getPoint(v)
       const bend = clamp((-y - 0.191) / 0.169)
       const t = bend * bend * (3 - 2 * bend)
-      const u = clamp((v - 0.083) * 1.14)
+      const u = v * (0.87 + 0.13 * v)
       const xPixels = lady
-        ? 147 + 55 * u
+        ? 146 + 47 * u + 20 * u ** 3
         : id === 3
           ? 164 + 51 * u
           : id === 2
@@ -54,15 +55,16 @@ export function sleeve(arm: T.Group, id: number, s: number, distant = false) {
           delta = Math.sin(a)
         const p = pos.length / 3
         const pleat =
-          0.006 * Math.sin(a * 11 + 0.53 * Math.sin(v * 23)) * Math.exp(-(((v - 0.154) / 0.151) ** 2))
+          0.0045 * Math.sin(a * 11 + 0.53 * Math.sin(v * 23)) * Math.exp(-(((v - 0.154) / 0.151) ** 2))
         const crease =
           (0.0011 + 0.0037 * Math.exp(-(((v - 0.59) / 0.116) ** 2))) *
-          Math.sin(v * 81 + 2 * Math.sin(a * 2 + v * 6))
+          Math.sin(v * 55 + 2 * Math.sin(a * 2 + v * 6))
         const seam = 0.0018 * Math.exp(-((delta - 0.11) ** 2) / 0.014)
-        const extra = crease + (lady ? pleat + 0.013 * Math.exp(-(((v - 0.161) / 0.103) ** 2)) : 0) + seam
+        const extra = crease + (lady ? pleat + 0.009 * Math.exp(-(((v - 0.161) / 0.103) ** 2)) : 0) + seam
         pos.push(s * shapeAt.z + delta * (shapeAt.x + extra), y, Math.cos(a) * (shapeAt.y + extra))
-        const tex = 256 + s * xPixels + delta * (lady ? 19 : id === 2 ? 13 : 16)
-        uv.push(((id % 3) * 512 + tex) / 1536, 1 - (vs + (id > 2 ? 512 : 0)) / 1024)
+        const tex = 256 + s * xPixels + delta * (lady ? 17 - 5 * u : id === 2 ? 13 : 16)
+        const drape = Math.sin(v * pi) * ((lady ? 18 : 9) * Math.cos(a + v * 3.4) + 3 * Math.sin(a * 2 + v * 7))
+        uv.push(((id % 3) * 512 + tex) / 1536, 1 - (vs + drape + (id > 2 ? 512 : 0)) / 1024)
         weights.push(1 - t, t, 0, 0)
         bones.push(0, 1, 0, 0)
         if (i && j) ind.push(p - n - 2, p, p - n - 1, p - n - 2, p - 1, p)
@@ -77,7 +79,7 @@ export function sleeve(arm: T.Group, id: number, s: number, distant = false) {
     geo.computeVertexNormals()
     known.set(key, geo)
   }
-  const skin = new T.SkinnedMesh(geo, material)
+  const skin = new T.SkinnedMesh(geo, fabric(material, tint))
   const main = new T.Bone(),
     elbow = new T.Bone()
   elbow.position.set(s * 0.032, -0.281, 0.004)

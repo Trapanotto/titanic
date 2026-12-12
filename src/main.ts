@@ -1,4 +1,6 @@
+import { mountFloorChart } from './floorChart.ts'
 import { suiteInfo, suiteView } from './parlours.ts'
+import { bathStops, localBathTitle, type BathStop } from './bathStops.ts'
 import { Navigator, markHere, type Mark } from './navigator.ts'
 import { deckOnStairs, isFlight } from './landings.ts'
 import { menuHTML } from './menuCard.ts'
@@ -41,6 +43,14 @@ let active = '',
   filmButtons = 0
 const onTour = () => active !== '' && active !== 'film'
 const query = new URLSearchParams(location.search)
+const token = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/[ ·.-]/g, '')
 const requestedCabin = query
   .get('kabine')
   ?.toUpperCase()
@@ -232,7 +242,9 @@ function map() {
       '</button>'
     : ''
   const saved = canWalk
-    ? '<div class="pins"><button data-action="pin">' +
+    ? '<div class="pins"><button data-action="floorchart">' +
+      icon('map') +
+      ' Freies Ziel wählen</button><button data-action="pin">' +
       icon('compass') +
       ' Standort merken</button>' +
       marks
@@ -319,27 +331,52 @@ function map() {
           : decks[c.deck]) +
         '</span>',
     )
+  const pointButton = (point: BathStop) =>
+    '<div class="destination"><button data-point="' +
+    point.index +
+    '">' +
+    point.name +
+    '<span>' +
+    point.goal.title +
+    ' · F</span></button>' +
+    (canWalk
+      ? '<button data-walk="' +
+        point.goal.key +
+        '" data-stop="' +
+        point.index +
+        '" aria-label="Zu Fuß zu ' +
+        point.name +
+        '">' +
+        icon('compass') +
+        'Zu Fuß</button>'
+      : '') +
+    '</div>'
   const sort = (a: (typeof rooms)[number], b: (typeof rooms)[number]) =>
     nameOf(a).localeCompare(nameOf(b), 'de', { numeric: true })
-  $('directory').innerHTML = rooms
-    .filter((c) => c.deck === menuDeck)
-    .sort(sort)
-    .map(button)
-    .join('')
+  $('directory').innerHTML =
+    rooms
+      .filter((c) => c.deck === menuDeck)
+      .sort(sort)
+      .map(button)
+      .join('') + (menuDeck === 6 ? bathStops.map(pointButton).join('') : '')
   $<HTMLInputElement>('finder').oninput = () => {
-    const q = $<HTMLInputElement>('finder').value.toLowerCase().replace(/[ .-]/g, '')
+    const q = token($<HTMLInputElement>('finder').value)
+    const points = bathStops.filter(
+      (r) =>
+        token(r.name + ' ' + r.goal.title + ' ' + decks[6]).includes(q) ||
+        token(r.goal.title + ' ' + r.name).includes(q),
+    )
+    const exact = points.filter((r) => token(r.name).startsWith(q))
+    const more = points.filter((r) => !exact.includes(r))
     $('featured').hidden = $('index').hidden = !!q
     $('found').innerHTML = q
-      ? rooms
-          .filter((c) =>
-            (nameOf(c) + ' ' + decks[c.deck])
-              .toLowerCase()
-              .replace(/[ ·.-]/g, '')
-              .includes(q),
-          )
-          .sort(sort)
-          .map(button)
-          .join('') || '<p>Kein Treffer</p>'
+      ? exact.map(pointButton).join('') +
+          rooms
+            .filter((c) => token(nameOf(c) + ' ' + decks[c.deck]).includes(q))
+            .sort(sort)
+            .map(button)
+            .join('') +
+          more.map(pointButton).join('') || '<p>Kein Treffer</p>'
       : ''
   }
   $('inner')
@@ -402,7 +439,7 @@ function screenError(err: unknown) {
     ? 'Für das 3D-Modell wird WebGL 2 benötigt. Bitte prüfe die Hardwarebeschleunigung im Browser.'
     : String(err)
 }
-async function go(id: string, key?: string) {
+async function go(id: string, key?: string, stop?: BathStop) {
   if (loading) return
   dialog.close()
   loading = true
@@ -418,6 +455,10 @@ async function go(id: string, key?: string) {
     }
     route = undefined
     world.start(id, false, key ? roomByKey.get(key) : undefined)
+    if (stop && stop.id === id && world.state.floor.clear(stop.x, stop.z)) {
+      const { x, z, yaw } = stop
+      Object.assign(world.state.view, { x, z, yaw, pitch: -0.09 })
+    }
     active = world.state.id
     visibility()
     if (id === 'film') {
@@ -462,6 +503,81 @@ function reveal() {
       canvas.style.cursor = 'none'
     }, 2100)
 }
+function remember(pin: Mark) {
+  const old = marks.findIndex(
+    (m) =>
+      m.id === pin.id &&
+      m.tier === pin.tier &&
+      m.room === pin.room &&
+      Math.hypot(pin.x - m.x, pin.z - m.z) < 0.46,
+  )
+  if (old >= 0) marks.splice(old, 1)
+  marks.unshift(pin)
+}
+function floorChart() {
+  showPanel(
+    'map',
+    heading('Rundgang · Grundriss', 'Freies Ziel wählen') +
+      '<div id="ground"><div class="tools"><select aria-label="Bereich wählen"></select><button data-zoom="0.001" aria-label="Ganzen Grundriss zeigen">' +
+      icon('expand') +
+      '</button><button data-zoom="0.5" aria-label="Verkleinern">−</button><button data-zoom="2" aria-label="Vergrößern">+</button></div>' +
+      '<canvas width="1600" height="792" aria-label="Grundriss mit Position und Blickrichtung"></canvas>' +
+      '<div class="legend"><span>Standort</span><span>Ziel</span><span>Mausrad zum Zoomen · Ziehen zum Verschieben</span></div>' +
+      '<output aria-live="polite"></output><div class="tools"><button data-action="map">' +
+      icon('left') +
+      ' Deckplan</button><button data-remember>Punkt merken</button><button data-follow>' +
+      icon('compass') +
+      ' Zu Fuß</button></div></div>',
+  )
+  dialog.scrollTop = 0
+  mountFloorChart($('ground'), world!.state, (mark, store) => {
+    if (store) remember(mark)
+    else route = new Navigator(mark.goal, mark)
+    dialog.close()
+    notice((store ? 'Punkt gemerkt · ' : 'Zu Fuß zu ') + mark.label)
+  })
+}
+async function beginTour() {
+  const aim = token(query.get('blick') ?? '')
+  if (destination) {
+    const c = destination
+    await go(c.target || hallId(c.deck), c.key)
+    if (world && !c.target) {
+      if (c.area) Object.assign(world.state.view, suiteView(c, query.get('blick') ?? ''))
+      else {
+        const mirror = aim === 'spiegel' && c.kind === 'class1'
+        Object.assign(world.state.view, {
+          x: c.x,
+          z: c.z + c.dir * (mirror ? 0.79 : 0.55),
+          yaw: mirror ? (c.dir * roomSide(c) * Math.PI) / 2 : c.dir === 1 ? Math.PI : 0,
+          pitch: mirror ? -0.246 : -0.211,
+        })
+      }
+    }
+  } else if (stairEntry) {
+    await go('stairs', stairEntry.key)
+    if (world && stairEntry.deck === 4 && aim === 'empfang')
+      Object.assign(world.state.view, { x: 0.05, z: 2.38, yaw: Math.PI, pitch: -0.088 })
+  } else {
+    const point = bathStops.find((stop) => stop.id === direct && token(stop.name) === aim)
+    await go(direct ?? 'boat', undefined, point)
+  }
+  const target = token(query.get('ziel') ?? '')
+  if (!target || !world || !onTour()) return
+  const point = bathStops.find((q) => token(q.name) === target)
+  const goal =
+    point?.goal ??
+    rooms.find(
+      (c) =>
+        (c.number && token(code(c)) === target) ||
+        token(nameOf(c)) === target ||
+        (c.target && c.target === roomsByLink.get(target)),
+    )
+  if (goal) {
+    route = new Navigator(goal, point)
+    notice('Fußweg zu ' + (point?.name ?? nameOf(goal)))
+  }
+}
 function act(action: string) {
   if (loading) return
   switch (action) {
@@ -469,24 +585,7 @@ function act(action: string) {
       back()
       break
     case 'tour':
-      if (destination) {
-        const c = destination
-        void go(c.target || hallId(c.deck), c.key).then(() => {
-          if (!world || c.target) return
-          if (c.area) {
-            Object.assign(world.state.view, suiteView(c, query.get('blick') ?? ''))
-            return
-          }
-          const mirror = query.get('blick') === 'spiegel' && c.kind === 'class1'
-          Object.assign(world.state.view, {
-            x: c.x,
-            z: c.z + c.dir * (mirror ? 0.79 : 0.55),
-            yaw: mirror ? (c.dir * roomSide(c) * Math.PI) / 2 : c.dir === 1 ? Math.PI : 0,
-            pitch: mirror ? -0.246 : -0.211,
-          })
-        })
-      } else if (stairEntry) void go('stairs', stairEntry.key)
-      else void go(direct ?? 'boat')
+      void beginTour().catch(screenError)
       break
     case 'movie':
       void go('film')
@@ -500,6 +599,9 @@ function act(action: string) {
     case 'map':
       map()
       break
+    case 'floorchart':
+      floorChart()
+      break
     case 'pin': {
       const s = world!.state
       const pin = markHere(active, s.view, s.current, s.floor.tier)
@@ -508,15 +610,7 @@ function act(action: string) {
         notice('Zum Markieren auf einen freien Weg stellen')
         break
       }
-      const old = marks.findIndex(
-        (m) =>
-          m.id === pin.id &&
-          m.tier === pin.tier &&
-          m.room === pin.room &&
-          Math.hypot(pin.x - m.x, pin.z - m.z) < 0.46,
-      )
-      if (old >= 0) marks.splice(old, 1)
-      marks.unshift(pin)
+      remember(pin)
       dialog.close()
       notice('Standort gemerkt · ' + pin.label)
       break
@@ -536,6 +630,7 @@ function act(action: string) {
             ['Gehen · schneller gehen', 'W A S D · Shift'],
             ['Umsehen', 'Ziehen · ← →'],
             ['Deckplan öffnen', 'M'],
+            ['Punkt im Grundriss auswählen', 'M · Freies Ziel wählen'],
             ['Position für den Rückweg merken', 'M · Standort merken'],
             ['Rauminfo lesen', 'E'],
             ['Ansprechen · Tür · Gegenstand', 'R'],
@@ -721,9 +816,14 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.walk) {
     const goal = roomByKey.get(b.dataset.walk)!
-    route = new Navigator(goal)
+    const point = bathStops[Number(b.dataset.stop)]
+    route = new Navigator(goal, point)
     dialog.close()
-    notice('Fußweg zu ' + nameOf(goal))
+    notice('Fußweg zu ' + (point?.name ?? nameOf(goal)))
+  }
+  if (b.dataset.point !== undefined) {
+    const point = bathStops[Number(b.dataset.point)]
+    void go(point.id, undefined, point)
   }
   if (b.dataset.room) jumpTo(b.dataset.room)
   if (b.dataset.place) void go(b.dataset.place)
@@ -846,7 +946,7 @@ function loop(now: number) {
                       ? hallTitle(d)
                       : active === 'orbit'
                         ? 'Außenansicht'
-                        : place(active).title
+                        : (localBathTitle(active, s.view) ?? place(active).title)
         if ($('location').textContent !== title) $('location').textContent = title
         const deck =
           stairDeck >= 0

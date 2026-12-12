@@ -2,7 +2,15 @@
 
 ## Haupteingang der ersten Klasse
 
-Die [Freitreppe](FREITREPPE.md) verbindet den oberen Eingang auf dem Bootsdeck mit den Ebenen A bis F. Auf D besteht ein direkter Durchgang zum [Empfangssalon](EMPFANG.md). Von dort führen zwei Durchgänge in den [Speisesaal](SPEISESAAL.md). Auf F lassen sich Schwimmbad und türkisches Bad direkt vom Treppenhaus erreichen.
+Die [Freitreppe](FREITREPPE.md) verbindet den oberen Eingang auf dem Bootsdeck mit den Ebenen A bis F. Auf D besteht ein direkter Durchgang zum [Empfangssalon](EMPFANG.md). Von dort führen zwei Durchgänge in den [Speisesaal](SPEISESAAL.md). Auf F lassen sich [Schwimmbad](SCHWIMMBAD.md) und [türkisches Bad](BÄDER.md) direkt vom Treppenhaus erreichen. Die fünf Bereiche sind gemeinsam geladen. Auch beim seitlichen und rückwärtigen Überqueren der Schwellen bleiben die Position im Raum und die Blickrichtung erhalten.
+
+## Eigene Wege im Grundriss
+
+**M → Freies Ziel wählen** öffnet eine Auswahl von 63 Grundrissen. Darunter sind die zehn Decks mit ihren Kabinen und Gängen, die Treppenabsätze, die öffentlichen Räume, die begehbaren Außenbereiche und zwölf Wartungsstege. Das Mausrad vergrößert den Ausschnitt am Mauszeiger. Ziehen verschiebt den Ausschnitt. Mit den Tasten neben der Bereichsauswahl kann man ebenfalls zoomen oder den ganzen Grundriss anzeigen.
+
+Der türkisfarbene Punkt zeigt die Position, der Kegel die Blickrichtung. Auf eine freie Stelle klicken und **Zu Fuß** wählen. Die Spielfigur bleibt an ihrem Standort. Auf dem aktuellen Grundriss zeigt die goldene Linie den vorgeschlagenen Weg. Für andere Bereiche prüft die Anwendung zunächst den Weg vom dortigen Einstieg zum Ziel. Der Kompass führt danach etappenweise von der aktuellen Position zum Ziel. Mit **Punkt merken** kann man ein entferntes Ziel in der Sitzung speichern. Über **Standort merken** lässt sich die aktuelle Position unabhängig davon festhalten.
+
+Für die Bäder gibt es zusätzlich 22 benannte Fußziele. Eine Suche nach „Dusche 2“ führt vom Gang bis unter die zweite Brause. Über die Suche lassen sich alle 13 Umkleiden, beide Duschen und sieben Bereiche des türkischen Bads erreichen. Frühere allgemeine Einträge für Umkleiden, Dampf- und Heißluftbad am F-Gang sind als Wäschelager bzw. Waschräume eingeordnet. Die 22 Positionen sind keine zusätzlichen Türen am Gang.
 
 ## Vom Squashplatz zur Galerie
 
@@ -16,6 +24,10 @@ Im Modell führen die Seitengänge in den Maschinenräumen um die Stirnseiten de
 
 Der Test in `tests/floorPaths.test.mjs` zerlegt den Boden entlang der Kollisionskanten von Mobiliar, Säulen, Geländern und Wänden. Auch kleine Bereiche zwischen Hindernissen gehen so in die Prüfung ein. Von der Startposition aus müssen die freien Abschnitte auf dem modellierten Boden über Bewegungen in beiden Richtungen erreichbar sein. Ergänzende Laufwege führen durch den Schalterbereich des Zahlmeisters, um die Maschinen und über die Treppe zwischen Squashplatz und Galerie.
 
-`tests/navigation.test.mjs` simuliert von jedem der 1.169 Einträge den geführten Rückweg zu einem gemeinsamen Treppenabsatz seines Decks. Der Start liegt innerhalb der eingerichteten Kabinen und Suiten oder am gangseitigen Ausgang separat geladener Bereiche. Ein zusätzlicher Test führt durch eine 60 cm breite Engstelle. Der Test prüft auch beide Laufrichtungen und den Rückweg für jeden Wartungssteg. `tests/ladders.mjs` kontrolliert im Browser den Aufstieg, zwei Markierungen übereinander, die Anweisungen für die Leitern und die Rückkehr auf den Boden beider Räume.
+`tests/navigation.test.mjs` prüft den geführten Weg zwischen jedem der 1.169 Einträge und dem gemeinsamen Treppenabsatz seines Decks in beiden Richtungen. Die Prüfung beginnt für jedes Ziel neu. An Türen zu anderen Bereichen muss die richtige Aktion ausgelöst werden können. Der Start liegt innerhalb der eingerichteten Kabinen und Suiten oder am gangseitigen Ausgang separat geladener Bereiche. Ein zusätzlicher Test führt durch eine 60 cm breite Engstelle. Der Test prüft auch beide Laufrichtungen und den Rückweg für jeden Wartungssteg. `tests/ladders.mjs` kontrolliert im Browser den Aufstieg, zwei Markierungen übereinander, die Anweisungen für die Leitern und die Rückkehr auf den Boden beider Räume.
+
+`tests/connected.test.mjs` prüft 38 Positionen in der gemeinsamen Szene. Zu zwölf Treppenabsätzen und vier Raumeinstiegen kommen die 22 Badziele. Der Test folgt für jedes geordnete Paar dem Kompass. Das sind 1.406 Wege ohne Szenenwechsel. An allen fünf offenen Schwellen vergleicht der Test die Weltposition der Augen und die Blickrichtung vor und nach dem Übergang.
+
+`tests/floorChart.test.mjs` prüft die 63 Grundrisse, die Badziele und ausgewählte Kabinen. `tests/floorChart.mjs` klickt im Browser eine Umkleide an, merkt sich einen Punkt im Kühlraum und führt den Besucher von dort zu einem frei gewählten Platz auf D.
 
 Der Test zur Flächenprüfung bezieht sich auf die im Spiel definierten Kollisionsflächen der separat geladenen Innenräume. Er kann weder die historische Anordnung belegen noch feststellen, ob jede sichtbare Fläche als betretbarer Boden erfasst wurde. Für die verknüpften Decks, Kabinen und Suiten gibt es eigene Tests.

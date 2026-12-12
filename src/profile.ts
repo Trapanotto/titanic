@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { costumes, pi, sides, tiles } from './craft.ts'
+import { cast } from './cast.ts'
+import { coiffure } from './barber.ts'
+import { costumes, pi, sides } from './craft.ts'
 
 // Faces, ears and the moving neckline have separate registrations. The ear
 // texture follows the projected helix rather than extending along the jaw.
@@ -42,7 +44,15 @@ function shell(pos: number[], uv: number[], ind: number[], mat: T.Material) {
   o.castShadow = o.receiveShadow = true
   return o
 }
-function ear(id: number, s: number) {
+function skinFor(identity: number) {
+  const m = cast[identity]
+  if (!m.complexion) return skin
+  const surface = skin.clone()
+  surface.color.setHex(m.complexion)
+  return surface
+}
+function ear(identity: number, s: number) {
+  const id = cast[identity].face
   const pos: number[] = [],
     uv: number[] = [],
     ind: number[] = []
@@ -83,89 +93,22 @@ function ear(id: number, s: number) {
       }
     }
   }
-  return shell(pos, uv, ind, skin)
+  return shell(pos, uv, ind, skinFor(identity))
 }
 
-function tresses(id: number) {
-  const lady = id === 1,
-    old = id === 5
-  const mat = new T.MeshStandardMaterial({
-    map: tiles[27],
-    color: [0xd19562, 0xe7be9a, 0x997264, 0xb08c7a, 0xb67b4c, 0xfff1d9][id],
-    roughness: 0.58,
-    side: T.DoubleSide,
-  })
-  // The same strands are grey on the older passenger and auburn on the others.
-  mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
-    vec3 locks=texture2D(map,vMapUv).rgb;
-    float l=dot(locks,vec3(.42,.46,.12));
-    diffuseColor.rgb*=mix(vec3(.024),vec3(.245),smoothstep(.009,.155,l));`,
-    )
-  }
-  if (old) {
-    mat.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-      float l=dot(texture2D(map,vMapUv).rgb,vec3(.42,.46,.12));
-      diffuseColor.rgb*=mix(vec3(.308),vec3(.79),smoothstep(.008,.119,l));`,
-      )
-    }
-  }
-  const pos: number[] = [],
-    uv: number[] = [],
-    ind: number[] = []
-  const n = 136,
-    layers = 30
-  for (let i = 0; i <= layers; i++) {
-    const v = i / layers
-    for (let j = 0; j <= n; j++) {
-      const a = (j * 2 * pi) / n,
-        u = Math.sin(a),
-        c = Math.cos(a)
-      const back = (1 - c) / 2
-      const waves =
-        0.5 * Math.cos(9 * a - 7 * v) + 0.31 * Math.sin(13 * a + 6 * v) + 0.19 * Math.sin(23 * a + 4 * v)
-      const ridge = waves * (lady ? 0.006 : 0.0021) + Math.sin(62 * a + 6 * v) * 0.00049
-      const atTemple = Math.max(0, 1.0 - Math.abs(c - 0.386) * 5)
-      const low = 0.116 + 0.059 * c - 0.014 * back ** 1.5 - 0.024 * atTemple + 0.004 * waves
-      const height = id === 2 ? 0.234 : id === 4 ? 0.208 : 0.219
-      const y = low + (height - low) * Math.sin((v * pi) / 2) + ridge
-      const lift = Math.min(1, (y - 0.123) / 0.113)
-      const width =
-        (0.084 + ridge + (lady ? 0.013 : 0.001) + (id === 5 ? 0.004 : 0)) *
-        Math.sqrt(Math.max(0.001, 1 - Math.max(0, lift) ** 2))
-      const atNape = 1 - (0.22 * Math.max(0, 0.094 - y)) / 0.063
-      const taper = Math.min(1, 0.829 + 8 * v)
-      const r = width * atNape * taper * Math.min(1, (1 - v) * 8)
-      const x = r * u + 0.015 * Math.sin(1.38 + 2 * v) * v
-      const z = -0.018 + c * r * (c > 0 ? 1.316 : 1.142)
-      const p = pos.length / 3
-      pos.push(x, y, z)
-      uv.push(
-        (j / n) * 4 + v * 0.332 + 0.035 * Math.sin(3 * a + v * 2.12),
-        1.58 * v + 0.1 * Math.cos(6 * a - 5 * v),
-      )
-      if (i && j) ind.push(p - n - 2, p - n - 1, p, p - n - 2, p, p - 1)
-    }
-  }
-  return shell(pos, uv, ind, mat)
-}
 export function details(head: T.Group, id: number) {
   if (!parts.has(id)) {
     const g = new T.Group()
-    g.add(tresses(id))
+    g.add(coiffure(id))
     for (const s of sides) g.add(ear(id, s))
     parts.set(id, g)
   }
   head.add(parts.get(id)!.clone())
 }
 
-export function neck(base: T.Group, id: number) {
-  if (!necks.has(id)) {
+export function neck(base: T.Group, identity: number) {
+  const id = cast[identity].face
+  if (!necks.has(identity)) {
     const [cx, cy] = [
       [171, 489],
       [778, 493],
@@ -201,7 +144,7 @@ export function neck(base: T.Group, id: number) {
         if (i && j) ind.push(p - 42, p - 41, p, p - 42, p, p - 1)
       }
     }
-    necks.set(id, shell(pos, uv, ind, skin))
+    necks.set(identity, shell(pos, uv, ind, skinFor(identity)))
   }
-  base.add(necks.get(id)!.clone())
+  base.add(necks.get(identity)!.clone())
 }

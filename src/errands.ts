@@ -9,11 +9,13 @@ type Point = { x: number; z: number }
 type Eye = Point & { y: number }
 const personalSpace = 0.64
 const visitors = new WeakMap<Floor, Point>()
+const location = new WeakMap<Point, Floor>()
 
 // Project onto a free tangent when the visitor walks into another person.
 // Floor.move still owns walls, stairs and thresholds for every trial. A
 // cabin spawn inside the radius is allowed to make progress outwards.
 export function moveAmong(f: Floor, p: Point, dx: number, dz: number, room?: T.Object3D) {
+  location.set(p, f)
   if (room) visitors.set(f, p)
   if (!room || (!dx && !dz)) return f.move(p, dx, dz)
   const y = f.height(p.x, p.z)
@@ -198,7 +200,10 @@ export function traffic(site?: Site, camera?: Eye) {
       state.y = f?.height(p.x, p.z) ?? p.y
       if (f && !camera) {
         const visitor = visitors.get(f)
-        eye = visitor ? { x: visitor.x, z: visitor.z, y: f.height(visitor.x, visitor.z) + 1.64 } : undefined
+        eye =
+          visitor && location.get(visitor) === f
+            ? { x: visitor.x, z: visitor.z, y: f.height(visitor.x, visitor.z) + 1.64 }
+            : undefined
       }
       if (bypass && dist(lead, bypass) < 0.09) bypass = undefined
       bypass ??= detour(f, stop)

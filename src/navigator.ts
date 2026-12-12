@@ -1,5 +1,5 @@
 import { deckOnStairs, tierLabel, stepTargets } from './landings.ts'
-import { adjoining, passagePoint } from './saloonDoors.ts'
+import { adjoining, passagePoint, gangX } from './saloonDoors.ts'
 import { squashEntrance, squashExitZ } from './racquets.ts'
 import { hallDeck, trunks, layouts, nearestGate, nameOf, type Room } from './manifest.ts'
 import { suiteView } from './parlours.ts'
@@ -9,7 +9,7 @@ import { decks, place, outdoor } from './catalog.ts'
 import type { Floor } from './walk.ts'
 
 export type Position = { x: number; z: number }
-type Stop = Position & { extend?: Position; label: string }
+type Stop = Position & { through?: boolean; extend?: Position; label: string }
 export type Instruction = { toward: Position; distance: number; label: string }
 // Cache a distance field for just the current leg. Furniture is installed
 // on approach, so changes to the floor invalidate the field automatically.
@@ -140,7 +140,14 @@ class Field {
         break
       }
     }
-    if (length(p, exit) < 0.45) toward = exit.extend ?? exit
+    // Keep pointing through the threshold after passing the approach
+    // point, including when walking backwards or resuming inside a doorway.
+    if (exit.extend && exit.through) {
+      const dx = exit.extend.x - exit.x,
+        dz = exit.extend.z - exit.z
+      const t = Math.max(0, Math.min(1, ((p.x - exit.x) * dx + (p.z - exit.z) * dz) / (dx * dx + dz * dz)))
+      if (Math.hypot(p.x - exit.x - t * dx, p.z - exit.z - t * dz) < 0.45) toward = exit.extend
+    } else if (length(p, exit) < 0.45) toward = exit.extend ?? exit
     return { toward, label: exit.label, distance: Math.max(length(p, exit), (path.length - 1) * this.spacing) }
   }
 }
@@ -157,7 +164,7 @@ function exits(id: string, deck: number, p: Position, room: Room): Stop[] {
       return [{ x, z: squashExitZ - 0.66, label: 'Zum ' + decks[dest], extend: { x, z: squashExitZ + 0.4 } }]
     }
     const z = place(id).length / 2 - 0.648
-    return (id === 'dining' ? [-3.78, 3.78] : [0]).map((x) => ({ x, z, label, extend: { x, z: z + 1 } }))
+    return gangX(id, room.deck).map((x) => ({ x, z, label, extend: { x, z: z + 1 } }))
   }
   if (deck !== room.deck) {
     const step = Math.sign(room.deck - deck)
@@ -179,7 +186,16 @@ function exits(id: string, deck: number, p: Position, room: Room): Stop[] {
   ]
 }
 
-export type Mark = { tier: number; id: string; x: number; z: number; goal: Room; room?: string; label: string }
+export type Mark = {
+  precise?: boolean
+  tier: number
+  id: string
+  x: number
+  z: number
+  goal: Room
+  room?: string
+  label: string
+}
 export function markHere(id: string, p: Position, current?: Room, tier = 0): Mark | undefined {
   const d = hallDeck(id)
   if (id === 'film' || id === 'orbit' || !id) return
@@ -223,7 +239,7 @@ export class Navigator {
         this.mark.tier === tier &&
         this.mark.id === id &&
         this.mark.room === current?.key &&
-        length(p, this.mark) < 0.46
+        length(p, this.mark) < (this.mark.precise ? 0.27 : 0.46)
       )
     if (this.goal.target === 'stairs' && id === 'stairs') return this.goal.deck === tier + 1 && p.z > 1.63
     if (this.goal.target === 'squash' && id === 'squash')
@@ -236,7 +252,7 @@ export class Navigator {
       const tier = this.mark?.id === id ? this.mark.tier : 0
       const rung = f.ladders.find((l) => l.destination.tier === f.tier + Math.sign(tier - f.tier))
       const wanted = this.mark?.id === 'stairs' ? this.mark.tier : Math.min(6, this.goal.deck) - 1
-      const adjacent = adjoining(id, this.goal.target, f.tier)
+      const adjacent = adjoining(id, this.mark?.id ?? this.goal.target, f.tier)
       const stops =
         id === 'stairs' && wanted !== f.tier
           ? stepTargets(f.tier, wanted)
@@ -245,6 +261,7 @@ export class Navigator {
             : adjacent
               ? (id === 'stairs' || adjacent === 'stairs' ? [1] : [-1, 1]).map((side) => ({
                   ...passagePoint(id, adjacent, 0.69, f.tier, side)!,
+                  through: true,
                   extend: passagePoint(id, adjacent, -0.5, f.tier, side)!,
                   label: adjacent === this.goal.target ? 'Zum Eingang' : place(adjacent).title,
                 }))
@@ -259,7 +276,13 @@ export class Navigator {
                     },
                   ]
                 : this.mark?.id === id
-                  ? [{ x: this.mark.x, z: this.mark.z, label: 'Zur Markierung' }]
+                  ? [
+                      {
+                        x: this.mark.x,
+                        z: this.mark.z,
+                        label: this.mark.precise ? 'Zum Ziel' : 'Zur Markierung',
+                      },
+                    ]
                   : exits(id, d, p, this.goal)
       this.field = new Field(f, stops, d >= 0)
       this.floor = f

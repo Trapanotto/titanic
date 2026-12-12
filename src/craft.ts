@@ -272,6 +272,7 @@ export class Craft {
 }
 export function release(o: T.Object3D) {
   o.traverse((m) => {
+    m.userData.disposeWater?.()
     if (m instanceof T.SkinnedMesh) m.skeleton.dispose()
     if (m instanceof T.InstancedMesh) m.dispose()
     if (m.userData.privateMap && m instanceof T.Mesh) {

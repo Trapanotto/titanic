@@ -59,6 +59,11 @@ try {
         const actors = []
         scene.traverseVisible((o) => {
           if (!o.userData.travel || Math.abs(o.position.y - s.floor.height(x, z)) > 0.4) return
+          if (
+            (id === 'dining' && o.parent.position.z >= 0) ||
+            (id === 'reception' && o.parent.position.z !== 0)
+          )
+            return
           const { duty, index, avoiding } = o.userData.travel
           const dist = Math.hypot(x - o.position.x, z - o.position.z)
           actors.push([
@@ -89,6 +94,8 @@ try {
     const follow = await shot('boat', 'ausweichen', -4.36, 10.69, 0.95, -0.34, 1.55)
     assert.notDeepEqual(crew[0].slice(3), follow[0].slice(3))
     await shot('boat', 'wache', 19.32, 11.81, -1.94, -0.18, 1)
+    await shot('boat', 'gast', 5.45, 12.12, 1.34, -0.084, 0.51)
+    await shot('boat', 'dame', 4.31, 12.64, -1.96, -0.184, 0.53)
     await shot('boat', 'reling', 6.95, 11.63, 2.02, -0.18, 6)
     await shot('promenade', 'promenade', -20.1, -11.96, 1.27, -0.19, 5.5)
     await shot('hall3', 'flur', -9.3, 6, 1.85, -0.23, 3.4)
@@ -127,7 +134,15 @@ try {
         w.render(now)
         const actors = []
         scene.traverseVisible((o) => {
-          if (o.userData.travel) actors.push(o)
+          if (!o.userData.travel) return
+          // D deck keeps neighbouring rooms rendered. Filter the local
+          // chart before comparing a person's feet with this room's floor.
+          if (
+            (id === 'dining' && o.parent.position.z >= 0) ||
+            (id === 'reception' && o.parent.position.z !== 0)
+          )
+            return
+          actors.push(o)
         })
         const f = s.floor
         const visits = actors.map((o) => ({
@@ -183,6 +198,7 @@ try {
         s.paused = true
       }
     }, id)
+    assert.ok(sample.length > 0, id)
     for (const v of sample) {
       const note = id + ' ' + JSON.stringify(v)
       assert.ok(v.clear && v.min > 0.325 && v.closest > 0.75, note)

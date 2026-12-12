@@ -6,6 +6,7 @@ import { materials, release } from '../src/craft.ts'
 import { place } from '../src/catalog.ts'
 import { approach } from '../src/pilot.ts'
 import { salonWaltz } from '../src/salonWaltz.ts'
+import { gangway } from '../src/saloonDoors.ts'
 import { hallId } from '../src/manifest.ts'
 globalThis.Image = class {
   width = 1254
@@ -53,6 +54,8 @@ test('a visitor can walk past both sides of the uptake and use each of the four 
   to(3.5, 7.54)
   see(Math.PI, 'stairs')
   to(0, 7.54)
+  see(Math.PI, 'stairs')
+  to(gangway, 7.54)
   see(Math.PI, hallId(4))
   for (const x of [-2.31, 0, 2.31]) assert.equal(f.clear(x, -2.91), false)
   release(root)

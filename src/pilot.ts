@@ -1,6 +1,6 @@
 import { squashEntrance, squashExitZ } from './racquets.ts'
 import type { Ladder } from './walk.ts'
-import { connection, passagePoint } from './saloonDoors.ts'
+import { connection, passagePoint, gangway, stairOpening } from './saloonDoors.ts'
 import { deckOnStairs, isFlight } from './landings.ts'
 import { outdoor, place, decks } from './catalog.ts'
 import { beam, deckDoors, type DeckDoor } from './hull.ts'
@@ -91,25 +91,29 @@ export function approach(
         if (!door) continue
         const depth = place(id).length / 2 - door.sign * z
         const offset = Math.abs((door.sign === 1 ? x : Math.abs(x)) - door.x)
-        if (depth < 2.28 && offset < 1.21 && forward * door.sign < -0.38)
+        const openHall = door.x === 0 && door.sign === 1
+        if (depth < 2.28 && offset < (openHall ? stairOpening - 0.19 : 1.21) && forward * door.sign < -0.38)
           return {
             kind: 'passage',
             label: place(target).title + ' betreten',
             target,
-            near: depth < 0.82 && offset < 0.93,
+            near: depth < 0.82 && offset < (openHall ? stairOpening - 0.24 : 0.93),
           }
       }
-      if (id === 'stairs' && dist < 2.04 && Math.abs(x) < 1.45 && forward < -0.36) {
+      const hallOffset = Math.abs(x - (tier === 3 ? gangway : 0))
+      if (id === 'stairs' && dist < 2.04 && hallOffset < 1.25 && forward < -0.36) {
         const level = deckOnStairs(tier)
         return {
           kind: 'passage',
           target: hallId(level),
           label: 'Zum Gang · ' + decks[level],
-          near: dist < 0.81 && Math.abs(x) < 0.86,
+          near: dist < 0.81 && hallOffset < 0.86,
         }
       }
     }
-    const offset = id === 'dining' ? Math.abs(Math.abs(x) - 3.78) : Math.abs(x)
+    if (id === 'stairs') return
+    const offset =
+      id === 'dining' ? Math.abs(Math.abs(x) - 3.78) : id === 'reception' ? Math.abs(x - gangway) : Math.abs(x)
     if (dist < 2.04 && offset < 1.45 && forward < -0.36) {
       const link = corridor(dist < 0.811 && offset < 0.86)
       const c = roomByKey.get(gate)
@@ -122,8 +126,12 @@ export function approach(
   if (id === 'bridge' && Math.abs(x) > 1.41 && Math.abs(x) < 4.93)
     return { kind: 'bell', label: 'Telegrafenglocke läuten' }
   if (id === 'wireless' && z < 1.62) return { kind: 'morse', label: 'Telegramm morsen' }
-  if (id === 'pool' && Math.abs(x) < 3.22 && Math.abs(z) < 5.98)
-    return { kind: 'pool', label: 'Ins Becken steigen' }
+  if (id === 'pool' && Math.abs(x) < 3.22 && Math.abs(z) < 5.98) {
+    const dx = x - Math.max(-1.95, Math.min(1.95, x))
+    const dz = z - Math.max(-4.38, Math.min(4.38, z))
+    if (dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0.34 * Math.hypot(dx, dz))
+      return { kind: 'pool', label: 'Ins Becken steigen' }
+  }
 }
 export function landing(id: string, p: Walker, from: string, gate?: Room) {
   const d = hallDeck(id)
@@ -134,6 +142,8 @@ export function landing(id: string, p: Walker, from: string, gate?: Room) {
         : nearestGate(d, from, p.x, Math.sign(p.z))
     if (c) return { x: c.x, z: c.side * 6, yaw: c.dir === 1 ? 0 : Math.PI, pitch: 0 }
   }
+  if (hallDeck(from) === 4 && (id === 'stairs' || id === 'reception'))
+    return { x: gangway, z: place(id).length / 2 - (id === 'stairs' ? 0.89 : 1.155), yaw: 0, pitch: -0.09 }
   const point = passagePoint(
     id,
     from,

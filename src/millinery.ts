@@ -1,9 +1,20 @@
 import * as T from 'three'
+import type { Member } from './cast.ts'
 import { Craft, finish, pi, group, rng, brass, sides } from './craft.ts'
 
-export function bonnet(parent: T.Group) {
+export function bonnet(parent: T.Group, m: Member) {
+  const sailor = m.hat === 'sailor',
+    plume = m.hat === 'plume',
+    brown = m.hatTone === 0x6c3b24
+  const band = m.ribbon
+  const linen = m.hatTone
   const crown = group(parent, -0.008, 0.192, -0.004)
-  crown.rotation.set(-0.064, 0.09, -0.121)
+  crown.rotation.set(sailor ? -0.012 : -0.057, brown ? -0.71 : 0.09, sailor ? 0.026 : brown ? 0.17 : -0.121)
+  crown.scale.set(
+    sailor ? 0.752 : brown ? 0.88 : 1,
+    sailor ? 0.74 : brown ? 0.91 : 1,
+    sailor ? 0.784 : brown ? 0.931 : 1,
+  )
   const k = new Craft(),
     rand = rng(87)
   const pos: number[] = [],
@@ -22,7 +33,7 @@ export function bonnet(parent: T.Group) {
       if (i && j) idx.push(n - 110, n - 109, n, n - 110, n, n - 1)
       if (j === 18 && i) {
         const [x0, y0, z0, x, y, z] = pos.slice(-6)
-        k.rod('26', [x0, y0, z0], [x, y, z], 0.003)
+        k.rod(band ?? '26', [x0, y0, z0], [x, y, z], 0.003)
       }
     }
   const brim = new T.BufferGeometry()
@@ -30,24 +41,29 @@ export function bonnet(parent: T.Group) {
   brim.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   brim.setIndex(idx)
   brim.computeVertexNormals()
-  const straw = finish('25/1/1')
+  const straw = finish(linen ?? '25/1/1')
   straw.side = T.DoubleSide
-  const m = new T.Mesh(brim, straw)
-  m.castShadow = m.receiveShadow = true
-  crown.add(m)
-  k.tube('25/8/1', 0, 0.041, 0, 0.124, 0.095, 0.902, 64, 0, 0, 0, 1.06)
-  k.ball('25/6/3', 0, 0.089, 0, 0.112, 0.012, 0.12)
-  k.tube('26/5/1', 0, 0.028, 0, 0.128, 0.055, 0.964, 64, 0, 0, 0, 1.064)
+  const brimMesh = new T.Mesh(brim, straw)
+  brimMesh.castShadow = brimMesh.receiveShadow = true
+  crown.add(brimMesh)
+  k.tube(linen ?? '25/8/1', 0, 0.041, 0, 0.124, 0.095, 0.902, 64, 0, 0, 0, 1.06)
+  k.ball(linen ?? '25/6/3', 0, 0.089, 0, 0.112, 0.012, 0.12)
+  k.tube(band ?? '26/5/1', 0, 0.028, 0, 0.128, 0.055, 0.964, 64, 0, 0, 0, 1.064)
   for (let i = 0; i < 4; i++)
-    k.tube('26/6/1', 0, 0.008 + i * 0.013, 0, 0.129 - i * 0.0013, 0.009, 0.982, 64, 0, 0, 0, 1.065)
+    k.tube(band ?? '26/6/1', 0, 0.008 + i * 0.013, 0, 0.129 - i * 0.0013, 0.009, 0.982, 64, 0, 0, 0, 1.065)
   const ornament = new Craft()
-  for (let j = 0; j < 4; j++) {
+  if (sailor)
+    for (const s of sides) {
+      ornament.ball(band ?? 0xd4c4ac, 0.087, 0.033, 0.106 + s * 0.033, 0.041, 0.027, 0.034)
+      ornament.box(brass, 0.117, 0.033, 0.103, 0.015, 0.018, 0.015)
+    }
+  for (let j = 0; j < (sailor ? 0 : 4); j++) {
     const cx = 0.089 + (j % 2) * 0.052,
       cy = 0.053 + Math.floor(j / 2) * 0.045,
       cz = 0.116 - (j % 2) * 0.043
     const petals = new T.PlaneGeometry(1, 1, 8, 4)
     const p = petals.attributes.position
-    const silk = (finish(j === 1 ? '28' : '26') as T.MeshStandardMaterial).clone()
+    const silk = (finish(j === 1 ? '28' : (band ?? '26')) as T.MeshStandardMaterial).clone()
     silk.side = T.DoubleSide
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i),
@@ -74,7 +90,7 @@ export function bonnet(parent: T.Group) {
     ornament.ball(brass, cx, cy, cz + 0.029, 0.005)
   }
   // The rachis and fine barbs follow a swept cubic curve.
-  for (let j = 0; j < 7; j++) {
+  for (let j = 0; j < (plume ? 7 : 0); j++) {
     const s = j < 4 ? 1 : -1
     const c = new T.CubicBezierCurve3(
       new T.Vector3(s * 0.072, 0.032, 0.061),
@@ -99,11 +115,4 @@ export function bonnet(parent: T.Group) {
   }
   k.merge(ornament)
   k.bake(crown)
-  const hair = new Craft()
-  for (const s of sides)
-    for (let i = 0; i <= 12; i++) {
-      const y = 0.17 - (0.075 * i) / 12
-      hair.ball('27', s * (0.075 + 0.009 * Math.sin(i * 0.49)), y, 0.02 - i * 0.004, 0.026, 0.025, 0.039)
-    }
-  hair.bake(parent)
 }

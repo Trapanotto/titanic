@@ -1,6 +1,6 @@
 # Historische Arbeitsgrundlage
 
-Die ergänzenden Belege für die [vordere Freitreppe und die Aufzüge](FREITREPPE.md), den [Empfang](EMPFANG.md) und den [Speisesaal](SPEISESAAL.md) stehen bei den jeweiligen Grundrissen und Modellentscheidungen. [Bild- und Tonquellen des Empfangs](public/credits/reception.txt) umfassen auch die Klavieraufnahmen für den Speisesaal.
+Die ergänzenden Belege für die [vordere Freitreppe und die Aufzüge](FREITREPPE.md), den [Empfang](EMPFANG.md), den [Speisesaal](SPEISESAAL.md), das [Schwimmbad](SCHWIMMBAD.md) und das [türkische Bad](BÄDER.md) stehen bei den jeweiligen Grundrissen und Modellentscheidungen. [Bild- und Tonquellen des Empfangs](public/credits/reception.txt) umfassen auch die Klavieraufnahmen für den Speisesaal.
 
 Die Auswahl konzentriert sich auf Räume, die sich in zeitgenössischen Beschreibungen lokalisieren lassen. Dieser Nachweis gehört zur Projektdokumentation und erscheint außerhalb des Rundgangs.
 

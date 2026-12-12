@@ -10,6 +10,10 @@ import { liftAt, type lifts } from './lifts.ts'
 import { menuAt } from './menuCard.ts'
 import { crossWell } from './landings.ts'
 import { company, moveAmong } from './company.ts'
+import { connected, connection } from './saloonDoors.ts'
+import { buildSalons } from './dDeck.ts'
+import { bathLadders } from './swimmingWater.ts'
+import { bathAction } from './baths.ts'
 import { interior } from './rooms.ts'
 import { levels, place, outdoor } from './catalog.ts'
 import { filmFrame, fadeAt, duration } from './sequence.ts'
@@ -82,6 +86,9 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
   }
   let room = group(scene),
     ticks: Tick[] = []
+  let building = room,
+    salons: ReturnType<typeof buildSalons> | undefined
+  let doorway: { x: number; z: number } | undefined
   let network: ReturnType<typeof passage> | undefined
   const off = new Set<string>(),
     opened = new Set<string>()
@@ -143,7 +150,12 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       updates: Tick[] = []
     const d = hallDeck(id)
     network = d < 0 ? undefined : passage(fresh, d, off, opened)
-    let floor = network?.initial ?? (inside ? interior(fresh, place(id), updates) : weatherDeck(id))
+    const nextSalons = connected(id) ? buildSalons(fresh, updates) : undefined
+    doorway = undefined
+    let floor =
+      network?.initial ??
+      nextSalons?.rooms[id].floor ??
+      (inside ? interior(fresh, place(id), updates) : weatherDeck(id))
     if (floor.well)
       floor = floor.well.get(
         through && (old === 'pool' || old === 'bath')
@@ -177,8 +189,10 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
           })
         }
     }
-    release(room)
-    room = fresh
+    release(building)
+    building = fresh
+    salons = nextSalons
+    room = salons?.rooms[id].node ?? fresh
     ticks = updates
     scene.add(fresh)
     state.nearby = ''
@@ -276,8 +290,19 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         if (c) through(c.target, c)
         break
       }
-      case 'passage':
-        through(a.target!)
+      case 'passage': {
+        if (salons && connected(a.target!)) {
+          const arch = connection(state.id, a.target!, state.floor.tier)!
+          doorway = {
+            x: arch.sign === 1 ? arch.x || clamp(p.x, -3.64, 3.64) : Math.sign(p.x) * arch.x,
+            z: arch.sign * (place(state.id).length / 2 + 0.117),
+          }
+        } else through(a.target!)
+        break
+      }
+      case 'fountain':
+        room.userData.fountain()
+        audio.samples?.play('dip', 0.23)
         break
       case 'berth': {
         const key = state.current!.key
@@ -339,13 +364,14 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
           room.userData.piano?.(a.seat, audio)
         }
         if (pool) {
-          Object.assign(p, { x: 0, z: 3.69, yaw: 0, pitch: 0 })
+          Object.assign(p, ladderView(p, true))
           audio.samples?.play('splash', 0.924)
         }
         break
       case 'rise':
         if (seat) {
-          Object.assign(p, seat)
+          const rise = pool ? ladderView(p, false) : seat
+          Object.assign(p, state.floor.clear(rise.x, rise.z) ? rise : seat)
           seat = undefined
           room.userData.piano?.(undefined, audio)
           pool = false
@@ -353,6 +379,11 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         break
     }
     state.action = undefined
+  }
+  function ladderView(p: { x: number; z: number }, enter: boolean) {
+    const score = (i: number) => Math.hypot(p.x - bathLadders[i].x, p.z - bathLadders[i].sign * 4.572)
+    const { x, sign } = bathLadders[score(0) <= score(1) ? 0 : 1]
+    return { x, z: sign * (enter ? 3.69 : 5.206), yaw: sign > 0 === enter ? 0 : pi, pitch: enter ? 0 : -0.102 }
   }
   function move(dt: number) {
     const { keys: k, view: p, id, floor: f } = state
@@ -394,13 +425,22 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       b = Math.cos(p.yaw)
     const u = p.x,
       v = p.z
-    const dx = (b * x - a * z) * speed,
+    let dx = (b * x - a * z) * speed,
       dz = (-a * x - b * z) * speed
     if (swim) {
       state.splash = swim.update(p, dt, state.time, dx, dz, state.night, audio)
       camera.position.set(p.x, swim.height, p.z)
       camera.rotation.set(p.pitch, p.yaw, 0.028 * Math.sin(state.time * 1.33), 'YXZ')
       return false
+    }
+    if (doorway) {
+      if (x || z || !salons) doorway = undefined
+      else {
+        const distance = Math.hypot(doorway.x - p.x, doorway.z - p.z)
+        const ratio = Math.min(1, (dt * 2.41) / Math.max(distance, 0.001))
+        dx = (doorway.x - p.x) * ratio
+        dz = (doorway.z - p.z) * ratio
+      }
     }
     if (pool) {
       p.x = clamp(p.x + dx * 0.5, -1.66, 1.66)
@@ -441,14 +481,24 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       }
     }
     const walking = Math.hypot(p.x - u, p.z - v) > 0.0001
+    if (salons && !seat) {
+      const crossing = salons.cross(id, state.floor, p)
+      if (crossing) {
+        state.id = crossing.id
+        state.floor = crossing.floor
+        room = crossing.node
+        state.action = undefined
+        doorway = undefined
+      } else if (doorway && !walking) doorway = undefined
+    }
     camera.position.set(
       p.x,
-      f.height(p.x, p.z) +
-        (pool ? 0.43 + 0.039 * Math.sin(state.time * 2.61) : seat ? 1.162 : 1.633) +
-        (walking ? 0.022 * Math.sin(state.time * 14) : 0),
+      state.floor.height(p.x, p.z) +
+        (pool ? 0.106 + 0.035 * Math.sin(state.time * 2.61) : seat ? 1.162 : 1.633) +
+        (walking ? (pool ? 0.014 : 0.022) * Math.sin(state.time * (pool ? 13.07 : 14)) : 0),
       p.z,
     )
-    camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
+    camera.rotation.set(p.pitch, p.yaw, pool && walking ? 0.022 * Math.sin(state.time * 6.535) : 0, 'YXZ')
     return walking
   }
   function direct(t: number) {
@@ -475,7 +525,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
   function render(now: number) {
     const dt = clamp((now - last) * 0.001, 0, 0.166)
     last = now
-    const { id, paused } = state
+    let { id, paused } = state
     if (!id || document.hidden || paused) {
       audio.update(id, state.time, false, true)
       return
@@ -493,6 +543,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     }
     const frame = film ? direct(t) : null
     const walking = film ? false : move(dt)
+    id = state.id
     if (!inside) for (const tick of shipTicks) tick(t, dt)
     for (const tick of ticks) tick(t, dt)
     state.nearby = ''
@@ -523,7 +574,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         audio.samples?.play(context?.current ? 'door-01' : 'door-02', 0.46)
       state.current = context?.current
       let a: Action | undefined =
-        (id === 'dining' ? menuAt(p) : undefined) ??
+        (id === 'dining' ? menuAt(p) : id === 'bath' ? bathAction(p, !!room.userData.tap) : undefined) ??
         (state.floor.well ? (liftAt(p, state.floor.tier) as Action | undefined) : undefined) ??
         ladderAt(state.floor, p) ??
         (!state.floor.tier || state.floor.well
@@ -581,7 +632,13 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         a = undefined
       }
       state.action = a
-      if (a?.near && a.kind !== 'enter' && (state.keys.has('KeyW') || state.keys.has('ArrowUp'))) {
+      if (doorway) state.action = undefined
+      if (
+        a?.near &&
+        !(salons && a.target && connected(a.target)) &&
+        a.kind !== 'enter' &&
+        (state.keys.has('KeyW') || state.keys.has('ArrowUp'))
+      ) {
         use()
         return
       }
@@ -597,7 +654,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     dayglass.uniforms.night.value = +night
     dayglass.uniforms.t.value = t
     dayglass.uniforms.haze.value = state.haze / 2
-    dayglass.uniforms.heightOffset.value = network ? 0 : levels[place(id).deck]
+    dayglass.uniforms.heightOffset.value = network ? 0 : salons ? levels[6] : levels[place(id).deck]
     const suite = state.current?.area ? state.current : undefined
     fill.color.set(inside ? 0xffedcf : night ? 0x99bbee : 0x9dc2ef)
     fill.groundColor.set(inside ? 0x97705a : night ? 0x374967 : 0x978982)
@@ -643,8 +700,10 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       sun.target.position.set(15.38, 13.1, suite.side * 9.43)
       sun.position.copy(sun.target.position).add(new V(-27, 12, suite.side * 57))
     }
+    if (salons?.present(id, camera, dt)) audio.samples?.play('door-01', 0.21)
     state.reflecting =
       inside && reflect(room, camera, state.view.yaw, state.view.pitch, t, state.high, walking, !!seat)
+    if (id === 'pool') room.userData.poolMotion?.(pool ? state.view : undefined, state.view)
     if (state.high) grade(scene, camera, night)
     else renderer.render(scene, camera)
     audio.update(id, t, walking && !pool, false, {
@@ -652,7 +711,11 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       wet: !!swim,
       submerged: state.splash,
       running: state.keys.has('ShiftLeft') || state.keys.has('ShiftRight'),
-      tap: !!(room.userData.tap || (state.current && network?.taps.has(state.current.key))),
+      tap: !!(
+        room.userData.tap ||
+        room.userData.showering ||
+        (state.current && network?.taps.has(state.current.key))
+      ),
       cabin: !!state.current,
       gallery: suite?.area === 'gallery',
       breeze: network?.breeze ?? 0,

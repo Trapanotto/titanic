@@ -123,8 +123,8 @@ const sections: string[][] = [
   ],
   [
     '104|crew|Heizerwache III|Heizerunterkunft',
-    '41|linen|Badewäsche|Umkleide|Umkleide',
-    '23|wash|Dampfbad|Warmbad|Heißluftbad|Brauseraum|Privatbad',
+    '41|linen|Badewäsche|Badetücher|Bademäntel',
+    '23|wash|Waschraum|Warmbad|Badezimmer|Brauseraum|Privatbad',
     '22|crew|Stewards|Bademeister|Stewardessen',
     '-10|mess|Speisesaal achtern',
     '-19|galley|Küche der dritten Klasse|Spülküche|Bäckerei',

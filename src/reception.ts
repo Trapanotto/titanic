@@ -5,6 +5,7 @@ import type { Place } from './catalog.ts'
 import { palm } from './botany.ts'
 import { border } from './joinery.ts'
 import { company } from './company.ts'
+import { diningAxis, diningSpan, stairOpening, gangway } from './saloonDoors.ts'
 import { receptionDoor } from './receptionDoor.ts'
 import { teaParty, caneChair, chesterfield, steam } from './receptionFurniture.ts'
 import { grandPiano } from './salonPiano.ts'
@@ -300,25 +301,36 @@ export function reception(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: P
     H = p.height
   k.box('8/21/12', 0, -0.06, 0, 2 * W, 0.12, 2 * L)
   for (const s of sides) {
-    k.box(cream, 0, H / 2, s * (L + 0.064), W * 2, H, 0.128)
+    const mouth = diningAxis + diningSpan
+    // Leave the axis of the staircase and the two entrances flanking the
+    // uptake completely clear, including the backing behind the panelling.
+    k.box(cream, (s * (W + mouth)) / 2, H / 2, -L + 0.022, W - mouth, H, 0.044)
+    k.box(cream, (s * (W + stairOpening)) / 2, H / 2, L - 0.052, W - stairOpening, H, 0.104)
+    k.box(cream, s * diningAxis, H / 2 + 1.18, -L, 2.37, H - 2.36, 0.134)
     k.box(cream, s * (W + 0.064), H / 2, 0, 0.128, H, 2 * L)
     k.box('22/12/.25', 0, 0.001, s * (L - 0.334), W * 2 - 0.433, 0.002, 0.131)
     k.box('22/8/.25', s * (W - 0.334), 0.001, 0, L * 2 - 0.801, 0.002, 0.131, half)
-    receptionDoor(k, s * 3.78, -L, 'DINING SALOON')
+    receptionDoor(k, s * diningAxis, -L, 'DINING SALOON', 0, true)
     const w = W - 5.15
     panelling(k, s * (W - w / 2), -L, w, 0)
     const bay = new Craft()
     windowBay(bay, L / 3)
     for (let i = 0; i < 6; i++) k.merge(bay, s * W, 0, ((i + 0.5) * L) / 3 - L, -s * half)
   }
-  for (const [x, sign] of [
-    [0, 'D DECK'],
-    [3.5, 'GRAND STAIRCASE'],
-  ] as const)
-    receptionDoor(k, x, L, sign, pi)
-  panelling(k, -(W + 1.413) / 2, L, W - 1.413, pi)
-  panelling(k, 1.75, L, 0.721, pi)
-  panelling(k, (W + 4.89) / 2, L, W - 4.89, pi)
+  receptionDoor(k, gangway, L - 0.103, 'D DECK', pi)
+  panelling(k, -(W + stairOpening) / 2, L - 0.104, W - stairOpening, pi)
+  const jamb = gangway + 1.34
+  panelling(k, (W + jamb) / 2, L - 0.104, W - jamb, pi)
+  k.box(cream, 0, H - 0.14, L, 2 * stairOpening, 0.28, 0.31)
+  k.box('29/7/1', 0, H - 0.179, L, 2 * stairOpening, 0.161, 0.35)
+  for (const h of [H - 0.272, H - 0.139]) k.box(ivory, 0, h, L, 2 * stairOpening, 0.035, 0.367)
+  for (const s of sides) {
+    const x = s * (stairOpening + 0.079)
+    k.box(ivory, x, H / 2, L, 0.192, H, 0.371)
+    for (const h of [0.133, 0.925, H - 0.362, H - 0.253]) k.box(ivory, x, h, L, 0.293, 0.078, 0.426)
+    k.box('29', x, 1.834, L, 0.206, 1.64, 0.374)
+    for (const i of sides) k.box(bronze, x + i * 0.092, 1.48, L, 0.018, 2.756, 0.386)
+  }
   k.box(cream, 0, H / 2, (-L + face) / 2, casing * 2, H, L + face)
   f.add(0, (-L + face) / 2, casing * 2 + 0.194, L + face + 0.212)
   for (const s of sides) panelling(k, s * casing, (-L + face) / 2, L + face, s * half)
@@ -341,8 +353,10 @@ export function reception(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: P
       palm(k, x, z, d === 1 ? 1.122 : 1.234)
       f.add(x, z, 0.658, 0.658)
     }
-    palm(k, s * 5.385, 7.457, 1.267)
-    f.add(s * 5.385, 7.457, 0.638, 0.638)
+    if (s < 0) {
+      palm(k, s * 5.385, 7.457, 1.267)
+      f.add(s * 5.385, 7.457, 0.638, 0.638)
+    }
     for (const q of [0, 1])
       for (let i = 0; i < 4; i++) {
         const z = ((i + 0.5) * L) / 2 - L,

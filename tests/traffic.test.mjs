@@ -2,20 +2,31 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { B, weatherDeck } from '../src/hull.ts'
 import { floorPlan } from '../src/passages.ts'
+import { cast, casting } from '../src/cast.ts'
 import { planted } from '../src/gait.ts'
 import { traffic, moveAmong } from '../src/errands.ts'
 
 function exterior(eye) {
-  const assign = traffic('weather', eye)
+  const assign = traffic('weather', eye),
+    choose = casting()
   const actors = []
   const half = Math.PI * 0.5
   function add(x, z, role, y = B, yaw = half) {
     const id = actors.length,
       p = { x, y, z }
+    const identity = choose(role)
     const scale = (role === 'lady' ? 0.957 : 1) + 0.022 * Math.sin(id * 23)
-    const span = (role === 'lady' ? 0.803 : role === 'guest' && id % 2 ? 0.995 : 1.126) + 0.044 * Math.sin(id)
+    const span = (role === 'lady' ? 0.803 : cast[identity].coat === 5 ? 0.995 : 1.126) + 0.044 * Math.sin(id)
     const { state, advance } = assign(id, p, yaw, 0, role, scale, span)
-    actors.push({ p, state, advance, scale, stops: new Set(), position: p, userData: { role, travel: state } })
+    actors.push({
+      p,
+      state,
+      advance,
+      scale,
+      stops: new Set(),
+      position: p,
+      userData: { role, identity, travel: state },
+    })
   }
   for (const side of [-1, 1]) {
     for (let i = 0; i < 7; i++)
@@ -156,4 +167,19 @@ test('walking speed and stops do not depend on render cadence', () => {
     assert.ok(distance(a.p, b.p) < 1e-5)
     assert.equal(a.state.index, b.state.index)
   }
+})
+
+test('the two promenades use distinct passengers and staff with all uniform and dress patterns', () => {
+  const actors = exterior(),
+    appearances = new Set(actors.map((a) => a.userData.identity))
+  assert.equal(appearances.size, 17)
+  const crew = new Set(
+    actors.filter((a) => a.userData.role === 'steward').map((a) => cast[a.userData.identity].face),
+  )
+  assert.ok(crew.size >= 3)
+  for (const group of [actors.slice(0, 17), actors.slice(17)]) {
+    const ladies = group.filter((a) => a.userData.role === 'lady').map((a) => a.userData.identity)
+    assert.equal(new Set(ladies).size, ladies.length)
+  }
+  assert.equal(new Set(cast.map((m) => JSON.stringify(m))).size, 19)
 })

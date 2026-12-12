@@ -2,7 +2,7 @@
 
 ## Rundgang
 
-Zwei Doppeltüren im Empfangssalon führen direkt in den Speisesaal. Folgt man einem der beiden Längsgänge bis ans andere Ende, erreicht man den D-Deck-Gang. Drei Quergänge auf jeder Seite führen zu den Fensterbuchten.
+Zwei Doppeltüren mit Glasfeldern, Messinggriffen und Ziergittern schwingen beim Näherkommen auf. Das Treppenhaus, der Empfangssalon und der Speisesaal bleiben dabei sichtbar, soweit die Sichtachsen es zulassen. Folgt man einem der beiden Längsgänge bis ans andere Ende, erreicht man den D-Deck-Gang. Drei Quergänge auf jeder Seite führen zu den Fensterbuchten.
 
 - **Gedecke**. Auf einen freien Stuhl schauen und mit **R** Platz nehmen. Mit **R** wieder aufstehen.
 - **Abendessen am 14. April 1912**. Am vorderen Buffet unter der Uhr stehen zwei gedruckte Karten. In Richtung der Karten schauen und mit **R** eine deutsche Auswahl aus zehn Gängen lesen.

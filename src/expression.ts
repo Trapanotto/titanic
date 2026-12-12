@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cast } from './cast.ts'
 import { costumes, clamp } from './craft.ts'
 
 // Atlas coordinates in pixels. These are measured separately for both eyes
@@ -45,23 +46,33 @@ const eyePairs = [
   [388, 390],
   [466, 249],
 ]
-export const complexion = new T.MeshStandardMaterial({ map: costumes[2], side: T.DoubleSide, roughness: 0.683 })
-complexion.onBeforeCompile = (shader) => {
-  shader.vertexShader =
-    'attribute vec3 socket; varying vec3 vSocket; varying vec2 gaze;\n' +
-    shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `
+const skins = new Map<number, T.MeshStandardMaterial>()
+export function complexion(identity: number) {
+  if (skins.has(identity)) return skins.get(identity)!
+  const m = cast[identity]
+  const surface = new T.MeshStandardMaterial({ map: costumes[2], roughness: 0.578, side: T.DoubleSide })
+  surface.onBeforeCompile = (shader) => {
+    shader.uniforms.undertone = { value: new T.Color(m.complexion ?? 0xfff9f4) }
+    shader.uniforms.irisTone = { value: m.iris ? new T.Color(m.iris) : new T.Color(0) }
+    shader.vertexShader =
+      'attribute vec3 socket; attribute vec3 secondary; varying vec3 patchUV; varying vec3 vSocket; varying vec2 gaze;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
    #include <begin_vertex>
    vSocket=socket;
+   patchUV=secondary;
    gaze=vec2(morphTargetInfluences[3],morphTargetInfluences[4]);`,
-    )
-  shader.fragmentShader =
-    'varying vec3 vSocket; varying vec2 gaze;\n' +
-    shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
+      )
+    shader.fragmentShader =
+      'uniform vec3 irisTone,undertone; varying vec3 patchUV; varying vec3 vSocket; varying vec2 gaze;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
   vec3 skin=texture2D(map,vMapUv).rgb;
+  if(patchUV.z>.002)skin=mix(skin,texture2D(map,patchUV.xy).rgb,patchUV.z);
+  skin*=undertone;
+  skin+=vec3(.021,.0078,.0037)*smoothstep(.02,.15,skin.r);
   if(vSocket.z>.998){
     vec2 size=vec2(1536.,1024.);
     vec2 xy=(vMapUv-vSocket.xy)*size;
@@ -69,15 +80,20 @@ complexion.onBeforeCompile = (shader) => {
     float r=length(pupil);
     vec3 globe=vec3(.458,.411,.378)*(.746-.33*smoothstep(12.,36.,abs(xy.x)));
     vec3 iris=texture2D(map,vSocket.xy+pupil/size).rgb;
-    vec3 shade=mix(iris*.67,iris,smoothstep(4.,9.,r));
+    if(irisTone.g>.001)iris=mix(iris,irisTone*dot(iris,vec3(.91,1.35,.86)),.78);
+    vec3 shade=mix(iris*.61,iris,smoothstep(4.,9.,r));
     shade=mix(shade,globe,smoothstep(13.,15.52,r));
     float light=length(pupil-vec2(-3.4,3.));
-    float catchlight=1.-smoothstep(.4,2.52,light);
+    float catchlight=1.-smoothstep(.55,2.27,light);
+    shade+=vec3(.088,.13,.16)*(1.-smoothstep(1.,6.,length(pupil-vec2(1.,4.))));
     shade+=vec3(1.24,1.29,1.34)*catchlight;
     skin=mix(skin,shade,1.-smoothstep(21.,29.,abs(xy.x)));
   }
   diffuseColor.rgb*=skin;`,
-    )
+      )
+  }
+  skins.set(identity, surface)
+  return surface
 }
 
 export function features(g: T.BufferGeometry, pos: number[], id: number) {

@@ -9,7 +9,7 @@ import { floorPlan } from '../src/passages.ts'
 import { Group } from 'three'
 import { Craft, materials } from '../src/craft.ts'
 import { lifts, liftAt } from '../src/lifts.ts'
-import { passagePoint } from '../src/saloonDoors.ts'
+import { gangway, passagePoint } from '../src/saloonDoors.ts'
 const floors = makeWell(new Floor(12.35, 13.48))
 test('all 12 foyers and turns share one connected staircase with continuous eye height', () => {
   assert.equal(floors.size, 12)
@@ -48,6 +48,12 @@ test('each entrance joins a physical corridor at the corresponding deck', () => 
     const stair = floors.get(d - 1),
       p = { ...stair.spawn, yaw: Math.PI }
     assert.equal(stair.height(p.x, p.z), wellY(d))
+    if (d === 4) {
+      Object.assign(p, landing('stairs', p, hallId(d)))
+      assert.equal(p.x, gangway)
+      assert.ok(stair.clear(p.x, p.z))
+      p.yaw = Math.PI
+    }
     stair.move(p, 0, 0.58)
     const action = approach('stairs', p, undefined, undefined, new Set(), '', d - 1)
     assert.ok(action?.near)

@@ -502,6 +502,104 @@ input[type='checkbox'] {
 label input[type='range'] {
   max-width: 44%;
 }
+#ground .tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+#ground select {
+  flex: 1;
+  min-width: 110px;
+  height: 38px;
+}
+#ground button {
+  height: 38px;
+  gap: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 0 12px;
+  color: var(--gold);
+  font-size: 13px;
+}
+#ground button[data-zoom] {
+  padding: 0;
+  width: 38px;
+  font-size: 20px;
+}
+#ground svg {
+  width: 16px;
+  height: 16px;
+}
+#ground button[data-follow] {
+  background: var(--gold);
+  color: var(--ink);
+}
+#ground button[data-remember] {
+  margin-left: auto;
+}
+#ground button:hover:not(:disabled) {
+  background: var(--ivory);
+  color: var(--ink);
+}
+#ground button:disabled {
+  opacity: 0.45;
+  cursor: auto;
+}
+#ground canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  cursor: crosshair;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  margin: 12px 0;
+  touch-action: none;
+}
+#ground .legend {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #bdcedc;
+}
+#ground .legend span:last-child {
+  margin-left: auto;
+}
+#ground .legend span:not(:last-child)::before {
+  content: '';
+  display: inline-block;
+  margin-right: 7px;
+  border: 1px solid white;
+  border-radius: 50%;
+  background: #148980;
+  width: 8px;
+  height: 8px;
+}
+#ground .legend span:nth-child(2)::before {
+  background: #dda338;
+}
+#ground output {
+  color: var(--ivory);
+  display: block;
+  font-size: 14px;
+  margin: 17px 0 12px;
+}
+@media (max-width: 600px) {
+  #ground .legend span:last-child {
+    display: none;
+  }
+  #ground .tools button {
+    padding-inline: 7px;
+  }
+  #ground .tools {
+    gap: 5px;
+  }
+  #ground button {
+    font-size: 12px;
+  }
+}
 dialog.plan {
   width: min(860px, 94vw);
 }

@@ -678,12 +678,13 @@ function saloon(k: Craft, f: Floor, W: number, L: number, H: number) {
   bays(k, W, L, H)
   for (const s of sides) {
     const wall = new Craft()
-    wall.box(cream, 0, H * 0.5, -0.055, W * 2, H, 0.11)
+    if (s > 0) wall.box(cream, 0, H * 0.5, -0.055, W * 2, H, 0.11)
+    else wall.box(cream, 0, H * 0.5, 0.004, 5.272, H, 0.043)
     for (const end of sides) {
       const a = new Craft()
       dado(a, W - 5.21, H)
       wall.merge(a, end * (W + 5.21) * 0.5, 0, 0)
-      receptionDoor(wall, end * 3.78, 0, s > 0 ? 'D DECK' : 'RECEPTION ROOM')
+      receptionDoor(wall, end * 3.78, 0, s > 0 ? 'D DECK' : 'RECEPTION ROOM', 0, s < 0)
     }
     k.merge(wall, 0, 0, s * L, s === 1 ? pi : 0)
     const c = new Craft(),
