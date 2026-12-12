@@ -1,0 +1,480 @@
+import * as T from 'three'
+import {
+  Craft,
+  tiles,
+  brass,
+  coal,
+  dark,
+  cream,
+  group,
+  half,
+  pi,
+  ports,
+  sides,
+  light,
+  clamp,
+  type XYZ,
+} from './craft.ts'
+import { shipBoat, buoy, deckFittings, hoist, windlass, winch, cover, enamel } from './yard.ts'
+import { Floor } from './walk.ts'
+import { levels } from './catalog.ts'
+
+export const split = -18,
+  funnels = [44, 19, -6, -31],
+  B = levels[0]
+const profile = [
+  [-134.53, 0.03],
+  [-133, 2.2],
+  [-130, 4.3],
+  [-125, 6.1],
+  [-112, 9.35],
+  [-96, 11.7],
+  [-80, 13.25],
+  [-58, 14.05],
+  [-41, 14.097],
+  [48, 14.097],
+  [69, 13.74],
+  [83, 12.6],
+  [99, 10.35],
+  [113, 7.1],
+  [124, 3.88],
+  [134.53, 0.035],
+]
+export function beam(x: number) {
+  for (let i = 1; i < profile.length; i++) {
+    const [a, b] = profile[i - 1],
+      [c, d] = profile[i]
+    if (x <= c) return b + (d - b) * clamp((x - a) / (c - a))
+  }
+  return 0.035
+}
+const sheer = (x: number) => 1.65 * Math.pow(Math.abs(x) / 134.53, 4)
+const sidePaint = new T.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.5,
+  metalness: 0.22,
+  side: T.DoubleSide,
+})
+function plating(root: T.Group, start: number, end: number, kit: Craft) {
+  const uv: number[] = [],
+    pos: number[] = [],
+    colors: number[] = [],
+    ix: number[] = []
+  const levels = [-10.3, -10, -9, -7, -4, -1, 0.16, 1.6, 3, 4.4, 5.8, 7.2, 8.6, 8.72, 8.85, 10.6, 12.18]
+  const length = Math.ceil((end - start) / 1.4)
+  function point(x: number, i: number, s: number): XYZ {
+    const y = levels[i],
+      lower = clamp(-y / 10.3)
+    const tail = clamp((-x - 82) / 52)
+    const taper = 0.12 + 0.88 * Math.pow(Math.max(0, 1 - lower ** 4), 0.33)
+    const tuck = tail ** 3 * clamp((7 - y) / 12)
+    return [
+      x + 14 * tuck - 3 * lower ** 2 * clamp((x - 90) / 45),
+      y + sheer(x) * clamp(y / 9),
+      s * (beam(x) * taper * (1 - 0.86 * tuck) + 0.013 * (i % 2)),
+    ]
+  }
+  for (const s of sides)
+    for (let i = 0; i < levels.length - 1; i++) {
+      const color = new T.Color(
+        i < 6 ? 0x803426 : i === 13 ? 0xd09339 : i > 13 ? cream : 0x1c2229,
+      ).multiplyScalar(i % 2 ? 1 : 0.9)
+      for (let k = 0; k <= length; k++) {
+        const x = start + ((end - start) * k) / length,
+          j = pos.length / 3
+        uv.push(x * 0.24, i * 0.5, x * 0.24, i * 0.5 + 0.5)
+        pos.push(...point(x, i, s), ...point(x, i + 1, s))
+        colors.push(...color.toArray(), ...color.toArray())
+        if (k) ix.push(j - 2, j, j - 1, j, j + 1, j - 1)
+      }
+    }
+  const g = new T.BufferGeometry()
+  g.setIndex(ix)
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  sidePaint.bumpMap = tiles[17]
+  sidePaint.bumpScale = 0.24
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.computeVertexNormals()
+  const shell = new T.Mesh(g, sidePaint)
+  shell.userData.unique = true
+  shell.castShadow = shell.receiveShadow = true
+  root.add(shell)
+  for (const s of sides) {
+    for (let i = 0; i < 4; i++)
+      for (let x = start + 2; x < end - 1; x += i === 3 ? 1.72 : 2.3) {
+        if ((x > 113 && i === 2) || Math.abs(x) > [107, 117, 127, 105][i] || Math.sin(2.3 * x + i * 9) > 0.84)
+          continue
+        const r = i === 3 ? 0.24 : 0.185,
+          y = 1.95 + i * 2.86 + sheer(x) * 0.8
+        const a = -s * Math.atan((beam(x + 0.1) - beam(x - 0.1)) * 5)
+        kit.tube(
+          (i * 71 + Math.floor(x * 17)) % 5 ? ports : dark,
+          x,
+          y,
+          s * (beam(x) + 0.024),
+          r,
+          0.084,
+          1,
+          12,
+          a,
+          half,
+        )
+        kit.ring(brass, x, y, s * (beam(x) + 0.076), r, 0.023, 0, a)
+      }
+    for (let x = start; x < end - 1; x += 1.45) {
+      const nx = Math.min(x + 1.46, end)
+      const p = (x: number, y: number): XYZ => [x, 12.18 + sheer(x) + y, s * beam(x)]
+      for (const y of [0.3, 0.6, 1.02])
+        kit.rod(y === 1.02 ? 0x864025 : cream, p(x, y), p(nx, y), y === 1.02 ? 0.048 : 0.022)
+      kit.rod(cream, p(x, 0), p(x, 1.02), 0.037)
+    }
+  }
+  for (let x = start; x < end; x += 1) {
+    const w = Math.min(1, end - x),
+      cx = x + w / 2
+    kit.box('21/13/.24', cx, 12.08 + sheer(cx), 0, beam(cx) * 2, 0.2, w, half)
+  }
+}
+function rail(k: Craft, a: number, b: number, y: number, z: number) {
+  for (let i = 0; i < 4; i++)
+    k.box(
+      i === 3 ? '20' : cream,
+      (a + b) / 2,
+      y + 0.26 * (i + 1),
+      z,
+      b - a,
+      i === 3 ? 0.09 : 0.033,
+      i === 3 ? 0.1 : 0.035,
+    )
+  for (let x = a; x <= b; x += 1.45) k.tube(cream, x, y + 0.515, z, 0.036, 1.04, 1, 8)
+}
+function house(k: Craft, a: number, b: number, y: number, h: number, w: number, spacing = 2.2) {
+  if (y >= 15) deckFittings(k, a, b, y, w)
+  k.box('16/' + Math.round((b - a) / 3) + '/1', (a + b) / 2, y + h / 2, 0, b - a, h, w)
+  k.box(cream, (a + b) / 2, y + h, 0, b - a + 0.5, 0.16, w + 0.45)
+  for (const s of sides) {
+    for (let x = a + 1.1; x < b - 0.7; x += spacing) {
+      const z = s * (w / 2 + 0.04)
+      if (Math.abs(x % 13) < 1.25) {
+        k.box('20', x, y + 1.07, z, 1.11, 2.14, 0.09)
+        k.box('2', x, y + 0.61, z + s * 0.06, 0.83, 0.85, 0.04)
+        k.box(ports, x, y + 1.55, z + s * 0.06, 0.8, 0.76, 0.04)
+        k.ball(brass, x + 0.41, y + 1, z + s * 0.12, 0.055)
+        k.box(brass, x, y + 2.36, z, 0.69, 0.194, 0.138)
+        if (y >= 15) {
+          k.box(
+            enamel(y > 17 && x > 23 ? 'OFFICERS' : 'WHITE STAR LINE'),
+            x,
+            y + 2.36,
+            z + 0.073 * s,
+            0.649,
+            0.158,
+            0.014,
+          )
+          for (const side of sides) k.box('20', x + 0.546 * side, y + 1.089, z + s * 0.061, 0.083, 2.218, 0.108)
+          k.box('20', x, y + 2.14, z + s * 0.061, 1.21, 0.126, 0.112)
+          k.box(brass, x + 0.403, y + 1, z + s * 0.1, 0.121, 0.317, 0.023)
+          for (const h of [0.26, 1.63, 1.97]) k.box(brass, x - 0.498, y + h, z + s * 0.145, 0.054, 0.129, 0.025)
+        }
+      } else {
+        k.box('19', x, y + 1.63, z, 1.36, 1.25, 0.009)
+        for (const d of sides) k.box(cream, x + 0.68 * d, y + 1.63, z, 0.023, 1.25, 0.084)
+        k.box(brass, x, y + 1.872, z + s * 0.055, 1, 0.022, 0.027)
+        k.box(cream, x, y + 1.03, z + s * 0.09, 1.27, 0.085, 0.14)
+      }
+    }
+    k.box(0x976442, (a + b) / 2, y + 0.09, s * (w / 2 + 0.035), b - a, 0.18, 0.09)
+    k.box(cream, (a + b) / 2, y + h - 0.22, s * (w / 2 + 0.13), b - a, 0.11, 0.25)
+  }
+}
+function stack(root: T.Group, x: number) {
+  const mount = group(root, x, B + 3, 0),
+    body = group(mount)
+  body.rotation.z = 0.185
+  const k = new Craft()
+  k.tube('18/9/6', 0, 7.64, 0, 3.75, 16.3, 1, 60, 0, 0, 0, 0.72)
+  k.tube('17/8/2', 0, 18.6, 0, 3.76, 5.7, 1, 60, 0, 0, 0, 0.72)
+  for (let i = 0; i <= 14; i++)
+    k.tube(i >= 11 ? coal : 0xbc8047, 0, i * 1.51, 0, 3.794, 0.07, 1, 48, 0, 0, 0, 0.72)
+  for (const s of sides)
+    for (const dx of [-2.8, 0, 2.8]) {
+      k.rod(0x9b663a, [dx, -0.75, s * 1.98], [dx, 20.6, s * 1.98], 0.098)
+      k.rod(coal, [dx, 15.53, s * 2.05], [dx * 2.9 + 1, -0.31 - 0.187 * (dx * 2.9 + 1), s * 6.73], 0.034)
+    }
+  for (const s of sides) k.rod(0x4c3828, [3.85, 0, s * 0.28], [3.85, 21.35, s * 0.28], 0.037)
+  for (let j = 0; j < 67; j++) k.rod(0x604431, [3.85, j * 0.32, -0.28], [3.85, j * 0.32, 0.28], 0.028)
+  k.bake(body)
+  return mount
+}
+function lifeboat() {
+  const k = new Craft()
+  shipBoat(k)
+  return k
+}
+function chair(k: Craft, x: number, z: number, s: number, y: number) {
+  const m = new Craft()
+  for (let i = 0; i < 7; i++) {
+    const dx = (i - 3) * 0.082
+    m.box('0', dx, 0.43, 0, 0.075, 0.038, 0.72)
+    m.box('0', dx, 0.79, -0.52, 0.075, 0.83, 0.038, 0, -0.44)
+    m.box('0', dx, 0.33, 0.7, 0.075, 0.04, 0.73, 0, 0.27)
+  }
+  for (const a of sides) {
+    const u = a * 0.31
+    m.rod('20', [u, 0, -0.55], [u, 0.63, 0.25], 0.038)
+    m.rod('20', [u, 0, 0.5], [u, 0.65, -0.42], 0.038)
+    m.box('20', u, 0.66, -0.06, 0.075, 0.054, 0.8)
+  }
+  for (const h of [-0.348, 0.344, 1.03])
+    m.rod('20', [-0.316, h > 0.5 ? 0.204 : 0.392, h], [0.316, h > 0.5 ? 0.204 : 0.392, h], 0.022)
+  for (const side of sides) {
+    const dx = 0.297 * side
+    m.rod('20', [dx, 0.402, -0.35], [dx, 1.19, -0.704], 0.025)
+    m.rod('20', [dx, 0.405, 0.35], [dx, 0.203, 1.021], 0.023)
+    for (const dz of [-0.372, 0.331]) m.ball(brass, dx, 0.42, dz, 0.038)
+    m.tube(brass, side * 0.35, 0.361, -0.065, 0.045, 0.038, 1, 10, 0, 0, half)
+  }
+  if (Math.cos(x * 5) > 0.17) {
+    m.box('32', 0, 0.497, 0.25, 0.45, 0.083, 0.306)
+    m.box('32', 0, 0.445, 0.581, 0.45, 0.065, 0.456, 0, 0.26)
+    for (const d of [-0.12, 0.12]) m.box(0xe3cd94, d, 0.545, 0.256, 0.017, 0.01, 0.293)
+    m.box('20', 0.053, 0.566, 0.228, 0.192, 0.042, 0.138, 0.23)
+    m.box(cream, 0.053, 0.566, 0.233, 0.189, 0.03, 0.138, 0.23)
+  }
+  m.shade(0, 0.24, 1.25, 2.36)
+  k.merge(m, x, y, z, s < 0 ? pi : 0)
+}
+function mast(k: Craft, x: number) {
+  const y = 13.1
+  k.rod('0', [x, y, 0], [x - 4.2, 49, 0], 0.32, 18)
+  k.rod(dark, [x - 3.9, 46, 0], [x - 4.9, 53, 0], 0.125)
+  k.rod(dark, [x - 3.86, 46, -5], [x - 3.86, 46, 5], 0.15)
+  k.ball(light, x - 4.95, 53, 0, 0.22)
+  for (const s of sides)
+    for (const dx of [-10, -6, 5, 11])
+      k.rod(coal, [x + dx, 13, s * (beam(x + dx) - 1)], [x - 3.84, 45, 0], 0.029)
+  if (x > 0) {
+    k.tube(cream, x - 1.42, 30, 0, 1.16, 1.35, 1, 32)
+    k.tube(dark, x - 1.42, 30.69, 0, 1.2, 0.08)
+    k.tube(0xae723a, x - 1.42, 30.75, 0, 1.24, 0.085)
+  }
+}
+export function makeVessel(scene: T.Scene) {
+  const ship = group(scene),
+    fore = group(ship, split, 0),
+    aft = group(ship, split, 0)
+  const stacks: T.Group[] = [],
+    boats: { g: T.Group; x: number; s: number; r: T.Group }[] = []
+  for (const front of [true, false]) {
+    const r = group(front ? fore : aft, -split),
+      k = new Craft()
+    const [a, b] = front ? [split, 134.53] : [-134.53, split]
+    plating(r, a, b, k)
+    const l = Math.max(a, -82),
+      h = Math.min(b, 76)
+    house(k, l, h, 12.25, 3.02, 27.3, 1.66)
+    const left = Math.max(a, -78),
+      right = Math.min(b, 73)
+    k.box('21/13/18', (left + right) / 2, 15.25, 0, 27.6, 0.2, right - left, half)
+    house(k, left + 0.1, right - 0.1, 15.35, 3, 18.35)
+    k.box('21/13/18', (left + right) / 2, B - 0.09, 0, 27.65, 0.18, right - left, half)
+    for (const s of sides) {
+      for (const y of [15.35, B]) rail(k, left, right, y, s * 13.7)
+      for (const x of [-23.4, -7.15, 13.2, 22.5])
+        if (x > left && x < right) {
+          buoy(k, x, B + 0.71, s * 13.52, s)
+          buoy(k, x - 1.75, 16.1, s * 13.52, s)
+        }
+      for (let x = left + 0.6; x < right; x += 2.42) {
+        k.box(cream, x, 16.88, 13.63 * s, 0.125, 3.05, 0.18)
+        k.box(cream, x, 18.04, 13.63 * s, 2.45, 0.39, 0.18)
+        k.box(cream, x, 18.05, s * 11.5, 0.16, 0.23, 4.3)
+        if (x > 14) {
+          k.box(cream, x, 15.88, 13.65 * s, 2.43, 1.05, 0.19)
+          k.box(0x364654, x, 17, 13.62 * s, 2.3, 1.25, 0.09)
+          k.box(cream, x, 17.02, 13.71 * s, 0.049, 1.47, 0.035)
+        }
+      }
+      for (let x = left + 2; x < right - 2; x += 5) {
+        if (Math.abs(x) < 16 || x < -65) chair(k, x, 10.18 * s, s, 15.35)
+        if (x > -23 && x < 15 && Math.abs(x % 13) > 1.5) chair(k, x, 8.5 * s, s, B)
+      }
+      for (const x of [-69, -58, -47, -36, 28, 39, 50, 61]) {
+        if (x <= a || x >= b) continue
+        const g = group(r, x, B + 0.82, s * 11.68)
+        if (x === 61) g.scale.setScalar(0.85)
+        const crowd = group(g),
+          crew = new Craft()
+        for (let i = -4; i < 5; i++)
+          for (const side of sides) {
+            const x = i * 0.765,
+              z = side * 0.425
+            crew.ball(i % 3 ? 0x29292d : 0x62463c, x, 1.069, z, 0.235, 0.326, 0.18)
+            crew.ball(0xd6a177, x, 1.431, z, 0.104, 0.14, 0.1)
+            crew.tube(i % 2 ? coal : 0x84674d, x, 1.536, z, 0.116, 0.099)
+          }
+        crew.bake(crowd)
+        crowd.visible = false
+        lifeboat().bake(g)
+        boats.push({ g, x, s, r })
+        for (const d of [-4, 4]) {
+          hoist(k, x + d, B, s * 10.05, s)
+          k.tube(cream, x + d, B + 1.25, s * 10.05, 0.14, 2.5)
+          k.rod(cream, [x + d, B + 2.48, s * 10.05], [x + d, B + 3.7, s * 10.75], 0.125)
+          k.rod(cream, [x + d, B + 3.7, s * 10.75], [x + d, B + 3.95, s * 11.8], 0.11)
+          k.rod(dark, [x + d, B + 3.95, s * 11.8], [x + d, B + 1.62, s * 11.8], 0.045)
+          k.ball(brass, x + d, B + 3.9, s * 11.74, 0.18)
+        }
+        for (const d of sides) k.box('0', x + d * 2.8, B + 0.268, s * 11.6, 0.2, 0.536, 1.66)
+      }
+    }
+    house(k, Math.max(-72, a), Math.min(66, b), B, 3.04, 14)
+    if (front) {
+      house(k, 66, 72.4, B, 3.14, 29.2, 1.4)
+      for (let z = -13; z < 14; z += 1.32) k.box(0x223341, 72.44, B + 1.78, z, 0.08, 1.38, 1.1)
+      for (const s of sides)
+        for (const x of [27, 49]) {
+          const g = group(r, x, B + 3.6, s * 5.55)
+          g.scale.set(0.79, 0.51, 0.79)
+          lifeboat().bake(g)
+        }
+      k.ball('6/18/4', 32, B + 3.08, 0, 5.54, 2.02, 5.54)
+      for (const s of sides) for (let x = 22; x < 59; x += 33) k.box(cream, x, B + 3.81, s * 3.8, 2, 1.65, 1.77)
+      for (let x = 95; x <= 119; x += 7)
+        for (const s of sides) {
+          windlass(k, x, 12.18 + sheer(x), s * 2)
+        }
+      cover(k, 103, 12.18 + sheer(103), 0)
+      for (const s of sides) {
+        winch(k, 109, 12.18 + sheer(109), s * 5.15)
+        winch(k, 97, 12.18 + sheer(97), s * 7.23)
+        for (let j = 0; j < 61; j++) {
+          const x = 109 + j * 0.31,
+            z = s * (3.74 - (x - 109) * 0.132)
+          const a = new Craft()
+          a.ring(coal, 0, 0, 0, 0.164, 0.042, j % 2 ? half : 0)
+          k.merge(a, x, 12.384 + sheer(x), z)
+        }
+        for (let j = 0; j < 3; j++) {
+          const x = 87 + j * 6
+          k.tube(cream, x, 13.83, s * 5, 0.56, 3.19)
+          k.tube(cream, x, 15.81, s * 5, 0.64, 0.87, 1.31)
+          k.tube(dark, x, 16.245, s * 5, 0.74, 0.034)
+        }
+        for (let j = 0; j < 20; j++) k.box('0', 78 - j * 0.268, 12.36 + j * 0.307, s * 8, 0.281, 0.16, 1.25)
+        for (const d of sides) {
+          k.rod(cream, [78, 12.38, s * 8 + d * 0.62], [72.8, 18.4, s * 8 + d * 0.62], 0.087)
+          k.rod('20', [78, 13.34, s * 8 + d * 0.62], [72.8, 19.36, s * 8 + d * 0.62], 0.044)
+          for (let i = 0; i < 6; i++)
+            k.tube(cream, 78 - i * 1.04, 12.83 + i * 1.206, s * 8 + d * 0.62, 0.037, 1.06)
+        }
+      }
+      for (let x = -8; x <= 8; x += 2) k.tube(ports, 73.065, 16.865, x, 0.35, 0.15, 1, 22, half, half)
+      for (let x = -12; x <= 12; x += 1.8) k.tube(ports, 76.045, 13.857, x, 0.3, 0.164, 1, 22, half, half)
+      const bridgeRail = new Craft()
+      rail(bridgeRail, -13, 13, B + 3.21, 0)
+      k.merge(bridgeRail, 72.35, 0, 0, half)
+      k.box('20', 72.58, B + 1.064, 0, 0.182, 0.129, 28)
+      k.box('16/8/1', 72.564, B + 0.437, 0, 0.11, 0.874, 28)
+      k.box('20', 72.56, B + 2.548, 0, 0.137, 0.08, 28)
+      mast(k, 89)
+      for (const s of sides) {
+        const label = document.createElement('canvas')
+        label.width = 1024
+        label.height = 176
+        const ctx = label.getContext('2d')!
+        ctx.fillStyle = '#e5be75'
+        ctx.font = 'bold 137px Georgia'
+        ctx.textAlign = 'center'
+        ctx.fillText('T I T A N I C', 512, 135)
+        const map = new T.CanvasTexture(label)
+        map.colorSpace = T.SRGBColorSpace
+        map.anisotropy = 8
+        const name = new T.Mesh(
+          new T.PlaneGeometry(7.24, 1.16),
+          new T.MeshBasicMaterial({ map, transparent: true }),
+        )
+        name.rotation.y = (s < 0 ? pi : 0) + 0.284 * s
+        name.position.set(118, 8.04, s * (beam(118) + 0.143))
+        r.add(name)
+        k.ring(dark, 126, 6.555, s * (beam(126) + 0.191), 0.56, 0.16, 0, 0.36 * s)
+        k.tube(coal, 126, 6.555, s * (beam(126) + 0.142), 0.449, 0.41, 1, 22, 0.36 * s, half)
+      }
+    } else {
+      mast(k, -96)
+      for (const s of [-1, 0, 1]) {
+        const x = s ? -112 : -120,
+          z = 6.9 * s
+        k.rod(0x593327, [x, -5.21, z], [x + 10, -5.462, z * 0.76], 0.61, 24)
+        k.tube(brass, x, -5.21, z, 0.816, 1.65, 0.86, 22, half, half)
+        for (let i = 0; i < 3; i++) {
+          const blade = new Craft()
+          blade.ball(brass, 0, 1.931, 0, 0.299, 1.721, 0.793)
+          for (const bin of blade.bins.values())
+            for (const matrix of bin.transforms)
+              matrix
+                .premultiply(new T.Matrix4().makeRotationY(0.58))
+                .premultiply(new T.Matrix4().makeRotationX((2 * pi * i) / 3))
+          k.merge(blade, x, -5.21, z)
+        }
+      }
+      k.box(0x702d24, -122, -4.952, 0, 3.5, 9.04, 0.56)
+      k.box(cream, -120, 16.7, 0, 3, 0.42, 12)
+      for (const z of [-5, -2, 2, 5]) k.box(cream, -120, 15, z, 0.16, 3.4, 0.2)
+    }
+    for (const x of funnels)
+      if (x > a && x < b) {
+        stacks.push(stack(r, x))
+        for (const s of sides)
+          for (const dx of [-6, 6]) {
+            k.tube(cream, x + dx, B + 3.85, s * 4, 0.58, 1.64)
+            k.tube(cream, x + dx, B + 4.64, s * 4, 0.59, 0.84, 1.46)
+            k.tube(dark, x + dx, B + 5.09, s * 4, 0.85, 0.07)
+          }
+      }
+    k.bake(r)
+  }
+  const wires = group(ship),
+    cables = new Craft()
+  for (let i = 0; i < 4; i++) cables.rod(coal, [-100, 46, i - 1.5], [85, 46, i - 1.5], 0.027)
+  cables.bake(wires)
+  return { ship, fore, aft, stacks, boats, wires }
+}
+export function weatherDeck(id: string) {
+  const f = new Floor(150, 27)
+  const isBoat = id === 'boat'
+  f.region = [-77.75, isBoat ? 65.7 : 72, -13.58, 13.58]
+  f.spawn = {
+    x: isBoat ? -5.4 : -18,
+    z: isBoat ? 10.42 : -11.8,
+    yaw: -half + (isBoat ? 0.015 : 0.08),
+    pitch: isBoat ? 0.108 : 0,
+  }
+  f.height = () => (isBoat ? B : 15.35)
+  if (id === 'fore') {
+    f.region = [96, 130, -11, 11]
+    f.height = (x) => 12.18 + sheer(x)
+    for (let x = 96; x < 131; x++) for (const s of sides) f.add(x + 0.5, s * (beam(x + 1) + 6), 1, 12.3)
+    f.add(103, 0, 4.52, 3.61)
+    for (const s of sides) {
+      f.add(109, s * 5.15, 2.5, 3)
+      f.add(97, s * 7.23, 2.5, 3)
+    }
+    for (let x = 95; x <= 119; x += 7) for (const s of sides) f.add(x, s * 2, 1.6, 1.6)
+    f.spawn = { x: 115, z: 0.58, yaw: half - 0.028, pitch: 0.086 }
+    return f
+  }
+  f.add(isBoat ? -3 : -2.5, 0, isBoat ? 138 : 151, isBoat ? 14.45 : 18.8)
+  for (const s of sides) {
+    if (isBoat) for (const x of [-69, -58, -47, -36, 28, 39, 50, 61]) f.add(x, s * 11.57, 9.4, 3.3)
+    for (const [l, r] of [
+      [-78, split],
+      [split, 73],
+    ])
+      for (let x = l + 2; x < r - 2; x += 5)
+        if (isBoat ? x > -23 && x < 15 && Math.abs(x % 13) > 1.5 : Math.abs(x) < 16 || x < -65)
+          f.add(x, s * (isBoat ? 8.74 : 10.42), 0.68, 1.95)
+  }
+  return f
+}

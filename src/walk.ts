@@ -1,0 +1,31 @@
+export type Rect = [number, number, number, number]
+type Point = { x: number; z: number }
+export class Floor {
+  region: Rect
+  blocks: Rect[] = []
+  spawn = { x: 0, z: 0, yaw: 0, pitch: 0 }
+  height = (x: number, z: number) => 0
+  constructor(width: number, length: number) {
+    this.region = [-width / 2, width / 2, -length / 2, length / 2]
+  }
+  add(x: number, z: number, w: number, d: number) {
+    this.blocks.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2])
+  }
+  clear(x: number, z: number) {
+    const radius = 0.246
+    const [l, r, a, b] = this.region
+    if (x < l + radius || x > r - radius || z < a + radius || z > b - radius) return false
+    return !this.blocks.some(
+      ([l, r, a, b]) => x > l - radius && x < r + radius && z > a - radius && z < b + radius,
+    )
+  }
+  move(p: Point, dx: number, dz: number) {
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12))
+    for (let i = 0; i < n; i++) {
+      const x = p.x + dx / n,
+        z = p.z + dz / n
+      if (this.clear(x, p.z) && Math.abs(this.height(p.x, p.z) - this.height(x, p.z)) < 0.22) p.x = x
+      if (this.clear(p.x, z) && Math.abs(this.height(p.x, p.z) - this.height(p.x, z)) < 0.22) p.z = z
+    }
+  }
+}
