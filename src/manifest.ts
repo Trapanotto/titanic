@@ -71,7 +71,7 @@ const sections: string[][] = [
     '42|wash|Badezimmer|Waschraum|Toiletten',
     '-28|office|Achteres Treppenhaus',
     '-19|pantry|Salonbüfett|Gläserkammer|Teeküche',
-    '-57|mess|Verandacafé an Backbord',
+    '-57|pantry|Anrichte an Backbord',
     '14|linen|Garderobe|Wäscheschrank|Bettwäsche',
     '-35|pantry|Bar im Rauchsalon',
     '-24|wash|Toiletten|Waschraum',
@@ -215,7 +215,7 @@ export function deckPlan(deck: number) {
   let serial = 0
   for (const p of places.filter((p) => p.deck === deck && gates[p.id])) {
     const [x, side] = gates[p.id]
-    const c = assign(x, 'gate', p.title, side, p.id, p.id === 'cabin')
+    const c = assign(x, 'gate', p.id === 'boilers' ? 'Kesselraum 6' : p.title, side, p.id, p.id === 'cabin')
     if (['cabin', 'steerage'].includes(p.id)) c.number = ++serial
   }
   if (deck === 6) assign(48, 'gate', 'Squashgalerie', -1, 'squash')
@@ -283,6 +283,7 @@ export const layouts = decks.map((_, i) => deckPlan(i))
 export const code = (c: Room) => decks[c.deck][0] + String(c.number).padStart(2, '0')
 export const nameOf = (c: Room) => (c.number ? code(c) + ' · ' + c.title : c.title)
 export const rooms = layouts.flat().filter((c) => c.kind)
+export const boilerRooms = rooms.filter((r) => r.target === 'boilers').sort((a, b) => a.x - b.x)
 export const roomByKey = new Map(rooms.map((c) => [c.key, c]))
 export function nearestGate(deck: number, target: string, x: number, side: number) {
   return layouts[deck]

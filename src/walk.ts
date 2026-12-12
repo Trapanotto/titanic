@@ -1,8 +1,10 @@
+import { inOpening, type Frame } from './aDoors.ts'
 export type Rect = [number, number, number, number]
 type Point = { x: number; z: number }
 export type Seat = { x: number; z: number; yaw: number; pitch: number }
 export type Ladder = { side: number; x: number; z: number; destination: Floor }
 export class Floor {
+  threshold?: Frame
   tier = 0
   well?: Map<number, Floor>
   ladders: Ladder[] = []
@@ -34,6 +36,7 @@ export class Floor {
     this.blocks.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2])
   }
   clear(x: number, z: number) {
+    if (this.threshold && inOpening(this.threshold, x, z)) return true
     const radius = 0.246
     const [l, r, a, b] = this.region
     if (x < l + radius || x > r - radius || z < a + radius || z > b - radius) return false

@@ -20,11 +20,19 @@ import type { Place } from './catalog.ts'
 import { Floor } from './walk.ts'
 import { table, palm, bed, desk, chandelier } from './furniture.ts'
 import { carving, details } from './ornament.ts'
+import { gym } from './gym.ts'
+import { library } from './library.ts'
+import { bridge } from './bridge.ts'
+import { smokingRoom } from './smoking.ts'
+import { lounge } from './lounge.ts'
+import { writingRoom } from './writing.ts'
+import { writingPassage } from './writingPassage.ts'
+import { palmCourts } from './veranda.ts'
 import { poolRoom } from './pool.ts'
 import { baths } from './baths.ts'
 import { lifts } from './lifts.ts'
 import { grand } from './stair.ts'
-import { machinery, bridge, overhead } from './works.ts'
+import { machinery, overhead } from './works.ts'
 import { fit } from './fitout.ts'
 import { reception } from './reception.ts'
 import { racquets } from './racquets.ts'
@@ -55,26 +63,10 @@ function enclosure(k: Craft, p: Place) {
     L = length / 2
   const rich = elegant.includes(id),
     tech = id === 'engine' || id === 'boilers'
-  const white = ['dining', 'writing', 'veranda', 'paris', 'cabin', 'reception', 'purser'].includes(id)
-  const wall = rich
-    ? white
-      ? '3'
-      : id === 'smoking'
-        ? '1'
-        : '2'
-    : tech
-      ? '15/1/6'
-      : id === 'squash'
-        ? 0xece2cf
-        : cream
+  const white = ['paris', 'cabin', 'purser'].includes(id)
+  const wall = rich ? (white ? '3' : '2') : tech ? '15/1/6' : id === 'squash' ? 0xece2cf : cream
   const trim = rich ? (white ? cream : '0') : tech ? dark : 0x72695d
-  const tile = tech
-    ? '15'
-    : !rich || ['veranda', 'paris'].includes(id)
-      ? '10'
-      : ['library', 'lounge', 'cabin', 'writing'].includes(id)
-        ? '9'
-        : '8'
+  const tile = tech ? '15' : !rich || id === 'paris' ? '10' : id === 'cabin' ? '9' : '8'
   const ux = Math.max(1, Math.round(W * 1.25)),
     uz = Math.round(L * 1.25)
   k.box(tile + '/' + ux + '/' + uz, 0, -0.095, 0, width, 0.19, length)
@@ -92,34 +84,28 @@ function enclosure(k: Craft, p: Place) {
       if (id === 'squash' && end && side === 1) continue
       const a = new Craft(),
         span = end ? width : length,
-        steps = id === 'gym' && !end ? 8 : Math.max(2, Math.round(span / (rich ? 1.56 : 1.87))),
+        steps = Math.max(2, Math.round(span / (rich ? 1.56 : 1.87))),
         dx = span / steps
       const windows =
-        !end &&
-        !service.includes(id) &&
-        !['cabin', 'squash', 'bridge', 'wireless'].includes(id) &&
-        (side === -1 || W > 6)
+        !end && !service.includes(id) && !['cabin', 'squash', 'wireless'].includes(id) && (side === -1 || W > 6)
       for (let i = 0; i < steps; i++) {
         const x = (i + 0.5) * dx - span / 2
         a.box(wall, x, H * 0.5, -0.08, dx + 0.001, H, 0.16)
         if (rich) a.box(trim, x - dx / 2, H * 0.5, 0.03, 0.099, H, 0.14)
-        if (
-          (id === 'bridge' && end && side < 0) ||
-          (windows && (i % 2 === 0 || ['gym', 'paris', 'veranda'].includes(id)))
-        ) {
+        if (windows && (i % 2 === 0 || id === 'paris')) {
           const h = H * 0.48,
             w = dx * 0.756,
             y = H * 0.578
           a.box('0', x, y, 0.04, w + 0.119, h + 0.15, 0.1)
-          a.box(id === 'smoking' ? '5' : dayglass, x, y, 0.101, w, h, 0.04)
+          a.box(dayglass, x, y, 0.101, w, h, 0.04)
           a.box(trim, x, y, 0.134, 0.041, h, 0.046)
           a.box(trim, x, y + 0.184, 0.134, w, 0.047, 0.044)
           a.box(trim, x, y - h / 2 - 0.088, 0.108, w + 0.246, 0.099, 0.265)
-          if (rich && !['smoking', 'veranda', 'paris'].includes(id))
+          if (rich && id !== 'paris')
             for (const s of sides)
               for (let j = 0; j < 4; j++)
                 a.tube(
-                  id === 'writing' ? 0xaab6a3 : 0x923b27,
+                  0x923b27,
                   x + s * (w * 0.5 + 0.065 - j * 0.052),
                   y,
                   0.198 + (j % 2) * 0.05,
@@ -128,8 +114,6 @@ function enclosure(k: Craft, p: Place) {
                   0.91,
                   9,
                 )
-        } else if (id === 'library' && !end) {
-          a.box('13', x, 1.27, 0.089, dx - 0.097, 2.4, 0.189)
         } else if (id === 'road' && i % 2 === 0) {
           a.box(0x657064, x, 1, 0.018, 0.89, 2, 0.065)
           a.box(cream, x, 1.04, 0.062, 0.784, 1.88, 0.041)
@@ -139,7 +123,7 @@ function enclosure(k: Craft, p: Place) {
           a.box(brass, x, 1.68, 0.157, 0.073, 0.388, 0.21)
           for (const s of sides) a.ball(light, x + s * 0.109, 1.835, 0.234, 0.077, 0.138, 0.077)
         }
-        if (['veranda', 'paris'].includes(id) && !windows)
+        if (id === 'paris' && !windows)
           for (let j = 0; j < 7; j++) a.box(0x63815e, x + (j - 3) * 0.201, 1.29, 0.109, 0.038, 2.528, 0.042)
       }
       for (const h of [0.111, H - 0.116]) a.box(trim, 0, h, 0.068, span, 0.199, 0.171)
@@ -160,7 +144,7 @@ function enclosure(k: Craft, p: Place) {
       }
       k.merge(a, end ? 0 : side * W, 0, end ? side * L : 0, end ? (side > 0 ? pi : 0) : -side * half)
     }
-  if (service.includes(id) || ['gym', 'wireless', 'bridge'].includes(id)) overhead(k, H, W, L)
+  if (service.includes(id) || id === 'wireless') overhead(k, H, W, L)
   if (rich && id !== 'cabin') {
     const count = Math.ceil(L / 2.35),
       nx = Math.ceil(W / 2.54)
@@ -180,7 +164,19 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
     f = new Floor(width - 0.45, length - 0.54)
   const who = company(root, ticks, undefined, id === 'stairs' ? undefined : f)
   f.spawn.z = Math.max(0.52, L - 1.12)
-  const completeRoom = ['dining', 'reception', 'pool', 'bath'].includes(id)
+  const completeRoom = [
+    'bridge',
+    'library',
+    'gym',
+    'dining',
+    'reception',
+    'pool',
+    'bath',
+    'veranda',
+    'writing',
+    'lounge',
+    'smoking',
+  ].includes(id)
   if (id !== 'stairs' && !completeRoom) {
     enclosure(k, p)
     details(k, id, W, L, H)
@@ -212,9 +208,7 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
       who(1.82, -3.49, 'steward', -0.6, 0, 1.665)
       break
     case 'bridge':
-      bridge(k, f, root, ticks)
-      who(3.74, 0.418, 'officer', pi + 0.34)
-      who(-5.74, 0.194, 'officer', half, 2.14)
+      bridge(k, f, root, ticks, p)
       break
     case 'wireless':
       writing(0, -L + 0.574)
@@ -231,61 +225,32 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
       who(1.16, -0.617, 'officer', -2.68)
       break
     case 'gym':
-      for (let i = 0; i < 5; i++) {
-        const z = -L + 1.55 + i * 2.5
-        for (const a of sides) k.ring(dark, 1.586, 0.464, z + a * 0.534, 0.382, 0.037, 0, half)
-        k.rod('0', [1.586, 0.465, z - 0.534], [1.586, 1.064, z + 0.219], 0.047)
-        k.rod(dark, [1.586, 1.064, z + 0.219], [1.586, 0.465, z + 0.534], 0.037)
-        k.box('1', 1.586, 1.1, z + 0.185, 0.3, 0.097, 0.314)
-        k.rod(brass, [1.586, 0.465, z - 0.534], [1.586, 1.186, z - 0.437], 0.034)
-        k.box('0', 1.586, 1.181, z - 0.437, 0.595, 0.068, 0.069)
-        k.box('0', 1.586, 0.041, z, 0.48, 0.08, 1.67)
-        k.box('0', -1.65, 0.177, z, 0.537, 0.34, 1.82)
-        k.ball(0x7c4133, -1.65, 0.778, z, 0.329, 0.481, 0.654)
-        k.rod('1', [-1.65, 1, z - 0.508], [-1.65, 1.48, z - 0.705], 0.139)
-        k.ball('1', -1.65, 1.471, z - 0.779, 0.131, 0.128, 0.226)
-        for (const s of sides) f.add(1.6 * s, z, 0.8, 1.94)
-      }
-      who(-0.49, -2.25, 'steward', 0.33)
+      gym(k, f, root, ticks, p)
       break
     case 'reception':
       reception(k, f, root, ticks, p)
       break
     case 'writing':
-    case 'library':
+      writingRoom(k, f, root, ticks, p)
+      writingPassage(k, f, root)
+      break
     case 'lounge':
+      lounge(k, f, root, ticks, p)
+      break
+    case 'library':
+      library(k, f, root, ticks, p)
+      break
     case 'smoking':
-      grid(0.548, 4, 4.3, 4.1)
-      for (const s of sides) plant(s * (W - 0.79), -L + 0.99)
-      if (id === 'writing') writing(0, -L + 0.684)
-      if (id === 'smoking' || id === 'lounge') {
-        k.box('1', 0, 0.612, -L + 0.353, 2.182, 1.21, 0.63)
-        k.box(coal, 0, 0.446, -L + 0.69, 1.418, 0.89, 0.065)
-        k.box('0', 0, 1.19, -L + 0.45, 2.47, 0.146, 0.895)
-        for (let j = -3; j <= 3; j++)
-          k.ball(
-            j % 2 ? 0xea522a : light,
-            0.147 * j,
-            0.157,
-            -L + 0.744,
-            0.065,
-            0.164 + 0.065 * Math.sin(j * 45),
-            0.062,
-          )
-        f.add(0, -L + 0.42, 2.43, 0.87)
-      }
-      who(-0.613, -L * 0.3, 'guest', 1.29)
-      who(0.368, -L * 0.32, id === 'smoking' ? 'guest' : 'lady', -1.29)
-      who(0.32, -L * 0.74, 'steward', half, W * 0.4)
+      smokingRoom(k, f, root, ticks, p)
       break
     case 'veranda':
+      palmCourts(k, f, root, ticks, p)
+      break
     case 'paris':
-      if (id === 'veranda') grid(0.49, 3, 3.26, 3.21)
-      else
-        for (let z = -L + 1.8; z < L - 1; z += 2.56) {
-          table(k, -0.773, z, 0.437, 2, id)
-          f.add(-0.89, z, 1.65, 1.77)
-        }
+      for (let z = -L + 1.8; z < L - 1.94; z += 2.45) {
+        table(k, -1.054, z, 0.437, 2, id)
+        f.add(-1.089, z, 1.65, 1.77)
+      }
       if (id === 'paris') f.spawn.x = 0.68
       for (const s of sides) plant(s * (W - 0.74), -L + 0.79)
       who(0.467, -2.87, 'lady', 0.87)
@@ -325,10 +290,11 @@ export function interior(root: T.Group, p: Place, ticks: Tick[]) {
     case 'steerage':
     case 'berths':
       for (const s of sides) {
-        const x = s * (W - 0.602)
+        const span = id === 'steerage' ? 0.75 : 1
+        const x = s * (W - 0.602 * span)
         for (let z = -L + 1.3; z < L - 0.88; z += 2.6) {
-          bed(k, x, z, true)
-          f.add(x, z, 0.966, 2.024)
+          bed(k, x, z, true, span)
+          f.add(x, z, 0.966 * span, 2.024)
         }
       }
       break

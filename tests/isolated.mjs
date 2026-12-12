@@ -19,6 +19,8 @@ const suites = [
   'cSuites',
   'ladders',
   'through',
+  'doorways',
+  'stokeholds',
   'descent',
   'reception',
   'dDeck',
@@ -27,6 +29,13 @@ const suites = [
   'bathWalk',
   'floorChart',
   'startWalk',
+  'lounge',
+  'writing',
+  'smoking',
+  'deckA',
+  'gym',
+  'bridge',
+  'library',
 ]
 try {
   await server.listen()

@@ -125,20 +125,32 @@ export { palm } from './botany.ts'
 export function cushionForBerth(k: Craft, x: number, y: number, z: number, scale: number) {
   k.put(pillow, linen, [x, y, z], [scale, 0.76, 0.82], [0.13, -0.049, 0.015])
 }
-export function bed(k: Craft, x: number, z: number, bunk: boolean) {
+export function bed(k: Craft, x: number, z: number, bunk: boolean, span = 1) {
   k.shade(x, z, 1.82, 3.1)
   for (const s of sides)
     for (const t of sides) {
-      k.tube(bunk ? dark : brass, x + s * 0.461, bunk ? 0.92 : 0.54, z + t * 0.971, 0.027, bunk ? 1.84 : 1.08)
-      k.ball(brass, x + s * 0.461, bunk ? 1.84 : 1.08, z + t * 0.971, 0.051)
+      k.tube(
+        bunk ? dark : brass,
+        x + s * 0.461 * span,
+        bunk ? 0.92 : 0.54,
+        z + t * 0.971,
+        0.027,
+        bunk ? 1.84 : 1.08,
+      )
+      k.ball(brass, x + s * 0.461 * span, bunk ? 1.84 : 1.08, z + t * 0.971, 0.051)
     }
   for (const y of bunk ? [0.4, 1.39] : [0.51]) {
-    k.box(bunk ? dark : '0', x, y - 0.11, z, 0.946, 0.105, 1.96)
-    k.put(mattress, linen, [x, y, z], [0.93, 0.167, 1.938])
-    k.box(bunk ? 0x767b72 : '32', x, y + 0.08, z + 0.194, 0.945, 0.058, 1.56)
-    k.put(pillow, linen, [x, y + 0.191, z - 0.698], [1, 1, 1], [0.238, -0.039, 0.021])
+    k.box(bunk ? dark : '0', x, y - 0.11, z, 0.946 * span, 0.105, 1.96)
+    k.put(mattress, linen, [x, y, z], [0.93 * span, 0.167, 1.938])
+    k.box(bunk ? 0x767b72 : '32', x, y + 0.08, z + 0.194, 0.945 * span, 0.058, 1.56)
+    k.put(pillow, linen, [x, y + 0.191, z - 0.698], [span, 1, 1], [0.238, -0.039, 0.021])
     for (const t of sides)
-      k.rod(brass, [x - 0.46, y + 0.33, z + t * 0.971], [x + 0.46, y + 0.33, z + t * 0.971], 0.023)
+      k.rod(
+        brass,
+        [x - 0.46 * span, y + 0.33, z + t * 0.971],
+        [x + 0.46 * span, y + 0.33, z + t * 0.971],
+        0.023,
+      )
   }
 }
 export function desk(k: Craft, x: number, z: number) {

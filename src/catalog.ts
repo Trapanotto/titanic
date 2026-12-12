@@ -183,8 +183,8 @@ export const places: Place[] = [
     3,
     'Bibliothek der zweiten Klasse',
     'Die Bibliothek liegt im hinteren Teil des Decks zwischen zwei Treppen der zweiten Klasse. Die Seitenpromenaden daneben sind vor Wind und Wetter geschützt.',
-    29,
-    41,
+    58,
+    40,
   ),
   stop(
     'reception',

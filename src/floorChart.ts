@@ -1,7 +1,7 @@
 import { Group } from 'three'
 import { Craft, release } from './craft.ts'
 import { decks, place, places, outdoor } from './catalog.ts'
-import { code, layouts, hallDeck, hallId, hallTitle } from './manifest.ts'
+import { code, layouts, hallDeck, hallId, hallTitle, boilerRooms, type Room } from './manifest.ts'
 import { crossing, floorPlan, localRoom } from './passages.ts'
 import { fit } from './fitout.ts'
 import { suiteInterior } from './suite.ts'
@@ -11,13 +11,13 @@ import { interior } from './rooms.ts'
 import { crossWell, tierLabel } from './landings.ts'
 import { Navigator, markHere, type Mark, type Position } from './navigator.ts'
 import type { Floor } from './walk.ts'
-import { bathStops } from './bathStops.ts'
+import { tourStops } from './tourStops.ts'
 
-export type Sheet = { id: string; tier: number; deck: number; title: string }
+export type Sheet = { compartment?: Room; id: string; tier: number; deck: number; title: string }
 function sheets() {
   const options: Sheet[] = []
-  const add = (id: string, tier: number, deck: number, name: string) =>
-    options.push({ id, tier, deck, title: decks[deck] + ' · ' + name })
+  const add = (id: string, tier: number, deck: number, name: string, compartment?: Room) =>
+    options.push({ id, tier, deck, compartment, title: decks[deck] + ' · ' + name })
   for (let deck = 0; deck < decks.length; deck++) {
     add(hallId(deck), 0, deck, hallTitle(deck) + ' und Räume')
     if (deck <= 6) {
@@ -27,11 +27,14 @@ function sheets() {
     for (const { id, title } of places.filter(
       (p) => p.deck === deck && !['stairs', 'suite', 'road'].includes(p.id),
     )) {
-      add(id, 0, deck, title)
-      if (id === 'engine' || id === 'boilers')
-        for (const s of [-1, 1])
-          for (let i = 1; i <= (id === 'engine' ? 4 : 2); i++)
-            add(id, s * i, deck, title + ' · Steg ' + i + ' ' + (s < 0 ? 'links' : 'rechts'))
+      for (const compartment of id === 'boilers' ? boilerRooms : [undefined]) {
+        const roomName = compartment?.title ?? title
+        add(id, 0, deck, roomName, compartment)
+        if (id === 'engine' || id === 'boilers')
+          for (const s of [-1, 1])
+            for (let i = 1; i <= (id === 'engine' ? 4 : 2); i++)
+              add(id, s * i, deck, roomName + ' · Steg ' + i + ' ' + (s < 0 ? 'links' : 'rechts'), compartment)
+      }
     }
   }
   return options
@@ -86,13 +89,13 @@ export function chartRoute(sheet: Sheet, target: Position, origin?: Position) {
   )
     return
   const room = d >= 0 ? localRoom(d, position) : undefined
-  const m = markHere(id, position, room, tier)
+  const m = markHere(id, position, room, tier, sheet.compartment)
   if (!m) return
   m.precise = true
-  const bath = bathStops.find(
+  const named = tourStops.find(
     (q) => q.id === id && Math.hypot(q.x - target.x, q.z - target.z) < (id === 'pool' ? 0.46 : 1.21),
   )
-  if (bath) m.label = bath.name
+  if (named) m.label = named.name
   if (id === 'stairs') m.label = 'Freitreppe · ' + tierLabel(tier)
   if (tier && id !== 'stairs') m.label = sheet.title
   const nav = new Navigator(m.goal, m)
@@ -118,7 +121,7 @@ export function chartRoute(sheet: Sheet, target: Position, origin?: Position) {
   }
 }
 
-type Origin = { id: string; floor: Floor; view: { x: number; z: number; yaw: number } }
+type Origin = { compartment?: Room; id: string; floor: Floor; view: { x: number; z: number; yaw: number } }
 export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Mark, save: boolean) => void) {
   const sel = host.querySelector('select')!
   const canvas = host.querySelector('canvas')!
@@ -128,7 +131,7 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
   const save = host.querySelector<HTMLButtonElement>('[data-remember]')!
   for (const [i, q] of charts.entries()) {
     const option = new Option(q.title, String(i))
-    option.selected = q.id === s.id && q.tier === s.floor.tier
+    option.selected = q.id === s.id && q.tier === s.floor.tier && q.compartment?.key === s.compartment?.key
     sel.add(option)
   }
   let sheet: Sheet, f: Floor, point: ReturnType<typeof chartRoute>, here: boolean
@@ -200,7 +203,7 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
       ctx.fillRect(...project(-2.1336, -4.572), 4.2672 * scale, 9.144 * scale)
     }
     if (scale > 30)
-      for (const q of bathStops)
+      for (const q of tourStops)
         if (q.id === sheet.id) {
           ctx.fillStyle = '#ffe4af'
           ctx.fillText(
@@ -263,7 +266,7 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
   const reset = () => {
     sheet = charts[sel.selectedIndex]
     f = chartFloor(sheet)
-    here = s.id === sheet.id && s.floor.tier === sheet.tier
+    here = s.id === sheet.id && s.floor.tier === sheet.tier && sheet.compartment?.key === s.compartment?.key
     point = undefined
     save.disabled = confirm.disabled = true
     status.textContent = 'Freie Fläche im Plan anklicken'

@@ -135,13 +135,7 @@ try {
         const actors = []
         scene.traverseVisible((o) => {
           if (!o.userData.travel) return
-          // D deck keeps neighbouring rooms rendered. Filter the local
-          // chart before comparing a person's feet with this room's floor.
-          if (
-            (id === 'dining' && o.parent.position.z >= 0) ||
-            (id === 'reception' && o.parent.position.z !== 0)
-          )
-            return
+          if (o.parent.userData.station && o.parent.userData.station !== id) return
           actors.push(o)
         })
         const f = s.floor

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { catwalks } from './catwalk.ts'
-import { Craft, cream, dark, brass, red, coal, sides, half, pi, group, lit, type Tick } from './craft.ts'
+import { Craft, dark, brass, red, coal, sides, half, pi, group, lit, type Tick } from './craft.ts'
 import { enamel, hangingLamp } from './yard.ts'
 import type { Floor } from './walk.ts'
 
@@ -233,68 +233,6 @@ export function machinery(
   catwalks(k, f, W, L, engine)
   const glow = lit(root, 0, 1.7, 1, 14, 10, engine ? 0xffb461 : 0xff5616)
   ticks.push((t) => (glow.intensity = 18 + 3 * Math.sin(16 * t) + 2 * Math.cos(23 * t)))
-}
-export function bridge(k: Craft, f: Floor, root: T.Group, ticks: Tick[]) {
-  f.spawn = { x: -1.28, z: 1.54, yaw: -0.49, pitch: -0.07 }
-  k.box('0', 0, 0.455, -0.063, 0.31, 0.92, 0.384)
-  const wheel = group(root, 0, 1.21, 0),
-    spokes = new Craft()
-  helm(spokes, 0, 0, 0, 0.586, '20')
-
-  ticks.push((_, dt) => {
-    wheel.rotation.z += ((root.userData.angle || 0) - wheel.rotation.z) * Math.min(1, dt * 4)
-  })
-  k.ring(brass, 0, 1.21, 0.036, 0.563, 0.009)
-  k.ring(brass, 0, 1.21, 0.037, 0.611, 0.007)
-  k.ring(brass, 0, 1.21, 0.067, 0.089, 0.014)
-  for (let i = 0; i < 10; i++) {
-    const a = (i * pi) / 5
-    spokes.ball(brass, 0.588 * Math.sin(a), 0.588 * Math.cos(a), 0.039, 0.014)
-    spokes.ball('20', 0.697 * Math.sin(a), 0.697 * Math.cos(a), 0, 0.036)
-  }
-  spokes.bake(wheel)
-  k.box(enamel('R.M.S. TITANIC'), 0, 0.595, 0.204, 0.29, 0.069, 0.025)
-  k.box(brass, 0, 0.814, 0, 0.388, 0.059, 0.484)
-  k.box(brass, 0, 0.058, 0, 0.456, 0.114, 0.504)
-  f.add(0, 0, 1.49, 0.41)
-  for (const s of sides) {
-    for (let j = 0; j < 2; j++) {
-      const x = s * (2.32 + j * 1.21)
-      k.tube(brass, x, 0.623, -0.86, 0.143, 1.25)
-      for (const h of [0.05, 0.15, 0.862, 0.947]) k.tube(brass, x, h, -0.86, h > 0.4 ? 0.17 : 0.235, 0.073)
-      k.tube(brass, x, 1.27, -0.86, 0.309, 0.23, 1, 36, 0, half)
-      k.tube(cream, x, 1.27, -0.728, 0.267, 0.045, 1, 32, 0, half)
-      for (let n = -5; n < 6; n++) {
-        const a = n * 0.389
-        k.box(
-          n < 0 ? red : dark,
-          x + Math.sin(a) * 0.217,
-          1.27 + Math.cos(a) * 0.217,
-          -0.7,
-          0.026,
-          0.077,
-          0.015,
-          0,
-          0,
-          -a,
-        )
-      }
-      k.box(enamel('HARLAND & WOLFF'), x, 1.16, -0.694, 0.259, 0.057, 0.016)
-      k.ring(brass, x, 1.27, -0.692, 0.261, 0.015)
-      k.rod(brass, [x, 1.26, -0.68], [x + s * 0.14, 1.65, -0.68], 0.034)
-      k.ball('1', x + s * 0.14, 1.65, -0.68, 0.065)
-      f.add(x, -0.86, 0.68, 0.59)
-    }
-    for (const x of [6, 9.4]) {
-      k.box('0', s * x, 0.53, -0.9, 2.38, 1, 0.87)
-      k.box(cream, s * x, 1.033, -0.9, 1.66, 0.01, 0.798)
-      f.add(s * x, -0.9, 2.4, 0.9)
-    }
-  }
-  k.tube(brass, 0, 0.688, -1.351, 0.264, 1.37)
-  k.ball(brass, 0, 1.377, -1.35, 0.32, 0.246, 0.32)
-  for (const s of sides) k.ball(s > 0 ? 0x346750 : red, 0.38 * s, 1.324, -1.35, 0.125)
-  f.add(0, -1.35, 1, 0.679)
 }
 export function overhead(k: Craft, H: number, W: number, L: number) {
   for (let j = -L + 1; j < L; j += 2.58) {

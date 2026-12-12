@@ -8,6 +8,11 @@ Die [lokale Vorschau](http://127.0.0.1:4188/) läuft, solange der Vorschauprozes
 
 ### Direkt ausprobieren
 
+* [Vom Steuerbordcafé in den Rauchsalon](http://127.0.0.1:4188/?raum=veranda&ziel=kohlenfeuer) führt über die achtere Promenade zum Backbordcafé und durch die Drehtür. Auf dem Weg genügt es, dem Pfeil mit **W** zu folgen und mit der Maus zu lenken.
+* [Vom Schreibzimmer in den Salon](http://127.0.0.1:4188/?raum=schreibzimmer&ziel=salon) führt durch einen gemeinsamen Gang. Am Sekretär lässt sich mit **R** ein Brief schreiben.
+* Auf dem Bootsdeck kann man [am Steuer beginnen](http://127.0.0.1:4188/?raum=bruecke&ziel=gymnastik), am Telegrafen Befehle einstellen und im [Gymnastikraum](http://127.0.0.1:4188/?raum=gymnastik) ein Gerät ausprobieren. In der [Bibliothek auf C](http://127.0.0.1:4188/?raum=bibliothek) liegen vier Bücher zum Aufklappen.
+* Der [Weg von Kesselraum 1 nach Kesselraum 6](http://127.0.0.1:4188/?raum=kesselraum1&ziel=kesselraum6) dient auch zur Kontrolle der Wegführung zwischen zwei ähnlich ausgestatteten Räumen.
+
 Ein Klick auf die erste Schaltfläche im Hauptmenü startet den Rundgang mit Wegpfeil. Für eine kurze Strecke eignet sich [von der Freitreppe auf D durch den Empfang zum Speisesaal](http://127.0.0.1:4188/?treppe=D&blick=empfang&ziel=speisesaal). Der [Weg vom Kühlraum auf F zum Speisesaal auf D](http://127.0.0.1:4188/?raum=bad&blick=kuehlraum&ziel=speisesaal) führt über E. Weitere Beispiele sind [Schwimmbad bis Umkleide 13](http://127.0.0.1:4188/?raum=schwimmbad&ziel=Umkleide13) und [C41 bis B51](http://127.0.0.1:4188/?kabine=C41&blick=spiegel&ziel=B51). Die Entfernung gilt für die gerade angezeigte Etappe.
 
 * [Freitreppe auf dem Bootsdeck](http://127.0.0.1:4188/?treppe=Boot) öffnet den oberen Eingang. Neben dem Geländer beginnen die beiden Läufe zur Uhr. Für einen vollständigen Abstieg mit **M** nach „Freitreppe F-Deck“ suchen und **Zu Fuß** wählen. Auf F geht es links und rechts der Gangtür zum [Schwimmbad](http://127.0.0.1:4188/?raum=schwimmbad) und zum [türkischen Bad](http://127.0.0.1:4188/?raum=bad).
@@ -54,11 +59,11 @@ npm run dev
 
 Mit **M** den Plan aufrufen, das Ziel suchen und **Zu Fuß** wählen. Der Pfeil weist den nächsten Abschnitt, die Entfernung endet am angegebenen Zwischenziel. Der Name einer Station oder eines Raums erlaubt weiterhin den Direkteinstieg. Mit **M → Standort merken** lassen sich begehbare Punkte bis zum Neuladen der Seite speichern. Auch Punkte auf übereinanderliegenden Wartungsstegen bleiben getrennt. Eine gespeicherte Position startet den Fußweg dorthin. Der Weg lässt sich im Plan wieder beenden.
 
-Innerhalb der Gänge, Treppen, der vier großen Suiten und der meisten Kabinen bleibt die 3D-Umgebung verbunden. An den Schwellen der separat modellierten Salons und Außendecks lädt beim Vorwärtsgehen der jeweilige Bereich. Eine Rückkehr über eine andere Außentür führt am neuen Ort wieder zum Gang. Beide Seiten der Außendecks sind achtern verbunden. Beim Squashplatz führen Türen nach F und G. Die Treppe hinter dem Spielfeld verbindet die Ebenen. In Maschinen- und Kesselraum führen Leitern links und rechts zu insgesamt zwölf Wartungsstegen. Vor die Sprossen treten und **R** drücken. Der Wegpfeil berücksichtigt die Höhe der Stege.
+Die Gänge, Treppen, vier großen Suiten und die meisten Kabinen liegen in zusammenhängenden 3D-Bereichen. An 64 öffentlichen Gangtüren wird die andere Seite beim Annähern perspektivisch eingeblendet. Beim Übertreten der Schwelle bleiben Blickrichtung und Bewegung relativ zur Tür erhalten. Eine Rückkehr über eine andere Außentür führt am neuen Ort wieder zum Gang. Beide Seiten der Außendecks sind achtern verbunden. Beim Squashplatz führen Türen nach F und G. Die Treppe hinter dem Spielfeld verbindet die Ebenen. Im Maschinenraum führen Leitern zu acht Stegen, in jedem der sechs Kesselräume zu vier. Vor die Sprossen treten und **R** drücken. Der Wegpfeil berücksichtigt die Höhe der Stege.
 
 ### Umfang und Grenzen
 
-Das Verzeichnis umfasst 1.169 Raum- und Zugangseinträge. Auf F kommen 22 suchbare Positionen innerhalb der beiden Bäder hinzu, darunter 13 Umkleiden und zwei Duschen. Davon führen 26 nach draußen. Die 1.143 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 303 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. So teilen sich die Kesselräume ein Modell.
+Das Verzeichnis umfasst 1.169 Raum- und Zugangseinträge. Davon führen 26 nach draußen. Zusätzlich lassen sich 44 Positionen innerhalb der Stationen suchen. Davon liegen 22 auf F in den beiden Bädern und 22 auf dem Bootsdeck, A und C. Die 1.143 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 303 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. So teilen sich die Kesselräume ein Modell.
 
 Zu den 520 Spiegeln der Kabinen und Suiten kommt der Spiegel im Kühlraum. Die Reflexion folgt der Position und Blickrichtung. Als Spielfigur dient ein fiktiver Reisender im dunklen Anzug. 19 Varianten beruhen auf sechs Porträt- und Kostümvorlagen. Die Figuren bewegen Augen, Lider, Brauen, Mund und Kopf. Auf den Promenaden und in vielen Gesellschaftsräumen folgen sie zeitversetzt ihren Wegen, weichen aus und halten für Gespräche oder Kontrollen an. Figuren und Bewegungsfolgen wiederholen sich.
 
@@ -66,11 +71,12 @@ Die vordere Freitreppe mit sieben Geschossen und fünf Zwischenabsätzen, der Em
 
 ## Reproduzierbare Prüfungen
 
-* `npm test` prüft die Hin- und Rückwege aller 1.169 Einträge zum jeweiligen Treppenabsatz, 1.406 gerichtete Verbindungen innerhalb der gemeinsamen Szene, 63 Grundrisse, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
+* `npm test` prüft die Hin- und Rückwege aller 1.169 Einträge zum jeweiligen Treppenabsatz, 1.406 gerichtete Verbindungen innerhalb der gemeinsamen Szene, die 30 Wege zwischen den sechs Kesselräumen, 88 Kartenansichten auf 63 Grundrissen, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
 * `npm run test:browser` benötigt die Entwicklungsfassung und einen installierten Edge-Browser. `BROWSER=chrome` als Umgebungsvariable wählt Chrome. Mit `ALL=1` werden alle Stationen fotografiert. Ausgaben landen unter `qa-runs/`.
 * `npm run test:tour` prüft im Entwicklungsbuild unter anderem Audio, Sprung, Schwimmen, Deckwechsel, Wasserhahn, Spiegel, Beleuchtung, Kojen und Sitzplätze.
 * `npm run test:all-tours` startet für die Dauer der Prüfung eine lokale Instanz ohne automatisches Neuladen. Die Tests prüfen die Stationen, beide Suitenpaare, den Kompass, das Bedienen der Fenster, die Tonänderung am Fenster, die Leitern und den durchgehenden Fußweg.
 * `node tests/isolated.mjs floorChart bathWalk dDeck startWalk` prüft die freie Zielwahl auf zwei Decks, die Suche nach den Baderäumen und die offenen Durchgänge.
+* `node tests/isolated.mjs doorways deckA stokeholds` prüft die 64 Gangtüren in beiden Richtungen sowie die Wege über die beiden Verandacafés bis zum Salon und zwischen den Kesselräumen. Mit `lounge writing smoking library bridge gym` lassen sich die neuen Raumprüfungen einzeln aufrufen.
 * `node tests/isolated.mjs through` folgt dem sichtbaren Wegpfeil über mehrere Decks und wieder zurück zu einer frei gesetzten Markierung.
 * `node tests/foyers.mjs` öffnet einen eigenen QA-Server und fotografiert die Treppenabsätze sowie eine Fahrt mit dem Aufzug. `node tests/isolated.mjs descent` führt den Abstieg mit beiden Bädern und den Rückweg über den Speisesaal aus.
 * `npm run test:film` lässt den Film über die laufende Vorschau vollständig abspielen und prüft die Rückkehr zur Freitreppe.

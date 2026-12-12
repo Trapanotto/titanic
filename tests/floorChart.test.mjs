@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { charts, chartFloor, chartRoute } from '../src/floorChart.ts'
+import { tourStops } from '../src/tourStops.ts'
 import { bathStops } from '../src/bathStops.ts'
 import { materials } from '../src/craft.ts'
 import { hallId, rooms, code } from '../src/manifest.ts'
@@ -18,14 +19,16 @@ globalThis.document = {
   },
 }
 await materials()
-test('all 63 floor charts return a usable mark and separate tiers at identical coordinates', () => {
+test('88 location choices use 63 floor plans and distinguish each boiler room and gallery', () => {
   assert.equal(new Set(charts.map((s) => s.id + '/' + s.tier)).size, 63)
+  assert.equal(charts.length, 88)
   const failures = []
   for (const sheet of charts) {
     const f = chartFloor(sheet)
     assert.equal(f.tier, sheet.tier)
     assert.equal(chartFloor(sheet), f)
     const mark = chartRoute(sheet, f.spawn)?.m
+    if (sheet.compartment) assert.equal(mark?.goal.key, sheet.compartment.key)
     if (!mark || mark.id !== sheet.id || mark.tier !== sheet.tier) failures.push(sheet.title)
     assert.equal(chartRoute(sheet, { x: f.region[0], z: f.region[3] }), undefined)
   }
@@ -34,7 +37,8 @@ test('all 63 floor charts return a usable mark and separate tiers at identical c
 test('free route previews guide around the pool edge and past furniture on both sides of each deck', () => {
   const pool = charts.find((c) => c.id === 'pool')
   assert.equal(chartRoute(pool, { x: 0, z: 0 }), undefined)
-  for (const p of bathStops) {
+  assert.equal(tourStops.length, bathStops.length + 22)
+  for (const p of tourStops) {
     const sheet = charts.find((c) => c.id === p.id)
     const r = chartRoute(sheet, p)
     assert.ok(r, p.name)

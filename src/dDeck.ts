@@ -134,6 +134,7 @@ export function buildSalons(root: T.Group, ticks: Tick[]) {
   for (const [id, origin] of Object.entries(axes)) {
     const node = group(root, origin.x, origin.y, origin.z)
     if (direction(id) < 0) node.rotation.y = pi
+    node.userData.station = id
     const floor = interior(node, place(id), ticks)
     rooms[id] = { node, floor }
     for (const child of node.children) {

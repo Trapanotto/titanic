@@ -1,4 +1,5 @@
 import { deckOnStairs, tierLabel, stepTargets } from './landings.ts'
+import { aExits, openings, insideDoor, doorOffset } from './aDoors.ts'
 import { adjoining, passagePoint, gangX } from './saloonDoors.ts'
 import { squashEntrance, squashExitZ } from './racquets.ts'
 import { hallDeck, trunks, layouts, nearestGate, nameOf, type Room } from './manifest.ts'
@@ -163,6 +164,13 @@ function exits(id: string, deck: number, p: Position, room: Room): Stop[] {
       const x = squashEntrance(dest).x
       return [{ x, z: squashExitZ - 0.66, label: 'Zum ' + decks[dest], extend: { x, z: squashExitZ + 0.4 } }]
     }
+    if (openings[id])
+      return aExits(id).map((q) => ({
+        ...insideDoor(q, 0.644),
+        label,
+        extend: insideDoor(q, -0.5),
+        through: true,
+      }))
     const z = place(id).length / 2 - 0.648
     return gangX(id, room.deck).map((x) => ({ x, z, label, extend: { x, z: z + 1 } }))
   }
@@ -196,13 +204,21 @@ export type Mark = {
   room?: string
   label: string
 }
-export function markHere(id: string, p: Position, current?: Room, tier = 0): Mark | undefined {
+export function markHere(
+  id: string,
+  p: Position,
+  current?: Room,
+  tier = 0,
+  compartment?: Room,
+): Mark | undefined {
   const d = hallDeck(id)
   if (id === 'film' || id === 'orbit' || !id) return
   const deck =
     id === 'stairs' ? deckOnStairs(tier) : id === 'squash' && p.z > 4.57 && p.x > 0 ? 6 : place(id).deck
   const goal =
-    d >= 0 ? (current ?? layouts[d].find((c) => !!c.kind)) : nearestGate(deck, id, p.x, Math.sign(p.z))
+    d >= 0
+      ? (current ?? layouts[d].find((c) => !!c.kind))
+      : (compartment ?? nearestGate(deck, id, p.x, Math.sign(p.z)))
   if (!goal) return
   const label = current
     ? nameOf(current)
@@ -210,7 +226,7 @@ export function markHere(id: string, p: Position, current?: Room, tier = 0): Mar
       ? decks[d] + ' · Gang'
       : id === 'squash' && deck === 6
         ? 'Squashgalerie'
-        : place(id).title
+        : (compartment?.title ?? place(id).title)
   return {
     id,
     x: p.x,
@@ -233,7 +249,8 @@ export class Navigator {
     this.goal = goal
     this.mark = mark
   }
-  reached(id: string, current: Room | undefined, p: Position, tier = 0) {
+  reached(id: string, current: Room | undefined, p: Position, tier = 0, compartment?: Room) {
+    if (compartment && compartment.key !== this.goal.key) return false
     if (this.mark)
       return (
         this.mark.tier === tier &&
@@ -246,15 +263,27 @@ export class Navigator {
       return this.goal.deck === (p.z > 4.57 && p.x > 0 ? 6 : 7)
     return this.goal.key === current?.key || this.goal.target === id
   }
-  next(id: string, f: Floor, p: Position) {
+  next(id: string, f: Floor, p: Position, compartment?: Room) {
     if (this.floor !== f || !this.field || this.field.blocks !== f.blocks.length) {
       const d = hallDeck(id)
-      const tier = this.mark?.id === id ? this.mark.tier : 0
+      const local =
+        this.mark?.id === id && (!compartment || compartment.key === this.goal.key) ? this.mark : undefined
+      const tier = local?.tier ?? 0
       const rung = f.ladders.find((l) => l.destination.tier === f.tier + Math.sign(tier - f.tier))
       const wanted = this.mark?.id === 'stairs' ? this.mark.tier : Math.min(6, this.goal.deck) - 1
-      const adjacent = adjoining(id, this.mark?.id ?? this.goal.target, f.tier)
-      const stops =
-        id === 'stairs' && wanted !== f.tier
+      const goalId = this.mark?.id ?? this.goal.target
+      const opening = openings[id]?.next === goalId ? openings[id] : undefined
+      const adjacent = adjoining(id, goalId, f.tier)
+      const stops = opening
+        ? [
+            {
+              ...insideDoor(opening, 0.697),
+              label: 'Zum Durchgang',
+              through: true,
+              extend: insideDoor(opening, -0.54),
+            },
+          ]
+        : id === 'stairs' && wanted !== f.tier
           ? stepTargets(f.tier, wanted)
           : id === 'stairs' && !this.mark && this.goal.target === 'stairs'
             ? [{ ...f.spawn, label: 'Zum Absatz' }]
@@ -275,18 +304,42 @@ export class Navigator {
                         Math.abs(rung.destination.tier) > Math.abs(f.tier) ? 'Leiter hinauf' : 'Leiter hinab',
                     },
                   ]
-                : this.mark?.id === id
+                : local
                   ? [
                       {
-                        x: this.mark.x,
-                        z: this.mark.z,
-                        label: this.mark.precise ? 'Zum Ziel' : 'Zur Markierung',
+                        x: local.x,
+                        z: local.z,
+                        label: local.precise ? 'Zum Ziel' : 'Zur Markierung',
                       },
                     ]
                   : exits(id, d, p, this.goal)
       this.field = new Field(f, stops, d >= 0)
       this.floor = f
       this.last = undefined
+    }
+    // The recessed public doors lie beyond the normal collision margin.
+    // The distance field deliberately stops there. Continue to the correct
+    // side of the door until a full-width part of the floor is available.
+    const door = f.threshold
+    if (door) {
+      const { depth, side } = doorOffset(door, p)
+      if (depth < 0.419 && Math.abs(side) < 0.302) {
+        const outward = this.field.exits.find(
+          (e) =>
+            e.extend &&
+            doorOffset(door, e.extend).depth < 0 &&
+            Math.abs(doorOffset(door, e.extend).side) < 0.1 &&
+            length(e, door) < 0.77,
+        )
+        const toward = insideDoor(door, outward ? -0.321 : 0.608)
+        const next = this.field.next(insideDoor(door, 0.525))
+        this.last = undefined
+        return {
+          toward,
+          label: outward?.label ?? next?.label ?? 'Zum Ziel',
+          distance: (next?.distance ?? 0) + length(p, toward),
+        }
+      }
     }
     if (!this.last || length(p, this.last) > 0.076 || (this.guide && length(p, this.guide.toward) < 0.09)) {
       this.guide = this.field.next(p)

@@ -1,3 +1,4 @@
+import { aExits, openings, insideDoor, facesOpening } from './aDoors.ts'
 import { squashEntrance, squashExitZ } from './racquets.ts'
 import type { Ladder } from './walk.ts'
 import { connection, passagePoint, gangway, stairOpening } from './saloonDoors.ts'
@@ -83,6 +84,16 @@ export function approach(
         }
       return
     }
+    const open = openings[id]
+    if (open) {
+      const link = facesOpening(p, open, open.span - 0.13)
+      if (link)
+        return { kind: 'passage', label: place(open.next).title + ' betreten', target: open.next, ...link }
+      for (const door of aExits(id)) {
+        const gang = facesOpening(p, door, 0.671)
+        if (gang) return corridor(gang.near)
+      }
+    }
     const dist = place(id).length / 2 - z
     if (id === 'stairs' && isFlight(tier)) return
     if (['stairs', 'reception', 'dining', 'bath', 'pool'].includes(id)) {
@@ -114,7 +125,7 @@ export function approach(
     if (id === 'stairs') return
     const offset =
       id === 'dining' ? Math.abs(Math.abs(x) - 3.78) : id === 'reception' ? Math.abs(x - gangway) : Math.abs(x)
-    if (dist < 2.04 && offset < 1.45 && forward < -0.36) {
+    if (!open && dist < 2.04 && offset < 1.45 && forward < -0.36) {
       const link = corridor(dist < 0.811 && offset < 0.86)
       const c = roomByKey.get(gate)
       if (c?.target === id) link.target = hallId(c.deck)
@@ -122,7 +133,7 @@ export function approach(
     }
   }
   if (exposed(id, p)) return { kind: 'jump', label: 'Über Bord springen' }
-  if (id === 'bridge' && Math.hypot(x, z) < 2.36) return { kind: 'helm', label: 'Steuerrad drehen' }
+  if (id === 'bridge' && Math.hypot(x, z) < 1.42) return { kind: 'helm', label: 'Steuerrad drehen' }
   if (id === 'bridge' && Math.abs(x) > 1.41 && Math.abs(x) < 4.93)
     return { kind: 'bell', label: 'Telegrafenglocke läuten' }
   if (id === 'wireless' && z < 1.62) return { kind: 'morse', label: 'Telegramm morsen' }
@@ -141,6 +152,10 @@ export function landing(id: string, p: Walker, from: string, gate?: Room) {
         ? gate
         : nearestGate(d, from, p.x, Math.sign(p.z))
     if (c) return { x: c.x, z: c.side * 6, yaw: c.dir === 1 ? 0 : Math.PI, pitch: 0 }
+  }
+  if (openings[id]) {
+    const exit = openings[id].next === from ? openings[id] : aExits(id).at(-1)!
+    return { ...insideDoor(exit, 1.122), yaw: exit.yaw + Math.PI, pitch: -0.07 }
   }
   if (hallDeck(from) === 4 && (id === 'stairs' || id === 'reception'))
     return { x: gangway, z: place(id).length / 2 - (id === 'stairs' ? 0.89 : 1.155), yaw: 0, pitch: -0.09 }
