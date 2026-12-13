@@ -342,6 +342,37 @@ h1 {
   padding: 0 18px;
   border-radius: 23px;
 }
+#hud #minimap {
+  position: absolute;
+  right: 3vw;
+  top: calc(4.4vh + 60px);
+  width: clamp(120px, min(13vw, 19vh), 210px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 4px;
+  background: #081c2bea;
+  overflow: hidden;
+  box-shadow: 0 3px 14px #02081555;
+  border: 1px solid #e4c992ba;
+}
+#hud #minimap:hover {
+  border-color: var(--gold);
+}
+#minimap canvas {
+  display: block;
+  width: 100%;
+  border-radius: 50%;
+  border: 1px solid #e4c99261;
+  pointer-events: none;
+}
+@media (max-width: 760px), (max-height: 570px) {
+  #hud #minimap {
+    top: calc(4.4vh + 48px);
+    width: clamp(76px, min(24vw, 22vh), 108px);
+    padding: 2px;
+  }
+}
 .where {
   text-shadow:
     0 1px 6px #08111d,
@@ -397,6 +428,11 @@ small {
   background: #020710b3;
   opacity: 0;
   transition: opacity 0.31s;
+}
+@media (min-width: 761px) and (max-width: 1160px) {
+  #tip {
+    bottom: 14vh;
+  }
 }
 #cinema.show .controls,
 #tip.show,

@@ -1,3 +1,4 @@
+import { windowViews } from './throughGlass.ts'
 import { illuminateWindows } from './deckWindows.ts'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
@@ -122,7 +123,10 @@ export async function init(
   let doorway: { x: number; z: number; next?: { x: number; z: number } } | undefined
   let network: ReturnType<typeof passage> | undefined
   const off = new Set<string>(),
-    opened = new Set<string>()
+    opened = new Set<string>(),
+    taps = new Set<string>(),
+    extra = new Set<string>()
+  const windows = windowViews(renderer, scene, { off, taps, extra }, s.ship, sun, fill)
   let lastGate: Room | undefined, swim: Swim | undefined, seat: Walker | undefined
   let climbing: ReturnType<typeof climb> | undefined
   let pool = false
@@ -168,7 +172,7 @@ export async function init(
     const fresh = new T.Group(),
       updates: Tick[] = []
     const d = hallDeck(id)
-    const network = d < 0 ? undefined : passage(fresh, d, off, opened)
+    const network = d < 0 ? undefined : passage(fresh, d, off, opened, taps, extra)
     const nextSalons = connected(id)
       ? buildSalons(fresh, updates)
       : openings[id]
@@ -185,7 +189,7 @@ export async function init(
     if (network) {
       const people = company(fresh, updates, camera.position, () => area.floor)
       for (const side of [-1, 1])
-        for (const [i, x] of [-56, -16, -44, 51].entries()) {
+        for (const [i, x] of [d < 2 ? -52 : -56, -16, -44, 51].entries()) {
           const type = d >= 7 ? 'worker' : i % 2 ? 'steward' : d < 5 ? 'guest' : 'lady'
           people(x, side * 6.35, type, half, 6, network.initial.height(x, side * 6.35))
           const person = fresh.children.at(-1)!
@@ -253,6 +257,7 @@ export async function init(
     audio.samples?.play('door-01', 0.29)
   }
   function start(id: string, gate?: Room) {
+    windows.clear()
     stride.reset()
     camera.clearViewOffset()
     state.keys.clear()
@@ -606,6 +611,7 @@ export async function init(
             ? board
             : undefined,
       )
+      if (link) door.constrain(link, p, u, v, f)
       if (f.well) state.floor = crossWell(f, p)
     }
     if (network) {
@@ -905,6 +911,7 @@ export async function init(
     }
     active.floor = state.floor
     door.hide()
+    windows.hide()
     const eyeHeight = camera.position.y - state.floor.height(state.view.x, state.view.z)
     active.tank?.present(camera, dt)
     if (salons?.present(id, camera, dt)) audio.samples?.play('door-01', 0.21)
@@ -925,7 +932,7 @@ export async function init(
     if (id === 'smoking') hearthSound(audio, state.view)
     if (!film) {
       const link = entrance()
-      if (link && door.aperture(link.here, state.view)) {
+      if (link && door.aperture(link, state.view, dt)) {
         const next = destination(link)
         const { to, there } = link
         const mapped = across(link.here, there, state.view)
@@ -984,6 +991,9 @@ export async function init(
         }
       }
     }
+    windows.draw(id, camera, t, dt, state.high, state.current, () => {
+      for (const tick of shipTicks) tick(t, dt)
+    })
     if (state.high) grade(scene, camera, night)
     else renderer.render(scene, camera)
     audio.update(id, t, walking && !pool && !stride.airborne, false, {

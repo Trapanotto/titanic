@@ -6,4 +6,4 @@ Die Szene nutzt die 17 Küchen und 30 Anrichten und Vorratsräume des Raumverzei
 
 Die bestückten Arbeitsflächen hängen vom Zweck des Raumes ab. In der Backstube stehen Öfen, Backbleche und ein Nudelholz. In der Konditorei liegen kleine Törtchen. Die Eisküche zeigt Kübel mit Handkurbeln, die Warmküche Herdplatten und Kochgeschirr, die Spülküche Becken und Abtropfgeschirr. Tafelservice, Silber, Gläser, Kannen, Obst, Flaschen und Trockenvorräte erscheinen in den jeweiligen Räumen. Die Geräte sind Anschauungsmodelle.
 
-`tests/galley.test.mjs` kontrolliert die 47 Grundrisse mit der tatsächlichen Möblierung, prüft die Mittelgänge und zählt getrennte begehbare Flächen. `tests/galley.mjs` öffnet neun Räume im Browser und erzeugt Bilder in `qa-runs/galley/`.
+`tests/galley.test.mjs` kontrolliert die 52 Grundrisse mit der tatsächlichen Möblierung, prüft die Mittelgänge und zählt getrennte begehbare Flächen. `tests/galley.mjs` öffnet neun Räume im Browser und erzeugt Bilder in `qa-runs/galley/`.

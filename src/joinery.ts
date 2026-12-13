@@ -29,7 +29,7 @@ export function rose(k: Craft, x: number, z: number, rich: boolean) {
   k.tube(rim, x, 2.273, z, 0.099, 0.026, 0.91)
   k.ball(brass, x, 2.236, z, 0.032, 0.043, 0.032)
 }
-export function frame(a: Craft, w: number, rich: boolean) {
+export function frame(a: Craft, w: number, rich: boolean, hinge = -1) {
   for (const s of sides) {
     const dx = w / 2 - 0.679,
       b = 0.652 + dx / 2
@@ -66,8 +66,8 @@ export function frame(a: Craft, w: number, rich: boolean) {
     a.ball(brass, 0.619 * s, 2.09, 0.193, 0.035, 0.035, 0.014)
   }
   for (const y of [0.238, 0.981, 1.943]) {
-    a.tube(brass, -0.548, y, 0.141, 0.02, 0.172)
-    for (const v of sides) a.ball(brass, -0.548, y + v * 0.093, 0.141, 0.022)
+    a.tube(brass, hinge * 0.548, y, 0.141, 0.02, 0.172)
+    for (const v of sides) a.ball(brass, hinge * 0.548, y + v * 0.093, 0.141, 0.022)
   }
   a.box(brass, 0.728, 1.243, 0.117, 0.098, 0.16, 0.06)
   a.tube(cream, 0.728, 1.243, 0.162, 0.031, 0.036, 1, 14, 0, half)

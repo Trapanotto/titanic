@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { layouts, rooms, berths, trunks, hallId, roomByKey } from '../src/manifest.ts'
+import { layouts, rooms, berths, trunks, hallId, roomByKey, halfLength } from '../src/manifest.ts'
 import { places, levels } from '../src/catalog.ts'
-import { crossing, floorPlan, localRoom, facingDoor } from '../src/passages.ts'
+import { cabinDoors, crossing, floorPlan, localRoom, facingDoor } from '../src/passages.ts'
 import { apartments, onHall, suiteView, aisle, turnAft, walkline, service, parlour } from '../src/parlours.ts'
 import { suiteInterior } from '../src/suite.ts'
 import { fit } from '../src/fitout.ts'
@@ -27,6 +27,39 @@ globalThis.document = {
   },
 }
 await materials()
+test('both passage sides keep their door spacing, including public and service entrances', () => {
+  for (const [d, cells] of layouts.entries()) {
+    for (const side of [-1, 1]) {
+      const xs = cells.filter((c) => c.side === side && c.kind && onHall(c)).map((c) => c.x)
+      xs.push(-halfLength[d], halfLength[d])
+      xs.sort((a, b) => a - b)
+      const limit = d >= 8 ? 25.1 : d === 0 || d === 7 ? 17.5 : 15.1
+      for (let i = 1; i < xs.length; i++)
+        assert.ok(xs[i] - xs[i - 1] <= limit, [d, side, xs[i - 1], xs[i]].join('/'))
+    }
+  }
+})
+test('cabin leaves stay installed beyond 38 m and close independently after passage', () => {
+  const group = new Group()
+  const leaves = cabinDoors(group, 1)
+  const cells = layouts[1].filter((c) => c.kind && c.kind !== 'gate' && onHall(c))
+  const first = cells[0],
+    last = cells.find((c) => Math.abs(c.x - first.x) > 50)
+  assert.ok(last)
+  assert.equal(leaves.doors.size, cells.length)
+  const snapshot = () => group.children.flatMap((o) => o.children.map((m) => m.instanceMatrix.array.slice()))
+  const initial = snapshot()
+  leaves.update(first, first.z, 0.25)
+  assert.equal(leaves.doors.get(first).phase, 1)
+  assert.equal(leaves.doors.get(last).phase, 0)
+  assert.notDeepEqual(snapshot(), initial)
+  leaves.update(last, last.z, 0.16)
+  assert.ok(leaves.doors.get(first).phase > 0 && leaves.doors.get(first).phase < 1)
+  assert.equal(leaves.doors.get(last).phase, 1)
+  leaves.update(undefined, last.z, 1)
+  assert.deepEqual(snapshot(), initial)
+  release(group)
+})
 test('all cabin numbers, duplicate keys and public entrances', () => {
   assert.equal(roomByKey.size, rooms.length)
   assert.equal(rooms.filter((c) => c.number).length, 840)
@@ -101,7 +134,9 @@ test('every doorway has a clear walking path from the cross passage through its 
   }
   assert.equal(
     mirrors,
-    520 + rooms.filter((r) => r.kind === 'wash' && r.title === 'Waschraum').length,
+    522 +
+      rooms.filter((r) => r.kind === 'wash' && r.title.startsWith('Waschraum')).length +
+      rooms.filter((r) => r.kind === 'barber').length * 2,
     'actual mirror panes across all cabins and public suites',
   )
 })

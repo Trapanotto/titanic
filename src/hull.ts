@@ -1,3 +1,4 @@
+import { deckBays, deckExits as positions } from './deckBays.ts'
 import { deckWindow } from './deckWindows.ts'
 import * as T from 'three'
 import { evacuation, passengers, canvasBoat, boatId, type Collapsible } from './evacuation.ts'
@@ -29,10 +30,6 @@ export const split = -18,
 // Coordinates on the bulkhead. The yaw points into the ship. Both the
 // modeled threshold and route planner refer to this inventory.
 export type DeckDoor = { x: number; z: number; yaw: number }
-const positions = {
-  boat: [-64.3, -26.9, 0.7, 13.9, 35.9, 57.9],
-  promenade: [-65.8, -26.2, 0.8, 14, 36, 58],
-}
 function thresholdList(id: 'boat' | 'promenade') {
   const width = id === 'boat' ? 7 : 9.175
   return sides.flatMap((s) => positions[id].map((x) => ({ x, z: s * width, yaw: s > 0 ? 0 : pi })))
@@ -49,6 +46,16 @@ export function deckDoors(id: string): DeckDoor[] {
 const chairAt = (x: number, boat: boolean) =>
   (boat ? x > -23 && x < 15 : Math.abs(x) < 16 || x < -65) &&
   !(boat ? positions.boat : positions.promenade).some((dx) => Math.abs(dx - x) < 1.22)
+// Glazed forward A-deck promenade. The view across this screen is also visible
+// from the starboard and port cabins, so the windscreen must transmit light.
+const windscreen = new T.MeshStandardMaterial({
+  color: 0x9ac9d9,
+  roughness: 0.125,
+  metalness: 0.18,
+  transparent: true,
+  opacity: 0.135,
+  depthWrite: false,
+})
 const foreWindlasses = [
   [98.35, 2.31],
   [102, 2.96],
@@ -194,17 +201,37 @@ function house(
   w: number,
   spacing = 2.2,
 ) {
-  if (y >= 15) deckFittings(k, a, b, y, w)
+  if (y >= 15)
+    deckFittings(
+      k,
+      a,
+      b,
+      y,
+      w,
+      deckBays
+        .filter((q) => q.z === w / 2 || q.z === -w / 2)
+        .map((q) => q.x)
+        .concat(w === 14 ? positions.boat : positions.promenade),
+    )
   deckhouse(k, r, a, b, y, h, w, split, folds)
   for (const s of sides) {
-    for (let x = a + 1.1; x < b - 0.7; x += spacing) {
-      const doors = y === B && w === 14 ? positions.boat : y === 15.35 ? positions.promenade : []
-      if (doors.some((dx) => Math.abs(x - dx) < 0.01)) {
-        passageDoor(k, x, y, (s * w) / 2, s > 0 ? 0 : pi, y === B ? 'BOAT DECK' : 'A DECK')
-      } else {
-        deckWindow(k, x, y + 1.63, (s * w) / 2, s > 0 ? 0 : pi)
+    const deck = y === B && w === 14 ? 0 : y === 15.35 ? 1 : -1
+    const yaw = s > 0 ? 0 : pi
+    if (deck >= 0) {
+      const doors = deck ? positions.promenade : positions.boat
+      const bays = deckBays.filter((q) => q.deck === deck && q.side === s)
+      for (const x of doors)
+        if (x >= a && x < b) passageDoor(k, x, y, (s * w) / 2, yaw, deck ? 'A DECK' : 'BOAT DECK')
+      for (const q of bays) if (q.x >= a && q.x < b) deckWindow(k, q.x, q.y, q.z, yaw, q.curtained)
+      // Closed casings and ventilation trunks have louvres, not open glazing.
+      for (let x = a + 1.64; x < b - 1; x += 3.53) {
+        if (doors.some((v) => Math.abs(v - x) < 1.8) || bays.some((q) => Math.abs(q.x - x) < 1.67)) continue
+        k.box(cream, x, y + 1.66, s * (w / 2 + 0.054), 1.13, 0.862, 0.095)
+        k.box(0x404448, x, y + 1.66, s * (w / 2 + 0.106), 1.0, 0.721, 0.019)
+        for (let j = 0; j < 9; j++)
+          k.box(cream, x, y + 1.351 + j * 0.078, s * (w / 2 + 0.131), 1.015, 0.033, 0.111, 0, 0.48 * s)
       }
-    }
+    } else for (let x = a + 1.1; x < b - 0.7; x += spacing) deckWindow(k, x, y + 1.63, (s * w) / 2, yaw)
     k.box(0x976442, (a + b) / 2, y + 0.09, s * (w / 2 + 0.035), b - a, 0.18, 0.09)
     k.box(cream, (a + b) / 2, y + h - 0.22, s * (w / 2 + 0.13), b - a, 0.11, 0.25)
   }
@@ -316,8 +343,9 @@ export function makeVessel(scene: T.Scene) {
         k.box(cream, x, 18.05, s * 11.5, 0.16, 0.23, 4.3)
         if (x > 14) {
           k.box(cream, x, 15.88, 13.65 * s, 2.43, 1.05, 0.19)
-          k.box(0x364654, x, 17, 13.62 * s, 2.3, 1.25, 0.09)
-          k.box(cream, x, 17.02, 13.71 * s, 0.049, 1.47, 0.035)
+          k.box(windscreen, x, 17.18, 13.615 * s, 2.31, 1.57, 0.018)
+          k.box(cream, x, 17.18, 13.614 * s, 0.053, 1.58, 0.085)
+          for (const y of [16.424, 17.432, 17.932]) k.box(cream, x, y, 13.61 * s, 2.325, 0.053, 0.087)
         }
       }
       for (let x = left + 2; x < right - 2; x += 5) {

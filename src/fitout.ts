@@ -1,3 +1,6 @@
+import { barber } from './lowerBarber.ts'
+import { boatFittings } from './boatFittings.ts'
+import { hasPane, innerSash } from './insidePane.ts'
 import { washroom } from './washroom.ts'
 import { galley } from './galley.ts'
 import { infirmary } from './infirmary.ts'
@@ -14,8 +17,9 @@ import { nightstand, washFront, sofaArms } from './cabinStorage.ts'
 import { workshop } from './workshops.ts'
 
 export function roomLining(kind: string) {
-  if (['electric', 'work', 'coal', 'cargo'].includes(kind)) return '16/2/1'
-  if (['wash', 'galley', 'pantry', 'crew', 'hospital', 'linen', 'cold'].includes(kind)) return 0xe9e4d7
+  if (['electric', 'work', 'coal', 'cargo', 'tank', 'deckchairs', 'casing'].includes(kind)) return '16/2/1'
+  if (['wash', 'galley', 'pantry', 'crew', 'hospital', 'linen', 'cold', 'crewmess'].includes(kind))
+    return 0xe9e4d7
 }
 
 // Local coordinates are measured from the centre of the threshold, looking into the room.
@@ -58,6 +62,8 @@ export function fit(
       const h = Math.sqrt(0.29 ** 2 - (j * 0.07) ** 2)
       k.rod(brass, [-h, 2.469, -3.285 + j * 0.07], [h, 2.469, -3.285 + j * 0.07], 0.006)
     }
+  } else if (hasPane(c)) {
+    innerSash(k, -4.469)
   } else if (c.side === c.dir && deck < 7) {
     k.tube(brass, 0, 1.64, -4.488, 0.33, 0.132, 1, 36, 0, half)
     k.tube(dayglass, 0, 1.64, -4.416, 0.272, 0.017, 1, 36, 0, half)
@@ -85,6 +91,8 @@ export function fit(
   k.tube(brass, 0, 2.431, -2.15, 0.122, 0.207)
   k.ball(lit ? light : cream, 0, 2.29, -2.15, 0.143, 0.16, 0.143)
   k.ring(brass, 0, 2.327, -2.15, 0.153, 0.013, half)
+  if (kind === 'barber') return barber(c, k, block)
+  if (['tank', 'deckchairs', 'engineers', 'crewmess'].includes(kind)) return boatFittings(c, k, block)
   if (kind === 'hospital') return infirmary(c, k, block)
   if (kind === 'galley' || kind === 'pantry') return galley(c, k, block)
   function bureau(dx = 0) {
@@ -225,7 +233,7 @@ export function fit(
     block(W - 0.2, -1.55, 0.4, 1.89)
   } else if (kind === 'wash') {
     washroom(c, k, block, running)
-  } else if (kind === 'electric' || kind === 'work') {
+  } else if (kind === 'electric' || kind === 'work' || kind === 'casing') {
     workshop(c, k, block)
   } else holds(c, k, block)
 }

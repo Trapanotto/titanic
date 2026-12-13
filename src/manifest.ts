@@ -1,8 +1,13 @@
+import { lowerRooms } from './lowerRooms.ts'
 import { apartments, turnAft, turnFore, type Space } from './parlours.ts'
 import { aftC, foreC, cRooms } from './cSuitePlan.ts'
 import { firstClass } from './lodging.ts'
 import { decks, places, place } from './catalog.ts'
 
+export const additionalExits = [
+  [-45.6, -5.6],
+  [-51.5, -10.3],
+]
 export const trunks = [-53, 30]
 export const halfLength = [68, 74, 82, 104, 110, 110, 110, 108, 102, 100]
 export const hallId = (deck: number) => (deck === 5 ? 'road' : 'hall' + deck)
@@ -242,6 +247,15 @@ export function deckPlan(deck: number) {
         kind === 'suite' && deck > 0,
       )
   }
+  if (deck === 0) {
+    for (const side of [-1, 1]) {
+      const name = side < 0 ? 'Backbord' : 'Steuerbord'
+      assign(-13.95, 'tank', 'Frischwassertank an ' + name, side, '', true)
+      assign(-20.93, 'deckchairs', 'Liegestuhllager an ' + name, side, '', true)
+    }
+    assign(-10.46, 'engineers', 'Rauchzimmer der Ingenieure', 1, '', true)
+    assign(-10.46, 'crewmess', 'Anrichte am Bootsdeck', -1, '', true)
+  }
   if (deck > 0 && deck <= 5) {
     firstClass(cells, deck, deck === 5 ? 12 : deck === 4 ? 50 : berths[deck])
     serial = cells.filter((c) => c.number).length
@@ -283,6 +297,12 @@ export function deckPlan(deck: number) {
   if (deck <= 6 && deck !== 1) assign(35, 'gate', 'Große Freitreppe · ' + decks[deck], 0, 'stairs')
   if (deck === 5) assign(4, 'gate', 'Treppe zum Speisesaal der dritten Klasse', -1, 'third')
   if (deck === 8) assign(57, 'gate', 'Postlager auf Orlop', 1, 'mail')
+  if (deck <= 1) {
+    const kind = deck ? 'promenade' : 'boat'
+    for (const side of [-1, 1])
+      for (const x of additionalExits[deck]) assign(x, 'gate', place(kind).title, side, kind, true)
+  }
+  lowerRooms(deck, cells)
   return cells
 }
 export const layouts = decks.map((_, i) => deckPlan(i))

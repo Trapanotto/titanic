@@ -2,9 +2,7 @@ import * as T from 'three'
 import { Craft, dayglass, brass, cream, half, pi, sides } from './craft.ts'
 import { functions } from './waterView.ts'
 
-// Each unit has an actual recessed reveal, gasket, sash, folded curtains and
-// a thin outer pane. The rear wall is projected in the frame's local space,
-// so the view through one bay changes independently of the reflection.
+// Reflective outer pane. In walking range a live view replaces the distant tint.
 const lit = { value: 0 }
 const uniform = { ...dayglass.uniforms, lampPower: lit }
 export function illuminateWindows(power: number, dusk = false) {
@@ -35,43 +33,16 @@ const output = `
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`
-const room = new T.ShaderMaterial({
+const tint = new T.ShaderMaterial({
   uniforms: uniform,
   vertexShader: vertex,
   fragmentShader:
     fragment +
     `
 void main(){
- vec3 dir=normalize(localPoint-localEye);
- vec3 end=mix(vec3(-1.62,-1.63,-3.88),vec3(1.62,1.22,-3.88),step(0.,dir));
- vec3 hit=(end-localPoint)/(dir+vec3(.000001));
- float nearWall=min(hit.x,min(hit.y,hit.z));
- vec3 q=localPoint+nearWall*dir;
- vec2 p=vec2(hit.x<min(hit.y,hit.z)?q.z:q.x,q.y);
- float board=fract(p.x*1.14+seed);
- float trim=smoothstep(.013,.024,min(board,1.-board));
- float day=(1.-night)*(.34+.23*seed);
- float bulb=lampPower*smoothstep(.078,.16,seed)*(.58+.42*seed);
- vec3 wood=mix(vec3(.19,.09,.049),vec3(.44,.318,.168),seed);
- vec3 wall=mix(wood,vec3(.82,.726,.56),step(-.63,p.y)*step(.52,seed));
- wall*=.68+.32*trim;
- if(abs(p.y+.59)<.042||abs(p.y-.947)<.05)wall=wood*.54;
- if(nearWall==hit.y)wall=q.y>0.?vec3(.72,.625,.55):vec3(.134,.058,.041);
- if(nearWall!=hit.y){
-   float h=abs(p.y-.15);
-   float l=abs(board-.5);
-   float groove=min(.404-l,.631-h);
-   wall*=.84+.16*smoothstep(-.014,.019,groove);
-   if(abs(groove)<.016)wall*=groove>0.?1.14:.59;
-   if(abs(groove-.044)<.006)wall=vec3(.516,.317,.127);
-   if(p.y<-.69)wall*=.65+.29*step(.045,fract(board*9.));
- }
- vec2 fixture=vec2(fract((p.x+seed)*.61)-.5,p.y-.38);
- float glint=exp(-length(fixture)*7.);
- wall=wall*(vec3(.58,.71,.9)*day+vec3(1.,.521,.214)*bulb*(.36+glint*3.6));
- if(length(fixture)<.064)wall+=vec3(4.,2.,.75)*bulb;
- if(abs(fixture.x)<.007&&fixture.y>.052&&fixture.y<.183)wall*=.28;
- gl_FragColor=vec4(wall*(1.-.35*abs(localPoint.x)),1.);
+ vec3 shade=vec3(.025,.036,.047)*(1.-night*.91);
+ float light=lampPower*smoothstep(.078,.16,seed)*(.58+.42*seed);
+ gl_FragColor=vec4(shade+light*vec3(.78,.37,.134)*(.67+.36*localPoint.y),1.);
 ` +
     output,
 })
@@ -107,7 +78,7 @@ void main(){
    float rails=max(rod,post)*step(.094,height)*step(height,1.05);
    c=mix(c,mix(vec3(.67,.694,.679),vec3(.094,.039,.012),top)*(1.-.955*night),spread*.67*max(rails,top));
  }
- float fresnel=.13+.75*pow(1.-cosV,3.6);
+ float fresnel=.063+.83*pow(1.-cosV,3.6);
  float edge=min(.54-abs(localPoint.x),.562-abs(localPoint.y));
  c+=vec3(.034,.051,.054)*(1.-smoothstep(0.,.026,abs(edge)))*(1.-night);
  gl_FragColor=vec4(c,fresnel);
@@ -164,7 +135,7 @@ function casting(w: number, h: number, r: number, b: number, depth: number) {
 const frame = casting(0.604, 0.631, 0.147, 0.049, 0.096)
 const rim = casting(0.562, 0.59, 0.111, 0.017, 0.028)
 const rubber = casting(0.543, 0.572, 0.094, 0.012, 0.033)
-const opening = new T.ShapeGeometry(rounded(0.553, 0.584, 0.105), 6)
+export const opening = new T.ShapeGeometry(rounded(0.553, 0.584, 0.105), 6)
 const screw = new T.CylinderGeometry(0.008, 0.008, 0.004, 8)
 const designs: Craft[] = []
 function curtain(side: number, open: number) {
@@ -188,10 +159,10 @@ function build(index: number) {
   k.put(frame, cream, [0, 0, 0.002])
   k.put(rim, brass, [0, 0, 0.093])
   k.put(rubber, 0x2b2521, [0, 0, 0.084])
-  k.put(opening, room, [0, 0, 0.004])
+  k.put(opening, tint, [0, 0, 0.003])
   k.put(opening, glass, [0, 0, 0.101])
   for (const s of sides) {
-    if (index !== 3) k.put(curtain(s, index), linen, [0, 0, 0.008])
+    if (index !== 3) k.put(curtain(s, index), linen, [0, 0, 0.024])
     for (const h of [-0.414, 0, 0.414]) k.put(screw, brass, [s * 0.585, h, 0.102], [1, 1, 1], [half, 0, 0])
     k.box(brass, s * 0.049, 0.214, 0.153, 0.064, 0.018, 0.03)
   }
@@ -201,8 +172,8 @@ function build(index: number) {
   k.box(cream, 0, -0.681, 0.064, 1.23, 0.017, 0.108)
   return k
 }
-export function deckWindow(k: Craft, x: number, y: number, z: number, yaw: number) {
-  const n = Math.abs(Math.round(7.35 * x + z * 3.82 + y)) % 4
+export function deckWindow(k: Craft, x: number, y: number, z: number, yaw: number, curtains?: boolean) {
+  const n = curtains === false ? 3 : Math.abs(Math.round(7.35 * x + z * 3.82 + y)) % (curtains ? 3 : 4)
   designs[n] ??= build(n)
   k.merge(designs[n], x, y, z, yaw)
 }

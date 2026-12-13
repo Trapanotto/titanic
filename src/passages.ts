@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { aftC, foreC, cPlan } from './cSuitePlan.ts'
 import { cDoors, cCorridor, cInterior } from './cSuite.ts'
-import { cObscured, obscured, onHall, suitePlan, turnAft, turnFore, aisle } from './parlours.ts'
+import { cObscured, obscured, onHall, suitePlan, turnAft, turnFore } from './parlours.ts'
 import { suiteMotion } from './sashes.ts'
 import { suiteCorridor, suiteInterior } from './suite.ts'
 import { Floor } from './walk.ts'
@@ -22,6 +22,9 @@ import {
 } from './craft.ts'
 import { code, layouts, trunks, halfLength, type Room } from './manifest.ts'
 import { decks, levels } from './catalog.ts'
+import { partition } from './insidePane.ts'
+import { lightPassage } from './passageLight.ts'
+import { gateLeaf } from './gateLeaf.ts'
 import { frame, handle, rose } from './joinery.ts'
 import { bunk } from './pullman.ts'
 import { fittings as furnitureOptions } from './lodging.ts'
@@ -171,6 +174,122 @@ function signs(root: T.Group, cells: Room[]) {
   labels.userData.unique = labels.userData.privateMap = true
   root.add(labels)
 }
+export function cabinLeaf(d: number) {
+  const k = new Craft()
+  k.box('20', 0.555, 1.028, 0, 1.11, 2.056, 0.076)
+  handle(k, 0.988)
+  for (const s of sides)
+    for (const h of [0.506, 1.529]) {
+      for (const r of sides) {
+        k.box('1', 0.556 + r * 0.439, h, s * 0.071, 0.027, 0.851, 0.029)
+        k.box('1', 0.556, h + r * 0.41, s * 0.071, 0.913, 0.039, 0.029)
+      }
+    }
+  for (const h of [0.506, 1.529]) k.box(d < 5 ? '2' : cream, 0.55, h, 0, 0.908, 0.823, 0.122)
+  for (const a of sides) {
+    k.box(brass, 0.988, 1, a * 0.069, 0.088, 0.251, 0.023)
+  }
+
+  return k
+}
+// All cabin doors stay in the scene, including the opposite end of a long hall.
+// Batch one stretch of wall at a time so camera culling remains useful. Only
+// the matrices of the swinging leaves need to change after installation.
+export function cabinDoors(base: T.Group, d: number) {
+  const leaf = cabinLeaf(d)
+  const batches = new Map<string, Room[]>()
+  for (const c of layouts[d]) {
+    if (!c.kind || c.kind === 'gate' || !onHall(c)) continue
+    const key = c.z + '/' + Math.floor(c.x / 29)
+    if (!batches.has(key)) batches.set(key, [])
+    batches.get(key)!.push(c)
+  }
+  const hinge = new T.Matrix4(),
+    matrix = new T.Matrix4()
+  const doors = new Map<Room, { phase: number; set: (phase: number) => void }>()
+  for (const batch of batches.values()) {
+    const root = group(base)
+    const k = new Craft()
+    for (const c of batch) k.merge(leaf, c.x + c.dir * 0.56, 0, c.z, c.dir === 1 ? pi : 0)
+    k.bake(root)
+    lightPassage(root, -halfLength[d] + 2)
+    // Craft.merge appends each part in leaf order, then bake creates one mesh per bin.
+    const parts = Array.from(leaf.bins.values(), ({ transforms }, j) => {
+      const mesh = root.children[j] as T.InstancedMesh
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.computeBoundingSphere()
+      mesh.boundingSphere!.radius += 1.4
+      return { mesh, transforms }
+    })
+    batch.forEach((c, index) => {
+      doors.set(c, {
+        phase: 0,
+        set(phase) {
+          const angle = phase * phase * (3 - 2 * phase) * half
+          hinge.makeRotationY((c.dir === 1 ? pi : 0) + angle).setPosition(c.x + c.dir * 0.56, 0, c.z)
+          for (const { mesh, transforms } of parts) {
+            const offset = index * transforms.length
+            for (const [j, local] of transforms.entries())
+              mesh.setMatrixAt(offset + j, matrix.multiplyMatrices(hinge, local))
+            mesh.instanceMatrix.needsUpdate = true
+          }
+        },
+      })
+    })
+  }
+  return {
+    doors,
+    update(active: Room | undefined, z: number, dt: number) {
+      for (const [c, door] of doors) {
+        if (c !== active && door.phase === 0) continue
+        let phase = clamp(door.phase + dt * (c === active ? 3.65 : -1.96))
+        if (c === active) phase = Math.max(phase, clamp((1.09 - Math.abs(c.z - z)) / 0.72))
+        if (phase !== door.phase) door.set(phase)
+        door.phase = phase
+      }
+    },
+  }
+}
+export function roomWalls(c: Room) {
+  const { w, kind } = c,
+    rich = c.deck < 5,
+    trim = rich ? '0' : dark,
+    panel = rich ? '3' : '16'
+  const a = new Craft()
+  frame(a, w, rich, kind === 'gate' ? 1 : -1)
+  for (const s of sides) {
+    const width = (w - 1.12) / 2
+    a.box(panel, s * (0.56 + width / 2), 1.283, 0, width, 2.566, wall)
+    a.box(trim, s * 0.603, 1.072, 0, 0.103, 2.15, 0.233)
+    for (const h of [0.091, 0.803])
+      a.box(
+        h < 0.5 ? trim : brass,
+        s * (0.586 + width / 2),
+        h,
+        0.056,
+        width - 0.051,
+        h < 0.5 ? 0.161 : 0.043,
+        0.099,
+      )
+    a.box(cream, s * (w * 0.5 - 0.045), 1.26, 0.073, 0.084, 2.52, 0.08)
+  }
+  a.box(panel, 0, 2.315, 0, 1.12, 0.484, wall)
+  a.box(trim, 0, 2.098, 0, 1.327, 0.128, 0.248)
+  a.box(brass, 0, 2.284, 0.106, c.number ? 0.62 : 1.194, 0.241, 0.101)
+  if (kind === 'gate') {
+    gateLeaf(a, c)
+  } else if (!c.area) {
+    const lining = roomLining(kind)
+    a.box(lining ?? (rich ? '3/3/1' : panel), 0, 1.269, -4.574, w, 2.55, 0.11)
+    for (const side of sides)
+      a.box(lining ?? (rich ? '3/4/1' : panel), side * (w / 2 - 0.027), 1.27, -2.276, 0.055, 2.54, 4.59)
+    a.box('10/2/3', 0, -0.052, -2.305, w, 0.106, 4.615)
+    a.box(lining ? '16/2/2' : rich ? '14/2/3' : cream, 0, 2.599, -2.305, w, 0.114, 4.615)
+    a.box(brass, 0, 0.012, 0, 1.114, 0.021, 0.141)
+  }
+
+  return a
+}
 function shell(root: T.Group, d: number) {
   const k = new Craft(),
     end = halfLength[d],
@@ -179,7 +298,7 @@ function shell(root: T.Group, d: number) {
   const panel = rich ? '3' : '16',
     ground = rich ? '8/5/1' : d > 6 ? '24' : '10/4/1'
   for (const s of sides) {
-    k.box(panel, s * end, 1.3, 0, 0.15, 2.6, 23.48)
+    k.box(rich ? '3/19/1' : panel, s * end, 1.3, 0, 0.15, 2.6, 23.48)
     const z = s * 6
     if (d === 2) suiteCorridor(k, s)
     if (d === 3) cCorridor(k, s)
@@ -193,7 +312,7 @@ function shell(root: T.Group, d: number) {
     for (const [a, b] of spans)
       for (let x = a; x < b; x += 4) {
         const n = Math.min(4, b - x)
-        k.box(ground, x + n / 2, -0.05, z, n, 0.1, 2.51)
+        k.box(ground, x + n / 2, -0.046, z, n, 0.1, 2.4)
         k.box(rich ? '14/2/1' : cream, x + n / 2, 2.603, z, n, 0.116, 2.53)
         k.tube(brass, x + n / 2, 2.476, z, 0.192, 0.161)
         k.ball(light, x + n / 2, 2.36, z, 0.149, 0.112, 0.149)
@@ -216,11 +335,14 @@ function shell(root: T.Group, d: number) {
       }
       k.box(panel, mid + run * s, 2.88, 0, 0.079, 0.686, 5.24)
 
-      k.box(enamel(decks[d].toUpperCase()), mid + 4.906 * s, 1.65, 0, 0.06, 0.36, 1.84)
+      // The central pilaster carries a lamp. Mount the plaque below its shoe
+      // and in front of the timber, with clearance at both oblique angles.
+      k.box(trim, mid + 4.81 * s, 1.326, 0, 0.104, 0.441, 1.948)
+      k.box(enamel(decks[d].toUpperCase()), mid + 4.738 * s, 1.326, 0, 0.06, 0.36, 1.84)
       const span = 5 - run
       for (const y of [-0.063, 2.61])
-        k.box(y < 0 ? '11/2/6' : cream, mid + (run + span / 2) * s, y, 0, span, 0.126, 9.68)
-      for (const y of [-0.063, 2.61]) k.box(y < 0 ? '11/3/2' : cream, mid, y, 3.715 * s, run * 2, 0.126, 2.192)
+        k.box(y < 0 ? '11/2/6' : cream, mid + (run + span / 2) * s, y, 0, span, 0.126, 9.6)
+      for (const y of [-0.063, 2.61]) k.box(y < 0 ? '11/3/2' : cream, mid, y, 3.71 * s, run * 2, 0.126, 2.18)
       const up = flight(d, s)
       if (up < 0 || up > 8) {
         for (const y of [-0.063, 2.61]) k.box(y < 0 ? '11/3/2' : cream, mid, y, 1.31 * s, run * 2, 0.126, 2.62)
@@ -259,47 +381,16 @@ function shell(root: T.Group, d: number) {
   }
   for (const c of layouts[d]) {
     if (!onHall(c)) continue
-    const { x, z, dir, w, kind } = c
+    const { x, z, dir, kind } = c
     if (!kind) {
-      k.box(panel, x, 1.279, z, w, 2.56, wall)
+      partition(c, k, rich)
       continue
     }
-    const a = new Craft()
-    frame(a, w, rich)
-    for (const s of sides) {
-      const width = (w - 1.12) / 2
-      a.box(panel, s * (0.56 + width / 2), 1.283, 0, width, 2.566, wall)
-      a.box(trim, s * 0.603, 1.072, 0, 0.103, 2.15, 0.233)
-      for (const h of [0.091, 0.803])
-        a.box(
-          h < 0.5 ? trim : brass,
-          s * (0.586 + width / 2),
-          h,
-          0.056,
-          width - 0.051,
-          h < 0.5 ? 0.161 : 0.043,
-          0.099,
-        )
-      a.box(cream, s * (w * 0.5 - 0.045), 1.26, 0.073, 0.084, 2.52, 0.08)
-    }
-    a.box(panel, 0, 2.315, 0, 1.12, 0.484, wall)
-    a.box(trim, 0, 2.098, 0, 1.327, 0.128, 0.248)
-    a.box(brass, 0, 2.284, 0.106, c.number ? 0.62 : 1.194, 0.241, 0.101)
-    if (kind === 'gate') {
-      a.box('20', 0, 1.044, 0, 1.123, 2.086, 0.112)
-      for (const h of [0.52, 1.53]) a.box(h < 1 ? '2' : '5', 0, h, 0.068, 0.889, 0.827, 0.04)
-      handle(a, 0.437)
-    } else if (!c.area) {
-      const lining = roomLining(kind)
-      a.box(lining ?? panel, 0, 1.269, -4.574, w, 2.55, 0.11)
-      for (const side of sides) a.box(lining ?? panel, side * (w / 2 - 0.027), 1.27, -2.276, 0.055, 2.54, 4.59)
-      a.box('10/2/3', 0, -0.052, -2.305, w, 0.106, 4.615)
-      a.box(lining ? '16/2/2' : rich ? '14/2/3' : cream, 0, 2.599, -2.305, w, 0.114, 4.615)
-      a.box(brass, 0, 0.012, 0, 1.114, 0.021, 0.141)
-    }
+    const a = roomWalls(c)
     k.merge(a, x, 0, z, dir === 1 ? pi : 0)
   }
   k.bake(root)
+  lightPassage(root, -end + 2)
   signs(root, layouts[d])
 }
 export type Walker = { x: number; z: number; yaw: number; pitch: number }
@@ -325,17 +416,22 @@ export function facingDoor(d: number, p: Walker) {
       (p.z - c.z) * c.dir < 0.15,
   )
 }
-export function passage(root: T.Group, deck: number, off: Set<string>, opened: Set<string>) {
+export function passage(
+  root: T.Group,
+  deck: number,
+  off: Set<string>,
+  opened: Set<string>,
+  taps = new Set<string>(),
+  extra = new Set<string>(),
+  exterior = false,
+) {
   let motion: ReturnType<typeof suiteMotion> | undefined,
     breeze = 0
-  const floors = new Map<number, { group: T.Group; floor: Floor }>(),
-    doors = new Map<string, T.Group>()
+  const floors = new Map<number, { group: T.Group; floor: Floor; leaves: ReturnType<typeof cabinDoors> }>()
   let live = '',
     fittings: T.Group | undefined,
-    opening = 0,
-    last = ''
-  const taps = new Set<string>(),
-    extra = new Set<string>()
+    last: Room | undefined
+
   let upper: ReturnType<typeof bunk> | undefined
   const lights = [lit(root, 0, 0, 0, 3, 6), lit(root, 0, 0, 0, 4, 7), lit(root, 0, 0, 0, 3, 6)]
   const bulb = lit(root, 0, 0, 0, 0, 5)
@@ -343,13 +439,13 @@ export function passage(root: T.Group, deck: number, off: Set<string>, opened: S
     if (!floors.has(d)) {
       const g = group(root, 0, levels[d])
       shell(g, d)
-      floors.set(d, { group: g, floor: floorPlan(d) })
+      floors.set(d, { group: g, floor: floorPlan(d), leaves: cabinDoors(g, d) })
     }
     return floors.get(d)!
   }
   function update(d: number, p: Walker, dt: number) {
-    const { floor: f, group: base } = load(d)
-    const stairwell = trunks.some((x) => Math.abs(p.x - x) < 12)
+    const { floor: f, group: base, leaves } = load(d)
+    const stairwell = !exterior && trunks.some((x) => Math.abs(p.x - x) < 12)
     if (stairwell) {
       if (d > 0) load(d - 1)
       if (d < 9) load(d + 1)
@@ -363,7 +459,7 @@ export function passage(root: T.Group, deck: number, off: Set<string>, opened: S
     }
     const current = localRoom(d, p)
     const front = facingDoor(d, p)
-    const near =
+    const requested =
       current ??
       layouts[d].find(
         (c) =>
@@ -371,53 +467,18 @@ export function passage(root: T.Group, deck: number, off: Set<string>, opened: S
           onHall(c) &&
           c.kind !== 'gate' &&
           Math.abs(c.x - p.x) < 0.92 &&
-          Math.abs(c.z - p.z) < 1.86 &&
+          Math.abs(c.z - p.z) < 2.08 &&
           (c === front || Math.abs(c.z - p.z) < 0.48),
       )
-    const open = near?.key || ''
-    if (open !== last) {
-      last = open
-      opening = 0
-    }
-    // Leave the washstand accessible. Shut the door once the visitor has
-    // crossed its swing, and reopen on approach from either side.
+    // A hinge belongs to its jamb, including after the player passes it.
     const depth = current ? (p.z - current.z) * current.dir : 0
-    const towardsExit = current && Math.cos(p.yaw) * current.dir > 0.56
-    const swing = !current || depth < 0.43 || (towardsExit && depth < 1.58)
-    opening = clamp(opening + dt * (swing ? 5.2 : -3.5))
-    const seen = new Set<string>()
-    for (const c of layouts[d]) {
-      if (!onHall(c) || !c.kind || c.kind === 'gate' || Math.abs(c.x - p.x) > 38 || c.side * p.z < -2.5)
-        continue
-      let door = doors.get(c.key)
-      if (!door) {
-        door = group(base, c.x + c.dir * 0.56, 0, c.z)
-        const k = new Craft()
-        k.box('20', 0.555, 1.028, 0, 1.11, 2.056, 0.076)
-        handle(k, 0.988)
-        for (const s of sides)
-          for (const h of [0.506, 1.529]) {
-            for (const r of sides) {
-              k.box('1', 0.556 + r * 0.439, h, s * 0.071, 0.027, 0.851, 0.029)
-              k.box('1', 0.556, h + r * 0.41, s * 0.071, 0.913, 0.039, 0.029)
-            }
-          }
-        for (const h of [0.506, 1.529]) k.box(d < 5 ? '2' : cream, 0.55, h, 0, 0.908, 0.823, 0.122)
-        for (const a of sides) {
-          k.box(brass, 0.988, 1, a * 0.069, 0.088, 0.251, 0.023)
-          k.ball(brass, 0.988, 1, a * 0.119, 0.044)
-        }
-        k.bake(door)
-        doors.set(c.key, door)
-      }
-      door.rotation.y = (c.dir === 1 ? pi : 0) + (near === c ? opening * half : 0)
-      seen.add(c.key)
-    }
-    for (const [key, door] of doors)
-      if (!seen.has(key)) {
-        release(door)
-        doors.delete(key)
-      }
+    const towardsExit = current && Math.cos(p.yaw) * current.dir > 0.32
+    const swing = !current || depth < 1.16 || (towardsExit && depth < 1.94)
+    leaves.update(swing ? requested : undefined, p.z, dt)
+    // Keep the last furnishings visible until the closing leaf covers the opening.
+    const near: Room | undefined = requested ?? (last && leaves.doors.get(last)?.phase ? last : undefined)
+    last = near
+    const open = near?.key || ''
     const features = near ? furnitureOptions(near) : undefined
     const identifier = near?.area
       ? 'parlour' + near.deck + '-' + near.side + '-' + [...off, ...taps].join('|')
@@ -471,28 +532,19 @@ export function passage(root: T.Group, deck: number, off: Set<string>, opened: S
     }
     breeze = motion?.(p, dt) ?? 0
     upper?.(extra.has(open), dt)
-    bulb.intensity = near && !off.has(open) ? 6 : 0
+    bulb.intensity =
+      near && !off.has(open) ? 6 * T.MathUtils.smoothstep((p.z - near.z) * near.dir, -1.8, -0.37) : 0
     if (near) bulb.position.set(near.x, levels[d] + 2.03, near.z + 2.15 * near.dir)
     if (near?.area) {
-      bulb.position.set(
-        near.area === 'gallery' ? p.x : near.x,
-        levels[d] + 2.12,
-        near.z + (near.side * near.depth!) / 2,
-      )
+      bulb.position.set(near.x, levels[d] + 2.12, near.z + (near.side * near.depth!) / 2)
       bulb.intensity = off.has(open) ? 0 : near.depth! < 2.5 ? 1.55 : 5
     }
     lights.forEach((l, i) => {
-      l.intensity = i === 1 ? 4 : 3
-      l.position.set(
-        4 * Math.round((p.x - 2) / 4) + 2 + (i - 1) * 4,
-        f.height(p.x, p.z) + 2.19,
-        Math.abs(p.z) < 4 ? p.z : Math.sign(p.z) * 6,
-      )
+      l.intensity = 0
       l.color.set(0xffbd76)
-      if (d === 2 && p.x > turnAft && p.x < turnFore) l.position.z = Math.sign(p.z) * aisle
       if (current?.area) {
         const gallery = current.area === 'gallery'
-        const x = gallery ? clamp(p.x, 9, 21) : current.x
+        const x = current.x
         const s = current.side,
           depth = Math.abs(current.z) + current.depth! / 2
         const on = !off.has(current.key)
@@ -501,13 +553,16 @@ export function passage(root: T.Group, deck: number, off: Set<string>, opened: S
         l.intensity =
           i === 0 ? (gallery ? 3.7 : d === 3 ? 1.253 : 1.69) * day + 0.09 : on ? (gallery ? 2.65 : 1.53) : 0.14
         l.position.set(
-          x + (gallery ? (i === 0 ? 0 : i === 1 ? 2 : -2) : i === 1 ? -0.93 : i === 0 ? 0 : 0.93),
+          x + (gallery ? (i === 0 ? 0 : i === 1 ? 4 : -4) : i === 1 ? -0.93 : i === 0 ? 0 : 0.93),
           levels[d] + (i === 0 ? 1.76 : 2.08),
           s * (i === 0 ? (gallery ? 13.45 : d === 3 ? 13.015 : 9.11) : depth + (i === 1 ? -0.67 : 0.62)),
         )
-      } else if (current) {
+      } else if (near) {
+        const current = near
         const powered = !off.has(current.key)
-        l.intensity = powered ? [0.65, 1.88, 0.527][i] : [0.051, 1.23, 0.014][i]
+        l.intensity =
+          (powered ? [0.65, 1.88, 0.527][i] : [0.051, 1.23, 0.014][i]) *
+          T.MathUtils.smoothstep((p.z - current.z) * current.dir, -0.77, 0.73)
         l.position.set(
           current.x + (i === 0 ? 0.55 : i === 2 ? -roomSide(current) * 0.824 : 0) * current.dir,
           levels[d] + (i === 1 ? 2.1 : 1.42),

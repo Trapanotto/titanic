@@ -130,41 +130,22 @@ function connectFloors(f: Floor, r: Floor, d: Floor, p: Floor, b: Floor) {
 type Segment = { node: T.Group; floor: Floor }
 export function buildSalons(root: T.Group, ticks: Tick[]) {
   const rooms: Record<string, Segment> = {}
-  const lights: { source: T.PointLight; point: T.Vector3; score: number }[] = []
   for (const [id, origin] of Object.entries(axes)) {
     const node = group(root, origin.x, origin.y, origin.z)
     if (direction(id) < 0) node.rotation.y = pi
     node.userData.station = id
     const floor = interior(node, place(id), ticks)
     rooms[id] = { node, floor }
-    for (const child of node.children) {
-      if (child instanceof T.PointLight)
-        lights.push({ source: child, point: dPoint(id, child.position), score: 0 })
-    }
   }
   const stairFloor = rooms.stairs.floor.well!.get(3)!
   connectFloors(stairFloor, rooms.reception.floor, rooms.dining.floor, rooms.pool.floor, rooms.bath.floor)
   const doors = sides.map((s) => doorLeaves(rooms.reception.node, s * diningAxis))
   const inLobby = new T.Vector3()
-  const proxies = lights.slice(0, 10).map(() => new T.PointLight())
-  for (const l of lights) l.source.removeFromParent()
-  root.add(...proxies)
+  // Keep the original light rig attached to each visible room. Its power
+  // never depends on where the visitor is standing.
   function present(id: string, camera: T.PerspectiveCamera, dt: number) {
     const eye = dPoint(id, camera.position, camera.position)
     if (direction(id) < 0) camera.rotation.y += pi
-    // Limit the active light set and avoid shader recompilation when passing
-    // between rooms. No light is culled based on the occupant's room alone.
-    for (const l of lights) l.score = eye.distanceToSquared(l.point) / l.source.intensity
-    lights.sort((a, b) => a.score - b.score)
-    for (const [i, p] of proxies.entries()) {
-      const { source, point } = lights[i]
-      p.position.copy(point)
-      p.intensity =
-        source.intensity *
-        clamp((1 - lights[i].score / Math.max(0.001, lights[proxies.length]?.score ?? Infinity)) * 4)
-      p.color.copy(source.color)
-      p.distance = source.distance
-    }
     inLobby.set(-eye.x - bathAxis, eye.y - dHeight, lobby - pool - eye.z)
     const atLanding = inLobby.y > -1.05 && inLobby.y < 4.48
     const lower = eye.y < 4.05

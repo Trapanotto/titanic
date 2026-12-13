@@ -1,0 +1,288 @@
+import * as T from 'three'
+import { hallDeck, type Room } from './manifest.ts'
+import { deckBays, type Bay } from './deckBays.ts'
+import { opening } from './deckWindows.ts'
+import { dayglass, group, lit, release, type Tick } from './craft.ts'
+import { interior } from './rooms.ts'
+import { place, levels } from './catalog.ts'
+import { fit } from './fitout.ts'
+import { roomWalls, cabinLeaf, passage } from './passages.ts'
+
+const reveal = 0.013,
+  w = 0.553,
+  h = 0.584
+// The projection has four independent bounds. Looking obliquely or crouching
+// moves the eye without moving any point on the window frame.
+export function throughPane(remote: T.PerspectiveCamera, eye: T.Vector3, bay: Bay) {
+  const q = bay.inside
+  const u = (eye.x - bay.x) * bay.side,
+    v = eye.y - bay.y,
+    d = (eye.z - bay.z) * bay.side - reveal
+  if (d <= 0.05) return false
+  const a = Math.sin(q.yaw),
+    b = Math.cos(q.yaw)
+  remote.position.set(q.x + b * u + a * d, q.y + v, q.z - a * u + b * d)
+  remote.rotation.set(0, q.yaw, 0)
+  remote.near = d
+  remote.far = 110
+  remote.projectionMatrix.makePerspective(-w - u, w - u, h - v, -h - v, d, remote.far)
+  remote.projectionMatrixInverse.copy(remote.projectionMatrix).invert()
+  remote.updateMatrixWorld()
+  return true
+}
+type Fixtures = { off: Set<string>; taps: Set<string>; extra: Set<string> }
+function buildView(bay: Bay, state: Fixtures, env: T.Texture | null) {
+  const scene = new T.Scene(),
+    root = group(scene)
+  scene.environment = env
+  scene.background = new T.Color(0x191713)
+  const updates: Tick[] = []
+  const c = bay.room
+  const on = !state.off.has(bay.id)
+  const fill = new T.HemisphereLight(0xffedcf, 0x97705a, on ? 1.01 : 0.17)
+  scene.add(fill)
+  scene.environmentIntensity = on ? 0.31 : 0.066
+  if (c) {
+    const room = roomWalls(c)
+    room.merge(cabinLeaf(c.deck), -0.56)
+    fit(c, room, on, () => {}, state.taps.has(c.key), state.extra.has(c.key))
+    room.bake(root)
+    lit(root, 0, 2.03, -2.15, on ? 6 : 0, 5)
+    lit(root, -0.37, 1.79, -0.29, on ? 1.6 : 0.04, 4)
+    const sun = lit(root, 0, 1.88, -4.01, 2.17, 5, 0xffead2)
+    updates.push(() => {
+      sun.intensity = dayglass.uniforms.night.value ? 0.035 : 2.17
+    })
+  } else if (bay.id.startsWith('hall')) {
+    const hall = passage(root, bay.deck, state.off, new Set(), state.taps, state.extra, true)
+    hall.update(bay.deck, { x: 0, z: bay.side * 6, yaw: Math.PI / 2, pitch: 0 }, 0)
+  } else {
+    interior(root, place(bay.id), updates)
+  }
+  return { root, scene, updates, stamp: -1, lastVisible: 0 }
+}
+const innerPane = new T.PlaneGeometry(1.059, 1.124)
+function screen(parent: T.Scene, outward = false) {
+  const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType })
+  const surface = new T.ShaderMaterial({
+    transparent: outward,
+    depthWrite: !outward,
+    uniforms: { picture: { value: target.texture }, opacityIn: { value: 1 }, night: dayglass.uniforms.night },
+    vertexShader: `varying vec2 coord;void main(){
+     coord=position.xy/vec2(1.106,1.168)+.5;
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+    fragmentShader: `varying vec2 coord; uniform sampler2D picture; uniform float opacityIn,night;
+   void main(){
+     vec4 sampleColor=texture2D(picture,coord);
+     vec3 c=sampleColor.rgb;
+     vec3 distanceTint=mix(vec3(.025,.036,.047),vec3(.473,.223,.082),night);
+     gl_FragColor=vec4(mix(distanceTint,c*vec3(.896,.92,.927),opacityIn),1.);
+     #ifdef OUTWARD
+       gl_FragColor=vec4(c/max(.002,sampleColor.a), sampleColor.a*opacityIn);
+     #endif
+     #include <tonemapping_fragment>
+     #include <colorspace_fragment>
+   }`,
+  })
+  if (outward) surface.defines = { OUTWARD: 1 }
+  const mesh = new T.Mesh(outward ? innerPane : opening, surface)
+  mesh.visible = false
+  parent.add(mesh)
+  return { mesh, target, surface }
+}
+export function windowViews(
+  renderer: T.WebGLRenderer,
+  scene: T.Scene,
+  fixtures: Fixtures,
+  ship: T.Group,
+  sun: T.DirectionalLight,
+  fill: T.HemisphereLight,
+) {
+  const cache = new Map<string, ReturnType<typeof buildView>>()
+  const remote = new T.PerspectiveCamera(),
+    frustum = new T.Frustum(),
+    matrix = new T.Matrix4()
+  const probe = new T.Sphere(new T.Vector3(), 0.809)
+  const slots: ReturnType<typeof screen>[] = []
+  const reverse: ReturnType<typeof screen>[] = []
+  function clear() {
+    for (const s of reverse) s.mesh.visible = false
+    for (const s of slots) s.mesh.visible = false
+    for (const entry of cache.values()) release(entry.root)
+    cache.clear()
+  }
+
+  // Look back onto the actual weather deck. Only render the ship into the
+  // transparent layer. Outside its silhouette the animated sea in the sash
+  // remains visible, avoiding extra ocean reflection passes.
+  function lookOut(
+    deck: number,
+    eye: T.PerspectiveCamera,
+    room: Room | undefined,
+    high: boolean,
+    animate: () => void,
+  ) {
+    const p = eye.position,
+      side = Math.sign(p.z)
+    if (Math.abs(p.z) < 4 || (room && (room.dir !== side || room.side !== side))) return
+    eye.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse))
+    const xray = deckBays
+      .filter((b) => {
+        if (b.deck !== deck || b.side !== side || (room ? b.room !== room : b.id !== 'hall' + deck))
+          return false
+        const z = room ? room.z + side * 4.319 : b.inside.z + side * 0.053
+        if (side * (z - p.z) < 0.118 || Math.abs(b.x - p.x) > 5) return false
+        probe.center.set(b.x, b.y, z)
+        return frustum.intersectsSphere(probe) && probe.center.distanceTo(p) < 5.3
+      })
+      .sort((a, b) => Math.abs(p.x - a.x) - Math.abs(p.x - b.x))
+      .slice(0, high ? 3 : 1)
+    if (!xray.length) return
+    const prev = renderer.getRenderTarget(),
+      alpha = renderer.getClearAlpha()
+    const hidden = scene.children.filter((o) => o.visible && o !== ship && !(o instanceof T.Light))
+    const old = {
+      sun: sun.intensity,
+      fill: fill.intensity,
+      sky: fill.color.getHex(),
+      ground: fill.groundColor.getHex(),
+      env: scene.environmentIntensity,
+    }
+    const night = !!dayglass.uniforms.night.value
+    try {
+      for (const item of hidden) item.visible = false
+      ship.visible = true
+      sun.intensity = night ? 0.52 : 4.39
+      fill.color.set(night ? 0x99bbee : 0x9dc2ef)
+      fill.groundColor.set(night ? 0x374967 : 0x978982)
+      fill.intensity = night ? 0.52 : 0.93
+      scene.environmentIntensity = night ? 0.083 : 0.28
+      animate()
+      renderer.setClearAlpha(0)
+      for (const [i, b] of xray.entries()) {
+        const z = room ? room.z + side * 4.319 : b.inside.z + side * 0.053
+        const outward = {
+          ...b,
+          z: z + side * reveal,
+          side: -side,
+          inside: { x: b.x, y: b.y, z: b.z + side * 0.19, yaw: side === 1 ? Math.PI : 0 },
+        }
+        if (!throughPane(remote, p, outward)) continue
+        const slot = (reverse[i] ??= screen(scene, true))
+        const { mesh, target, surface } = slot
+        mesh.visible = false
+        const d = Math.hypot(b.x - p.x, z - p.z)
+        const size = high ? (d < 1.15 ? 1024 : d < 2.86 ? 512 : 256) : 256
+        target.setSize(size, size)
+        renderer.setRenderTarget(target)
+        renderer.render(scene, remote)
+        mesh.position.set(b.x, b.y, z)
+        mesh.rotation.y = outward.inside.yaw
+        surface.uniforms.opacityIn.value = 1 - T.MathUtils.smoothstep(d, 3.35, 5.3)
+      }
+    } finally {
+      for (const item of hidden) item.visible = true
+      ship.visible = false
+      renderer.setRenderTarget(prev)
+      renderer.setClearAlpha(alpha)
+      sun.intensity = old.sun
+      fill.color.setHex(old.sky)
+      fill.groundColor.setHex(old.ground)
+      fill.intensity = old.fill
+      scene.environmentIntensity = old.env
+    }
+    xray.forEach((_, i) => (reverse[i].mesh.visible = true))
+  }
+  function draw(
+    id: string,
+    eye: T.PerspectiveCamera,
+    t: number,
+    dt: number,
+    high: boolean,
+    room: Room | undefined,
+    animate: () => void,
+  ) {
+    for (const s of reverse) s.mesh.visible = false
+    for (const s of slots) s.mesh.visible = false
+    const deck = id === 'boat' ? 0 : id === 'promenade' ? 1 : -1
+    if (deck < 0) {
+      if (cache.size) clear()
+      const d = hallDeck(id)
+      if (d === 0 || d === 1) lookOut(d, eye, room, high, animate)
+      return
+    }
+    const p = eye.position,
+      side = Math.sign(p.z)
+    eye.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse))
+    const visible: { bay: Bay; d: number; alpha: number }[] = []
+    for (const bay of deckBays) {
+      if (bay.deck !== deck || side !== bay.side) continue
+      const depth = side * (p.z - bay.z)
+      if (depth < 0.15) continue
+      const d = probe.center.set(bay.x, bay.y, bay.z).distanceTo(p)
+      if (d > 11 || !frustum.intersectsSphere(probe)) continue
+      const alpha = (1 - T.MathUtils.smoothstep(d, 6.2, 11)) * T.MathUtils.smoothstep(depth / d, 0.19, 0.51)
+      if (alpha > 0.015) visible.push({ bay, d, alpha })
+    }
+    visible.sort((a, b) => a.d - b.d)
+    const prev = renderer.getRenderTarget()
+    const height = dayglass.uniforms.heightOffset.value
+    try {
+      for (const [i, { bay, d, alpha }] of visible.slice(0, high ? 6 : 3).entries()) {
+        if (!throughPane(remote, p, bay)) continue
+        let entry = cache.get(bay.id)
+        if (!entry) {
+          entry = buildView(bay, fixtures, scene.environment)
+          cache.set(bay.id, entry)
+        }
+        dayglass.uniforms.heightOffset.value = bay.id.startsWith('hall') ? 0 : levels[bay.deck]
+        if (entry.stamp !== t) {
+          for (const tick of entry.updates) tick(t, dt)
+          entry.stamp = t
+        }
+        entry.lastVisible = t
+        const slot = (slots[i] ??= screen(scene))
+        const { mesh, target, surface } = slot
+        const pixels = renderer.domElement.height / d
+        const size = high
+          ? pixels > 795
+            ? 1024
+            : pixels > 385
+              ? 512
+              : pixels > 178
+                ? 256
+                : 128
+          : pixels > 300
+            ? 384
+            : 144
+        target.setSize(size, size)
+        renderer.setRenderTarget(target)
+        renderer.render(entry.scene, remote)
+        mesh.name = 'Fenster · ' + (bay.room?.title ?? place(bay.id).title)
+        mesh.position.set(bay.x, bay.y, bay.z + bay.side * reveal)
+        mesh.rotation.y = bay.side > 0 ? 0 : Math.PI
+        surface.uniforms.opacityIn.value = alpha
+        mesh.visible = true
+      }
+    } finally {
+      renderer.setRenderTarget(prev)
+      dayglass.uniforms.heightOffset.value = height
+    }
+    for (const [key, entry] of cache)
+      if (t - entry.lastVisible > 3) {
+        release(entry.root)
+        cache.delete(key)
+      }
+  }
+  return {
+    draw,
+    clear,
+    hide() {
+      for (const s of slots) s.mesh.visible = false
+      for (const s of reverse) s.mesh.visible = false
+    },
+  }
+}

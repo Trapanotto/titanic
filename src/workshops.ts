@@ -143,12 +143,90 @@ function pipework(k: Craft, x: number, s: number, wide: boolean) {
   if (wide) for (let i = 0; i < 3; i++) k.box(iron, x, 0.241, -3.568 + i * 1.022, 0.623, 0.408, 0.426)
 }
 
+// Inspection platforms share the pipe galleries, with different installations
+// above the engine and boiler spaces.
+function inspection(k: Craft, c: Room, W: number, block: (x: number, z: number, w: number, d: number) => void) {
+  const engine = c.x < -15,
+    side = c.side,
+    end = -3.47
+  block(0, -4.018, W * 2, 1.09)
+  k.box(coal, 0, 1.275, -4.487, 2 * W, 2.5, 0.035)
+  k.box(iron, 0, 0.043, -4.031, 2 * W, 0.04, 1.023)
+  const r = Math.min(0.628, W * 0.358),
+    u = 0.155 * side
+  if (engine && c.deck < 8) {
+    const height = 1.421
+    k.tube(steel, u, height, -4.18, 0.883, 0.612, 1, 64, 0, half)
+    k.tube(coal, u, height, -3.862, 0.807, 0.036, 1, 64, 0, half)
+    k.ring(iron, u, height, -3.65, 0.865, 0.049)
+    for (let i = 0; i < 10; i++) {
+      const a = (i * 0.2 + side * 0.071) * pi
+      k.box(
+        0x6b807d,
+        u + 0.482 * Math.cos(a),
+        height + 0.482 * Math.sin(a),
+        -3.778,
+        0.608,
+        0.202,
+        0.056,
+        0,
+        0.093,
+        a + 0.186,
+      )
+      k.tube(brass, u + 0.862 * Math.cos(a), height + 0.862 * Math.sin(a), -3.601, 0.021, 0.029, 1, 6, 0, half)
+    }
+    k.tube(iron, u, height, -3.749, 0.198, 0.202, 1, 26, 0, half)
+    k.tube(brass, u, height, -3.627, 0.098, 0.063, 1, 12, 0, half)
+    for (let i = 1; i <= 9; i++) k.ring(steel, u, height, -3.601, 0.091 * i, 0.009)
+    for (let i = 0; i < 8; i++) k.box(iron, u, height, -3.58, 1.69, 0.018, 0.017, 0, 0, (i * pi) / 8)
+  } else if (!engine && c.deck !== 9) {
+    // Riveted, lagged uptakes with rolled seams.
+    for (const s of sides) {
+      const cx = s * (r + 0.043)
+      k.tube(s === side ? 0x736c5c : 0x4a5353, cx, 1.273, -4.025, r, 2.52, 1, 48, 0, 0, 0, 0.75)
+      for (const h of [0.12, 0.881, 1.76, 2.416]) {
+        k.tube(iron, cx, h, -4.025, r + 0.026, 0.081, 1, 48, 0, 0, 0, 0.75)
+        for (let i = -6; i <= 6; i++) {
+          const a = i * 0.227
+          k.ball(steel, cx + (r + 0.024) * Math.sin(a), h, -4.025 + (r + 0.024) * 0.75 * Math.cos(a), 0.018)
+        }
+      }
+    }
+  } else {
+    k.box(slate, 0, 1.25, -4.274, 2.93, 2.424, 0.357)
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 0.553
+      k.tube(i % 2 ? steel : copper, x, 1.274, -3.946, 0.101, 2.515)
+      for (const h of [0.19, 0.728, 1.31, 2.41]) k.tube(iron, x, h, -3.946, 0.151, 0.068, 1, 16)
+      gauge(k, x, 1.68 + (i % 2) * 0.069, -3.806)
+      k.rod(brass, [x, 1.04, -3.946], [x, 1.04, -3.679], 0.049)
+      helm(k, x, 1.04, -3.654, 0.181, i === side ? oxide : iron)
+    }
+  }
+  if (c.deck !== 9) {
+    for (const h of [0.47, 0.934]) k.rod(h > 0.7 ? brass : iron, [-W, h, end], [W, h, end], 0.025)
+    for (const x of [-W + 0.114, 0, W - 0.114]) {
+      k.tube(iron, x, 0.48, end, 0.03, 0.919)
+      for (const h of [0.47, 0.934]) k.ball(brass, x, h, end, 0.046)
+      k.tube(steel, x, 0.079, end, 0.07, 0.082)
+    }
+  }
+  const span = W - 0.9,
+    n = Math.floor((2 * span) / 0.042)
+  k.box(coal, 0, 0.035, -2.139, 2 * span, 0.013, 2.66)
+  for (let i = 0; i <= n; i++) k.box(steel, ((2 * i) / n - 1) * span, 0.049, -2.139, 0.016, 0.014, 2.66)
+  for (let j = 0; j <= 16; j++) k.box(iron, 0, 0.045, -3.44 + j * 0.163, 2 * span, 0.014, 0.014)
+  for (const z of [-3.454, -2.126, -0.828]) k.box(steel, 0, 0.052, z, 2 * span, 0.019, 0.049)
+}
+
 export function workshop(c: Room, k: Craft, block: (x: number, z: number, w: number, d: number) => void) {
   const W = c.w / 2 - 0.065,
     title = c.title
-  const service = /Wellentunnel|Rohrtunnel|Heizergang|Heizertunnel|Maschinenzugang/.test(title)
+  const casing = c.kind === 'casing'
+  const service = casing || /Wellentunnel|Rohrtunnel|Heizergang|Heizertunnel|Maschinenzugang/.test(title)
   const wood = /Schreinerei/.test(title)
   k.box(wood ? '10/2/3' : '15/3/4', 0, 0.024, -2.291, W * 2, 0.009, 4.411)
+  if (casing) inspection(k, c, W, block)
   const ribs = [-4.128, -2.601, -1.062]
   for (const z of ribs) k.box(iron, 0, 2.385, z, 2 * W - 0.1, 0.103, 0.104)
   for (const s of sides) {
@@ -162,7 +240,12 @@ export function workshop(c: Room, k: Craft, block: (x: number, z: number, w: num
         k.tube(iron, s * (W - 0.114), 0.216 + i * 0.18, z, 0.015, 0.023, 1, 6, 0, 0, half)
     }
     if (service)
-      pipework(k, x, s, title.includes('Wellentunnel') && s === (title.includes('Backbord') ? -1 : 1))
+      pipework(
+        k,
+        x,
+        s,
+        casing ? s === c.side : title.includes('Wellentunnel') && s === (title.includes('Backbord') ? -1 : 1),
+      )
     else if (
       /Schreinerei|Werkzeug|Ersatzteile|Maschinenwerkstatt|Lampenraum/.test(title) &&
       (s > 0 || !title.includes('Maschinen'))

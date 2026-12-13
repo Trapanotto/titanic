@@ -41,6 +41,6 @@ for (const made of [false, true])
       }
 
     for (const [k, v] of Object.entries(groups)) console.log(k, v.length, JSON.stringify(v[0]))
-    assert.equal(count, 1069)
+    assert.equal(count, 1131)
     assert.equal(Object.keys(groups).length, 0)
   })

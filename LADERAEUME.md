@@ -4,4 +4,4 @@ Der [Kohlentrimmer George Cavell schilderte 1912 vor der britischen Untersuchung
 
 Die 16 Bunker im Gangmodell zeigen Schüttungen aus gebrochenen Stücken an unterschiedlich geneigten Böschungen, Schüttbretter, Streukohle und eine Schaufel. 24 Frachträume enthalten je nach Aufgabe Taurollen, Maschinenteile, Koffer, Pakete, Postsäcke, Kisten, Fässer oder Stahlschränke. In den sechs Kühlräumen lagern unter anderem Eis, eingehülltes Kühlgut und Fisch auf Eis. In den 20 Wäsche- und Ausstattungsräumen stehen beispielsweise Wäschepressen oder Kleiderständer. Die Formen der Schüttungen, die konkrete Ausstattung und die Aufteilung in kleinere begehbare Räume folgen dem vorhandenen Gangmodell und gestalterischen Entscheidungen.
 
-`tests/holds.test.mjs` prüft die Bewegungsflächen aller 66 Räume, die Mittelgänge und den Aufbau der Schüttungen. `tests/holds.mjs` besucht 15 Räume im Browser und speichert Ansichten unter `qa-runs/holds/`.
+`tests/holds.test.mjs` prüft die Bewegungsflächen aller 81 Räume, die Mittelgänge und den Aufbau der Schüttungen. `tests/holds.mjs` besucht 15 Räume im Browser und speichert Ansichten unter `qa-runs/holds/`.

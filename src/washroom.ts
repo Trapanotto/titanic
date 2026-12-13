@@ -110,7 +110,7 @@ export function washroom(c: Room, k: Craft, block: Block, running: boolean) {
     k.box('33', -W + 0.191, 1.222, z, 0.064, 0.662, 0.401)
     k.box(0x557785, -W + 0.224, 0.939, z, 0.006, 0.027, 0.398)
   }
-  if (c.title === 'Toiletten') {
+  if (c.title.startsWith('Toiletten')) {
     for (const s of sides) cistern(k, s * 0.624)
     for (const x of [-1.216, 0, 1.216]) {
       k.box('1', x, 0.975, -3.58, 0.048, 1.597, 1.441)
@@ -123,7 +123,7 @@ export function washroom(c: Room, k: Craft, block: Block, running: boolean) {
       k.ball(brass, s * 0.151, 0.972, -2.955, 0.028)
       block(s * 0.624, -3.828, 0.481, 1.26)
     }
-  } else if (c.title === 'Waschraum') {
+  } else if (c.title.startsWith('Waschraum')) {
     stand(k, W, -3.16, false)
     block(W - 0.394, -3.16, 0.865, 1.06)
     k.box('2', -W + 0.362, 0.335, -3.065, 0.598, 0.597, 1.387)

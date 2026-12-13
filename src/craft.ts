@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { windowShader } from './waterView.ts'
+import { boiserie } from './boiserie.ts'
 
 export const V = T.Vector3,
   pi = Math.PI,
@@ -102,6 +103,11 @@ export function finish(f: Finish) {
     })
   } else {
     const [i, u = 1, v = 1] = f.split('/').map(Number)
+    if (i === 3) {
+      mat = boiserie(u, v)
+      mats.set(key, mat)
+      return mat
+    }
     if (!tiles[i]) throw new Error('Material ' + i + ' fehlt')
     const map = tiles[i].clone()
     map.repeat.set(u, v)

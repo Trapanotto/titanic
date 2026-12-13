@@ -36,7 +36,7 @@ export function tankTop(root: T.Group, ticks: Tick[], id: string, gate?: Room) {
     root.add(end)
     return end
   })
-  const lamps = Array.from({ length: 10 }, () => new T.PointLight(0xffffff, 0))
+  const lamps = Array.from({ length: 20 }, () => new T.PointLight(0xffffff, 0))
   root.add(...lamps)
   function load(n: number) {
     let room = resident.get(n)

@@ -1,3 +1,4 @@
+import { minimap } from './minimap.ts'
 import { mountFloorChart } from './floorChart.ts'
 import { suiteInfo, suiteView } from './parlours.ts'
 import { localBathTitle } from './bathStops.ts'
@@ -32,6 +33,7 @@ const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const canvas = $<HTMLCanvasElement>('world'),
   dialog = document.querySelector('dialog')!,
   scrub = $<HTMLInputElement>('scrub')
+const drawMap = minimap($<HTMLButtonElement>('minimap'))
 const controls = { high: true, night: false, haze: 0, sensitivity: 1 }
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
 let world: Awaited<ReturnType<typeof init>> | undefined
@@ -714,6 +716,7 @@ function act(action: string) {
     case 'map':
       map()
       break
+    case 'mini':
     case 'floorchart':
       floorChart()
       break
@@ -1100,6 +1103,7 @@ function loop(now: number) {
         }
         const guidance =
           route && !s.swimming && !s.climbing ? route.next(active, s.floor, s.view, s.compartment) : undefined
+        if (!dialog.open) drawMap(s, performance.now(), guidance?.toward)
         $('guide').hidden = !guidance && (d < 0 || !!s.current)
         if (guidance && route) {
           const { x, z } = guidance.toward

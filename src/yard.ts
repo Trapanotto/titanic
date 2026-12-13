@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { hingeDepth, leafModel } from './gateLeaf.ts'
 import { Craft, dark, brass, light, coal, cream, half, pi, sides, type XYZ, type Finish } from './craft.ts'
 
 const rope = 0xb1976a,
@@ -34,32 +35,14 @@ export function enamel(text: string, pale = false) {
 // Origin lies on the exterior face of the bulkhead, facing local +Z.
 export function passageDoor(k: Craft, x: number, y: number, z: number, yaw: number, deck: string) {
   const door = new Craft()
-  door.box('20', 0, 1.074, 0.042, 1.128, 2.148, 0.082)
-  door.box('2', 0, 0.597, 0.094, 0.864, 0.838, 0.033)
-  door.box('1', 0, 1.583, 0.095, 0.864, 0.897, 0.032)
-  door.tube(dark, 0, 1.582, 0.13, 0.323, 0.045, 1, 36, 0, half)
-  door.tube(0x38434d, 0, 1.582, 0.156, 0.289, 0.013, 1, 36, 0, half)
-  door.ring(brass, 0, 1.582, 0.167, 0.313, 0.03)
-  door.ring(brass, 0, 1.582, 0.174, 0.274, 0.01)
-  for (let i = 0; i < 12; i++) {
-    const a = (i * pi) / 6
-    door.ball(brass, 0.314 * Math.cos(a), 1.582 + 0.314 * Math.sin(a), 0.194, 0.012)
-  }
+  door.merge(leafModel('deck'), -0.55, 0, 0.332 - hingeDepth)
+  for (const s of sides) door.box('20', s * 0.579, 1.02, 0.259, 0.057, 2.047, 0.145)
   for (const s of sides) {
     door.box('20', s * 0.588, 1.09, 0.123, 0.106, 2.18, 0.226)
     door.box(brass, s * 0.556, 1.109, 0.242, 0.018, 2.189, 0.017)
     door.box(cream, s * 0.673, 1.101, 0.067, 0.051, 2.202, 0.131)
-    door.box('1', s * 0.491, 1.04, 0.127, 0.046, 1.994, 0.058)
-    for (const yy of [0.163, 1.051, 1.112, 2.041]) door.box('20', 0, yy, 0.124, 0.943, 0.041, 0.058)
   }
-  for (const yy of [0.289, 0.963, 1.914]) {
-    door.tube(brass, -0.527, yy, 0.176, 0.031, 0.166)
-    door.box(brass, -0.459, yy, 0.161, 0.169, 0.061, 0.024)
-  }
-  door.box(brass, 0.387, 0.997, 0.161, 0.102, 0.274, 0.021)
-  door.tube(brass, 0.387, 1.012, 0.201, 0.036, 0.092, 1, 14, 0, half)
-  door.ball(brass, 0.387, 1.012, 0.259, 0.054)
-  door.ball(coal, 0.387, 0.938, 0.177, 0.008, 0.017, 0.006)
+  door.box('20', 0, 2.081, 0.151, 1.114, 0.097, 0.087)
   door.box('20', 0, 2.206, 0.114, 1.421, 0.133, 0.244)
   door.box(brass, 0, 2.36, 0.109, 1.302, 0.234, 0.083)
   door.box(enamel(deck + '  ·  PASSAGE'), 0, 2.36, 0.16, 1.265, 0.202, 0.026)
@@ -91,10 +74,12 @@ export function companion(k: Craft, x: number, y: number, direction: number) {
   passageDoor(a, 0, 0, 0, 0, 'B DECK')
   k.merge(a, x, y, 0, direction * half)
 }
-export function deckFittings(k: Craft, a: number, b: number, y: number, w: number) {
+export function deckFittings(k: Craft, a: number, b: number, y: number, w: number, openings: number[] = []) {
+  const clear = (x: number) => openings.every((v) => Math.abs(x - v) > 0.87)
   for (const s of sides) {
     const wall = new Craft()
     for (let x = a + 2.2; x < b - 1; x += 4.4) {
+      if (!clear(x)) continue
       wall.box(cream, x, 1.53, 0.021, 0.05, 3.06, 0.062)
       for (let j = 0; j < 14; j++) wall.ball(0xe4decf, x, 0.13 + j * 0.211, 0.061, 0.017)
       wall.box(0x9b927d, x, 2.679, 0.143, 0.124, 0.19, 0.077)
@@ -104,6 +89,7 @@ export function deckFittings(k: Craft, a: number, b: number, y: number, w: numbe
       for (const d of sides) wall.rod(brass, [x + d * 0.078, 2.565, 0.196], [x + d * 0.038, 2.38, 0.196], 0.007)
     }
     for (let x = a + 2.2; x < b - 1; x += 13.2) {
+      if (!clear(x)) continue
       wall.tube(cream, x, 1.48, 0.183, 0.072, 2.96)
       for (const h of [0.2, 1.29, 2.46]) wall.tube(0xb9ad96, x, h, 0.183, 0.09, 0.044)
     }

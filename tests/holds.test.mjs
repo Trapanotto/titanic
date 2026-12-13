@@ -24,7 +24,7 @@ import { Floor } from '../src/walk.ts'
 
 test('all bunkers, cargo, cold and linen rooms leave their door and central aisle connected', () => {
   const listed = rooms.filter((c) => ['coal', 'cargo', 'cold', 'linen'].includes(c.kind))
-  assert.equal(listed.length, 66)
+  assert.equal(listed.length, 81)
   const variation = new Set()
   for (const c of listed) {
     const f = new Floor(c.w - 0.104, 4.42),
