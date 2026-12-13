@@ -1,6 +1,7 @@
 import { barber } from './lowerBarber.ts'
 import { boatFittings } from './boatFittings.ts'
-import { cabinSash, hasPane, innerSash } from './insidePane.ts'
+import { cabinWindow, lightSource } from './insidePane.ts'
+import { collar } from './lightOpenings.ts'
 import { washroom } from './washroom.ts'
 import { galley } from './galley.ts'
 import { infirmary } from './infirmary.ts'
@@ -10,7 +11,7 @@ import { fittings } from './lodging.ts'
 import { chinaBasin } from './basin.ts'
 import { palm } from './botany.ts'
 import { bed, chair, desk, cushionForBerth, table } from './furniture.ts'
-import type { Room } from './manifest.ts'
+import { depthScale, type Room } from './manifest.ts'
 import { appointments } from './appointments.ts'
 import { luggage } from './joinery.ts'
 import { nightstand, washFront, sofaArms } from './cabinStorage.ts'
@@ -29,6 +30,9 @@ export function roomSide(c: Room) {
   rand()
   return rand() > 0.5 ? 1 : -1
 }
+export function deskOffset(c: Room) {
+  return roomSide(c) * Math.min(0.109, Math.max(0.049, 1.657 - c.w / 2))
+}
 export function fit(
   c: Room,
   k: Craft,
@@ -37,6 +41,20 @@ export function fit(
   running = false,
   made = false,
 ) {
+  const factor = depthScale(c)
+  if (factor !== 1) {
+    const equipment = new Craft()
+    fit(
+      { ...c, depth: undefined },
+      equipment,
+      lit,
+      (x, z, w, d) => block(x, z * factor, w, d * factor),
+      running,
+      made,
+    )
+    k.merge(equipment, 0, 0, 0, 0, 1, factor)
+    return
+  }
   const { kind, w, number, deck } = c
   const feature = fittings(c)
   const rand = rng(number * 731 + Math.floor(c.x * 1193) + deck * 31)
@@ -54,18 +72,19 @@ export function fit(
     0.02,
     4.48,
   )
-  if (feature.skylight) {
-    k.tube(brass, 0, 2.524, -3.285, 0.332, 0.046)
-    k.tube('6', 0, 2.488, -3.285, 0.296, 0.029)
+  const opening = lightSource(c)
+  if (opening === 'skylight') {
+    k.put(collar(0.332, 0.291), brass, [0, 2.524, -3.285], [1, 1, 0.046], [half, 0, 0])
+    k.tube(dayglass, 0, 2.488, -3.285, 0.296, 0.029)
     k.ring(brass, 0, 2.474, -3.285, 0.296, 0.027, half)
     for (let j = -3; j <= 3; j++) {
       const h = Math.sqrt(0.29 ** 2 - (j * 0.07) ** 2)
       k.rod(brass, [-h, 2.469, -3.285 + j * 0.07], [h, 2.469, -3.285 + j * 0.07], 0.006)
     }
-  } else if (hasPane(c)) {
-    innerSash(k, cabinSash)
-  } else if (c.side === c.dir && deck < 7) {
-    k.tube(brass, 0, 1.64, -4.488, 0.33, 0.132, 1, 36, 0, half)
+  } else if (opening === 'window') {
+    cabinWindow(k, c)
+  } else if (opening === 'porthole') {
+    k.put(collar(0.33, 0.268), brass, [0, 1.64, -4.488], [1, 1, 0.132])
     k.tube(dayglass, 0, 1.64, -4.416, 0.272, 0.017, 1, 36, 0, half)
     k.ring(brass, 0, 1.64, -4.395, 0.277, 0.021)
     for (let i = 0; i < 8; i++)
@@ -97,7 +116,7 @@ export function fit(
   if (kind === 'galley' || kind === 'pantry') return galley(c, k, block)
   function bureau(dx = 0) {
     const writing = new Craft()
-    desk(writing, 0, -4.03)
+    desk(writing, 0, -4.03, lit)
     // The chair projects into the room only at the centre of the desk.
     block(dx, -4.002, 1.72, 0.804)
     block(dx, -3.218, 0.52, 0.584)
@@ -146,7 +165,7 @@ export function fit(
       block((W - 0.29) * s, -0.69, 0.59, 0.91)
       // Offset the desk just enough to walk past the chair on the sofa
       // side. On C deck the inner bedpost limits the available offset.
-      const offset = s * Math.min(0.109, Math.max(0.049, 1.592 - W))
+      const offset = deskOffset(c)
       bureau(offset)
       const cabinet = nightstand(k, s, W, offset, wood)
       block(cabinet.x, cabinet.z, cabinet.width, cabinet.depth)

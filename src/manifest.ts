@@ -1,14 +1,21 @@
 import { lowerRooms } from './lowerRooms.ts'
+import { breadthAt } from './beam.ts'
+import { reserveStations } from './stations.ts'
 import { apartments, turnAft, turnFore, type Space } from './parlours.ts'
 import { aftC, foreC, cRooms } from './cSuitePlan.ts'
 import { firstClass } from './lodging.ts'
-import { decks, places, place } from './catalog.ts'
+import { decks, places, place, levels } from './catalog.ts'
 
-export const additionalExits = [
+const additionalExits = [
   [-45.6, -5.6],
   [-51.5, -10.3],
 ]
 export const trunks = [-53, 30]
+// Walk out from a longitudinal passage to the outer wall, alongside the full
+// depth of a neighbouring cabin. Threshold and glass offsets include the trim.
+export const aisleWall = 7.2
+export const passageEnd = 11.73
+export const deckPortal = (c: Room) => c.target === 'boat' || c.target === 'promenade'
 export const halfLength = [68, 74, 82, 104, 110, 110, 110, 108, 102, 100]
 export const hallId = (deck: number) => (deck === 5 ? 'road' : 'hall' + deck)
 export const hallDeck = (id: string) => (id === 'road' ? 5 : /^hall[0-9]$/.test(id) ? Number(id[4]) : -1)
@@ -63,11 +70,10 @@ const gates: Record<string, [number, number]> = {
 // Order points are longitudinal metres. Keep factual counts separate from generative placement.
 const sections: string[][] = [
   [
-    '62|office|Kartenraum|Navigationszimmer',
-    '56|suite|Kapitänskajüte',
-    '50|officers|Erster Offizier|Leitender Offizier|Zweiter Offizier|Dritter Offizier|Vierter Offizier|Fünfter Offizier|Sechster Offizier|Funkerkabine',
+    '62|office|Kartenraum',
+    '50|officers|Erster Offizier|Leitender Offizier|Zweiter Offizier|Dritter Offizier|Vierter Offizier|Fünfter Offizier|Sechster Offizier',
     '43|wash|Offiziersbad|Waschraum',
-    '39|electric|Funkmaschinenraum|Akkumulatoren',
+    '39|electric|Akkumulatoren',
     '30|linen|Garderobe|Rettungsgürtel',
     '-55|office|Eingang der zweiten Klasse',
     '45|mess|Offiziersmesse',
@@ -102,7 +108,6 @@ const sections: string[][] = [
     '-69|office|Bibliotheksbüro',
     '-94|mess|Rauchraum der dritten Klasse|Gemeinschaftsraum',
     '-101|work|Rudermaschine|Verholspill',
-    '-99|electric|Lampenraum',
   ],
   [
     '103|crew|Heizerwache I|Heizerwache II|Heizerunterkunft|Heizerunterkunft',
@@ -117,7 +122,7 @@ const sections: string[][] = [
     '41|linen|Wäschekammer|Garderobe',
   ],
   [
-    '101|crew|Kohlenzieher I|Kohlenzieher II|Kohlenzieher III|Matrosen|Matrosen',
+    '101|crew|Kohlenzieher I|Kohlenzieher II|Kohlenzieher III',
     '81|wash|Seemannsbad|Waschraum|Toiletten|Mannschaftsbad',
     '54|crew|Decksleute|Bootsleute|Quartiermeister|Stewards|Stewards|Stewardessen',
     '9|mess|Ingenieursmesse|Messe der Stewards|Messe der Unteroffiziere',
@@ -150,10 +155,9 @@ const sections: string[][] = [
     '-97|wash|Waschraum|Toiletten',
   ],
   [
-    '85|cargo|Vorpiek|Frachtraum 1|Frachtraum 2|Frachtraum 3|Frachtraum 4|Frachtraum 5|Frachtraum 6',
-    '72|cargo|Unteres Orlop · Gepäck|Unteres Orlop · Ladung|Postlager|Wertsachen',
+    '58|cargo|Postlager|Wertsachen',
     '18|coal|Reservebunker|Reservebunker|Reservebunker|Reservebunker',
-    '-76|cargo|Frachtraum 7|Achterschiffsvorräte|Schiffsausrüstung|Wäschereiartikel',
+    '-76|cargo|Achterschiffsvorräte|Schiffsausrüstung|Wäschereiartikel',
     '-64|pantry|Mehlkammer|Weinkeller|Obstkammer|Kartoffeln|Butter und Käse|Trockenlager|Konserven',
     '-72|cold|Kühlraum Fleisch|Kühlraum Fisch|Geflügel|Milchprodukte|Eiskammer|Gefrierraum',
   ],
@@ -162,9 +166,15 @@ const sections: string[][] = [
     '-47|electric|Turbinenraum|Lichtmaschinen|Schaltraum|Kondensatoren',
     '-73|work|Wellentunnel Backbord|Wellentunnel Steuerbord|Mittlerer Wellentunnel|Lenzpumpen',
     '-93|cargo|Achterpiek|Wellenlager',
-    '25|coal|Bunker 6|Bunker 5|Bunker 4|Bunker 3|Bunker 2|Bunker 1',
   ],
 ]
+export const roomDepth = 4.57
+export const depthScale = (c: Room) => (!c.area && c.depth ? c.depth / roomDepth : 1)
+// The plan shows the approach to a side exit, not an extra room at sea.
+export function footprint(c: Room) {
+  const back = deckPortal(c) ? c.side * aisleWall : c.z + c.dir * (c.depth ?? roomDepth)
+  return { left: c.x - c.w / 2, right: c.x + c.w / 2, low: Math.min(c.z, back), high: Math.max(c.z, back) }
+}
 export function deckPlan(deck: number) {
   const cells: Room[] = []
   const end = halfLength[deck]
@@ -207,16 +217,28 @@ export function deckPlan(deck: number) {
         }
       }
     }
+  if (deck === 2) for (const s of [-1, 1]) cells.push(...apartments(s))
+  if (deck === 3) for (const s of [-1, 1]) cells.push(...cRooms(s))
+  // Keep both outer corners of each fitted room inside the narrowing hull.
+  const available = cells.filter((c) => {
+    if (c.area) return true
+    if (deck < 3 || c.dir !== c.side) return true
+    const y = levels[deck]
+    const span = Math.min(breadthAt(c.x - c.w / 2, y), breadthAt(c.x + c.w / 2, y))
+    if (span >= aisleWall + roomDepth + 0.072) return true
+    // Fitted workshops and coal stores below the bilge turn have shorter bays.
+    if (deck !== 9 || span < aisleWall + 3.58) return false
+    c.depth = span - aisleWall - 0.15
+    return true
+  })
   function assign(x: number, kind: string, title: string, side = 0, target = '', outer = false) {
     const score = (c: Room) =>
       Math.abs(c.x - x) + (side && side !== c.side ? 1000 : 0) + (outer && c.dir !== side ? 1000 : 0)
-    const c = cells.filter((c) => !c.kind).sort((a, b) => score(a) - score(b))[0]
+    const c = available.filter((c) => !c.kind).sort((a, b) => score(a) - score(b))[0]
     if (!c) throw Error('Kein Platz auf ' + decks[deck])
     Object.assign(c, { kind, title, target })
     return c
   }
-  if (deck === 2) for (const s of [-1, 1]) cells.push(...apartments(s))
-  if (deck === 3) for (const s of [-1, 1]) cells.push(...cRooms(s))
   let serial = 0
   for (const p of places.filter((p) => p.deck === deck && gates[p.id])) {
     const [x, side] = gates[p.id]
@@ -231,6 +253,18 @@ export function deckPlan(deck: number) {
         const id = deck ? 'promenade' : 'boat'
         assign(x, 'gate', place(id).title, side, id, true)
       }
+  if (deck === 0) {
+    assign(62, 'office', 'Navigationszimmer', 1, '', true)
+    assign(59, 'suite', 'Kapitänskajüte', 1, '', true)
+    assign(40, 'officers', 'Funkerkabine', 1)
+    assign(37, 'electric', 'Funkmaschinenraum', 1)
+  }
+  if (deck === 5) {
+    assign(35, 'gate', 'Große Freitreppe · ' + decks[deck], 1, 'stairs')
+    for (const x of [95, 92]) assign(x, 'crew', 'Matrosen', -1)
+  }
+  reserveStations(deck, assign)
+  if (deck >= 3) lowerRooms(deck, available)
   for (const row of sections[deck]) {
     const [x, kind, ...names] = row.split('|')
     for (const name of names)
@@ -238,11 +272,13 @@ export function deckPlan(deck: number) {
         +x,
         kind,
         name,
-        (deck === 4 && (kind === 'hospital' || kind === 'officers')) || name.endsWith('Steuerbord')
-          ? 1
-          : name.endsWith('Backbord')
-            ? -1
-            : 0,
+        deck === 5 && kind === 'crew' && +x === 54
+          ? -1
+          : (deck === 4 && (kind === 'hospital' || kind === 'officers')) || name.endsWith('Steuerbord')
+            ? 1
+            : name.endsWith('Backbord')
+              ? -1
+              : 0,
         '',
         kind === 'suite' && deck > 0,
       )
@@ -257,7 +293,7 @@ export function deckPlan(deck: number) {
     assign(-10.46, 'crewmess', 'Anrichte am Bootsdeck', -1, '', true)
   }
   if (deck > 0 && deck <= 5) {
-    firstClass(cells, deck, deck === 5 ? 12 : deck === 4 ? 50 : berths[deck])
+    firstClass(available, deck, deck === 5 ? 12 : deck === 4 ? 50 : berths[deck])
     serial = cells.filter((c) => c.number).length
   }
   const cabins = (n: number, category: number, x: number, side = 0) => {
@@ -294,7 +330,8 @@ export function deckPlan(deck: number) {
       n += 2
     }
   }
-  if (deck <= 6 && deck !== 1) assign(35, 'gate', 'Große Freitreppe · ' + decks[deck], 0, 'stairs')
+  if (deck <= 6 && deck !== 1 && deck !== 5)
+    assign(35, 'gate', 'Große Freitreppe · ' + decks[deck], 0, 'stairs')
   if (deck === 5) assign(4, 'gate', 'Treppe zum Speisesaal der dritten Klasse', -1, 'third')
   if (deck === 8) assign(57, 'gate', 'Postlager auf Orlop', 1, 'mail')
   if (deck <= 1) {
@@ -302,7 +339,10 @@ export function deckPlan(deck: number) {
     for (const side of [-1, 1])
       for (const x of additionalExits[deck]) assign(x, 'gate', place(kind).title, side, kind, true)
   }
-  lowerRooms(deck, cells)
+  if (deck < 3) lowerRooms(deck, cells)
+  if (deck < 2) {
+    for (const c of cells) if (deckPortal(c)) c.z = c.side * (passageEnd + 0.245)
+  }
   return cells
 }
 export const layouts = decks.map((_, i) => deckPlan(i))

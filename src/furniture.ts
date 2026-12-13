@@ -153,7 +153,7 @@ export function bed(k: Craft, x: number, z: number, bunk: boolean, span = 1) {
       )
   }
 }
-export function desk(k: Craft, x: number, z: number) {
+export function desk(k: Craft, x: number, z: number, powered = true) {
   for (const s of sides) {
     k.box('1', x + s * 0.631, 0.373, z, 0.36, 0.746, 0.68)
     for (let j = 0; j < 3; j++) {
@@ -167,6 +167,6 @@ export function desk(k: Craft, x: number, z: number) {
   k.tube(brass, x - 0.63, 1.029, z, 0.024, 0.44)
   k.tube(brass, x - 0.63, 0.851, z, 0.134, 0.058, 0.65)
   k.tube(0x336449, x - 0.63, 1.213, z, 0.182, 0.2, 0.67)
-  k.ball(light, x - 0.63, 1.11, z, 0.063)
+  k.ball(powered ? light : cream, x - 0.63, 1.11, z, 0.063)
   chair(k, x, z + 0.771, pi)
 }

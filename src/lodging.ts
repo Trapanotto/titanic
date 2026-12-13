@@ -25,7 +25,9 @@ export function fittings(c: Room) {
     sofa: first && !!sofa[d]?.includes(n),
     pair:
       first &&
-      ((d === 3 && [41, 43, 48].includes(n)) || (d === 3 && n <= 6) || (d === 1 && [3, 4, 34, 35].includes(n))),
+      ((d === 3 && [41, 43, 48].includes(n)) ||
+        (d === 3 && n <= 6) ||
+        (d === 1 && [3, 4, 34, 35].includes(n))),
   }
 }
 function inner(d: number, n: number) {
@@ -72,7 +74,8 @@ export function firstClass(cells: Room[], deck: number, count: number) {
   if (deck === 3) numbers.sort((a, b) => (forward.get(a) ?? Infinity) - (forward.get(b) ?? Infinity))
   for (const n of numbers) {
     if (reserved.has(n)) continue
-    const side = n % 2 === 1 ? 1 : -1
+    // E's passenger alley ran to starboard. The other side was Scotland Road.
+    const side = deck === 5 || n % 2 === 1 ? 1 : -1
     const x = (deck === 3 ? forward.get(n) : undefined) ?? location(deck, n)
     const inside = inner(deck, n)
     const score = (c: Room) =>

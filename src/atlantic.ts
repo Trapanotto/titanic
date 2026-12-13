@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { daylight } from './stableShadow.ts'
 import { bowSpray } from './oceanSpray.ts'
 import { functions, skyShader, displacement, shading } from './waterView.ts'
 export { oceanY } from './waterView.ts'
@@ -6,7 +7,7 @@ import { floodFunctions, floodShader } from './flood.ts'
 import { fadeAt } from './sequence.ts'
 import type { filmFrame } from './sequence.ts'
 import { Water } from 'three/addons/objects/Water.js'
-import { V, half, rng, pi, clamp, dayglass } from './craft.ts'
+import { half, rng, pi, clamp, dayglass } from './craft.ts'
 function ripples() {
   const n = 256,
     data = new Uint8Array(n * n * 4),
@@ -58,7 +59,6 @@ function ripples() {
   t.generateMipmaps = t.needsUpdate = true
   return t
 }
-export const daylight = new V(84, 34, 48).normalize()
 export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   const shared = {
     twilight: { value: 0 },
@@ -120,7 +120,13 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   const fog = (scene.fog = new T.FogExp2(0xaccddd))
   return {
     sea,
-    update(t: number, night: boolean, mist: number, frame?: ReturnType<typeof filmFrame> | null, menu = false) {
+    update(
+      t: number,
+      night: boolean,
+      mist: number,
+      frame?: ReturnType<typeof filmFrame> | null,
+      menu = false,
+    ) {
       shared.twilight.value = Number(menu)
       u.flood.value = frame ? fadeAt(26, 41, t) : 0
       if (frame)
@@ -195,7 +201,12 @@ export function effects(scene: T.Scene) {
   ice.setAttribute('color', new T.Float32BufferAttribute(blue, 3))
   const berg = new T.Mesh(
     ice,
-    new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.53, emissive: 0x0b1523 }),
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      flatShading: true,
+      roughness: 0.53,
+      emissive: 0x0b1523,
+    }),
   )
   scene.add(berg)
   return function particles(t: number, film: boolean, iceX: number) {

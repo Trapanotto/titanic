@@ -6,9 +6,10 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { climb, ladderAt } from './catwalk.ts'
 import { splash } from './spray.ts'
-import { atmosphere, effects, daylight } from './atlantic.ts'
-import { windowSun } from './daylight.ts'
-import { group, V, half, clamp, dayglass, ports, release, materials, pi, type Tick } from './craft.ts'
+import { atmosphere, effects } from './atlantic.ts'
+import { deckSun, shadowSpan, saveSun, stablePCF } from './stableShadow.ts'
+import { passageSun, windowSun } from './daylight.ts'
+import { group, half, clamp, dayglass, ports, release, materials, pi, type Tick } from './craft.ts'
 import { makeVessel, weatherDeck, B } from './hull.ts'
 import { liftAt, type lifts } from './lifts.ts'
 import { aSuite } from './aDeck.ts'
@@ -72,6 +73,7 @@ export async function init(
   renderer.toneMappingExposure = 1.08
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
+  stablePCF()
   const grade = optics(renderer)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(64, 1, 0.055, 5400)
@@ -173,7 +175,6 @@ export async function init(
   }
   resize()
   window.addEventListener('resize', resize)
-  const aim = new V()
   // Keep both sides of the current doorway resident. All halls share the
   // same passage instance when returning via another stair or landing.
   function prepare(id: string, gate?: Room) {
@@ -770,6 +771,7 @@ export async function init(
       return
     }
     const frame = film ? direct(t) : null
+    dayglass.uniforms.night.value = +night
     const walking = film ? false : move(dt)
     id = state.id
     const inside = !film && !outdoor.has(id),
@@ -890,21 +892,19 @@ export async function init(
     water.update(t, night, mist, frame)
     illuminateWindows(night ? (frame?.power ?? 1) : 0)
     ports.emissive.setRGB(2.85, 1.116, 0.177).multiplyScalar(night ? (frame?.power ?? 1) : 0.018)
-    dayglass.uniforms.night.value = +night
     dayglass.uniforms.t.value = t
     dayglass.uniforms.haze.value = state.haze / 2
     dayglass.uniforms.heightOffset.value = network ? 0 : connected(id) ? levels[6] : levels[place(id).deck]
-    const suite = state.current?.area ? state.current : undefined
     const tour = !film && id !== 'orbit'
     const interiorLight = inside && state.high && !network && !active.tank
-    fill.color.set(inside ? (interiorLight ? 0xb8d5ff : 0xffedcf) : night ? 0x99bbee : 0x9dc2ef)
+    fill.color.set(inside ? (interiorLight || network ? 0xb8d5ff : 0xffedcf) : night ? 0x99bbee : 0x9dc2ef)
     fill.groundColor.set(inside ? 0x97705a : night ? 0x374967 : 0x978982)
     fill.intensity = network
-      ? state.current && off.has(state.current.key)
-        ? 0.15
-        : state.high
-          ? 0.69
-          : 1.12
+      ? state.high
+        ? night
+          ? 0.23
+          : 0.37
+        : 0.84
       : inside
         ? interiorLight
           ? 0.41
@@ -914,62 +914,41 @@ export async function init(
           : tour
             ? 0.68
             : 0.93
-    scene.environmentIntensity =
-      network && state.current && off.has(state.current.key)
-        ? 0.06
-        : inside
-          ? state.high
-            ? network
-              ? 0.21
-              : 0.136
-            : 0.36
-          : night
-            ? 0.083
-            : tour
-              ? 0.165
-              : 0.28
+    scene.environmentIntensity = inside
+      ? state.high
+        ? network
+          ? night
+            ? 0.079
+            : 0.132
+          : 0.136
+        : 0.36
+      : night
+        ? 0.083
+        : tour
+          ? 0.165
+          : 0.28
     if (active.tank) {
       fill.color.set(0xe2efff)
       fill.groundColor.set(0x885437)
       fill.intensity = id === 'boilers' ? 0.536 : 0.763
       scene.environmentIntensity = id === 'boilers' ? 0.232 : 0.315
     }
-    if (suite) {
-      const lit = !off.has(suite.key)
-      fill.color.set(night ? 0xc1c7e2 : 0xe7f0ff)
-      fill.groundColor.set(night ? 0x624938 : 0x826450)
-      fill.intensity = night ? (lit ? 0.451 : 0.134) : lit ? 0.94 : 0.623
-      scene.environmentIntensity = night ? (lit ? 0.156 : 0.038) : lit ? 0.28 : 0.173
-    }
-    sun.color.set(night ? 0x94bafe : 0xffd399)
-    sun.intensity = inside ? 0 : night ? 0.52 : 5.85 - mist * 1.96
-    sun.castShadow = !inside && !film && id !== 'orbit' && state.high
-    aim.copy(camera.position)
-    aim.y = 10
-    sun.target.position.copy(aim)
-    sun.position.copy(aim).addScaledVector(daylight, 100)
-    // Keep the shadow grid fixed to the apartment. Only the solid sash and
-    // the joinery cast shadows, leaving the glazed openings clear for daylight.
-    const sunlight = !!suite && state.high && !night && state.haze < 2
-    const roomRadius = interiorLight && !night ? windowSun(id, room, sun, state.haze) : 0
-    const radius = sunlight ? 10 : roomRadius || 32
-    const shaftLight = !!roomRadius || sunlight
+    deckSun(sun, camera.position, night, mist, !inside && tour && state.high)
+    if (inside) sun.intensity = 0
+    const roomRadius =
+      !night && state.high && network
+        ? passageSun(sun, hallDeck(id), state.view, network.furnished, state.haze)
+        : interiorLight && !night
+          ? windowSun(id, room, sun, state.haze)
+          : 0
+    const radius = roomRadius || 32
+    const shaftLight = !!roomRadius
     renderer.toneMappingExposure = tour
-      ? 1.08 * 2 ** state.exposure * (interiorLight ? (shaftLight ? 0.68 : 0.86) : 1)
+      ? 1.08 *
+        2 ** state.exposure *
+        (network && state.high ? 0.88 : interiorLight ? (shaftLight ? 0.68 : 0.86) : 1)
       : 1.08
-    if (sun.shadow.camera.right !== radius) {
-      Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius })
-      sun.shadow.camera.updateProjectionMatrix()
-      sun.shadow.normalBias = radius < 32 ? 0.005 : 0.022
-      sun.shadow.bias = radius < 32 ? -0.000025 : -0.00017
-    }
-    if (sunlight) {
-      sun.color.set(0xffeed3)
-      sun.castShadow = true
-      sun.intensity = 11.6 - 8.2 * state.haze
-      sun.target.position.set(15.38, 13.1, suite.side * 9.43)
-      sun.position.copy(sun.target.position).add(new V(-27, 12, suite.side * 57))
-    }
+    shadowSpan(sun, radius)
     dayglass.uniforms.solar.value.subVectors(sun.position, sun.target.position).normalize()
     active.floor = state.floor
     door.hide()
@@ -1012,9 +991,8 @@ export async function init(
         const sea = outdoor.has(to)
         const oldHeight = dayglass.uniforms.heightOffset.value,
           oldFill = fill.intensity
-        const oldSun = sun.intensity,
-          oldShadow = sun.castShadow,
-          oldEnv = scene.environmentIntensity
+        const restoreSun = saveSun(sun)
+        const oldEnv = scene.environmentIntensity
         const sky = fill.color.getHex(),
           ground = fill.groundColor.getHex()
         try {
@@ -1030,9 +1008,23 @@ export async function init(
           if (sea || !inside || shaftLight) {
             fill.color.set(sea ? (night ? 0x99bbee : 0x9dc2ef) : 0xffedcf)
             fill.groundColor.set(sea ? (night ? 0x374967 : 0x978982) : 0x97705a)
-            scene.environmentIntensity = sea ? (night ? 0.083 : 0.28) : 0.21
-            sun.intensity = sea ? (night ? 0.52 : 4.39 - state.haze * 1.26) : 0
+            scene.environmentIntensity = sea ? (night ? 0.083 : 0.165) : 0.21
+            sun.intensity = 0
             sun.castShadow = false
+            if (sea) {
+              deckSun(sun, remote.position, night, state.haze, state.high)
+              shadowSpan(sun, 32)
+              fill.intensity = night ? 0.52 : 0.68
+            } else if (next.network && state.high) {
+              fill.color.set(0xb8d5ff)
+              fill.intensity = night ? 0.23 : 0.37
+              scene.environmentIntensity = night ? 0.079 : 0.132
+              if (!night)
+                shadowSpan(
+                  sun,
+                  passageSun(sun, link.gate.deck, mapped, next.network.furnished, state.haze) || 32,
+                )
+            }
             water.update(t, night, sea ? state.haze : 0)
             if (sea) for (const tick of shipTicks) tick(t, dt)
           }
@@ -1047,8 +1039,7 @@ export async function init(
             fill.color.setHex(sky)
             fill.groundColor.setHex(ground)
             scene.environmentIntensity = oldEnv
-            sun.intensity = oldSun
-            sun.castShadow = oldShadow
+            restoreSun()
           }
           fill.intensity = oldFill
           dayglass.uniforms.heightOffset.value = oldHeight
@@ -1075,7 +1066,7 @@ export async function init(
         (state.current && network?.taps.has(state.current.key))
       ),
       cabin: !!state.current,
-      gallery: suite?.area === 'gallery',
+      gallery: state.current?.area === 'gallery',
       fire: room.userData.fireboxes?.selected,
       listenerY: camera.position.y,
       section: active.tank?.current.plan.n,

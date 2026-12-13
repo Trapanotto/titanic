@@ -1,4 +1,5 @@
-import { hallDeck, layouts, trunks } from './manifest.ts'
+import { hallDeck, layouts, trunks, deckPortal, aisleWall, passageEnd } from './manifest.ts'
+import { deckBays } from './deckBays.ts'
 import { deckDoors } from './hull.ts'
 import type { Floor } from './walk.ts'
 
@@ -64,13 +65,45 @@ export function minimap(button: HTMLButtonElement) {
       for (const c of layouts[d]) {
         if (!c.kind || c.area || Math.abs(c.x - p.x) > metres + 1) continue
         g.fillStyle = c.target ? gold : '#d7d2c2'
-        g.fillRect(x(c.x - 0.52), z(c.z) - 2, 1.04 * scale, c.target ? 6 : 4)
+        g.fillRect(
+          x(c.x - 0.52),
+          z(deckPortal(c) ? c.side * (passageEnd - 0.14) : c.z) - 2,
+          1.04 * scale,
+          c.target ? 6 : 4,
+        )
       }
       for (const mid of trunks)
         for (let n = -5; n <= 5; n++) {
           g.fillStyle = '#dfc393'
           g.fillRect(x(mid + n * 0.44), z(-2.4), 2, 4.8 * scale)
         }
+    }
+    if (id === 'boat' || id === 'promenade') {
+      // Continue the near-side plan through the bulkhead. The two scenes
+      // share x and differ by a fixed translation along the door normal.
+      const side = Math.sign(p.z)
+      const deck = id === 'boat' ? 0 : 1
+      const wall = doors.find((q) => Math.sign(q.z) === side)?.z
+      if (wall !== undefined) {
+        const depth = passageEnd - aisleWall
+        for (const c of layouts[deck]) {
+          if (c.side !== side || c.dir !== side || Math.abs(c.x - p.x) > metres + c.w) continue
+          const window = deckBays.find((b) => b.deck === deck && b.side === side && b.x === c.x)
+          const open = deckPortal(c) || window?.id === 'hall' + deck
+          if (!open && !c.kind) continue
+          const left = x(c.x - c.w / 2)
+          g.fillStyle = open ? '#3b5664' : '#253c4d'
+          g.fillRect(left + 1, z(wall), c.w * scale - 2, -side * depth * scale)
+          if (c.kind && !c.target) {
+            g.fillStyle = '#d7d2c2'
+            g.fillRect(x(c.x - 0.52), z(wall - side * depth) - 1.6, 1.04 * scale, 3.2)
+          }
+          if (window) {
+            g.fillStyle = '#9acfe0'
+            g.fillRect(x(c.x - 0.55), z(wall) - 1.5, 1.1 * scale, 3)
+          }
+        }
+      }
     }
     g.fillStyle = gold
     for (const q of doors) {

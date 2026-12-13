@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { B, weatherDeck } from '../src/hull.ts'
+import { B, deckDoors, weatherDeck } from '../src/hull.ts'
+import { threshold } from '../src/pilot.ts'
 import { floorPlan } from '../src/passages.ts'
 import { cast, casting } from '../src/cast.ts'
 import { planted } from '../src/gait.ts'
@@ -90,27 +91,64 @@ test('ten decks keep the route between stairheads clear on both sides', () => {
   }
 })
 
+test('both side decks keep every doorway clear, including when passing a visitor', () => {
+  for (const deck of ['boat', 'promenade']) {
+    const f = weatherDeck(deck)
+    const doors = deckDoors(deck)
+    assert.ok(doors.some((door) => door.z < 0) && doors.some((door) => door.z > 0))
+    for (const door of doors) {
+      const y = f.height(door.x, door.z)
+      const exit = threshold(door, 1.187)
+      const visitor = { ...threshold(door, 1.94), y: y + 1.64 }
+      assert.ok(f.clear(exit.x, exit.z), door.gateKey)
+      const actors = exterior(visitor).filter(
+        ({ p }) => p.y === y && p.z * door.z > 0 && Math.abs(p.x - door.x) < 19,
+      )
+      for (let i = 0; i < 520; i++) {
+        for (const { advance, p, state } of actors) {
+          advance(0.125)
+          for (const point of [p, state.end]) {
+            if (Math.abs(point.x - door.x) > 0.82) continue
+            const gap = Math.abs(point.z) - Math.abs(exit.z)
+            assert.ok(gap >= 0.64, door.gateKey + ' gap ' + gap)
+          }
+        }
+      }
+    }
+  }
+})
+
 test('support feet do not slip, including full turns, halts, starts and changes of pace', () => {
   const { advance, scale } = exterior()[20]
   let last,
     turned = false,
     walked = false
   for (let i = 0; i < 60 * 90; i++) {
-    const { feet, body, gait } = advance(1 / 60),
-      steps = planted(body, feet, scale)
+    const { feet, body, gait, counter, cushion } = advance(1 / 60),
+      steps = planted(body, feet, scale, counter, cushion)
     for (let j = 0; j < 2; j++) {
-      const { hip, roll, knee, height } = steps[j]
+      const { hip, hipX, hipZ, roll, knee, height, ankle, yaw } = steps[j]
       const leg = 0.421 * Math.cos(hip) + 0.394 * Math.cos(hip + knee)
       const ankleHeight = height - leg * Math.cos(roll)
-      const x = leg * Math.sin(roll) + (j ? 1 : -1) * 0.092
-      const z = -0.421 * Math.sin(hip) - 0.394 * Math.sin(hip + knee)
+      const x = hipX + leg * Math.sin(roll)
+      const z = hipZ - 0.421 * Math.sin(hip) - 0.394 * Math.sin(hip + knee)
       const foot = feet[j],
         s = Math.sin(body.yaw),
         c = Math.cos(body.yaw)
-      assert.ok(Math.abs(body.x + (x * c + z * s) * scale - foot.x) < 1e-6)
-      assert.ok(Math.abs(body.z + (z * c - x * s) * scale - foot.z) < 1e-6)
-      assert.ok(Math.abs(ankleHeight - 0.084 - foot.up) < 1e-6)
-      assert.ok(ankleHeight >= 0.084 + 0.21 * Math.abs(Math.sin(foot.tilt)) - 1e-7)
+      // Reconstruct both ends of the sole, including the ankle tilt.
+      // The lower end must exactly match its reserved point on deck.
+      let lowest = Infinity
+      for (const tip of [-0.076, 0.196]) {
+        const y = ankleHeight - 0.084 * Math.cos(ankle) - tip * Math.sin(ankle)
+        lowest = Math.min(lowest, y)
+        if (Math.abs(y - foot.up) > 1e-6) continue
+        const offset = tip * Math.cos(ankle) - 0.084 * Math.sin(ankle)
+        const contactX = body.x + (x * c + z * s + offset * Math.sin(body.yaw + yaw)) * scale
+        const contactZ = body.z + (z * c - x * s + offset * Math.cos(body.yaw + yaw)) * scale
+        assert.ok(Math.abs(contactX - foot.x - tip * scale * Math.sin(foot.yaw)) < 1e-6)
+        assert.ok(Math.abs(contactZ - foot.z - tip * scale * Math.cos(foot.yaw)) < 1e-6)
+      }
+      assert.ok(Math.abs(lowest - foot.up) < 1e-6)
     }
     if (last) {
       assert.ok(feet.some((foot) => foot.up < 1e-7))
@@ -127,6 +165,51 @@ test('support feet do not slip, including full turns, halts, starts and changes 
     last = { feet: feet.map((foot) => ({ ...foot })), yaw: body.yaw }
   }
   assert.ok(turned && walked)
+})
+
+test('heel strike, weight transfer and toe release follow the same stride for every role', () => {
+  for (const role of ['guest', 'steward', 'worker', 'lady', 'officer']) {
+    const scale = role === 'lady' ? 0.957 : 1
+    const { advance } = traffic()(
+      0,
+      { x: 0, y: 0, z: 0 },
+      0,
+      10,
+      role,
+      scale,
+      role === 'lady' ? 0.803 : 1.126,
+    )
+    const strikes = new Set(),
+      passes = new Set()
+    let previous
+    for (let frame = 0; frame < 600; frame++) {
+      const motion = advance(1 / 120)
+      const { feet, body, gait, counter, cushion, cycle } = motion
+      const legs = planted(body, feet, scale, counter, cushion)
+      const { shift, twist, center } = legs[0]
+      if (previous) {
+        assert.ok(Math.abs(previous.center - center) < 0.006)
+        assert.ok(Math.abs(previous.cycle - cycle) < 0.08)
+      }
+      previous = { center, cycle }
+      if (gait < 0.9) continue
+      for (const i of [0, 1]) {
+        if (feet[i].up < 1e-7 && feet[i].tilt < -0.1 && feet[1 - i].tilt > 0.21) {
+          assert.ok(cycle * twist > 0.05)
+          assert.ok(legs[i].hipZ > legs[1 - i].hipZ)
+          strikes.add(i)
+        }
+        if (feet[i].up > 0.04 && Math.abs(counter) > 0.87) {
+          assert.ok(shift * (i ? 1 : -1) < -0.025)
+          assert.ok(legs[i].height < legs[1 - i].height)
+          assert.ok(legs[i].knee > legs[1 - i].knee + 0.4)
+          passes.add(i)
+        }
+      }
+    }
+    assert.equal(strikes.size, 2, role)
+    assert.equal(passes.size, 2, role)
+  }
 })
 
 test('a steward steps around a waiting visitor and rejoins his planned route', () => {

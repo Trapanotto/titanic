@@ -243,10 +243,10 @@ export class Craft {
       [-half, 0, 0],
     )
   }
-  merge(other: Craft, x = 0, y = 0, z = 0, yaw = 0, scale = 1) {
+  merge(other: Craft, x = 0, y = 0, z = 0, yaw = 0, scale = 1, scaleZ = scale) {
     const tr = new T.Matrix4()
       .makeRotationY(yaw)
-      .scale(new V(scale, scale, scale))
+      .scale(new V(scale, scale, scaleZ))
       .setPosition(x, y, z)
     for (const a of other.panes) {
       const p = new V(a.x, a.y, a.z).applyMatrix4(tr)
@@ -312,6 +312,7 @@ export function release(o: T.Object3D) {
   o.traverse((m) => {
     m.userData.disposeWater?.()
     if (m instanceof T.SkinnedMesh) m.skeleton.dispose()
+    if (m instanceof T.SpotLight) m.dispose()
     if (m instanceof T.InstancedMesh) m.dispose()
     if (m.userData.privateMap && m instanceof T.Mesh) {
       m.material.map?.dispose()

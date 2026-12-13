@@ -42,6 +42,7 @@ import { chamber } from './stokeholds.ts'
 import { engineRoom } from './engineRoom.ts'
 import { overhead } from './works.ts'
 import { fit } from './fitout.ts'
+import { aperture } from './lightOpenings.ts'
 import { reception } from './reception.ts'
 import { racquets } from './racquets.ts'
 import { parisien } from './parisien.ts'
@@ -97,11 +98,18 @@ function enclosure(k: Craft, p: Place) {
         steps = Math.max(2, Math.round(span / (rich ? 1.56 : 1.87))),
         dx = span / steps
       const windows =
-        !end && !service.includes(id) && !['cabin', 'squash', 'wireless'].includes(id) && (side === -1 || W > 6)
+        !end &&
+        !service.includes(id) &&
+        !['cabin', 'squash', 'wireless'].includes(id) &&
+        (side === -1 || W > 6)
       for (let i = 0; i < steps; i++) {
         const x = (i + 0.5) * dx - span / 2
-        a.box(wall, x, H * 0.5, -0.08, dx + 0.001, H, 0.16)
-        if (rich) a.box(trim, x - dx / 2, H * 0.5, 0.03, 0.099, H, 0.14)
+        const cabinPort = id === 'cabin' && end && side < 0
+        if (cabinPort) {
+          if (i === 0) a.put(aperture(width, H, 1.64 - H / 2, 0.293), wall, [0, H / 2, -0.08], [1, 1, 0.16])
+        } else a.box(wall, x, H * 0.5, -0.08, dx + 0.001, H, 0.16)
+        if (rich && (!cabinPort || Math.abs(x - dx / 2) > 0.34))
+          a.box(trim, x - dx / 2, H * 0.5, 0.03, 0.099, H, 0.14)
         if (windows && (i % 2 === 0 || id === 'paris')) {
           const h = H * 0.48,
             w = dx * 0.756,

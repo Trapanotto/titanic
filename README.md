@@ -4,6 +4,8 @@ Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 
 
 [Rundgang auf GitHub Pages starten](https://trapanotto.github.io/titanic/)
 
+[Bestandsaufnahme mit Leistungsmessungen und Spieltest](BESTAND.md) · [Raumfolge und Abstände auf allen zehn Decks](STATIONEN.md)
+
 GitHub Pages veröffentlicht den Neubau aus [main](https://github.com/Trapanotto/titanic/tree/main). Die [vorherige Version](https://github.com/Trapanotto/titanic/tree/codex/main-vor-neubau-a23a34b) bleibt im Archiv verfügbar.
 
 ## Auf diesem Rechner
@@ -85,7 +87,9 @@ Die Gänge, Treppen, vier großen Suiten und die meisten Kabinen liegen in zusam
 
 Von der Promenade aus sieht man in der Nähe von [A29](http://127.0.0.1:4188/?kabine=A29) den Schreibtisch, den Schrank und die Tür. Beim seitlichen Gehen verschieben sie sich hinter dem Fensterrahmen. Aus der Kabine sieht man die geschützte Promenade und dahinter das Meer.
 
-Auf Bootsdeck und A sind 118 Fenster zugeordnet. 38 zeigen einzelne Räume, 42 die Gänge und 38 größere Bereiche wie den Gymnastikraum und das Treppenhaus. Der Blick verwendet die Raumgeometrie des Rundgangs. In den Einzelräumen und Gängen wird auch der Gegenblick aufs Deck berechnet. Bei großer Entfernung und an den übrigen Fenstern bleibt die Darstellung vereinfacht. Die Anordnung folgt dem spielbaren Grundriss.
+Auf Bootsdeck und A sind 129 Fenster zugeordnet. 45 zeigen einzelne Räume, 45 die Gänge und 39 größere Bereiche wie den Gymnastikraum und das Treppenhaus. Der Blick verwendet die Raumgeometrie des Rundgangs. In den Einzelräumen und Gängen wird auch der Gegenblick aufs Deck berechnet. Bei großer Entfernung und an den übrigen Fenstern bleibt die Darstellung vereinfacht. Die Anordnung folgt dem spielbaren Grundriss.
+
+Der [Weg zum Rauchzimmer der Ingenieure](http://127.0.0.1:4188/?ziel=rauchzimmer-der-ingenieure) führt über einen der 32 seitlichen Zugänge zum Längsgang. Die [Prüfung der Raumfolge](STATIONEN.md) beschreibt den Abgleich mit den Deckplänen und die Grenzen des Modells.
 
 ### Umfang und Grenzen
 

@@ -1,6 +1,9 @@
 import { Craft, brass, cream, dayglass, half, sides } from './craft.ts'
 import { deckBays } from './deckBays.ts'
-import type { Room } from './manifest.ts'
+import { innerCurtains } from './deckWindows.ts'
+import { aperture } from './lightOpenings.ts'
+import { fittings } from './lodging.ts'
+import { passageEnd, type Room } from './manifest.ts'
 
 // Local +Z faces the room. The outside and inside use the same opening and sash height.
 export function hasPane(c: Room) {
@@ -10,17 +13,31 @@ export function hasPane(c: Room) {
     deckBays.some((q) => q.deck === c.deck && q.side === c.side && q.x === c.x)
   )
 }
+export function lightSource(c: Room) {
+  if (fittings(c).skylight) return 'skylight'
+  if (hasPane(c)) return 'window'
+  if (c.side === c.dir && c.deck < 7) return 'porthole'
+}
+const sashOpening: [number, number] = [1.054, 1.119]
+export function sashPanel(width: number, height: number, center: number) {
+  return aperture(width, height, 1.63 - center, sashOpening)
+}
 export const cabinSash = -4.469
+export function cabinWindow(k: Craft, c: Room) {
+  innerSash(k, cabinSash)
+  const bay = deckBays.find((b) => b.room?.key === c.key)
+  if (bay?.curtained) innerCurtains(k, bay, cabinSash + 0.154)
+}
 const passageSash = 0.061
 // Place the view 3 mm in front of the glass, behind the horizontal brass rail.
 const viewOffset = 0.071 + 0.014 / 2 + 0.003
 export function sashZ(side: number, room?: Room) {
-  return room ? room.z - side * (cabinSash + viewOffset) : side * (7.2 - passageSash - viewOffset)
+  return room ? room.z - side * (cabinSash + viewOffset) : side * (passageEnd - passageSash - viewOffset)
 }
 export function innerSash(k: Craft, z: number) {
   const wood = '20'
-  k.box(wood, 0, 1.63, z, 1.226, 1.269, 0.085)
-  k.box(brass, 0, 1.63, z + 0.048, 1.113, 1.181, 0.031)
+  k.put(sashPanel(1.226, 1.269, 1.63), wood, [0, 1.63, z], [1, 1, 0.085])
+  k.put(sashPanel(1.113, 1.181, 1.63), brass, [0, 1.63, z + 0.048], [1, 1, 0.031])
   k.box(dayglass, 0, 1.63, z + 0.071, 1.059, 1.124, 0.014)
   for (const s of sides) {
     k.box(cream, 0.587 * s, 1.63, z + 0.057, 0.099, 1.289, 0.128)
@@ -34,7 +51,9 @@ export function innerSash(k: Craft, z: number) {
 export function partition(c: Room, k: Craft, rich: boolean) {
   const a = new Craft(),
     trim = rich ? '20' : 0x666f6e
-  a.box(rich ? '3/3/1' : '16', 0, 1.279, 0, c.w, 2.56, 0.096)
+  const panel = rich ? '3/3/1' : '16'
+  if (hasPane(c)) a.put(sashPanel(c.w, 2.56, 1.279), panel, [0, 1.279, 0], [1, 1, 0.096])
+  else a.box(panel, 0, 1.279, 0, c.w, 2.56, 0.096)
   for (const height of [0.091, 0.78, 2.394]) {
     a.box(trim, 0, height, 0.069, c.w - 0.012, height === 0.091 ? 0.166 : 0.049, 0.052)
     if (rich) a.box(brass, 0, height + 0.034, 0.073, c.w - 0.012, 0.01, 0.051)

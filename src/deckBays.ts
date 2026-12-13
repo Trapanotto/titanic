@@ -1,5 +1,5 @@
 import { levels, place } from './catalog.ts'
-import { layouts, additionalExits, hallId, type Room } from './manifest.ts'
+import { layouts, deckPortal, hallId, passageEnd, type Room } from './manifest.ts'
 import { fittings } from './lodging.ts'
 
 export type Bay = {
@@ -14,13 +14,13 @@ export type Bay = {
   // Centre and outward normal of the corresponding opening in room coordinates.
   inside: { x: number; y: number; z: number; yaw: number }
 }
-export const deckExits = {
-  boat: [-64.3, -26.9, 0.7, 13.9, 35.9, 57.9, ...additionalExits[0]],
-  promenade: [-65.8, -26.2, 0.8, 14, 36, 58, ...additionalExits[1]],
+export const deckExits = layouts.slice(0, 2).map((deck) => deck.filter(deckPortal))
+export function exitStations(deck: number, side?: number) {
+  return deckExits[deck].filter((c) => !side || c.side === side).map((c) => c.x)
 }
 function plan(deck: number, side: number) {
   const list: Bay[] = []
-  const doors = deck ? deckExits.promenade : deckExits.boat
+  const doors = exitStations(deck, side)
   function put(
     x: number,
     id: string,
@@ -45,16 +45,7 @@ function plan(deck: number, side: number) {
     })
   }
   for (const c of layouts[deck]) {
-    if (
-      !c.kind ||
-      c.target ||
-      c.side !== side ||
-      c.dir !== side ||
-      c.area ||
-      fittings(c).skylight ||
-      c.kind === 'wash'
-    )
-      continue
+    if (!c.kind || c.target || c.side !== side || c.dir !== side || c.area || fittings(c).skylight) continue
     const curtains = ['class1', 'suite', 'officers', 'engineers', 'mess', 'office'].includes(c.kind)
     put(c.x, c.key, 0, -4.264, Math.PI, 1.63, curtains, c)
   }
@@ -64,13 +55,13 @@ function plan(deck: number, side: number) {
       const p = place('gym')
       for (let j = 0; j < 8; j++) {
         const z = ((j - 3.5) * p.length) / 8
-        put(23.26 + z, 'gym', -p.width / 2 + 0.249, z, -half)
+        put(23 + z, 'gym', -p.width / 2 + 0.249, z, -half)
       }
     }
-    for (const u of [-3.6, -1.66, 1.66, 3.6]) put(31.8 + u, 'stairs', side * 5.816, -u, half * side, 4.93)
+    for (const u of [-3.6, -1.66, 1.66, 3.6]) put(32.26 + u, 'stairs', side * 5.816, -u, half * side, 4.93)
   } else {
     for (const u of [-7.63, -4.4, -2.32, 2.32, 4.4, 7.63]) {
-      put(3.9 + u, 'lounge', side * 8.16, -u, half * side)
+      put(3.36 + u, 'lounge', side * 8.16, -u, half * side)
     }
     if (side < 0) {
       for (const u of [-1.76, 0, 1.76]) {
@@ -86,7 +77,7 @@ function plan(deck: number, side: number) {
     if (deck === 0 && ((c.x > 14 && side === 1 && c.x < 30) || c.x > 57)) continue
     if (deck === 1 && ((c.x > -46 && c.x < 14) || (side === -1 && c.x > 14))) continue
     if (list.some((b) => Math.abs(b.x - c.x) < 2.25)) continue
-    put(c.x, hallId(deck), c.x, c.z - side * 0.199, side === 1 ? 0 : Math.PI, levels[deck] + 1.63)
+    put(c.x, hallId(deck), c.x, side * (passageEnd - 0.199), side === 1 ? 0 : Math.PI, levels[deck] + 1.63)
   }
   return list.sort((a, b) => a.x - b.x)
 }

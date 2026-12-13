@@ -24,7 +24,8 @@ globalThis.document = {
 await materials()
 const root = new Group(),
   placeF = place('third'),
-  f = interior(root, placeF, [])
+  ticks = [],
+  f = interior(root, placeF, ticks)
 after(() => release(root))
 test('Both saloons, all aisles and the E landing form one component', () => {
   assert.equal(components(f).length, 1)
@@ -80,4 +81,21 @@ test('Continuous slope with closed sides and no shortcuts from F', () => {
     assert.equal(thirdDeckAt({ x: 3.84, z }), 6)
   }
   assert.equal(f.clear(0, exit), false)
+})
+test('both third-class stewards can patrol the length of their respective saloons', () => {
+  const staff = root.children.filter((o) => o.userData.role === 'steward')
+  assert.equal(staff.length, 2)
+  const visits = staff.map(() => new Set())
+  const start = staff.map((o) => o.position.z)
+  for (let i = 0; i < 1000; i++) {
+    for (const tick of ticks) tick(i * 0.075, 0.075)
+    for (const [j, person] of staff.entries()) {
+      const { x, z } = person.position
+      assert.ok(f.clear(x, z))
+      assert.equal(Math.sign(z), Math.sign(start[j]))
+      const { started, index } = person.userData.travel
+      if (started > 0) visits[j].add(index)
+    }
+  }
+  for (const stops of visits) assert.deepEqual([...stops], [0, 1, 2, 3])
 })

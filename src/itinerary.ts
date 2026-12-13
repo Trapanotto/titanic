@@ -100,8 +100,11 @@ export function itinerary(
       hold,
       duty,
     })
-    return [
-      first(delay, 'wait'),
+    const route = [first(delay, 'wait')]
+    // Break up a long service run with a short stop to check the
+    // tables on the opposite side before continuing down the aisle.
+    if (role === 'steward') route.push(visit(walk * 0.435, 1.42 + delay * 0.25, -1.06, 'inspect'))
+    route.push(
       visit(
         walk * 0.89,
         3.7 + delay,
@@ -109,7 +112,8 @@ export function itinerary(
         role === 'officer' ? 'lookout' : 'inspect',
       ),
       visit(-walk * (dining ? 0.12 : 0.87), 4.8, -1.46, role === 'worker' ? 'inspect' : 'watch'),
-    ]
+    )
+    return route
   }
   if (district === 'passage') {
     // Keep the middle of the passage clear for through traffic. Officers'
@@ -202,7 +206,8 @@ export function itinerary(
       // A couple converse, pause to take in the view and resume.
       // Same station, different directions. Turns use real footsteps.
       const lady = role === 'lady'
-      const conversation = (hold: number, duty: Duty) => stop(x, Math.abs(z), hold, duty, lady ? -2.43 : 0.711)
+      const conversation = (hold: number, duty: Duty) =>
+        stop(x, Math.abs(z), hold, duty, lady ? -2.43 : 0.711)
       return [
         conversation(lady ? 9.74 : 10.2, lady ? 'talk' : 'listen'),
         stop(x, lady ? 12.99 : 12.22, lady ? 6.14 : 5.37, 'lookout', lady ? -0.29 : -0.11),

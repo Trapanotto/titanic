@@ -44,6 +44,24 @@ test('work trousers meet along the fly while the pelvis turns and the legs swing
   }
 })
 
+test('a twisting jacket carries the waistband while each trouser leg follows its own stride', () => {
+  for (const coat of [0, 2, 3, 5]) {
+    const { root, base, joints } = place(coat, coat === 5 ? 6 : coat)
+    for (const { leg, s } of joints) {
+      const panel = leg.children.find((o) => o.isSkinnedMesh)
+      const waist = base.worldToLocal(point(panel, 0))
+      const cuff = leg.worldToLocal(point(panel, 8 * 25))
+      base.rotation.set(0.09, 0.14 * s, 0.024)
+      base.position.x = 0.03
+      leg.position.x += 0.03
+      leg.rotation.x = -0.58 * s
+      root.updateMatrixWorld(true)
+      assert.ok(waist.distanceTo(base.worldToLocal(point(panel, 0))) < 1e-5)
+      assert.ok(cuff.distanceTo(leg.worldToLocal(point(panel, 8 * 25))) < 1e-5)
+    }
+  }
+})
+
 test('collar and nape track different bones while the head turns', () => {
   for (const [c, i] of [
     [1, 12],

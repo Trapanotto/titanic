@@ -173,14 +173,36 @@ try {
           s.view.yaw = 0
           if (id === 'reception') s.view.x = 3.78
           s.keys.add('KeyW')
-          for (let j = 1; j <= 172; j++) {
-            w.render(now + 710 * 150 + j * 121)
+          // Follow the central cross-aisle around the second-class buffet
+          // and one of the two bulkhead openings in third class.
+          const via =
+            id === 'second'
+              ? [
+                  [0.27, -3.12],
+                  [1.81, -3.12],
+                ]
+              : id === 'third'
+                ? [
+                    [0, 13.05],
+                    [2.98, 13.05],
+                    [4.08, 13.94],
+                  ]
+                : []
+          const dt = via.length ? 60 : 121
+          for (let j = 1; j * dt <= 172 * 121; j++) {
+            if (via.length) {
+              const dx = s.view.x - via[0][0],
+                dz = s.view.z - via[0][1]
+              if (Math.hypot(dx, dz) < 0.116) via.shift()
+              s.view.yaw = via.length ? Math.atan2(s.view.x - via[0][0], s.view.z - via[0][1]) : 0
+            }
+            w.render(now + 710 * 150 + j * dt)
             if (s.id !== id) break
             for (const o of actors)
               if (Math.hypot(o.position.x - s.view.x, o.position.z - s.view.z) < 0.639)
                 throw Error(id + ' collision with ' + o.userData.role)
           }
-          if (s.id === id && s.view.z > f.region[2] + (id === 'writing' ? 2 : 1.14))
+          if (via.length || (s.id === id && s.view.z > f.region[2] + (id === 'writing' ? 2 : 1.14)))
             throw Error(id + ' obstruction ' + JSON.stringify(s.view) + ' / ' + f.region)
         }
         return visits
@@ -197,14 +219,7 @@ try {
       const note = id + ' ' + JSON.stringify(v)
       assert.ok(v.clear && v.min > 0.325 && v.closest > 0.75, note)
       if (v.role === 'steward') {
-        const count =
-          id === 'dining'
-            ? 8
-            : id === 'reception' && v.start[0] > 0
-              ? 6
-              : ['library', 'writing', 'lounge', 'smoking', 'road'].includes(id)
-                ? 4
-                : 3
+        const count = id === 'dining' ? 8 : id === 'reception' && v.start[0] > 0 ? 6 : 4
         assert.ok(v.walked > 9, note)
         assert.equal(v.stops.length, count, note)
       }

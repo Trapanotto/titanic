@@ -17,11 +17,10 @@ export function exposed(id: string, p: Walker) {
   if (id === 'promenade' && x > 13) return false
   return Math.abs(z) > 12.08
 }
-// Match physical doors by side before comparing along-ship coordinates.
+// A side exit belongs to one gate even if a neighbouring cabin is closer.
 export function outsideDoor(id: string, gate: Room) {
   const doors = deckDoors(id)
-  const onSide = doors.filter((d) => !d.z || Math.sign(d.z) === gate.side)
-  return onSide.sort((a, b) => Math.abs(a.x - gate.x) - Math.abs(b.x - gate.x))[0]
+  return doors.find((d) => d.gateKey === gate.key || (!d.gateKey && gate.target === id))
 }
 export function threshold(door: DeckDoor, distance: number) {
   return { x: door.x + Math.sin(door.yaw) * distance, z: door.z + Math.cos(door.yaw) * distance }
@@ -150,7 +149,11 @@ export function approach(
     }
     if (id === 'stairs') return
     const offset =
-      id === 'dining' ? Math.abs(Math.abs(x) - 3.78) : id === 'reception' ? Math.abs(x - gangway) : Math.abs(x)
+      id === 'dining'
+        ? Math.abs(Math.abs(x) - 3.78)
+        : id === 'reception'
+          ? Math.abs(x - gangway)
+          : Math.abs(x)
     if (!open && dist < 2.04 && offset < 1.45 && forward < -0.36) {
       const link = corridor(dist < 0.811 && offset < 0.86)
       const c = roomByKey.get(gate)

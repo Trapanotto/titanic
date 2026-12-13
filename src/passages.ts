@@ -5,25 +5,14 @@ import { cObscured, obscured, onHall, suitePlan, turnAft, turnFore } from './par
 import { suiteMotion } from './sashes.ts'
 import { suiteCorridor, suiteInterior } from './suite.ts'
 import { Floor } from './walk.ts'
-import {
-  dayglass,
-  Craft,
-  half,
-  brass,
-  light,
-  group,
-  release,
-  sides,
-  pi,
-  cream,
-  dark,
-  clamp,
-  lit,
-} from './craft.ts'
-import { code, layouts, trunks, halfLength, type Room } from './manifest.ts'
+import { sideFloor, sidePassage } from './sidePassages.ts'
+import { Craft, half, brass, light, group, release, sides, pi, cream, dark, clamp } from './craft.ts'
+import { code, layouts, trunks, halfLength, depthScale, roomDepth, type Room } from './manifest.ts'
 import { decks, levels } from './catalog.ts'
-import { partition } from './insidePane.ts'
-import { lightPassage } from './passageLight.ts'
+import { lightSource, partition, sashPanel } from './insidePane.ts'
+import { aperture } from './lightOpenings.ts'
+import { indexLights, lightPassage } from './passageLight.ts'
+import { cabinLight } from './cabinLight.ts'
 import { gateLeaf } from './gateLeaf.ts'
 import { frame, handle, rose } from './joinery.ts'
 import { bunk } from './pullman.ts'
@@ -95,12 +84,14 @@ function floorPlan(d: number) {
   for (const c of layouts[d]) {
     if (!onHall(c)) continue
     const { x, z, w } = c
+    if (sideFloor(c, f)) continue
     if (c.kind && c.kind !== 'gate') {
       for (const s of sides) f.add(x + (s * (w + 1.12)) / 4, z, (w - 1.12) / 2, 0.185)
       if (c.area) continue
       f.add(x - w / 2, z + c.dir * 2.32, 0.104, 4.65)
       f.add(x + w / 2, z + c.dir * 2.32, 0.104, 4.65)
-      f.add(x, z + c.dir * 4.57, w, 0.118)
+      const voidDepth = roomDepth - (c.depth ?? roomDepth)
+      f.add(x, z + c.dir * (roomDepth - voidDepth / 2), w, 0.118 + voidDepth)
     } else {
       // A blank panel has no floor behind it. Public doors lead to a
       // separate room, reached only through the threshold in Floor.clear.
@@ -212,7 +203,7 @@ export function cabinDoors(base: T.Group, d: number) {
     const k = new Craft()
     for (const c of batch) k.merge(leaf, c.x + c.dir * 0.56, 0, c.z, c.dir === 1 ? pi : 0)
     k.bake(root)
-    lightPassage(root, -halfLength[d] + 2)
+    lightPassage(root, d)
     // Craft.merge appends each part in leaf order, then bake creates one mesh per bin.
     const parts = Array.from(leaf.bins.values(), ({ transforms }, j) => {
       const mesh = root.children[j] as T.InstancedMesh
@@ -279,12 +270,35 @@ export function roomWalls(c: Room) {
   if (kind === 'gate') {
     gateLeaf(a, c)
   } else if (!c.area) {
+    const scale = depthScale(c)
     const lining = roomLining(kind)
-    a.box(lining ?? (rich ? '3/3/1' : panel), 0, 1.269, -4.574, w, 2.55, 0.11)
+    const source = lightSource(c)
+    const back = lining ?? (rich ? '3/3/1' : panel)
+    if (source === 'window' || source === 'porthole') {
+      const hole = source === 'window' ? sashPanel(w, 2.55, 1.269) : aperture(w, 2.55, 1.64 - 1.269, 0.27)
+      a.put(hole, back, [0, 1.269, -4.574], [1, 1, 0.11])
+    } else a.box(back, 0, 1.269, -4.574 * scale, w, 2.55, 0.11)
     for (const side of sides)
-      a.box(lining ?? (rich ? '3/4/1' : panel), side * (w / 2 - 0.027), 1.27, -2.276, 0.055, 2.54, 4.59)
-    a.box('10/2/3', 0, -0.052, -2.305, w, 0.106, 4.615)
-    a.box(lining ? '16/2/2' : rich ? '14/2/3' : cream, 0, 2.599, -2.305, w, 0.114, 4.615)
+      a.box(
+        lining ?? (rich ? '3/4/1' : panel),
+        side * (w / 2 - 0.027),
+        1.27,
+        -2.276 * scale,
+        0.055,
+        2.54,
+        4.59 * scale,
+      )
+    a.box('10/2/3', 0, -0.052, -2.305 * scale, w, 0.106, 4.615 * scale)
+    const overhead = lining ? '16/2/2' : rich ? '14/2/3' : cream
+    if (source === 'skylight')
+      a.put(
+        aperture(w, 4.615, 3.285 - 2.305, 0.293),
+        overhead,
+        [0, 2.599, -2.305],
+        [1, 1, 0.114],
+        [-half, 0, 0],
+      )
+    else a.box(overhead, 0, 2.599, -2.305 * scale, w, 0.114, 4.615 * scale)
     a.box(brass, 0, 0.012, 0, 1.114, 0.021, 0.141)
   }
 
@@ -320,7 +334,8 @@ function shell(root: T.Group, d: number) {
         for (const a of sides) {
           k.box(brass, x + n / 2, 0.01, z + a * 0.91, n, 0.013, 0.024)
           k.box(trim, x + n / 2, 2.42, z + a * 1.099, n, 0.198, 0.18)
-          if (!rich) k.rod(a === 1 ? dark : brass, [x, 2.35, z + a * 0.76], [x + n, 2.35, z + a * 0.76], 0.061)
+          if (!rich)
+            k.rod(a === 1 ? dark : brass, [x, 2.35, z + a * 0.76], [x + n, 2.35, z + a * 0.76], 0.061)
         }
       }
   }
@@ -345,7 +360,8 @@ function shell(root: T.Group, d: number) {
       for (const y of [-0.063, 2.61]) k.box(y < 0 ? '11/3/2' : cream, mid, y, 3.71 * s, run * 2, 0.126, 2.18)
       const up = flight(d, s)
       if (up < 0 || up > 8) {
-        for (const y of [-0.063, 2.61]) k.box(y < 0 ? '11/3/2' : cream, mid, y, 1.31 * s, run * 2, 0.126, 2.62)
+        for (const y of [-0.063, 2.61])
+          k.box(y < 0 ? '11/3/2' : cream, mid, y, 1.31 * s, run * 2, 0.126, 2.62)
       } else {
         const down = up === d,
           a = down ? 1 : -1
@@ -381,16 +397,18 @@ function shell(root: T.Group, d: number) {
   }
   for (const c of layouts[d]) {
     if (!onHall(c)) continue
-    const { x, z, dir, kind } = c
+    const { x, dir, kind } = c
+    const z = sidePassage(c, k)
     if (!kind) {
-      partition(c, k, rich)
+      partition(z === c.z ? c : { ...c, z }, k, rich)
       continue
     }
     const a = roomWalls(c)
     k.merge(a, x, 0, z, dir === 1 ? pi : 0)
   }
+  indexLights(k, d)
   k.bakeSections(root)
-  lightPassage(root, -end + 2)
+  lightPassage(root, d)
   signs(root, layouts[d])
 }
 export type Walker = { x: number; z: number; yaw: number; pitch: number }
@@ -400,7 +418,7 @@ export function localRoom(d: number, p: Walker) {
       c.kind &&
       c.kind !== 'gate' &&
       Math.abs(c.x - p.x) <= c.w / 2 + 1e-6 &&
-      (!c.area || (p.z - c.z) * c.dir <= c.depth! + 1e-6) &&
+      (p.z - c.z) * c.dir <= (c.depth ?? roomDepth) + 1e-6 &&
       Math.sign(p.z) === c.side &&
       (p.z - c.z) * c.dir > (c.area && !c.number ? -1e-6 : 0.06),
   )
@@ -433,8 +451,7 @@ export function passage(
     last: Room | undefined
 
   let upper: ReturnType<typeof bunk> | undefined
-  const lights = [lit(root, 0, 0, 0, 3, 6), lit(root, 0, 0, 0, 4, 7), lit(root, 0, 0, 0, 3, 6)]
-  const bulb = lit(root, 0, 0, 0, 0, 5)
+  const illuminate = cabinLight(root, exterior)
   function load(d: number) {
     if (!floors.has(d)) {
       const g = group(root, 0, levels[d])
@@ -532,44 +549,7 @@ export function passage(
     }
     breeze = motion?.(p, dt) ?? 0
     upper?.(extra.has(open), dt)
-    bulb.intensity =
-      near && !off.has(open) ? 6 * T.MathUtils.smoothstep((p.z - near.z) * near.dir, -1.8, -0.37) : 0
-    if (near) bulb.position.set(near.x, levels[d] + 2.03, near.z + 2.15 * near.dir)
-    if (near?.area) {
-      bulb.position.set(near.x, levels[d] + 2.12, near.z + (near.side * near.depth!) / 2)
-      bulb.intensity = off.has(open) ? 0 : near.depth! < 2.5 ? 1.55 : 5
-    }
-    lights.forEach((l, i) => {
-      l.intensity = 0
-      l.color.set(0xffbd76)
-      if (current?.area) {
-        const gallery = current.area === 'gallery'
-        const x = current.x
-        const s = current.side,
-          depth = Math.abs(current.z) + current.depth! / 2
-        const on = !off.has(current.key)
-        if (i === 0) l.color.set(0xd8eaff)
-        const day = 1 - (dayglass.uniforms.night.value as number)
-        l.intensity =
-          i === 0 ? (gallery ? 3.7 : d === 3 ? 1.253 : 1.69) * day + 0.09 : on ? (gallery ? 2.65 : 1.53) : 0.14
-        l.position.set(
-          x + (gallery ? (i === 0 ? 0 : i === 1 ? 4 : -4) : i === 1 ? -0.93 : i === 0 ? 0 : 0.93),
-          levels[d] + (i === 0 ? 1.76 : 2.08),
-          s * (i === 0 ? (gallery ? 13.45 : d === 3 ? 13.015 : 9.11) : depth + (i === 1 ? -0.67 : 0.62)),
-        )
-      } else if (near) {
-        const current = near
-        const powered = !off.has(current.key)
-        l.intensity =
-          (powered ? [0.65, 1.88, 0.527][i] : [0.051, 1.23, 0.014][i]) *
-          T.MathUtils.smoothstep((p.z - current.z) * current.dir, -0.77, 0.73)
-        l.position.set(
-          current.x + (i === 0 ? 0.55 : i === 2 ? -roomSide(current) * 0.824 : 0) * current.dir,
-          levels[d] + (i === 1 ? 2.1 : 1.42),
-          current.z + current.dir * [3.89, -0.68, 1.103][i],
-        )
-      }
-    })
+    illuminate(near, !!near && !off.has(open))
     return { current, front }
   }
   return {

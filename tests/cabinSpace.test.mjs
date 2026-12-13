@@ -29,8 +29,9 @@ for (const made of [false, true])
     for (const c of rooms)
       if (!c.target && !c.area) {
         count++
-        const f = new Floor(c.w - 0.104, 4.57 - 0.059 - 0.0925)
-        f.region[2] = -4.57 + 0.059
+        const depth = c.depth ?? 4.57
+        const f = new Floor(c.w - 0.104, depth - 0.059 - 0.0925)
+        f.region[2] = -depth + 0.059
         f.region[3] = -0.0925
         fit(c, new Craft(), true, (x, z, w, d) => f.add(x, z, w, d), false, made)
         const a = components(f)

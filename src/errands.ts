@@ -107,7 +107,13 @@ export function traffic(site?: Site, camera?: Eye) {
     span: number,
   ) {
     const district =
-      site === 'weather' ? (p.y === B ? 'boat' : 'promenade') : typeof site === 'function' ? 'passage' : 'room'
+      site === 'weather'
+        ? p.y === B
+          ? 'boat'
+          : 'promenade'
+        : typeof site === 'function'
+          ? 'passage'
+          : 'room'
     const floor =
       typeof site === 'function'
         ? site
@@ -116,6 +122,10 @@ export function traffic(site?: Site, camera?: Eye) {
           : () => (p.y === B ? floors?.boat : floors?.promenade)
     let eye = camera
     const stops = itinerary(district, p.x, p.z, yaw, walk, role, id)
+    // Leave room for a swinging door and the visitor emerging behind it.
+    // Both the waiting positions and their connecting paths use this lane.
+    const lane = district === 'boat' ? 8.86 : district === 'promenade' ? 11.04 : 0
+    if (lane) for (const stop of stops) stop.z = Math.sign(stop.z) * Math.max(lane, Math.abs(stop.z))
     const margin = district === 'room' && role === 'steward' ? 0.33 : 0.362
     const start = stops[0],
       stride = span * scale * 0.5
@@ -141,15 +151,27 @@ export function traffic(site?: Site, camera?: Eye) {
       trail: Posture = start
     let moving = id % 2,
       bypass: Point | undefined
-    let step: { from: Posture; to: Posture; target: Posture; seconds: number; elapsed: number } | undefined
+    type Step = {
+      from: Posture
+      to: Posture
+      target: Posture
+      seconds: number
+      elapsed: number
+      release: number
+      landing: number
+    }
+    let step: Step | undefined
     let stopping = true,
       retry = 0,
       wait = 0
     let gait = 0,
       counter = 0,
+      cycle = 0,
+      cushion = 0,
       look = 0
     function permitted(f: Floor | undefined, a: Point, b: Point) {
-      if (!free(f, b, margin) || !free(f, { x: (a.x + b.x) * 0.5, z: (a.z + b.z) * 0.5 }, margin)) return false
+      if (!free(f, b, margin) || !free(f, { x: (a.x + b.x) * 0.5, z: (a.z + b.z) * 0.5 }, margin))
+        return false
       if (
         eye &&
         Math.abs(eye.y - 1.64 - state.y) < 0.8 &&
@@ -190,6 +212,7 @@ export function traffic(site?: Site, camera?: Eye) {
       const sign = (eye.x - lead.x) * v - (eye.z - lead.z) * u > 0 ? -1 : 1
       for (const s of [sign, -sign]) {
         const a = { x: eye.x + v * s * 1.092, z: eye.z - u * s * 1.092 }
+        if (Math.abs(a.z) < lane) continue
         if (district === 'passage' && Math.abs(Math.abs(a.z) - 6) > 0.69) continue
         if (free(f, a) && permitted(f, lead, a) && free(f, { x: a.x + u * 0.49, z: a.z + v * 0.49 })) return a
       }
@@ -263,7 +286,15 @@ export function traffic(site?: Site, camera?: Eye) {
       state.duty = 'walk'
       const reach = dist(body, to)
       const seconds = cadence * clamp(0.62 + (0.38 * reach) / stride, 0.64, 1.14)
-      step = { from: body, to, target, seconds, elapsed: 0 }
+      step = {
+        from: body,
+        to,
+        target,
+        seconds,
+        elapsed: 0,
+        release: feet[moving].tilt,
+        landing: feet[1 - moving].tilt,
+      }
       state.end = to
     }
     function advance(dt: number) {
@@ -291,7 +322,7 @@ export function traffic(site?: Site, camera?: Eye) {
         }
         if (!step) plan()
         if (!step) continue
-        const { from, to, target, seconds } = step
+        const { from, to, target, seconds, release, landing } = step
         const used = Math.min(seconds - step.elapsed, remaining)
         remaining -= used
         const t = clamp((step.elapsed += used) / seconds)
@@ -303,14 +334,32 @@ export function traffic(site?: Site, camera?: Eye) {
         p.z = body.z
         const sign = moving ? 1 : -1
         const foot = feet[moving]
-        const lift = Math.sin(t * Math.PI) ** 2
-        const path = interpolate(heel(trail, sign, scale), heel(target, sign, scale), ease(t))
-        const strength = clamp(dist(trail, target) / (2 * stride))
+        // The front heel lands before the rear toes release. Keep the
+        // footprint still through both ends of this double-support phase.
+        const swing = clamp((t - 0.095) / 0.88)
+        const lift = Math.sin(swing * Math.PI) ** 2
+        const path = interpolate(heel(trail, sign, scale), heel(target, sign, scale), ease(swing))
+        const incoming = clamp(dist(trail, lead) / stride)
+        const outgoing = clamp(dist(lead, target) / stride)
+        const strength = (incoming + outgoing) * 0.5
         Object.assign(foot, path)
-        foot.up = (0.047 + 0.052 * strength) * lift
-        foot.tilt = Math.sin(t * 2 * Math.PI) * 0.214 * strength * lift
-        gait = (start ? ease(t) : 1) * (finish ? 1 - ease(t) : 1)
-        counter = sign * Math.sin(t * Math.PI) * gait
+        foot.up = (0.033 + 0.019 * strength) * lift
+        foot.tilt =
+          release * (1 - ease(clamp((swing - 0.14) / 0.46))) +
+          0.144 * strength * Math.sin(Math.PI * clamp(swing / 0.49)) ** 2 -
+          0.165 * outgoing * ease(clamp((swing - 0.46) / 0.35))
+        feet[1 - moving].tilt =
+          landing * (1 - ease(clamp(t / 0.22))) + 0.25 * outgoing * ease(clamp((t - 0.75) / 0.25))
+        // Opposite signs on alternate steps make a continuous stride
+        // cycle even when the next stride is shorter, or ends in a halt.
+        gait = incoming + (outgoing - incoming) * ease(t)
+        const pivot = 0.61 * clamp(Math.abs(turn(trail.yaw, target.yaw)) / 0.88)
+        counter = sign * Math.sin(t * Math.PI) * Math.max(gait, pivot)
+        cycle = sign * Math.cos(t * Math.PI) * gait
+        // Vertical excursion grows with the square of step length.
+        const length = (gait * stride) / scale
+        cushion =
+          0.006 * gait + 0.059 * length ** 2 * (1 + Math.cos((t + 0.06) * 2 * Math.PI)) + 0.012 * pivot * lift
         if (t >= 1 - 1e-8) {
           state.end = p
           trail = lead
@@ -328,7 +377,7 @@ export function traffic(site?: Site, camera?: Eye) {
       const bias = stopping ? 0 : clamp(turn(body.yaw, angle), -0.7, 0.7)
       look += (bias - look) * (1 - Math.exp(-dt * 5.88))
       const gesture = stopping ? ease(clamp(Math.min(state.started, state.hold - state.started) * 1.66)) : 0
-      return { body, feet, gait, counter, look, gesture }
+      return { body, feet, gait, counter, cycle, cushion, look, gesture }
     }
     const chatting = () =>
       actors.some(

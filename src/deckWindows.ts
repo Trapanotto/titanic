@@ -154,6 +154,24 @@ function curtain(side: number, open: number) {
   }
   return g
 }
+const drapes = [0, 1, 2].map((n) => sides.map((side) => curtain(side, n)))
+function pattern(x: number, y: number, z: number, curtains?: boolean) {
+  return curtains === false ? 3 : Math.abs(Math.round(7.35 * x + z * 3.82 + y)) % (curtains ? 3 : 4)
+}
+// The exterior camera clips the near side of the sash. Hang the same pair
+// just inside that plane for the reverse view from the actual room.
+export function innerCurtains(k: Craft, bay: { x: number; y: number; z: number }, z: number) {
+  const n = pattern(bay.x, bay.y, bay.z, true)
+  for (const cloth of drapes[n]) k.put(cloth, linen, [0, 1.63, z])
+  k.rod(brass, [-0.579, 2.215, z + 0.02], [0.579, 2.215, z + 0.02], 0.011, 12)
+  for (const s of sides) {
+    k.ball(brass, s * 0.58, 2.215, z + 0.02, 0.023, 0.023, 0.023)
+    for (let j = 0; j < 5; j++) {
+      const start = 0.226 + n * 0.058
+      k.ring(brass, s * (start + (j * (0.539 - start)) / 4), 2.212, z + 0.02, 0.019, 0.003, 0, half)
+    }
+  }
+}
 function build(index: number) {
   const k = new Craft()
   k.put(frame, cream, [0, 0, 0.002])
@@ -161,8 +179,8 @@ function build(index: number) {
   k.put(rubber, 0x2b2521, [0, 0, 0.084])
   k.put(opening, tint, [0, 0, 0.003])
   k.put(opening, glass, [0, 0, 0.101])
+  if (index !== 3) for (const cloth of drapes[index]) k.put(cloth, linen, [0, 0, 0.024])
   for (const s of sides) {
-    if (index !== 3) k.put(curtain(s, index), linen, [0, 0, 0.024])
     for (const h of [-0.414, 0, 0.414]) k.put(screw, brass, [s * 0.585, h, 0.102], [1, 1, 1], [half, 0, 0])
     k.box(brass, s * 0.049, 0.214, 0.153, 0.064, 0.018, 0.03)
   }
@@ -173,7 +191,7 @@ function build(index: number) {
   return k
 }
 export function deckWindow(k: Craft, x: number, y: number, z: number, yaw: number, curtains?: boolean) {
-  const n = curtains === false ? 3 : Math.abs(Math.round(7.35 * x + z * 3.82 + y)) % (curtains ? 3 : 4)
+  const n = pattern(x, y, z, curtains)
   designs[n] ??= build(n)
   k.merge(designs[n], x, y, z, yaw)
 }

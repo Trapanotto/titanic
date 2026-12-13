@@ -117,6 +117,10 @@ test('every doorway has a clear walking path from the cross passage through its 
       const origin = p.z
       f.move(p, c.x - p.x, 0)
       assert.ok(Math.abs(p.x - c.x) < 0.01, c.key + ' path')
+      if (c.target === 'boat' || c.target === 'promenade') {
+        f.move(p, 0, c.z - c.dir * 1.2 - p.z)
+        assert.ok(Math.abs(c.z - p.z - c.dir * 1.2) < 0.01, c.key + ' side passage')
+      }
       assert.equal(facingDoor(d, p), c, c.key + ' door')
       f.move(p, 0, 2.25 * c.dir)
       if (c.target) {

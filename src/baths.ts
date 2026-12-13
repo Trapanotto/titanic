@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Craft, brass, cream, dayglass, half, pi, sides, lit, type Tick } from './craft.ts'
+import { aperture, collar } from './lightOpenings.ts'
 import type { Place } from './catalog.ts'
 import type { Floor } from './walk.ts'
 import {
@@ -69,11 +70,26 @@ function shell(k: Craft, f: Floor, p: Place) {
     H = p.height
   k.box(tiling('plain', 10, 19), 0, -0.059, 0, 2 * W, 0.118, 2 * L)
   k.box(cream, 0, H + 0.07, 0, 2 * W, 0.14, 2 * L)
+  const ports = [-9.332, -7.126, -3.338, 0.693, 3.335, 5.875]
   const wall = (fixed: number, left: number, right: number, cross = false, thickness = 0.113) => {
     const a = new Craft(),
       width = right - left
     const repeats = Math.max(0.125, Math.round(width * 6) / 8)
-    a.box(tiling('plain', repeats, 2), 0, H / 2, 0, width, H, thickness)
+    const tiles = tiling('plain', repeats, 2)
+    if (!cross && fixed > W)
+      a.put(
+        aperture(
+          width,
+          H,
+          1.882 - H / 2,
+          0.278,
+          ports.map((z) => -z),
+        ),
+        tiles,
+        [0, H / 2, 0],
+        [1, 1, thickness],
+      )
+    else a.box(tiles, 0, H / 2, 0, width, H, thickness)
     for (const [y, h, color] of [
       [0.082, 0.152, lapis],
       [0.146, 0.015, brass],
@@ -165,8 +181,8 @@ function shell(k: Craft, f: Floor, p: Place) {
     true,
   )
   // Brass sash and deep round light in the hull, separate from the simulated lights in the cooling room.
-  for (const z of [-9.332, -7.126, -3.338, 0.693, 3.335, 5.875]) {
-    k.tube(bronze, W - 0.061, 1.882, z, 0.326, 0.125, 1, 36, 0, 0, half)
+  for (const z of ports) {
+    k.put(collar(0.326, 0.269), bronze, [W - 0.061, 1.882, z], [1, 1, 0.125], [0, half, 0])
     k.tube(dayglass, W - 0.131, 1.882, z, 0.276, 0.033, 1, 36, 0, 0, half)
     k.ring(brass, W - 0.159, 1.882, z, 0.299, 0.024, 0, half)
     for (let i = 0; i < 10; i++) {

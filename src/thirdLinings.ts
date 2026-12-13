@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Craft, brass, dayglass, pi, half, sides, lit, clamp, type XYZ } from './craft.ts'
+import { aperture, collar } from './lightOpenings.ts'
 import { enamel } from './yard.ts'
 import type { Floor } from './walk.ts'
 
@@ -51,15 +52,21 @@ function lamp(k: Craft, x: number, h: number, z: number) {
   for (let i = 0; i < 4; i++) {
     const c = Math.cos(i * half),
       s = Math.sin(i * half)
-    k.rod(wire, [x + c * 0.105, h - 0.108, z + s * 0.105], [x + c * 0.066, h - 0.209, z + s * 0.066], 0.003, 5)
+    k.rod(
+      wire,
+      [x + c * 0.105, h - 0.108, z + s * 0.105],
+      [x + c * 0.066, h - 0.209, z + s * 0.066],
+      0.003,
+      5,
+    )
   }
 }
 function porthole(k: Craft, x: number, z: number) {
   const a = new Craft()
-  a.box(bead, 0, 1.623, 0.016, 0.822, 0.815, 0.067)
-  a.box(white, 0, 1.623, 0.057, 0.771, 0.78, 0.032)
-  a.tube(base, 0, 1.623, 0.103, 0.324, 0.086, 1, 36, 0, half)
-  a.tube(brass, 0, 1.623, 0.15, 0.304, 0.039, 1, 36, 0, half)
+  a.put(aperture(0.822, 0.815, 0, 0.266), bead, [0, 1.623, 0.016], [1, 1, 0.067])
+  a.put(aperture(0.771, 0.78, 0, 0.266), white, [0, 1.623, 0.057], [1, 1, 0.032])
+  a.put(collar(0.324, 0.266), base, [0, 1.623, 0.103], [1, 1, 0.086])
+  a.put(collar(0.304, 0.25), brass, [0, 1.623, 0.15], [1, 1, 0.039])
   a.tube(dayglass, 0, 1.623, 0.177, 0.256, 0.018, 1, 40, 0, half)
   a.ring(wire, 0, 1.623, 0.191, 0.253, 0.012)
   a.ring(brass, 0, 1.623, 0.197, 0.27, 0.011)
@@ -124,7 +131,8 @@ export function stair(k: Craft, f: Floor, root: T.Group, H: number) {
     k.box('0/7/1', 0, h - 0.026, z, halfW * 2, 0.052, step + 0.026)
     k.box(ochre, 0, h - rise * 0.5, z + 0.108, halfW * 2, rise, 0.028)
     k.box(brass, 0, h - 0.006, z + 0.128, halfW * 2, 0.016, 0.028)
-    for (const offset of [-0.068, -0.012, 0.039]) k.box(base, 0, h + 0.001, z + offset, halfW * 2, 0.003, 0.006)
+    for (const offset of [-0.068, -0.012, 0.039])
+      k.box(base, 0, h + 0.001, z + offset, halfW * 2, 0.003, 0.006)
   }
   k.box('10/5/1', 0, H - 0.033, (landing + exit) / 2, halfW * 2, 0.066, landing - exit)
   k.box(ivory, 0, H + 1.343, exit - 0.048, halfW * 2, 2.692, 0.096)
@@ -236,7 +244,8 @@ function crossBulkhead(k: Craft, f: Floor, W: number, H: number) {
         k.box(bead, x + s * 1.421 + q * 0.376, 1.04, d * 0.232, 0.058, 1.91, 0.051)
         k.tube(wire, x + s * 0.96, 1.034 + q * 0.621, d * 0.222, 0.052, 0.238)
       }
-      for (let j = 0; j < 4; j++) k.box(ivory, x + s * 1.421, 0.261 + j * 0.503, d * 0.226, 0.773, 0.05, 0.058)
+      for (let j = 0; j < 4; j++)
+        k.box(ivory, x + s * 1.421, 0.261 + j * 0.503, d * 0.226, 0.773, 0.05, 0.058)
       k.tube(wire, x + s * 1.427, 1.046, d * 0.209, 0.041, 0.134, 1, 12, 0, half)
       k.ring(wire, x + s * 1.427, 1.046, d * 0.291, 0.137, 0.012)
       for (const q of sides)
@@ -258,11 +267,11 @@ export function boundaries(k: Craft, f: Floor, root: T.Group, W: number, L: numb
     k.box(white, (W + u) * 0.5 * s, H + 0.066, 0, W - u, 0.132, 2 * L)
     k.box(ivory, 0, H / 2, s * L, 2 * W, H, 0.124)
     k.box(base, 0, 0.073, s * (L - 0.079), 2 * W, 0.146, 0.048)
-    k.box(ivory, s * W, H / 2, 0, 0.074, H, L * 2)
     k.box(base, s * (W - 0.065), 0.079, 0, 0.061, 0.158, 2 * L)
     k.box(bead, s * (W - 0.075), H - 0.109, 0, 0.097, 0.217, 2 * L)
     for (let j = 0; j < 20; j++) {
       const z = L * ((j + 0.5) / 10 - 1)
+      k.put(aperture(L / 10, H, 1.623 - H / 2, 0.267), ivory, [s * W, H / 2, z], [1, 1, 0.074], [0, half, 0])
       porthole(k, s * (W - 0.069), z)
       const r = z - L / 20
       k.box(white, s * (W - 0.102), H / 2, r, 0.157, H, 0.131)
@@ -314,6 +323,8 @@ export function boundaries(k: Craft, f: Floor, root: T.Group, W: number, L: numb
       }
     }
   threshold(k, L - 0.042, 0, 'F  DECK')
+  lamp(k, 0, H - 0.009, L - 1.57)
+  lit(root, 0, H - 0.4, L - 1.57, 2.75, 4.4, 0xffd6a8)
   stair(k, f, root, H)
   crossBulkhead(k, f, W, H)
   casing(k, f, 7.201, 8.88, H)

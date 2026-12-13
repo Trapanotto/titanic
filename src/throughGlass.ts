@@ -1,10 +1,12 @@
 import * as T from 'three'
 import { cutAtDoor } from './doorView.ts'
+import { deckSun, saveSun, shadowSpan } from './stableShadow.ts'
 import { sashZ } from './insidePane.ts'
 import { hallDeck, type Room } from './manifest.ts'
 import { deckBays, type Bay } from './deckBays.ts'
 import { opening } from './deckWindows.ts'
-import { dayglass, group, lit, release, type Tick } from './craft.ts'
+import { dayglass, group, release, type Tick } from './craft.ts'
+import { cabinLight } from './cabinLight.ts'
 import { interior } from './rooms.ts'
 import { place, levels } from './catalog.ts'
 import { fit } from './fitout.ts'
@@ -49,11 +51,12 @@ function buildView(bay: Bay, state: Fixtures, env: T.Texture | null) {
     room.merge(cabinLeaf(c.deck), -0.56)
     fit(c, room, on, () => {}, state.taps.has(c.key), state.extra.has(c.key))
     room.bake(root)
-    lit(root, 0, 2.03, -2.15, on ? 6 : 0, 5)
-    lit(root, -0.37, 1.79, -0.29, on ? 1.6 : 0.04, 4)
-    const sun = lit(root, 0, 1.88, -4.01, 2.17, 5, 0xffead2)
+    const illuminate = cabinLight(root, true)
+    fill.color.set(0xb8d5ff)
     updates.push(() => {
-      sun.intensity = dayglass.uniforms.night.value ? 0.035 : 2.17
+      fill.intensity = dayglass.uniforms.night.value ? 0.23 : 0.37
+      scene.environmentIntensity = dayglass.uniforms.night.value ? 0.079 : 0.132
+      illuminate(c, on)
     })
   } else if (bay.id.startsWith('hall')) {
     const hall = passage(root, bay.deck, state.off, new Set(), state.taps, state.extra, true)
@@ -196,8 +199,8 @@ export function windowViews(
     const prev = renderer.getRenderTarget(),
       alpha = renderer.getClearAlpha()
     const hidden = scene.children.filter((o) => o.visible && o !== ship && !(o instanceof T.Light))
+    const restoreSun = saveSun(sun)
     const old = {
-      sun: sun.intensity,
       fill: fill.intensity,
       sky: fill.color.getHex(),
       ground: fill.groundColor.getHex(),
@@ -208,11 +211,11 @@ export function windowViews(
     try {
       for (const item of hidden) item.visible = false
       ship.visible = true
-      sun.intensity = night ? 0.52 : 4.39
+      shadowSpan(sun, 32)
       fill.color.set(night ? 0x99bbee : 0x9dc2ef)
       fill.groundColor.set(night ? 0x374967 : 0x978982)
-      fill.intensity = night ? 0.52 : 0.93
-      scene.environmentIntensity = night ? 0.083 : 0.28
+      fill.intensity = night ? 0.52 : 0.68
+      scene.environmentIntensity = night ? 0.083 : 0.165
       animate()
       renderer.setClearAlpha(0)
       for (const [index, bays] of groups.entries()) {
@@ -222,6 +225,7 @@ export function windowViews(
         const face = first.z + side * 0.19
         remote.copy(eye, false)
         remote.position.z += face - z
+        deckSun(sun, remote.position, night, dayglass.uniforms.haze.value * 2, high)
         if (!cutAtDoor(remote, normal.set(0, 0, side), origin.set(first.x, first.y, face))) continue
         const slot = outside[index]
         slot.target.setSize(width, height)
@@ -234,7 +238,7 @@ export function windowViews(
       ship.visible = old.ship
       renderer.setRenderTarget(prev)
       renderer.setClearAlpha(alpha)
-      sun.intensity = old.sun
+      restoreSun()
       fill.color.setHex(old.sky)
       fill.groundColor.setHex(old.ground)
       fill.intensity = old.fill

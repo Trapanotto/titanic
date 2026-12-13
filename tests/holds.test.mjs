@@ -27,9 +27,10 @@ test('all bunkers, cargo, cold and linen rooms leave their door and central aisl
   assert.equal(listed.length, 81)
   const variation = new Set()
   for (const c of listed) {
-    const f = new Floor(c.w - 0.104, 4.42),
+    const depth = c.depth ?? 4.57
+    const f = new Floor(c.w - 0.104, depth - 0.059 - 0.0925),
       k = new Craft()
-    f.region[2] = -4.511
+    f.region[2] = -depth + 0.059
     f.region[3] = -0.0925
     fit(c, k, true, (x, z, w, d) => f.add(x, z, w, d))
     assert.equal(components(f).length, 1, c.key)

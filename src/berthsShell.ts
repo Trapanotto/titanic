@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Craft, brass, dark, half, pi, sides, lit, dayglass, type Finish } from './craft.ts'
 import { enamel } from './yard.ts'
+import { aperture, collar } from './lightOpenings.ts'
 import type { Floor } from './walk.ts'
 import type { Place } from './catalog.ts'
 
@@ -36,17 +37,21 @@ lino.onBeforeCompile = (s) => {
 }
 function panel(k: Craft, x: number, z: number, yaw: number, w: number, h: number, crew: boolean) {
   const a = new Craft()
-  a.box(crew ? 0xdcd9cb : chalk, 0, h / 2, 0, w, h, 0.075)
+  const ports = crew && yaw === half && z === 0 ? [-w / 3, 0, w / 3] : []
+  if (ports.length) a.put(aperture(w, h, 1.571 - h / 2, 0.258, ports), 0xdcd9cb, [0, h / 2, 0], [1, 1, 0.075])
+  else a.box(crew ? 0xdcd9cb : chalk, 0, h / 2, 0, w, h, 0.075)
   a.box(crew ? 0x56645e : 0x543e32, 0, 0.067, 0, w, 0.128, 0.098)
   a.box(angle, 0, h - 0.051, 0, w, 0.102, 0.097)
   const n = Math.ceil(w / (crew ? 0.912 : 0.129)),
     dx = w / n
   for (let j = 1; j < n; j++) {
     const at = -w / 2 + j * dx
+    if (ports.some((u) => Math.abs(u - at) < 0.292)) continue
     a.box(crew ? eggshell : 0xac9f89, at, h / 2, 0, crew ? 0.058 : 0.003, h - 0.14, crew ? 0.118 : 0.077)
     if (crew)
       for (let i = 0; i < 13; i++)
-        for (const side of sides) a.put(rivet, chalk, [at, 0.214 + 0.174 * i, side * 0.06], [0.01, 0.01, 0.01])
+        for (const side of sides)
+          a.put(rivet, chalk, [at, 0.214 + 0.174 * i, side * 0.06], [0.01, 0.01, 0.01])
   }
   k.merge(a, x, 0, z, yaw)
 }
@@ -86,7 +91,13 @@ function lamp(k: Craft, x: number, y: number, z: number) {
   for (let i = 0; i < 6; i++) {
     const c = Math.cos((i * pi) / 3),
       s = Math.sin((i * pi) / 3)
-    k.rod(pipe, [x + 0.108 * c, y - 0.126, z + 0.108 * s], [x + 0.074 * c, y - 0.227, z + 0.074 * s], 0.004, 5)
+    k.rod(
+      pipe,
+      [x + 0.108 * c, y - 0.126, z + 0.108 * s],
+      [x + 0.074 * c, y - 0.227, z + 0.074 * s],
+      0.004,
+      5,
+    )
     k.rod(pipe, [x + 0.074 * c, y - 0.227, z + 0.074 * s], [x, y - 0.254, z], 0.004, 5)
   }
 }
@@ -187,9 +198,9 @@ export function sections(
 
 export function port(k: Craft, f: Floor, x: number, z: number) {
   const a = new Craft()
-  a.box(eggshell, 0, 1.571, 0.063, 0.776, 0.785, 0.093)
-  a.tube(pipe, 0, 1.571, 0.133, 0.341, 0.079, 1, 40, 0, half)
-  a.tube(brass, 0, 1.571, 0.184, 0.302, 0.055, 1, 40, 0, half)
+  a.put(aperture(0.776, 0.785, 0, 0.258), eggshell, [0, 1.571, 0.063], [1, 1, 0.093])
+  a.put(collar(0.341, 0.258), pipe, [0, 1.571, 0.133], [1, 1, 0.079])
+  a.put(collar(0.302, 0.245), brass, [0, 1.571, 0.184], [1, 1, 0.055])
   a.tube(dayglass, 0, 1.571, 0.217, 0.25, 0.017, 1, 40, 0, half)
   a.ring(dark, 0, 1.571, 0.228, 0.246, 0.011)
   for (let i = 0; i < 18; i++) {

@@ -1,22 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
-import { deckBays, deckExits } from '../src/deckBays.ts'
-import { roomByKey } from '../src/manifest.ts'
+import { deckBays, exitStations } from '../src/deckBays.ts'
+import { layouts, roomByKey } from '../src/manifest.ts'
 import { place } from '../src/catalog.ts'
 import { throughPane } from '../src/throughGlass.ts'
 
 test('each glazed bay faces a furnished space or passage and clears the deck doors', () => {
-  assert.equal(deckBays.length, 118)
-  assert.equal(new Set(deckBays.map((b) => [b.deck, b.side, b.x].join('/'))).size, 118)
-  assert.equal(deckBays.filter((b) => b.room).length, 38)
-  assert.equal(deckBays.filter((b) => b.id.startsWith('hall')).length, 42)
+  assert.equal(deckBays.length, 129)
+  assert.equal(new Set(deckBays.map((b) => [b.deck, b.side, b.x].join('/'))).size, deckBays.length)
+  assert.equal(deckBays.filter((b) => b.room).length, 45)
+  assert.equal(deckBays.filter((b) => b.id.startsWith('hall')).length, 45)
   assert.equal(deckBays.filter((b) => b.id === 'gym').length, 8)
   for (const b of deckBays) {
     if (b.room) assert.equal(b.room, roomByKey.get(b.id))
     else if (b.id.startsWith('hall')) assert.equal(b.id, 'hall' + b.deck)
     else assert.equal(place(b.id).id, b.id)
-    for (const door of b.deck ? deckExits.promenade : deckExits.boat) assert.ok(Math.abs(b.x - door) >= 1.42)
+    for (const door of exitStations(b.deck, b.side)) assert.ok(Math.abs(b.x - door) >= 1.42)
+    for (const c of layouts[b.deck]) {
+      if (!c.kind || c.dir !== b.side || c.side !== b.side || c === b.room || c.target === b.id) continue
+      assert.ok(Math.abs(c.x - b.x) > c.w / 2 + 0.553, [b.id, b.x, c.title])
+    }
   }
 })
 

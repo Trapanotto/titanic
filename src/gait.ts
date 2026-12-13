@@ -11,7 +11,8 @@ export function stride(phase: number, span: number, amount: number, side: number
   const u = t * t * (3 - 2 * t)
   const lift = Math.sin(t * pi) ** 2
   const forward = span * (p < 0.5 ? 0.25 - p : 0.25 * (2 * u - 1) + 0.5 * t * (1 - t) * swing) * amount
-  const vertical = Math.sqrt((thigh + shin) ** 2 - (span * 0.253 * amount * Math.cos(p * 2 * pi)) ** 2) - 0.0016
+  const vertical =
+    Math.sqrt((thigh + shin) ** 2 - (span * 0.253 * amount * Math.cos(p * 2 * pi)) ** 2) - 0.0016
   const y = vertical - 0.129 * lift * amount
   const { hip, knee } = pelvis(forward, y)
   const ankle = -hip - knee + Math.sin(2 * t * pi) * lift * 0.221 * amount
@@ -28,33 +29,68 @@ function pelvis(forward: number, y: number) {
 type Pose = { x: number; z: number; yaw: number }
 type Foot = Pose & { up: number; tilt: number }
 
-// Solve in each leg's own vertical plane. The contact is a deck point,
-// so a step to the side or a turn never rotates a planted shoe with the hip.
-export function planted(body: Pose, feet: Foot[], scale: number) {
-  let height = thigh + shin
+// The sole is anchored to the deck. At toe-off the heel lifts around
+// the ball of the shoe, and at heel strike the toes rise around the heel.
+// These offsets follow the sole profile in tailoring.ts, in model metres.
+const sole = 0.084
+export function planted(body: Pose, feet: Foot[], scale: number, counter = 0, cushion = 0) {
   const c = Math.cos(body.yaw),
     s = Math.sin(body.yaw)
-  const legs = feet.map((foot, i) => {
+  const ankles = feet.map((foot) => {
     const x = (foot.x - body.x) / scale,
       z = (foot.z - body.z) / scale
-    const lateral = x * c - z * s - (i ? 1 : -1) * 0.092,
-      forward = x * s + z * c
-    const reach = Math.sqrt(Math.max(0, (thigh + shin) ** 2 - forward ** 2 - lateral ** 2))
-    height = Math.min(height, reach + foot.up)
-    return { lateral, forward, foot }
+    const yaw = foot.yaw - body.yaw
+    const pivot = foot.tilt > 0 ? 0.196 : -0.076
+    const sin = Math.sin(foot.tilt),
+      cos = Math.cos(foot.tilt)
+    const arc = sole * sin + pivot * (1 - cos)
+    return {
+      x: x * c - z * s + arc * Math.sin(yaw),
+      z: x * s + z * c + arc * Math.cos(yaw),
+      y: foot.up + sole * cos + pivot * sin,
+      yaw,
+      tilt: foot.tilt,
+    }
   })
-  height -= 0.0013
-  return legs.map(({ lateral, forward, foot }) => {
-    const vertical = height - foot.up
+
+  // Advance the hip on the leading side and carry the pelvis over
+  // the loaded leg. The free hip drops a little during single support.
+  const twist = clamp((ankles[0].z - ankles[1].z) * 0.21, -0.13, 0.13)
+  const shift = -counter * 0.031
+  let center = Infinity
+  const legs = ankles.map((ankle, i) => {
+    const side = i ? 1 : -1
+    const hipX = shift + side * 0.092 * Math.cos(twist)
+    const hipZ = -side * 0.092 * Math.sin(twist)
+    const drop = side * 0.006 * counter
+    const lateral = ankle.x - hipX,
+      forward = ankle.z - hipZ
+    const reach = Math.sqrt(Math.max(0, (thigh + shin) ** 2 - forward ** 2 - lateral ** 2))
+    center = Math.min(center, reach + ankle.y + drop)
+    return { hipX, hipZ, drop, lateral, forward, ankle }
+  })
+  // Follow a continuous vertical arc as weight moves from one leg to
+  // the other. Blend into the reach limit without snapping a knee straight.
+  const target = sole + thigh + shin - cushion
+  const blend = Math.max(0, 0.008 - Math.abs(center - target))
+  center = Math.min(target, center) - blend ** 2 / 0.032 - 0.0018
+  return legs.map(({ hipX, hipZ, drop, lateral, forward, ankle }) => {
+    const height = center - drop
+    const vertical = height - ankle.y
     const y = Math.hypot(vertical, lateral)
     const { hip, knee } = pelvis(forward, y)
     return {
-      height: height + 0.084,
+      hipX,
+      hipZ,
+      height,
+      center,
+      shift,
+      twist,
       hip,
       roll: Math.atan2(lateral, vertical),
       knee,
-      ankle: foot.tilt,
-      yaw: foot.yaw - body.yaw,
+      ankle: ankle.tilt,
+      yaw: ankle.yaw,
       swing: clamp(forward / 0.243, -1, 1),
     }
   })

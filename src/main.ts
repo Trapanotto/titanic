@@ -12,6 +12,7 @@ import { apartmentChart } from './deckChart.ts'
 import { roomSide } from './fitout.ts'
 import {
   code,
+  footprint,
   hallDeck,
   hallId,
   hallTitle,
@@ -261,24 +262,11 @@ function planDrawing(d: number) {
     '" height="24" rx="2" fill="#254157"/>' +
     cells
       .filter((c) => c.kind)
-      .map(
-        (c) =>
-          '<rect data-keyroom="' +
-          c.key +
-          '" x="' +
-          (c.x - c.w * 0.46) +
-          '" y="' +
-          (c.z + (c.dir === 1 ? 0 : -(c.depth ?? 4.5))) +
-          '" width="' +
-          c.w * 0.92 +
-          '" height="' +
-          (c.depth ?? 4.5) +
-          '" fill="' +
-          (c.kind === 'gate' ? '#f2c886' : c.number ? '#88a8bc' : '#57778a') +
-          '"><title>' +
-          nameOf(c) +
-          '</title></rect>',
-      )
+      .map((c) => {
+        const { left, low, high } = footprint(c)
+        const fill = c.kind === 'gate' ? '#f2c886' : c.number ? '#88a8bc' : '#57778a'
+        return `<rect data-keyroom="${c.key}" x="${left + c.w * 0.04}" y="${low}" width="${c.w * 0.92}" height="${high - low}" fill="${fill}"><title>${nameOf(c)}</title></rect>`
+      })
       .join('') +
     trunks
       .map(

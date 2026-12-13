@@ -84,13 +84,15 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
     shade.shade(0, 0, 0.9, 0.6)
     shade.bake(g)
     const span = (model === 1 ? 0.803 : model === 5 ? 0.995 : 1.126) + 0.044 * Math.sin(id)
+    const reach = (model === 1 ? 0.214 : role === 'steward' ? 0.31 : 0.273) + 0.027 * Math.cos(id * 3.31)
+    const lean = (role === 'officer' ? 0.041 : model === 1 ? 0.048 : 0.071) + 0.01 * Math.sin(id * 2.08)
     const traveler = assign(id, g.position, yaw, walk, role, g.scale.x, span)
     g.userData.travel = traveler.state
     const footRotation = new T.Euler()
     const orientation = new T.Quaternion()
     ticks.push((t, dt) => {
-      const { body, feet, gait, counter, look, gesture } = traveler.advance(dt)
-      const steps = planted(body, feet, g.scale.x)
+      const { body, feet, gait, counter, cycle, cushion, look, gesture } = traveler.advance(dt)
+      const steps = planted(body, feet, g.scale.x, counter, cushion)
       g.rotation.y = body.yaw
       const distant = eye && g.position.distanceToSquared(eye) > (far.visible ? 22 ** 2 : 25 ** 2)
       near.visible = !distant
@@ -136,20 +138,25 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
         dt,
         speaking,
       )
-      base.rotation.y = 0.085 * counter + 0.052 * shift * (1 - attention) + 0.184 * turn + 0.16 * aside * free
-      base.rotation.z = 0.013 * shift + 0.011 * counter
-      base.position.x = 0.014 * counter + 0.018 * shift * (1 - gait)
+      // Shoulders oppose the pelvis. Hands trail the shoulders, while
+      // the neck steadies the head against the movement of the trunk.
+      const shoulders = -steps[0].twist * 0.87 + 0.024 * counter
+      const sway = 0.024 * counter - 0.008 * cycle
+      const pitch = lean * gait + 0.28 * cushion
+      base.rotation.y = shoulders + 0.052 * shift * (1 - attention) + 0.184 * turn + 0.16 * aside * free
+      base.rotation.z = 0.013 * shift + sway
+      base.position.x = steps[0].shift + 0.018 * shift * (1 - gait)
+      base.position.y = steps[0].center + 0.014 + 0.0028 * breathe
       base.rotation.x =
-        0.018 * gait + 0.036 * listen + 0.008 * breathe + 0.017 * greeting + 0.117 * inspect + 0.035 * check
+        pitch + 0.036 * listen + 0.008 * breathe + 0.017 * greeting + 0.117 * inspect + 0.035 * check
       const scan =
         0.212 * Math.sin(beat * 0.57) + 0.167 * Math.cos(beat * 0.949) + 0.047 * Math.sin(beat * 1.63)
-      head.rotation.y = (scan * (1 - 0.8 * gesture) + aside) * free + 0.732 * turn - 0.078 * counter
-      head.rotation.x = 0.039 * breathe * free + 0.822 * nod + 0.079 * greeting - 0.024 * gait + down
-      head.rotation.z = 0.029 * Math.cos(1.39 * beat) - 0.021 * attention * shift
+      head.rotation.y = (scan * (1 - 0.8 * gesture) + aside) * free + 0.732 * turn - 0.8 * shoulders
+      head.rotation.x = 0.039 * breathe * free + 0.822 * nod + 0.079 * greeting - 0.76 * pitch + down
+      head.rotation.z = 0.029 * Math.cos(1.39 * beat) - 0.021 * attention * shift - 0.82 * sway
       for (const { s, arm, elbow, leg, knee, wrist, ankle } of joints) {
         const step = steps[s < 0 ? 0 : 1]
-        base.position.y = step.height + 0.014 + 0.0028 * breathe
-        leg.position.y = step.height
+        leg.position.set(step.hipX, step.height, step.hipZ)
         leg.rotation.set(step.hip, 0, step.roll, 'ZXY')
         knee.rotation.x = step.knee
         orientation.setFromEuler(footRotation.set(step.ankle, step.yaw, 0, 'YXZ'))
@@ -163,13 +170,21 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
         const carrying =
           inspect * (s === 1 ? 0.72 : 0.32) + working * (s === 1 ? 0.18 : 0.07) * (0.6 + 0.4 * shift)
         const rest = (model === 1 ? 0.294 : model === 4 ? 0.317 : 0.182) + formal * 0.54 + 0.66 * carrying
-        arm.rotation.x = 0.183 * step.swing - 0.026 + 0.022 * breathe - 0.208 * carrying
+        const swing = s * (cycle + 0.147 * counter)
+        const bend = 0.088 * gait + 0.142 * Math.max(0, s * (cycle + 0.36 * counter))
+        arm.rotation.x = -reach * swing + 0.147 * gait - 0.026 + 0.022 * breathe - 0.208 * carrying
         arm.rotation.z =
-          s * (0.054 + working * 0.015 + 0.019 * Math.cos(beat * 1.38) + signal * 0.118 - formal * 0.033)
+          s *
+          (0.054 +
+            working * 0.015 +
+            0.019 * Math.cos(beat * 1.38) +
+            signal * 0.118 -
+            formal * 0.033 -
+            0.032 * swing)
         elbow.rotation.order = 'YXZ'
-        elbow.rotation.x = -rest - 0.076 * Math.sin(beat * 1.28 + s) - signal - 0.126 * Math.max(0, -step.swing)
+        elbow.rotation.x = -rest - 0.076 * Math.sin(beat * 1.28 + s) - signal - bend
         elbow.rotation.y = -s * (0.195 + formal * 0.61 + 0.12 * Math.sin(beat * 0.788) + signal * 0.39)
-        wrist.rotation.x = 0.055 * Math.sin(beat * 1.5 + s) - signal * 0.152
+        wrist.rotation.x = 0.055 * Math.sin(beat * 1.5 + s) - signal * 0.152 + 0.057 * s * counter
         wrist.rotation.z = -s * (0.093 + 0.064 * Math.sin(beat * 0.87 + s) + signal * 0.204)
         wrist.rotation.y =
           -s * (0.158 + 0.42 * signal + 0.076 * Math.cos(beat * 0.744 + s)) + 0.31 * s * carrying
@@ -200,7 +215,8 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
       }
       if (skirt) {
         skirt.rotation.x = -0.017 * gait * Math.abs(counter) + 0.012 * breathe - base.rotation.x * 0.73
-        skirt.rotation.z = -0.016 * counter
+        skirt.rotation.z = -sway - 0.014 * counter
+        skirt.rotation.y = -shoulders + 0.31 * steps[0].twist
         if (drape) {
           for (let j = 0; j < 2; j++) {
             const swing = steps[j].swing

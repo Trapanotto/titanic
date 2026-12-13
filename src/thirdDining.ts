@@ -21,7 +21,7 @@ export function thirdDining(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p:
   saloonClock(k, root, ticks, H)
   const person = company(root, ticks, undefined, f)
   person(3.32, 7.38, 'steward', 0, 4.571)
-  person(-3.423, -7.08, 'steward', pi, 5.165)
+  person(-3.84, -7.08, 'steward', pi, 5.165)
   person(-0.96, -14.07, 'worker', half)
   person(0.28, -14.003, 'guest', -half)
   person(-2.276, 13.776, 'lady', -0.23)

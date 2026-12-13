@@ -38,6 +38,7 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
   let index = 0
   function form(parent: T.Object3D, rows: Slice[], s = 1, coat = false, folds = 0) {
     const key = (distant ? 'far' : 'near') + id + '-' + index++
+    const trouser = !coat && !lady && rows[0][3] === 271
     let geo = cache.get(key)
     if (!geo) {
       geo = new T.BufferGeometry()
@@ -53,7 +54,6 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
               sine = Math.sin(angle),
               cos = Math.cos(angle)
             const r = 1 + folds * (Math.cos(15 * angle + y * 2) + 0.45 * Math.sin(8 * angle - 3 * y))
-            const trouser = !coat && !lady && rows[0][3] === 271
             const tuck = trouser ? T.MathUtils.smoothstep(y, -0.17, 0.028) : 0
             const px = x * s + w * r * sine * (1 - (worker ? 0 : 0.105) * tuck) - s * 0.009 * tuck
             let pz = h * r * cos * (1 - (worker ? 0 : 0.147) * tuck) + z
@@ -64,7 +64,8 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
                 : 0
             // Shape the open throat of the work shirt around the neck.
             // At the sides the stand rises towards the nape.
-            const opening = worker && coat && i < 4 ? (1 - i / 4) * (0.033 + 0.022 * Math.max(0, cos) ** 4) : 0
+            const opening =
+              worker && coat && i < 4 ? (1 - i / 4) * (0.033 + 0.022 * Math.max(0, cos) ** 4) : 0
             if (opening) pz += Math.max(0, cos) * opening * 0.18
             pos.push(px, y + vent - opening, pz)
             if (coat && !back) {
@@ -91,6 +92,20 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
       geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
       geo.setIndex(indices)
       geo.computeVertexNormals()
+      if (trouser && !distant) {
+        // Keep the waistband underneath the turning jacket. Transfer
+        // the swing of the thigh into the fabric below its hem.
+        const end = older || id === 3 ? -0.043 : -0.005
+        const weights: number[] = [],
+          bones: number[] = []
+        for (let i = 1; i < pos.length; i += 3) {
+          const waist = T.MathUtils.smoothstep(pos[i], end - 0.118, end)
+          weights.push(waist, 1 - waist, 0, 0)
+          bones.push(0, 1, 0, 0)
+        }
+        geo.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
+        geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(bones, 4))
+      }
       // Front and back use distinct cloth coordinates, but share the
       // surface normal at both side seams so the light wraps around them.
       const normals = geo.attributes.normal
@@ -138,12 +153,18 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
       }
       cache.set(key, geo)
     }
-    const m = new T.Mesh(
-      geo,
-      fabric(cloth, coat ? member.jacket : rows[0][3] >= 580 ? undefined : member.lower),
-    )
+    const material = fabric(cloth, coat ? member.jacket : rows[0][3] >= 580 ? undefined : member.lower)
+    const m = trouser && !distant ? new T.SkinnedMesh(geo, material) : new T.Mesh(geo, material)
     m.receiveShadow = m.castShadow = true
     parent.add(m)
+    if (m instanceof T.SkinnedMesh) {
+      const waist = new T.Bone(),
+        thigh = new T.Bone()
+      base.add(waist)
+      parent.add(thigh)
+      root.updateWorldMatrix(true, true)
+      m.bind(new T.Skeleton([waist, thigh]))
+    }
     if (coat && !distant) {
       fasten(parent, geo, id)
       lapels(parent, geo, m.material, id)
