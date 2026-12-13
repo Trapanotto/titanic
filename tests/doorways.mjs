@@ -42,7 +42,7 @@ try {
         w.render((now += 31.25))
         const leg = (key) => {
           s.keys.add(key)
-          for (let i = 0; i < 19; i++) w.render((now += 31.25))
+          for (let i = 0; i < 17; i++) w.render((now += 31.25))
           s.keys.clear()
         }
         leg('KeyW')
@@ -75,7 +75,7 @@ try {
     return { tested, failures }
   })
   console.log('Gangtüren', result.tested, 'Hin- und Rückwege', result.tested * 2)
-  assert.equal(result.tested, 65)
+  assert.equal(result.tested, 66)
   assert.deepEqual(result.failures, [])
   assert.deepEqual(errors, [])
 } finally {

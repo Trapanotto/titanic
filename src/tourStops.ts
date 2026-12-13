@@ -1,3 +1,4 @@
+import { mailDeckAt, thirdDeckAt } from './mealDoors.ts'
 import { bathStops } from './bathStops.ts'
 import { sections } from './stokeholds.ts'
 import { rooms } from './manifest.ts'
@@ -9,6 +10,53 @@ const pi = Math.PI
 // Points inside a larger location have a specific, walkable approach.
 // A direct visit also sets the gaze. Walking there leaves the visitor in control.
 const points: [string, string, number, number, number, number][] = [
+  ['berths', 'Matrosen · achtere Kojen', -2.34, 6.401, 1.11, -0.185],
+  ['berths', 'Waschraum der Matrosen', 2.131, 6.401, -2.647, -0.155],
+  ['berths', 'Matrosen · vordere Kojen', -5.575, 0, 2.214, -0.16],
+  ['berths', 'Kohlenzieher · erste Wache', 2.049, -6.401, -1.041, -0.21],
+  ['berths', 'Kohlenzieher · zweite Wache', -4.671, -6.401, 0.649, -0.18],
+  ['steerage', 'Vierbettkabine', -1.677, 5.4864, 1.327, -0.214],
+  ['steerage', 'Waschtisch im Vorschiff', -3.616, 1.8288, 1.57, -0.174],
+  ['steerage', 'Sechsbettkabine', 1.71, 0, -1.647, -0.192],
+  ['steerage', 'Reisetruhen', 2.23, -4.8768, -2.14, -0.275],
+  ['steerage', 'Kojen am Vorschiff', -3.64, -5.4864, 1.09, -0.24],
+  ['mail', 'Briefsortierung', -0.495, 2.749, 1.149, -0.236],
+  ['mail', 'Einschreiben und Waage', -1.693, -2.438, 0.064, -0.486],
+  ['mail', 'Paketbuch', 1.536, -2.284, 0.036, -0.405],
+  ['mail', 'Postsäcke auf Orlop', 0.018, -5.341, 0.243, -0.15],
+  ['mail', 'Kettenzug', 0.16, -7.934, -1.12, -0.114],
+  ['store', 'Obst', -2.351, 5.136, 1.512, -0.11],
+  ['store', 'Gemüse', 2.268, 4.646, -1.514, -0.152],
+  ['store', 'Milch und Butter', -2.408, 0.569, 1.324, -0.171],
+  ['store', 'Käse', 2.295, 0.663, -1.092, -0.203],
+  ['store', 'Weine', -2.549, -4.719, 1.545, -0.089],
+  ['store', 'Mineralwasser', 2.534, -4.813, -1.36, -0.236],
+  ['wireless', 'Marconi-Station', 0, 0.4802, 0, -0.282],
+  ['wireless', 'Morsetaste', -0.37, 0.332, -0.086, -0.698],
+  ['wireless', 'Silent Room', -1.875, 0.622, 0.432, -0.28],
+  ['wireless', 'Kojen der Funker', 2.019, 0.378, -0.818, -0.224],
+  ['wireless', 'Waschtisch der Funker', 2.266, -0.425, -2.946, -0.191],
+  ['purser', 'Auskunftsschalter', 0, 2.69, 0, -0.057],
+  ['purser', 'Rohrpost', -1.072, 1.464, 0, -0.285],
+  ['purser', 'Brieffächer', 2.16, -1.765, 0, -0.144],
+  ['purser', 'Zahlmeisterbüro', 2.154, -1.824, 1.553, -0.24],
+  ['purser', 'Schreibtisch des Zahlmeisters', -1.47, -1.559, -0.22, -0.376],
+  ['restaurant', 'Restaurantempfang', -0.16, 18.831, 0, -0.093],
+  ['restaurant', 'Tisch für zwei', -0.025, 1.38, 1.56, -0.46],
+  ['restaurant', 'Schiebetüren zum Café', -4.35, 0, 1.57, 0],
+  ['restaurant', 'Küche des Restaurants', 2.1, 11.66, -1.57, -0.1],
+  ['restaurant', 'Anrichte des Restaurants', -2.1, 11.66, 1.57, -0.1],
+  ['paris', 'Fensterplatz', 0, 6.8, 1.29, -0.28],
+  ['paris', 'Erker', -0.24, 3.85, -1.05, -0.16],
+  ['paris', 'Restaurantdurchgang', 0.46, 0, -1.571, -0.05],
+  ['paris', 'Anrichte im Café', 0, -6.83, 0, -0.1],
+  ['second', 'Lange Tafeln', 2.229, 6.24, -1.168, -0.171],
+  ['second', 'Eichenfenster', 11.522, 0.021, -1.879, 0.054],
+  ['second', 'Anrichte und Spiegel', 1.829, 0.112, 0.632, -0.117],
+  ['third', 'Frühstückskarte', 1.42, 13.18, 0.708, -0.202],
+  ['third', 'Stühle am Quergang', -3.84, 8.43, 1.29, -0.19],
+  ['third', 'Treppe zur Scotland Road', 0, -6.56, 3.141592653589793, -0.426],
+  ['third', 'Achterer Speisesaal', 3.84, 13.94, -0.52, -0.13],
   ['bridge', 'Steuerrad', 0, 1.392, 0, -0.235],
   ['bridge', 'Maschinentelegraf', -3.473, -0.474, 0.932, -0.569],
   ['bridge', 'Kartentisch', -2.496, 0.41, pi, -0.569],
@@ -44,7 +92,12 @@ export const tourStops: TourStop[] = [
     z,
     yaw,
     pitch,
-    goal: rooms.find((c) => c.target === id)!,
+    goal: rooms.find(
+      (c) =>
+        c.target === id &&
+        (id !== 'mail' || c.deck === mailDeckAt({ x, z })) &&
+        (id !== 'third' || c.deck === thirdDeckAt({ x, z })),
+    )!,
     index: bathStops.length + i,
     precise: true,
     tier: 0,

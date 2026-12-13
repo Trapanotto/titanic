@@ -1,11 +1,12 @@
 import * as T from 'three'
+import { bowSpray } from './oceanSpray.ts'
 import { functions, skyShader, displacement, shading } from './waterView.ts'
 export { oceanY } from './waterView.ts'
 import { floodFunctions, floodShader } from './flood.ts'
 import { fadeAt } from './sequence.ts'
 import type { filmFrame } from './sequence.ts'
 import { Water } from 'three/addons/objects/Water.js'
-import { V, half, rng, pi, clamp } from './craft.ts'
+import { V, half, rng, pi, clamp, dayglass } from './craft.ts'
 function ripples() {
   const n = 256,
     data = new Uint8Array(n * n * 4),
@@ -26,6 +27,30 @@ function ripples() {
       }
       data.set([clamp(128 + 7 * x, 0, 255), clamp(128 + 10 * z, 0, 255), 251, 255], (v * n + u) * 4)
     }
+  // Wrapped Worley cell walls in A make the wake filamentary at short range.
+  // R/G remain the paired slope field. B also feeds the contact foam in the film.
+  const count = 22
+  const spots = Array.from({ length: count * count }, () => [0.16 + 0.68 * rand(), 0.16 + 0.68 * rand()])
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const h = (i + j * n) * 4,
+        u = (i * count) / n,
+        v = (j * count) / n
+      let closest = 9,
+        next = 9
+      for (let b = Math.floor(v) - 1; b <= Math.floor(v) + 1; b++)
+        for (let a = Math.floor(u) - 1; a <= Math.floor(u) + 1; a++) {
+          const [x, y] = spots[((a + count) % count) + ((b + count) % count) * count]
+          const d = (a + x - u) ** 2 + (b + y - v) ** 2
+          if (d < closest) {
+            next = closest
+            closest = d
+          } else if (d < next) next = d
+        }
+      const rim = Math.exp(-5.21 * (Math.sqrt(next) - Math.sqrt(closest)))
+      data[h + 2] = Math.round(219 + rim * 35)
+      data[h + 3] = Math.round(33 + rim * 184 + rand() * 37)
+    }
   const t = new T.DataTexture(data, n, n)
   t.wrapS = t.wrapT = T.RepeatWrapping
   t.magFilter = T.LinearFilter
@@ -34,7 +59,13 @@ function ripples() {
   return t
 }
 export function atmosphere(scene: T.Scene, panorama: T.Texture) {
-  const shared = { marine: { value: panorama }, night: { value: 0 }, haze: { value: 0 } }
+  const shared = {
+    twilight: { value: 0 },
+    marine: { value: panorama },
+    night: { value: 0 },
+    haze: { value: 0 },
+  }
+  dayglass.uniforms.twilight = shared.twilight
   const sky = new T.Mesh(
     new T.SphereGeometry(3200, 48, 32),
     new T.ShaderMaterial({
@@ -82,11 +113,13 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
       shading + floodShader,
     )
   sea.rotation.x = -half
+  sea.add(bowSpray(u))
   scene.add(sky, sea)
   const fog = (scene.fog = new T.FogExp2(0xaccddd))
   return {
     sea,
-    update(t: number, night: boolean, mist: number, frame?: ReturnType<typeof filmFrame> | null) {
+    update(t: number, night: boolean, mist: number, frame?: ReturnType<typeof filmFrame> | null, menu = false) {
+      shared.twilight.value = Number(menu)
       u.flood.value = frame ? fadeAt(26, 41, t) : 0
       if (frame)
         for (const [pose, v] of [
@@ -98,7 +131,7 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
       shared.night.value = +night
       shared.haze.value = mist / 2
       fog.color.set(night ? 0x23374d : 0xc6d5de)
-      fog.density = [0.000067, 0.0045, 0.017][mist]
+      fog.density = menu ? 0.000057 : [0.000067, 0.0045, 0.017][mist]
     },
   }
 }

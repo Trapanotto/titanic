@@ -1,13 +1,22 @@
-import { Craft, brass, cream, coal, dark, red, half, light, dayglass, rng, sides } from './craft.ts'
+import { washroom } from './washroom.ts'
+import { galley } from './galley.ts'
+import { infirmary } from './infirmary.ts'
+import { holds } from './holds.ts'
+import { Craft, brass, cream, dark, half, light, dayglass, rng, sides } from './craft.ts'
 import { fittings } from './lodging.ts'
-import { basin, chinaBasin } from './basin.ts'
+import { chinaBasin } from './basin.ts'
 import { palm } from './botany.ts'
 import { bed, chair, desk, cushionForBerth, table } from './furniture.ts'
 import type { Room } from './manifest.ts'
 import { appointments } from './appointments.ts'
 import { luggage } from './joinery.ts'
 import { nightstand, washFront, sofaArms } from './cabinStorage.ts'
-import { helm } from './works.ts'
+import { workshop } from './workshops.ts'
+
+export function roomLining(kind: string) {
+  if (['electric', 'work', 'coal', 'cargo'].includes(kind)) return '16/2/1'
+  if (['wash', 'galley', 'pantry', 'crew', 'hospital', 'linen', 'cold'].includes(kind)) return 0xe9e4d7
+}
 
 // Local coordinates are measured from the centre of the threshold, looking into the room.
 export function roomSide(c: Room) {
@@ -69,13 +78,15 @@ export function fit(
           )
     }
     if (first) k.rod(brass, [-0.99, 2.4, -4.34], [0.99, 2.4, -4.34], 0.026)
-  } else if (deck < 6 && !first) {
+  } else if (deck < 6 && !first && !roomLining(kind)) {
     k.box('1', 0, 1.63, -4.477, 1.18, 0.83, 0.092)
     k.box('12', 0, 1.63, -4.42, 1.05, 0.71, 0.033)
   }
   k.tube(brass, 0, 2.431, -2.15, 0.122, 0.207)
   k.ball(lit ? light : cream, 0, 2.29, -2.15, 0.143, 0.16, 0.143)
   k.ring(brass, 0, 2.327, -2.15, 0.153, 0.013, half)
+  if (kind === 'hospital') return infirmary(c, k, block)
+  if (kind === 'galley' || kind === 'pantry') return galley(c, k, block)
   function bureau(dx = 0) {
     const writing = new Craft()
     desk(writing, 0, -4.03)
@@ -98,7 +109,7 @@ export function fit(
     k.box(wood, x, 2.04, z, 0.593, 0.073, 0.924)
     block(x, z, 0.61, 0.94)
   }
-  if (kind.startsWith('class') || ['officers', 'crew', 'hospital'].includes(kind)) {
+  if (kind.startsWith('class') || ['officers', 'crew'].includes(kind)) {
     const s = roomSide(c)
     rand()
     const bunk = ['crew', 'class3', 'class2'].includes(kind)
@@ -109,15 +120,7 @@ export function fit(
       bed(k, x, -2.28 + shift, bunk)
       block(x, -2.28 + shift, 0.982, 2.062)
       for (const y of bunk ? [0.4, 1.39] : [0.51]) {
-        k.box(
-          first ? '32' : kind === 'hospital' ? cream : fabric,
-          x,
-          y + 0.129,
-          -1.88 + shift,
-          0.955,
-          0.047,
-          1.118,
-        )
+        k.box(first ? '32' : fabric, x, y + 0.129, -1.88 + shift, 0.955, 0.047, 1.118)
         k.box(cream, x, y + 0.155, -2.4 + shift, 0.934, 0.033, 0.211)
         for (let i = 0; i < 9; i++)
           k.box(cream, x - 0.411 + i * 0.102, y + 0.151, -1.351 + shift, 0.009, 0.004, 0.063)
@@ -151,7 +154,7 @@ export function fit(
     } else {
       k.box(wood, 0, 0.45, -4.114, 1.31, 0.855, 0.654)
       k.box(cream, 0, 0.923, -4.114, 1.41, 0.091, 0.68)
-      washFront(k, wood, kind === 'hospital')
+      washFront(k, wood, false)
       chinaBasin(k, 0.161, 0.974, -4.058)
       k.tube(cream, -0.328, 1.11, -4.129, 0.113, 0.341, 0.59)
       k.ring(cream, -0.445, 1.157, -4.121, 0.089, 0.019)
@@ -190,11 +193,6 @@ export function fit(
         } else block(x, -2.77 + shift, 0.7, 1.526)
       }
     }
-    if (kind === 'hospital') {
-      k.box(cream, 0.04, 1.64, -4.31, 0.651, 0.65, 0.077)
-      for (const axis of sides)
-        k.box(red, 0.04, 1.64, -4.25, axis === 1 ? 0.481 : 0.123, axis === 1 ? 0.123 : 0.481, 0.034)
-    }
   } else if (kind === 'office' || kind === 'suite' || kind === 'mess') {
     if (kind === 'office') bureau()
     else if (kind === 'suite') {
@@ -226,75 +224,8 @@ export function fit(
     k.box('13', W - 0.2, 1.178, -1.55, 0.336, 2.31, 1.86)
     block(W - 0.2, -1.55, 0.4, 1.89)
   } else if (kind === 'wash') {
-    k.box('11/3/5', 0, 0.022, -2.336, w - 0.113, 0.023, 4.39)
-    for (const s of sides) {
-      k.box('7/3/2', s * (W - 0.04), 1.12, -2.49, 0.071, 2.2, 3.99)
-      k.rod(brass, [s * 1.07, 1, -4.24], [s * 1.07, 2.25, -4.24], 0.023)
-      k.tube(brass, s * 1.07, 2.196, -4.19, 0.118, 0.114, 0.43)
-    }
-    k.box(cream, 0, 0.37, -3.576, 2.18, 0.687, 1.12)
-    k.ball(0x62838b, 0, 0.712, -3.576, 1, 0.044, 0.471)
-    const wash = new Craft()
-    wash.box('36', 0, 0.911, 0, 0.938, 0.078, 0.566)
-    wash.tube(cream, 0, 0.468, 0, 0.136, 0.862, 0.83)
-    wash.tube(cream, 0, 0.056, 0, 0.184, 0.112, 0.78)
-    basin(wash, running)
-    k.merge(wash, W - 0.394, 0, -1.44, -half)
-    k.box(brass, W - 0.118, 1.624, -1.44, 0.073, 0.849, 0.724)
-    k.glass(W - 0.161, 1.624, -1.44, 0.659, 0.785, -half)
-    block(0, -3.576, 2.2, 1.18)
-    block(W - 0.394, -1.44, 0.865, 1.06)
-  } else if (['electric', 'work', 'galley'].includes(kind)) {
-    const cook = kind === 'galley'
-    for (const s of sides) {
-      const x = s * (W - 0.43)
-      k.box(cook ? coal : dark, x, 0.48, -2.654, 0.791, 0.948, 2.95)
-      k.box(cook ? dark : '24', x, 0.979, -2.654, 0.859, 0.081, 3.042)
-      block(x, -2.654, 0.894, 3.11)
-      for (let i = 0; i < 3; i++) {
-        const z = -3.58 + i * 0.928
-        if (cook) {
-          k.tube(brass, x, 1.188, z, 0.247, 0.324)
-          k.ring(cream, x, 1.356, z, 0.241, 0.014, half)
-          k.ball(0x583323, x, 1.343, z, 0.21, 0.013, 0.21)
-          k.box('24', x, 2.021, z, 0.858, 0.257, 0.937)
-          k.tube(dark, x, 2.31, z, 0.141, 0.427)
-        } else {
-          k.tube('24', x, 1.51, z, 0.265, 1.031)
-          k.tube(brass, x, 1.62, z, 0.283, 0.117)
-          helm(k, x - s * 0.307, 1.62, z, 0.204, red)
-          k.tube(brass, x, 2.25, z, 0.064, 0.51)
-          k.box(brass, x - s * 0.41, 0.638, z, 0.036, 0.421, 0.557)
-        }
-      }
-    }
-  } else {
-    for (const s of sides) {
-      const x = s * (W - 0.352)
-      block(x, -2.644, 0.681, 3.63)
-      for (const z of [-4.33, -0.955]) k.box(wood, x, 0.986, z, 0.638, 1.949, 0.083)
-      for (let j = 0; j < 4; j++) {
-        const y = 0.18 + 0.488 * j
-        k.box(wood, x, y, -2.645, 0.671, 0.061, 3.444)
-        for (let i = 0; i < 6; i++) {
-          const z = -4.053 + i * 0.559
-          if (kind === 'pantry') {
-            for (let a = 0; a < 3; a++) {
-              k.tube(a === 1 ? 0x432623 : 0x273c2a, x, y + 0.17, z + (a - 1) * 0.165, 0.074, 0.267)
-              k.tube(0x304430, x, y + 0.36, z + (a - 1) * 0.165, 0.032, 0.133)
-              k.tube(cream, x, y + 0.187, z + (a - 1) * 0.165, 0.076, 0.11)
-            }
-          } else if (kind === 'linen')
-            for (let l = 0; l < 4; l++)
-              k.box(l === 0 ? fabric : cream, x, y + 0.081 + l * 0.089, z, 0.531, 0.086, 0.498, rand() * 0.092)
-          else if (kind === 'coal') k.ball(coal, x, y + 0.24, z, 0.316, 0.232, 0.281)
-          else {
-            k.box(ice ? cream : '0', x, y + 0.23, z, 0.55, 0.39, 0.522)
-            k.box(cream, x - s * 0.279, y + 0.23, z, 0.016, 0.1, 0.238)
-            for (const a of sides) k.box(dark, x, y + 0.23, z + a * 0.194, 0.563, 0.405, 0.027)
-          }
-        }
-      }
-    }
-  }
+    washroom(c, k, block, running)
+  } else if (kind === 'electric' || kind === 'work') {
+    workshop(c, k, block)
+  } else holds(c, k, block)
 }

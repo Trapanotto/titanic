@@ -1,3 +1,4 @@
+import { deckWindow } from './deckWindows.ts'
 import * as T from 'three'
 import { evacuation, passengers, canvasBoat, boatId, type Collapsible } from './evacuation.ts'
 import { fracture, deckhouse } from './fracture.ts'
@@ -197,15 +198,11 @@ function house(
   deckhouse(k, r, a, b, y, h, w, split, folds)
   for (const s of sides) {
     for (let x = a + 1.1; x < b - 0.7; x += spacing) {
-      const z = s * (w / 2 + 0.04)
       const doors = y === B && w === 14 ? positions.boat : y === 15.35 ? positions.promenade : []
       if (doors.some((dx) => Math.abs(x - dx) < 0.01)) {
         passageDoor(k, x, y, (s * w) / 2, s > 0 ? 0 : pi, y === B ? 'BOAT DECK' : 'A DECK')
       } else {
-        k.box('19', x, y + 1.63, z, 1.36, 1.25, 0.009)
-        for (const d of sides) k.box(cream, x + 0.68 * d, y + 1.63, z, 0.023, 1.25, 0.084)
-        k.box(brass, x, y + 1.872, z + s * 0.055, 1, 0.022, 0.027)
-        k.box(cream, x, y + 1.03, z + s * 0.09, 1.27, 0.085, 0.14)
+        deckWindow(k, x, y + 1.63, (s * w) / 2, s > 0 ? 0 : pi)
       }
     }
     k.box(0x976442, (a + b) / 2, y + 0.09, s * (w / 2 + 0.035), b - a, 0.18, 0.09)

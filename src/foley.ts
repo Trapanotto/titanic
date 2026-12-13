@@ -11,6 +11,7 @@ export type Listener = {
   wet: boolean
   submerged: number
   running: boolean
+  crawl?: boolean
   tap: boolean
   cabin: boolean
   gallery: boolean
@@ -164,7 +165,8 @@ export class Foley {
       const i = this.step++ % 4,
         rate = (s?.running ? 1.123 : 0.956) + this.random() * 0.11
       const pan = i % 2 ? 0.123 : -0.123
-      if (hot) {
+      if (s?.crawl) this.play('step' + (i + 1), 1.12, pan, rate * 0.82, 0, 0, this.mix, 1550)
+      else if (hot) {
         this.play('step' + (i + 1), 2.83, pan, rate * 1.157)
         this.iron(0.026, pan, rate, 0.193)
       } else if (open || s?.gallery || id === 'bridge' || id === 'gym') {
@@ -172,7 +174,7 @@ export class Foley {
       } else {
         this.play('step' + (i + 1), quiet ? 1.89 : 3.27, pan, rate, 0, 0, this.mix, deck >= 5 ? 7400 : 2800)
       }
-      this.stride = now + (s?.running ? 0.284 : 0.456)
+      this.stride = now + (s?.crawl ? 0.574 : s?.running ? 0.254 : 0.407)
     }
   }
 }

@@ -32,6 +32,7 @@ export const dayglass = new T.ShaderMaterial({
     night: { value: 0 },
     t: { value: 0 },
     haze: { value: 0 },
+    twilight: { value: 0 },
     heightOffset: { value: 0 },
     normalSampler: { value: null as T.Texture | null },
   },
@@ -46,12 +47,13 @@ export const dayglass = new T.ShaderMaterial({
 const mats = new Map<string, T.Material>()
 export const costumes = [new T.Texture(), new T.Texture(), new T.Texture(), new T.Texture()]
 export const tiles: T.CanvasTexture[] = []
-export async function materials() {
+export async function materials(decoded?: () => void) {
   const [atelier, yard, front, back, portraits, coats, trims, cabinet] = await Promise.all(
     ['atelier', 'yard', 'cast', 'backs', 'portraits', 'coats', 'trims', 'cabinet'].map(async (name) => {
       const img = new Image()
       img.src = './' + name + '.png'
       await img.decode()
+      decoded?.()
       return img
     }),
   )

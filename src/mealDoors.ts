@@ -6,6 +6,14 @@ export const thirdDeckAt = (p: { x: number; z: number }) =>
 export function thirdDoor(deck: number): Frame {
   return deck === 5 ? scotlandLanding : { x: 0, z: place('third').length / 2 - 0.376, yaw: Math.PI }
 }
+const mailLength = place('mail').length / 2
+export const mailDeckAt = (p: { x: number; z: number }) =>
+  p.z <= -mailLength || (Math.abs(p.x) < 0.705 && p.z < -(mailLength + 1.075) / 2) ? 8 : 7
+export function mailDoor(deck: number): Frame {
+  return deck === 8
+    ? { x: 0, z: -3 * mailLength + 0.376, yaw: 0 }
+    : { x: 0, z: mailLength - 0.376, yaw: Math.PI }
+}
 export const lobbyDepth = 10.78
 export const lobbyDoor = place('restaurant').length / 2 + lobbyDepth
 export const portBay = 4.08

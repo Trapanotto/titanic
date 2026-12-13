@@ -1,10 +1,11 @@
+import { illuminateWindows } from './deckWindows.ts'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { climb, ladderAt } from './catwalk.ts'
 import { splash } from './spray.ts'
 import { atmosphere, effects } from './atlantic.ts'
-import { finish, group, V, half, clamp, dayglass, ports, release, materials, pi, type Tick } from './craft.ts'
+import { group, V, half, clamp, dayglass, ports, release, materials, pi, type Tick } from './craft.ts'
 import { makeVessel, weatherDeck, B } from './hull.ts'
 import { liftAt, type lifts } from './lifts.ts'
 import { aSuite } from './aDeck.ts'
@@ -38,10 +39,26 @@ import { isMachinery } from './stokeholds.ts'
 import { scotchAction, scotchUse } from './scotch.ts'
 import { rooms, hallDeck, hallId, roomByKey, type Room } from './manifest.ts'
 import { approach, exposed, type Action } from './pilot.ts'
+import { Stride } from './stride.ts'
 import { Swim } from './swim.ts'
+import { approachAtSea } from './arrival.ts'
 export const audio = new Sound()
-export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
-  const [panorama] = await Promise.all([new HDRLoader().loadAsync('./horizon.hdr'), materials()])
+export async function init(
+  canvas: HTMLCanvasElement,
+  onEnd: () => void,
+  report?: (value: number, stage: string) => void,
+) {
+  let loaded = 0
+  const decoded = () => report?.(6 + ++loaded * 6, 'Materialien und Himmel')
+  const [panorama] = await Promise.all([
+    new HDRLoader().loadAsync('./horizon.hdr').then((hdr) => {
+      decoded()
+      return hdr
+    }),
+    materials(decoded),
+  ])
+  report?.(63, 'Licht und Atlantik')
+  if (report) await new Promise(requestAnimationFrame)
   panorama.wrapS = T.RepeatWrapping
   panorama.generateMipmaps = true
   panorama.minFilter = T.LinearMipMapLinearFilter
@@ -70,12 +87,16 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
   sun.shadow.bias = -0.00017
   sun.shadow.normalBias = 0.022
   scene.add(sun, sun.target, fill)
+  report?.(73, 'Schiff und Decks')
+  if (report) await new Promise(requestAnimationFrame)
   const waves = splash(scene),
     water = atmosphere(scene, panorama),
     fx = effects(scene),
     s = makeVessel(scene),
     shipTicks: Tick[] = []
   dayglass.uniforms.normalSampler.value = water.sea.material.uniforms.normalSampler.value
+  report?.(83, 'Passagiere und Besatzung')
+  if (report) await new Promise(requestAnimationFrame)
   const board = group(s.ship),
     who = company(board, shipTicks, camera.position, 'weather')
   for (const a of [-1, 1]) {
@@ -105,7 +126,9 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
   let lastGate: Room | undefined, swim: Swim | undefined, seat: Walker | undefined
   let climbing: ReturnType<typeof climb> | undefined
   let pool = false
+  const stride = new Stride()
   const state = {
+    stride,
     current: undefined as Room | undefined,
     compartment: undefined as Room | undefined,
     action: undefined as Action | undefined,
@@ -230,6 +253,8 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     audio.samples?.play('door-01', 0.29)
   }
   function start(id: string, gate?: Room) {
+    stride.reset()
+    camera.clearViewOffset()
     state.keys.clear()
     lastGate = undefined
     if (id === 'suite') {
@@ -295,7 +320,21 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     fx(0, false, 0)
   }
   function jump() {
-    if (swim || seat || !exposed(state.id, state.view)) return false
+    if (
+      swim ||
+      seat ||
+      climbing ||
+      state.id === 'orbit' ||
+      state.id === 'film' ||
+      state.paused ||
+      !state.id ||
+      stride.airborne ||
+      state.keys.has('KeyC') ||
+      stride.crawl > 0.1
+    )
+      return false
+    if (!exposed(state.id, state.view)) return stride.leap()
+    stride.reset()
     swim = new Swim(state.view, state.floor.height(state.view.x, state.view.z))
     state.swimming = true
     camera.near = 0.035
@@ -365,6 +404,9 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         }
         break
       }
+      case 'dispatch':
+        room.userData.dispatch?.()
+        break
       case 'fountain':
         room.userData.fountain()
         audio.samples?.play('dip', 0.23)
@@ -484,6 +526,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       return false
     }
     if (climbing) {
+      stride.reset()
       const step = climbing(p, dt)
       camera.position.set(p.x, step.height + 1.633, p.z)
       camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
@@ -495,8 +538,14 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       return true
     }
     const low = active.tank && !f.tier ? active.tank.headroom(p) : 0
+    if (seat || swim) stride.reset()
+    else if (stride.update(dt, k.has('KeyC'))) {
+      if (outdoor.has(id)) audio.samples?.play('wood', 0.88, 0, 0.91, 0.12, 0.365)
+      else audio.samples?.play('step2', 2.87, 0, 0.916)
+    }
+    const run = k.has('ShiftLeft') || k.has('ShiftRight')
     const speed =
-      (dt * (1 - low * 1.03) * (k.has('ShiftLeft') || k.has('ShiftRight') ? 4.63 : 2.24)) /
+      (dt * (1 - low * 1.03 * (1 - stride.crouch)) * (swim ? (run ? 4.63 : 2.24) : stride.speed(run))) /
       Math.max(1, Math.hypot(x, z))
     const a = Math.sin(p.yaw),
       b = Math.cos(p.yaw)
@@ -535,6 +584,12 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
             'reception',
             'dining',
             'restaurant',
+            'berths',
+            'steerage',
+            'wireless',
+            'purser',
+            'mail',
+            'store',
             'paris',
             'second',
             'third',
@@ -594,9 +649,15 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     camera.position.set(
       p.x,
       state.floor.height(p.x, p.z) +
-        (pool ? 0.106 + 0.035 * Math.sin(state.time * 2.61) : seat ? 1.162 : 1.633) -
-        (!state.floor.tier ? (active.tank?.headroom(p) ?? 0) : 0) +
-        (walking ? (pool ? 0.014 : 0.022) * Math.sin(state.time * (pool ? 13.07 : 14)) : 0),
+        (pool
+          ? 0.106 + 0.035 * Math.sin(state.time * 2.61)
+          : seat
+            ? 1.162
+            : stride.eye(!state.floor.tier ? (active.tank?.headroom(p) ?? 0) : 0)) +
+        (walking && !stride.airborne
+          ? (pool ? 0.014 : 0.022) *
+            Math.sin(state.time * (pool ? 13.07 : stride.crouch > 0.4 ? 8 : run ? 21 : 15))
+          : 0),
       p.z,
     )
     camera.rotation.set(p.pitch, p.yaw, pool && walking ? 0.022 * Math.sin(state.time * 6.535) : 0, 'YXZ')
@@ -622,6 +683,31 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     camera.fov = fov
     camera.updateProjectionMatrix()
     return frame
+  }
+  function arrival(t: number, reducedMotion = false) {
+    if (state.id !== 'orbit') start('orbit')
+    approachAtSea(camera, reducedMotion ? 0 : t)
+    for (const tick of shipTicks) tick(t, 0.0333)
+    fx(t, false, 0)
+    waves(t, false)
+    water.update(t, true, 0, null, true)
+    water.sea.material.uniforms.wake.value = 1
+    ports.emissive.setRGB(5.1, 2.07, 0.47)
+    illuminateWindows(1.3, true)
+    dayglass.uniforms.night.value = 1
+    dayglass.uniforms.t.value = t
+    fill.color.setHex(0xb4d0fc)
+    fill.groundColor.setHex(0x4e5371)
+    fill.intensity = 0.754
+    scene.environmentIntensity = 0.113
+    sun.castShadow = false
+    sun.color.setHex(0xffc389)
+    sun.intensity = 1.517
+    sun.target.position.set(0, 12, 0)
+    sun.position.set(-79, 28, 23)
+    door.hide()
+    if (state.high) grade(scene, camera, true)
+    else renderer.render(scene, camera)
   }
   let last = performance.now()
   function render(now: number) {
@@ -750,7 +836,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
         a = undefined
       }
       state.action = a
-      if (doorway) state.action = undefined
+      if (doorway || stride.airborne) state.action = undefined
       if (a?.near && a.kind === 'ladder' && (state.keys.has('KeyW') || state.keys.has('ArrowUp'))) {
         use()
         return
@@ -760,9 +846,7 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     if (!inside) fx(t, film, frame?.ice ?? 0)
     water.sea.material.uniforms.wake.value = film ? 1 - fadeAt(15, 23, t) : 1
     water.update(t, night, mist, frame)
-    ;(finish('19') as T.MeshStandardMaterial).emissive
-      .setRGB(5.2, 2.37, 0.62)
-      .multiplyScalar(night ? (frame?.power ?? 1) : 0)
+    illuminateWindows(night ? (frame?.power ?? 1) : 0)
     ports.emissive.setRGB(2.85, 1.116, 0.177).multiplyScalar(night ? (frame?.power ?? 1) : 0.018)
     dayglass.uniforms.night.value = +night
     dayglass.uniforms.t.value = t
@@ -825,7 +909,18 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     active.tank?.present(camera, dt)
     if (salons?.present(id, camera, dt)) audio.samples?.play('door-01', 0.21)
     state.reflecting =
-      inside && reflect(room, camera, camera.rotation.y, state.view.pitch, t, state.high, walking, !!seat)
+      inside &&
+      reflect(
+        room,
+        camera,
+        camera.rotation.y,
+        state.view.pitch,
+        t,
+        state.high,
+        walking && !stride.airborne,
+        !!seat,
+        stride.crouch,
+      )
     if (id === 'pool') room.userData.poolMotion?.(pool ? state.view : undefined, state.view)
     if (id === 'smoking') hearthSound(audio, state.view)
     if (!film) {
@@ -891,11 +986,12 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
     }
     if (state.high) grade(scene, camera, night)
     else renderer.render(scene, camera)
-    audio.update(id, t, walking && !pool, false, {
+    audio.update(id, t, walking && !pool && !stride.airborne, false, {
       ...state.view,
       wet: !!swim,
       submerged: state.splash,
-      running: state.keys.has('ShiftLeft') || state.keys.has('ShiftRight'),
+      running: stride.crouch < 0.3 && (state.keys.has('ShiftLeft') || state.keys.has('ShiftRight')),
+      crawl: stride.crouch > 0.5,
       tap: !!(
         room.userData.tap ||
         room.userData.showering ||
@@ -910,5 +1006,16 @@ export async function init(canvas: HTMLCanvasElement, onEnd: () => void) {
       pool,
     })
   }
-  return { state, start, resize, render, renderer, use, jump, takeLift }
+  return {
+    state,
+    start,
+    resize,
+    render,
+    arrival,
+    renderer,
+    use,
+    jump,
+    takeLift,
+    morse: (message: string) => room.userData.morse?.(message),
+  }
 }

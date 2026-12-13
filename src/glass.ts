@@ -74,6 +74,7 @@ export function lookingGlass(renderer: T.WebGLRenderer, scene: T.Scene) {
     high: boolean,
     walking: boolean,
     seated: boolean,
+    crawl = 0,
   ) => {
     panes.length = visible.length = 0
     room.traverseVisible((o) => {
@@ -95,13 +96,15 @@ export function lookingGlass(renderer: T.WebGLRenderer, scene: T.Scene) {
     visitor.rotation.y = yaw + pi
     visitor.position.copy(eye.position)
     visitor.translateZ(-0.105)
-    visitor.position.y -= 1.633
+    visitor.position.y -= 1.633 - 0.547 * crawl
+    visitor.translateZ(-0.587 * crawl)
+    base.rotation.x = 1.27 * crawl
     base.position.y = 0.915 + 0.003 * Math.sin(time * 2.19)
-    head.rotation.x = -pitch * 0.65
-    for (const { knee } of joints) knee.rotation.x = seated ? 1.48 : 0
+    head.rotation.x = -pitch * 0.65 - 1.12 * crawl
+    for (const { knee } of joints) knee.rotation.x = seated ? 1.48 : 1.36 * crawl
     for (const { arm, leg, s } of joints) {
       const swing = walking ? s * Math.sin(time * 7) * 0.216 : 0
-      arm.rotation.x = swing - 0.036
+      arm.rotation.x = swing - 0.036 - 1.31 * crawl
       leg.rotation.x = seated ? -1.48 : -swing
     }
     const prev = renderer.getRenderTarget()

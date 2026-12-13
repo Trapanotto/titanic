@@ -8,6 +8,13 @@ Die [lokale Vorschau](http://127.0.0.1:4188/) läuft, solange der Vorschauprozes
 
 ### Direkt ausprobieren
 
+Der Ladebalken folgt dem Einlesen der Texturen, dem Aufbau von Schiff und Besatzung sowie der ersten berechneten Kameraansicht. Das Menü zeigt das dreidimensionale Schiff in der Abenddämmerung. Der Pausenknopf oben hält die Animation an. Bei reduzierter Bewegung im Betriebssystem bleibt die Kamera ruhig, während sich Wasser und Rauch weiter bewegen.
+
+* [Vom Zahlmeister zur Morsetaste](http://127.0.0.1:4188/?raum=zahlmeister&blick=rohrpost&ziel=morsetaste) führt vom Schalter auf C zur [Marconi-Station](WIRELESS.md). Mit **R** lassen sich die Rohrpost und die Morsetaste bedienen.
+* [Vom Sortierraum ins Postlager](http://127.0.0.1:4188/?raum=schiffspost&ziel=kettenzug) führt über die interne Treppe vom G-Deck hinunter auf Orlop. Am anderen Ende des Lagers führt eine zweite Tür auf den Gang. Die [Schiffspost und die sechs Vorratskammern](POST.md) sind einzeln begehbar.
+* [Vom Café Parisien zum Restaurant](http://127.0.0.1:4188/?raum=paris&ziel=tischfuerzwei) führt durch die verglaste Schiebetür. Der [Speisesaal auf F](DRITTE-KLASSE.md) ist sowohl vom F-Deck als auch von der [Scotland Road auf E](http://127.0.0.1:4188/?raum=scotlandroad&ziel=fruehstueckskarte) erreichbar.
+* Die [Quartiere](QUARTIERE.md) sind über die [Mannschaftsräume auf E](http://127.0.0.1:4188/?raum=mannschaft) und die [Mehrbettkabinen auf G](http://127.0.0.1:4188/?raum=mehrbettkabinen&blick=sechsbettkabine) erreichbar. Der Deckplan enthält außerdem die [medizinischen Räume](LAZARETT.md), [Küchen und Anrichten](KUECHEN.md) sowie [Laderäume](LADERAEUME.md).
+
 * [Vom Steuerbordcafé in den Rauchsalon](http://127.0.0.1:4188/?raum=veranda&ziel=kohlenfeuer) führt über die achtere Promenade zum Backbordcafé und durch die Drehtür. Auf dem Weg genügt es, dem Pfeil mit **W** zu folgen und mit der Maus zu lenken.
 * [Vom Schreibzimmer in den Salon](http://127.0.0.1:4188/?raum=schreibzimmer&ziel=salon) führt durch einen gemeinsamen Gang. Am Sekretär lässt sich mit **R** ein Brief schreiben.
 * Auf dem Bootsdeck kann man [am Steuer beginnen](http://127.0.0.1:4188/?raum=bruecke&ziel=gymnastik), am Telegrafen Befehle einstellen und im [Gymnastikraum](http://127.0.0.1:4188/?raum=gymnastik) ein Gerät ausprobieren. In der [Bibliothek auf C](http://127.0.0.1:4188/?raum=bibliothek) liegen vier Bücher zum Aufklappen.
@@ -44,7 +51,9 @@ npm run dev
 | --- | --- |
 | W, A, S, D oder Pfeiltasten | Gehen und drehen |
 | Ziehen mit der Maus oder einem Finger | Umsehen |
-| Umschalt | Schneller gehen |
+| Umschalt halten | Rennen |
+| Leertaste | Hüpfen |
+| C halten | Kriechen |
 | M | Grundriss, Raumsuche und Stationen |
 | E | Informationen zum aktuellen Ort |
 | R | Ansprechen, Tür, Leiter, Aufzug, Speisekarte, Schiebefenster, Licht, Wasserhahn, Koje, Sitzplatz, Steuerrad, Telegraf, Funk oder Schwimmbad |
@@ -59,24 +68,26 @@ npm run dev
 
 Mit **M** den Plan aufrufen, das Ziel suchen und **Zu Fuß** wählen. Der Pfeil weist den nächsten Abschnitt, die Entfernung endet am angegebenen Zwischenziel. Der Name einer Station oder eines Raums erlaubt weiterhin den Direkteinstieg. Mit **M → Standort merken** lassen sich begehbare Punkte bis zum Neuladen der Seite speichern. Auch Punkte auf übereinanderliegenden Wartungsstegen bleiben getrennt. Eine gespeicherte Position startet den Fußweg dorthin. Der Weg lässt sich im Plan wieder beenden.
 
-Die Gänge, Treppen, vier großen Suiten und die meisten Kabinen liegen in zusammenhängenden 3D-Bereichen. An 64 öffentlichen Gangtüren wird die andere Seite beim Annähern perspektivisch eingeblendet. Beim Übertreten der Schwelle bleiben Blickrichtung und Bewegung relativ zur Tür erhalten. Eine Rückkehr über eine andere Außentür führt am neuen Ort wieder zum Gang. Beide Seiten der Außendecks sind achtern verbunden. Beim Squashplatz führen Türen nach F und G. Die Treppe hinter dem Spielfeld verbindet die Ebenen. Im Maschinenraum führen Leitern zu acht Stegen, in jedem der sechs Kesselräume zu vier. Vor die Sprossen treten und **R** drücken. Der Wegpfeil berücksichtigt die Höhe der Stege.
+Die Gänge, Treppen, vier großen Suiten und die meisten Kabinen liegen in zusammenhängenden 3D-Bereichen. An 66 öffentlichen Gangtüren wird die andere Seite beim Annähern perspektivisch eingeblendet. Beim Übertreten der Schwelle bleiben Blickrichtung und Bewegung relativ zur Tür erhalten. Eine Rückkehr über eine andere Außentür führt am neuen Ort wieder zum Gang. Beide Seiten der Außendecks sind achtern verbunden. Beim Squashplatz führen Türen nach F und G. Die Treppe hinter dem Spielfeld verbindet die Ebenen. Im Maschinenraum führen Leitern zu acht Stegen, in jedem der sechs Kesselräume zu vier. Vor die Sprossen treten und **R** drücken. Der Wegpfeil berücksichtigt die Höhe der Stege.
 
 ### Umfang und Grenzen
 
-Das Verzeichnis umfasst 1.169 Raum- und Zugangseinträge. Davon führen 26 nach draußen. Zusätzlich lassen sich 100 Positionen innerhalb der Stationen suchen. Davon liegen 22 auf F in den beiden Bädern, 22 auf dem Bootsdeck, A und C sowie 56 in der Maschinenanlage. Die 1.143 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 303 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. Die sechs [Kesselräume](KESSELRAEUME.md) mit ihren 29 Kesseln bilden mit dem [Kolbenmaschinenraum](MASCHINENRAUM.md) einen zusammenhängenden Abschnitt.
+Das Verzeichnis umfasst 1.171 Raum- und Zugangseinträge. Davon führen 26 nach draußen. Zusätzlich lassen sich 147 Positionen innerhalb der Stationen suchen. Davon liegen 22 auf F in den beiden Bädern, 22 auf dem Bootsdeck, A und C sowie 56 in der Maschinenanlage. 47 weitere Punkte verteilen sich auf Speisesäle, Restaurant, Café, Quartiere, Funkstation, Zahlmeisterbüro, Schiffspost und Vorratsräume. Die 1.145 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 305 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. Die sechs [Kesselräume](KESSELRAEUME.md) mit ihren 29 Kesseln bilden mit dem [Kolbenmaschinenraum](MASCHINENRAUM.md) einen zusammenhängenden Abschnitt.
 
-Zu den 520 Spiegeln der Kabinen und Suiten kommt der Spiegel im Kühlraum. Die Reflexion folgt der Position und Blickrichtung. Als Spielfigur dient ein fiktiver Reisender im dunklen Anzug. 19 Varianten beruhen auf sechs Porträt- und Kostümvorlagen. Die Figuren bewegen Augen, Lider, Brauen, Mund und Kopf. Auf den Promenaden und in vielen Gesellschaftsräumen folgen sie zeitversetzt ihren Wegen, weichen aus und halten für Gespräche oder Kontrollen an. Figuren und Bewegungsfolgen wiederholen sich.
+Die Kabinen, Waschräume und Suiten enthalten 532 Spiegelflächen. Weitere Spiegel hängen unter anderem in der Bibliothek, im Kühlraum und im Speisesaal der zweiten Klasse. Die Reflexion folgt der Position und Blickrichtung. Als Spielfigur dient ein fiktiver Reisender im dunklen Anzug. 19 Varianten beruhen auf sechs Porträt- und Kostümvorlagen. Die Figuren bewegen Augen, Lider, Brauen, Mund und Kopf. Auf den Promenaden und in vielen Gesellschaftsräumen folgen sie zeitversetzt ihren Wegen, weichen aus und halten für Gespräche oder Kontrollen an. Figuren und Bewegungsfolgen wiederholen sich.
 
 Die vordere Freitreppe mit sieben Geschossen und fünf Zwischenabsätzen, der Empfang und der Speisesaal auf D sowie beide Bäder auf F bilden eine einzige begehbare Szene. Die beiden Längsgänge, Querverbindungen, zwei weitere Treppenwege und die meisten Einzelräume liegen in gemeinsamen Schiffskoordinaten. Die Einrichtung entsteht beim Annähern an die Tür. Beim Wechsel zwischen diesem Gangnetz, der Freitreppe, den übrigen großen Stationen und den Außendecks wird an der jeweiligen Tür ein anderer Bereich geladen. Der Deckplan ist ein spielbarer Entwurf. Die Archivquellen belegen ausgewählte Maße und Ausstattungen. Das Modell hat wiederkehrende Grundrisse und deutlich weniger individuell ausgearbeitete Räume als das Vorbild. Figuren und Bewegungen sind stilisiert. Die Filminszenierung verdichtet die letzte Nacht.
 
 ## Reproduzierbare Prüfungen
 
-* `npm test` prüft die Hin- und Rückwege aller 1.169 Einträge zum jeweiligen Treppenabsatz, 1.406 gerichtete Verbindungen innerhalb der gemeinsamen Szene, 42 gerichtete Laufwege in der Maschinenanlage, die Bedienung von 159 Feuerungen, die Erreichbarkeit aller 88 Grundrisse untereinander, 2.138 Kabinenprüfungen, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
+* `node tests/isolated.mjs motion infirmary holds mail galley purser wireless doorways` prüft den Ladevorgang, die 3D-Kamerafahrt, Pause, reduzierte Bewegung, Hüpfen und Kriechen sowie die neuen Bereiche im Browser.
+
+* `npm test` prüft die Hin- und Rückwege aller 1.171 Einträge zum jeweiligen Treppenabsatz, 1.406 gerichtete Verbindungen innerhalb der gemeinsamen Szene, 42 gerichtete Laufwege in der Maschinenanlage, die Bedienung von 159 Feuerungen, die Erreichbarkeit aller 88 Grundrisse untereinander, 2.138 Kabinenprüfungen, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
 * `npm run test:browser` benötigt die Entwicklungsfassung und einen installierten Edge-Browser. `BROWSER=chrome` als Umgebungsvariable wählt Chrome. Mit `ALL=1` werden alle Stationen fotografiert. Ausgaben landen unter `qa-runs/`.
 * `npm run test:tour` prüft im Entwicklungsbuild unter anderem Audio, Sprung, Schwimmen, Deckwechsel, Wasserhahn, Spiegel, Beleuchtung, Kojen und Sitzplätze.
 * `npm run test:all-tours` startet für die Dauer der Prüfung eine lokale Instanz ohne automatisches Neuladen. Die Tests prüfen die Stationen, beide Suitenpaare, den Kompass, das Bedienen der Fenster, die Tonänderung am Fenster, die Leitern und den durchgehenden Fußweg.
 * `node tests/isolated.mjs floorChart bathWalk dDeck startWalk` prüft die freie Zielwahl auf zwei Decks, die Suche nach den Baderäumen und die offenen Durchgänge.
-* `node tests/isolated.mjs doorways deckA stokeholds` prüft die 64 Gangtüren in beiden Richtungen sowie die Wege über die beiden Verandacafés bis zum Salon und zwischen den Kesselräumen. Mit `lounge writing smoking library bridge gym` lassen sich die neuen Raumprüfungen einzeln aufrufen.
+* `node tests/isolated.mjs doorways deckA stokeholds` prüft die 66 Gangtüren in beiden Richtungen sowie die Wege über die beiden Verandacafés bis zum Salon und zwischen den Kesselräumen. Mit `lounge writing smoking library bridge gym` lassen sich die neuen Raumprüfungen einzeln aufrufen.
 * `node tests/isolated.mjs through` folgt dem sichtbaren Wegpfeil über mehrere Decks und wieder zurück zu einer frei gesetzten Markierung.
 * `node tests/foyers.mjs` öffnet einen eigenen QA-Server und fotografiert die Treppenabsätze sowie eine Fahrt mit dem Aufzug. `node tests/isolated.mjs descent` führt den Abstieg mit beiden Bädern und den Rückweg über den Speisesaal aus.
 * `npm run test:film` lässt den Film über die laufende Vorschau vollständig abspielen und prüft die Rückkehr zur Freitreppe.

@@ -39,6 +39,15 @@ const suites = [
   'gym',
   'bridge',
   'library',
+  'motion',
+  'mail',
+  'galley',
+  'infirmary',
+  'holds',
+  'wireless',
+  'purser',
+  'second',
+  'paris',
 ]
 try {
   await server.listen()

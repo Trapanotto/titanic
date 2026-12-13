@@ -1,4 +1,4 @@
-import { thirdDeckAt, thirdDoor } from './mealDoors.ts'
+import { thirdDeckAt, thirdDoor, mailDeckAt, mailDoor } from './mealDoors.ts'
 import { chamber } from './stokeholds.ts'
 import { outsideDoor } from './pilot.ts'
 import { place, outdoor } from './catalog.ts'
@@ -21,6 +21,7 @@ export function gateFrames(gate: Room) {
     const door = outsideDoor(id, gate)!
     rooms = [{ ...door, ...insideDoor(door, 0.332) }]
   } else if (a.length) rooms = a.map((q) => ({ ...q, ...insideDoor(q, 0.188) }))
+  else if (id === 'mail') rooms = [mailDoor(gate.deck)]
   else if (id === 'third') rooms = [thirdDoor(gate.deck)]
   else if (id === 'boilers') rooms = [{ x: 0, z: chamber(gate).hall - 0.35, yaw: Math.PI }]
   else if (id === 'squash') rooms = [{ x: squashEntrance(gate.deck).x, z: squashExitZ - 0.33, yaw: Math.PI }]
@@ -42,13 +43,15 @@ export function nearGate(id: string, f: Floor, p: Walker, lastGate?: Room, previ
   const d =
     hall >= 0
       ? hall
-      : id === 'third'
-        ? thirdDeckAt(p)
-        : id === 'stairs'
-          ? deckOnStairs(f.tier)
-          : id === 'squash' && p.x > 0
-            ? 6
-            : place(id).deck
+      : id === 'mail'
+        ? mailDeckAt(p)
+        : id === 'third'
+          ? thirdDeckAt(p)
+          : id === 'stairs'
+            ? deckOnStairs(f.tier)
+            : id === 'squash' && p.x > 0
+              ? 6
+              : place(id).deck
   let selected: Gateway | undefined,
     score = Infinity
   for (const { gate, hall: front, rooms } of gates[d] ?? []) {

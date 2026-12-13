@@ -80,6 +80,14 @@ const roomsByLink = new Map([
   ['zweiteklasse', 'second'],
   ['dritteklasse', 'third'],
   ['scotlandroad', 'road'],
+  ['funkraum', 'wireless'],
+  ['marconi', 'wireless'],
+  ['zahlmeister', 'purser'],
+  ['schiffspost', 'mail'],
+  ['post', 'mail'],
+  ['vorraete', 'store'],
+  ['mannschaft', 'berths'],
+  ['mehrbettkabinen', 'steerage'],
 ])
 const roomQuery = token(query.get('raum') ?? '')
 const boilerEntry = boilerRooms.find((c) => token(c.title) === roomQuery)
@@ -106,6 +114,7 @@ const actionButtons = (action: string, symbol: string, label: string) => {
 }
 function apply() {
   if (world) {
+    redraw = true
     Object.assign(world.state, controls)
     world.resize()
   }
@@ -123,6 +132,7 @@ function notice(msg: string) {
   toast = window.setTimeout(() => $('status').classList.remove('show'), 3100)
 }
 function visibility() {
+  $('home').classList.remove('sailing')
   $('home').hidden = !!active
   $('hud').hidden = !onTour()
   $('cinema').hidden = active !== 'film'
@@ -143,6 +153,7 @@ function back(end = false) {
   active = ''
   route = undefined
   if (world) {
+    audio.update('', world.state.time, false, true)
     world.state.id = ''
     world.state.keys.clear()
     world.state.paused = false
@@ -466,20 +477,90 @@ function screenError(err: unknown) {
     ? 'Für das 3D-Modell wird WebGL 2 benötigt. Bitte prüfe die Hardwarebeschleunigung im Browser.'
     : String(err)
 }
+function progress(value: number, stage: string) {
+  $('loadingStage').textContent = stage
+  $('percent').textContent = value + ' %'
+  $<HTMLProgressElement>('progress').value = value
+}
+let starting: ReturnType<typeof init> | undefined
+let hasEntered = false
+async function loadShip() {
+  if (world) return world
+  if (!starting) {
+    progress(6, 'Materialien und Himmel')
+    starting = init(canvas, () => back(true), progress)
+  }
+  try {
+    const ready = await starting
+    if (!world) {
+      progress(94, 'Erste Ansicht')
+      world = ready
+      apply()
+    }
+    return ready
+  } finally {
+    starting = undefined
+  }
+}
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+let motion = true
+let menuTime = 0,
+  previousFrame = 0,
+  menuError = false,
+  redraw = false
+window.addEventListener('resize', () => {
+  redraw = true
+})
+function motionButton() {
+  actionButtons('motion', motion ? 'pause' : 'play', motion ? 'Animation anhalten' : 'Animation abspielen')
+}
+function menuFrame(now: number) {
+  if (
+    document.hidden ||
+    loading ||
+    dialog.open ||
+    $('home').hidden ||
+    (!motion && !redraw && $('home').classList.contains('sailing')) ||
+    menuError
+  ) {
+    previousFrame = 0
+    return
+  }
+  if (!world) {
+    if (!starting)
+      void loadShip().catch((err) => {
+        menuError = true
+        $('busy').hidden = true
+        screenError(err)
+      })
+    return
+  }
+  if (previousFrame && now - previousFrame < 31) return
+  redraw = false
+  if (motion) menuTime += Math.min(0.1, (now - (previousFrame || now)) * 0.001)
+  previousFrame = now
+  world.arrival(menuTime, reducedMotion.matches)
+  if (!$('home').classList.contains('sailing')) {
+    progress(100, 'Bereit')
+    $('busy').hidden = true
+    canvas.style.visibility = 'visible'
+    $('home').classList.add('sailing')
+  }
+}
 async function go(id: string, key?: string, stop?: TourStop) {
   if (loading) return
   dialog.close()
   loading = true
   audio.wake()
-  const first = !world
-  if (first) $('busy').hidden = false
+  const first = !hasEntered
+  if (!world) $('busy').hidden = false
   try {
     if (!world) {
       await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())))
-      world = await init(canvas, () => back(true))
-      if (qa) Object.assign(window, { qa: { world, go, places, audio } })
-      apply()
+      world = await loadShip()
     }
+    hasEntered = true
+    if (qa) Object.assign(window, { qa: { world, go, places, audio } })
     route = undefined
     world.start(id, key ? roomByKey.get(key) : undefined)
     if (stop && stop.id === id && world.state.floor.clear(stop.x, stop.z)) {
@@ -506,7 +587,7 @@ async function go(id: string, key?: string, stop?: TourStop) {
       if (first || orbit) {
         $('tip').textContent = orbit
           ? 'Ziehen zum Drehen · Mausrad zum Zoomen'
-          : 'WASD · Ziehen zum Umsehen · R für Aktionen'
+          : 'WASD · Shift rennen · Leertaste hüpfen · C kriechen · R Aktion'
         $('tip').classList.add('show')
         clearTimeout(tip)
         tip = window.setTimeout(() => $('tip').classList.remove('show'), 5500)
@@ -611,6 +692,10 @@ async function beginTour() {
 function act(action: string) {
   if (loading) return
   switch (action) {
+    case 'motion':
+      motion = !motion
+      motionButton()
+      break
     case 'back':
       back()
       break
@@ -657,7 +742,9 @@ function act(action: string) {
         'help',
         heading('Rundgang', 'Steuerung') +
           [
-            ['Gehen · schneller gehen', 'W A S D · Shift'],
+            ['Gehen · Rennen', 'W A S D · Shift'],
+            ['Hüpfen', 'Leertaste'],
+            ['Kriechen', 'C halten'],
             ['Umsehen', 'Ziehen · ← →'],
             ['Deckplan öffnen', 'M'],
             ['Punkt im Grundriss auswählen', 'M · Freies Ziel wählen'],
@@ -755,6 +842,7 @@ function act(action: string) {
       const msg = $<HTMLInputElement>('telegram').value
       dialog.close()
       audio.morse(msg)
+      world?.morse(msg)
       break
     }
     case 'read': {
@@ -885,7 +973,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Space') {
     e.preventDefault()
-    if (!e.repeat && !world?.state.swimming && !world?.jump()) notice('Gehe an eine freie Stelle der Reling.')
+    if (!e.repeat) world?.jump()
     return
   }
   if (shortcuts[e.code]) {
@@ -949,7 +1037,8 @@ canvas.addEventListener('webglcontextlost', (e) => {
 })
 function loop(now: number) {
   try {
-    if (world) {
+    if (!active) menuFrame(now)
+    else if (world) {
       world.render(now)
       if (onTour()) {
         const s = world.state
@@ -959,13 +1048,16 @@ function loop(now: number) {
           menuDeck = hallDeck(active) >= 0 ? hallDeck(active) : place(active).deck
         }
         const d = hallDeck(active)
+        const mailStore = active === 'mail' && s.floor.height(s.view.x, s.view.z) < -1.3716
+        if (active === 'mail' && !dialog.open) menuDeck = mailStore ? 8 : 7
         const upperDining = active === 'third' && s.floor.height(s.view.x, s.view.z) > 1.32
         const onGallery = active === 'squash' && s.floor.height(s.view.x, s.view.z) > 1.4
         const stairDeck = active === 'stairs' ? deckOnStairs(s.floor.tier) : -1
         if (stairDeck >= 0 && !dialog.open) menuDeck = stairDeck
         if (!dialog.open && active === 'third') menuDeck = upperDining ? 5 : 6
-        const title =
-          stairDeck >= 0
+        const title = mailStore
+          ? 'Postlager'
+          : stairDeck >= 0
             ? isFlight(s.floor.tier)
               ? 'Große Freitreppe · Zwischenabsatz'
               : 'Große Freitreppe'
@@ -985,8 +1077,9 @@ function loop(now: number) {
                           ? 'Außenansicht'
                           : (s.compartment?.title ?? localBathTitle(active, s.view) ?? place(active).title)
         if ($('location').textContent !== title) $('location').textContent = title
-        const deck =
-          stairDeck >= 0
+        const deck = mailStore
+          ? decks[8]
+          : stairDeck >= 0
             ? decks[stairDeck]
             : onGallery
               ? decks[6]
@@ -1038,10 +1131,15 @@ function loop(now: number) {
       }
     }
   } catch (err) {
+    if (!active) {
+      menuError = true
+      $('busy').hidden = true
+    }
     back()
     screenError(err)
   }
   requestAnimationFrame(loop)
 }
+motionButton()
 visibility()
 requestAnimationFrame(loop)

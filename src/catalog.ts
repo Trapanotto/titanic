@@ -55,8 +55,8 @@ export const places: Place[] = [
     0,
     'Marconi-Funkraum',
     'Hinter dem vorderen Schornstein liegt die Funkstation. Die beiden Funker übermitteln private Telegramme und empfangen Meldungen über Eis auf der Route.',
-    12,
-    15,
+    25,
+    10.5,
   ),
   stop(
     'gym',
@@ -227,8 +227,8 @@ export const places: Place[] = [
     5,
     'Mannschaftsquartier',
     'Seitlich des Arbeitsgangs auf E-Deck schlafen Teile der Besatzung. Im Vorschiff sind unter anderem die Kohlenzieher und Seeleute untergebracht.',
-    12,
-    22,
+    56,
+    63,
     8.5,
   ),
   stop(
@@ -279,10 +279,10 @@ export const places: Place[] = [
   stop(
     'steerage',
     7,
-    'Kabine der dritten Klasse',
+    'Mehrbettkabinen der dritten Klasse',
     'G ist das unterste Deck mit Passagierunterkünften. Im Vorschiff wie auch im Achterschiff befinden sich hier Mehrbettkabinen der dritten Klasse.',
-    9,
-    11,
+    40,
+    48,
     8,
   ),
   stop(

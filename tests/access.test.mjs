@@ -99,7 +99,11 @@ test('every doorway has a clear walking path from the cross passage through its 
       }
     }
   }
-  assert.equal(mirrors, 520, 'actual mirror panes across all cabins and public suites')
+  assert.equal(
+    mirrors,
+    520 + rooms.filter((r) => r.kind === 'wash' && r.title === 'Waschraum').length,
+    'actual mirror panes across all cabins and public suites',
+  )
 })
 test('both B-deck apartments connect all ten spaces, the passageway and promenade by foot', () => {
   const f = floorPlan(2)

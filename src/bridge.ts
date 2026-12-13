@@ -1,3 +1,4 @@
+import { deckWindow } from './deckWindows.ts'
 import * as T from 'three'
 import { Craft, pi, half, sides, dayglass, lit, light, cream, coal, type Tick } from './craft.ts'
 import { company } from './company.ts'
@@ -56,7 +57,7 @@ function lookout(k: Craft) {
       k.tube(cream, s * 12.672, -5.694, -2.47 - i, 0.046, 1.125)
       k.tube(cream, s * 9.04, -0.56, i * 2.53 + 4.231, 0.144, 3.889)
       k.box('16', s * 7.681, 0.513, i * 2.53 + 5.114, 0.221, 4.046, 2.54)
-      k.box('19', s * 7.87, 1.382, i * 2.53 + 5.114, 0.119, 1.093, 1.249)
+      deckWindow(k, s * 7.792, 1.382, i * 2.53 + 5.114, s * half)
     }
     for (const h of [-5.204, -5.558, -5.903])
       k.rod(cream, [s * 12.676, h, -12.647], [s * 12.676, h, -2.198], 0.03)

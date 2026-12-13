@@ -33,7 +33,7 @@ const floor = (id, deck, gate) =>
     tier: id === 'stairs' ? deck - 1 : 0,
   })
 test('each public threshold preserves motion, pitch and lateral position on both sides', () => {
-  assert.equal(doors.length, 65)
+  assert.equal(doors.length, 66)
   const errors = []
   for (const gate of doors) {
     const { hall, rooms } = gateFrames(gate)

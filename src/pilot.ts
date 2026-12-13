@@ -1,4 +1,4 @@
-import { thirdDeckAt, thirdDoor } from './mealDoors.ts'
+import { thirdDeckAt, thirdDoor, mailDeckAt, mailDoor } from './mealDoors.ts'
 import { chamber } from './stokeholds.ts'
 import { aExits, openings, insideDoor, facesOpening } from './aDoors.ts'
 import { squashEntrance, squashExitZ } from './racquets.ts'
@@ -73,6 +73,18 @@ export function approach(
         return corridor(Math.abs(lateral) < 0.66 && depth < 0.82)
     }
   } else if (id !== 'orbit') {
+    if (id === 'mail') {
+      const deck = mailDeckAt(p),
+        link = facesOpening(p, mailDoor(deck), 0.719)
+      if (link)
+        return {
+          kind: 'passage',
+          label: deck === 8 ? 'Zum Orlopdeck' : 'Zum G-Deck',
+          target: hallId(deck),
+          ...link,
+        }
+      return
+    }
     if (id === 'third') {
       const deck = thirdDeckAt(p)
       const link = facesOpening(p, thirdDoor(deck), 0.719)
@@ -150,7 +162,9 @@ export function approach(
   if (id === 'bridge' && Math.hypot(x, z) < 1.42) return { kind: 'helm', label: 'Steuerrad drehen' }
   if (id === 'bridge' && Math.abs(x) > 1.41 && Math.abs(x) < 4.93)
     return { kind: 'bell', label: 'Telegrafenglocke läuten' }
-  if (id === 'wireless' && z < 1.62) return { kind: 'morse', label: 'Telegramm morsen' }
+  if (id === 'purser' && Math.hypot(x + 1.07, z - 0.66) < 1.15)
+    return { kind: 'dispatch', label: 'Rohrpost absenden' }
+  if (id === 'wireless' && Math.abs(x) < 1.1 && z < 0.76) return { kind: 'morse', label: 'Telegramm morsen' }
   if (id === 'pool' && Math.abs(x) < 3.22 && Math.abs(z) < 5.98) {
     const dx = x - Math.max(-1.95, Math.min(1.95, x))
     const dz = z - Math.max(-4.38, Math.min(4.38, z))
@@ -181,6 +195,10 @@ export function landing(id: string, p: Walker, from: string, gate?: Room) {
     p.x > 0 ? -1 : 1,
   )
   if (point) return point
+  if (id === 'mail') {
+    const frame = mailDoor(gate?.deck ?? 7)
+    return { ...insideDoor(frame, 0.668), yaw: Math.PI + frame.yaw, pitch: -0.151 }
+  }
   if (id === 'third') {
     const frame = thirdDoor(gate?.deck ?? 6)
     return { ...insideDoor(frame, 0.668), yaw: Math.PI + frame.yaw, pitch: -0.151 }

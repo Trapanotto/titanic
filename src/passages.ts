@@ -25,7 +25,7 @@ import { decks, levels } from './catalog.ts'
 import { frame, handle, rose } from './joinery.ts'
 import { bunk } from './pullman.ts'
 import { fittings as furnitureOptions } from './lodging.ts'
-import { fit, roomSide } from './fitout.ts'
+import { fit, roomSide, roomLining } from './fitout.ts'
 import { enamel } from './yard.ts'
 
 const stairSide = (upper: number) => (upper % 2 ? -1 : 1)
@@ -290,10 +290,11 @@ function shell(root: T.Group, d: number) {
       for (const h of [0.52, 1.53]) a.box(h < 1 ? '2' : '5', 0, h, 0.068, 0.889, 0.827, 0.04)
       handle(a, 0.437)
     } else if (!c.area) {
-      a.box(panel, 0, 1.269, -4.574, w, 2.55, 0.11)
-      for (const side of sides) a.box(panel, side * (w / 2 - 0.027), 1.27, -2.276, 0.055, 2.54, 4.59)
+      const lining = roomLining(kind)
+      a.box(lining ?? panel, 0, 1.269, -4.574, w, 2.55, 0.11)
+      for (const side of sides) a.box(lining ?? panel, side * (w / 2 - 0.027), 1.27, -2.276, 0.055, 2.54, 4.59)
       a.box('10/2/3', 0, -0.052, -2.305, w, 0.106, 4.615)
-      a.box(rich ? '14/2/3' : cream, 0, 2.599, -2.305, w, 0.114, 4.615)
+      a.box(lining ? '16/2/2' : rich ? '14/2/3' : cream, 0, 2.599, -2.305, w, 0.114, 4.615)
       a.box(brass, 0, 0.012, 0, 1.114, 0.021, 0.141)
     }
     k.merge(a, x, 0, z, dir === 1 ? pi : 0)

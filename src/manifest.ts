@@ -233,7 +233,11 @@ export function deckPlan(deck: number) {
         +x,
         kind,
         name,
-        name.endsWith('Steuerbord') ? 1 : name.endsWith('Backbord') ? -1 : 0,
+        (deck === 4 && (kind === 'hospital' || kind === 'officers')) || name.endsWith('Steuerbord')
+          ? 1
+          : name.endsWith('Backbord')
+            ? -1
+            : 0,
         '',
         kind === 'suite' && deck > 0,
       )
@@ -278,6 +282,7 @@ export function deckPlan(deck: number) {
   }
   if (deck <= 6 && deck !== 1) assign(35, 'gate', 'Große Freitreppe · ' + decks[deck], 0, 'stairs')
   if (deck === 5) assign(4, 'gate', 'Treppe zum Speisesaal der dritten Klasse', -1, 'third')
+  if (deck === 8) assign(57, 'gate', 'Postlager auf Orlop', 1, 'mail')
   return cells
 }
 export const layouts = decks.map((_, i) => deckPlan(i))

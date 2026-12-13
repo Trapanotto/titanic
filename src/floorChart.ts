@@ -93,13 +93,15 @@ export function chartRoute(sheet: Sheet, target: Position, origin?: Position) {
   const m = markHere(id, position, room, tier, sheet.compartment)
   if (!m) return
   m.precise = true
-  const named = tourStops.find(
-    (q) =>
-      q.id === id &&
-      (!sheet.compartment || sheet.compartment === q.goal) &&
-      !sheet.tier &&
-      Math.hypot(q.x - target.x, q.z - target.z) < (id === 'pool' ? 0.46 : 1.21),
-  )
+  const named = tourStops
+    .filter(
+      (q) =>
+        q.id === id &&
+        (!sheet.compartment || sheet.compartment === q.goal) &&
+        !sheet.tier &&
+        Math.hypot(q.x - target.x, q.z - target.z) < (id === 'pool' ? 0.46 : 1.21),
+    )
+    .sort((a, b) => Math.hypot(a.x - target.x, a.z - target.z) - Math.hypot(b.x - target.x, b.z - target.z))[0]
   if (named) m.label = named.name
   if (id === 'stairs') m.label = 'Freitreppe · ' + tierLabel(tier)
   if (tier && id !== 'stairs') m.label = sheet.title

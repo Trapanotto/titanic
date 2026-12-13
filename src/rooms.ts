@@ -1,12 +1,16 @@
+import { berths } from './berths.ts'
+import { steerage } from './steerage.ts'
+import { wireless } from './wireless.ts'
+import { purser } from './purser.ts'
+import { mail } from './mail.ts'
+import { store } from './store.ts'
 import * as T from 'three'
 import {
   Craft,
   dayglass,
   light,
   brass,
-  coal,
   cream,
-  linen,
   dark,
   sides,
   pi,
@@ -19,7 +23,7 @@ import {
 import type { Place } from './catalog.ts'
 import { Floor } from './walk.ts'
 import { ritz } from './ritz.ts'
-import { bed, desk, chandelier } from './furniture.ts'
+import { chandelier } from './furniture.ts'
 import { carving, details } from './ornament.ts'
 import { gym } from './gym.ts'
 import { library } from './library.ts'
@@ -171,6 +175,12 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
   const who = company(root, ticks, undefined, id === 'stairs' ? undefined : f)
   f.spawn.z = Math.max(0.52, L - 1.12)
   const completeRoom = [
+    'berths',
+    'steerage',
+    'wireless',
+    'purser',
+    'mail',
+    'store',
     'restaurant',
     'paris',
     'second',
@@ -193,10 +203,6 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
     enclosure(k, p)
     details(k, id, W, L, H)
   }
-  const writing = (x: number, z: number) => {
-    desk(k, x, z)
-    f.add(x, z + 0.32, 1.77, 1.45)
-  }
   switch (id) {
     case 'stairs':
       grand(k, f, W, L, H)
@@ -209,19 +215,24 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
     case 'bridge':
       bridge(k, f, root, ticks, p)
       break
+    case 'berths':
+      berths(k, f, root, ticks, p)
+      break
+    case 'steerage':
+      steerage(k, f, root, ticks, p)
+      break
     case 'wireless':
-      writing(0, -L + 0.574)
-      for (let j = -1; j < 2; j++) {
-        k.box('1', j * 0.537, 1.12, -L + 0.348, 0.48, 0.58, 0.34)
-        k.tube(brass, j * 0.537, 1.19, -L + 0.541, 0.163, 0.066, 1, 20, 0, half)
-        k.tube(cream, j * 0.537, 1.19, -L + 0.578, 0.134, 0.024, 1, 20, 0, half)
-        k.rod(dark, [j * 0.537, 1.13, -L + 0.6], [j * 0.537 + 0.071, 1.263, -L + 0.6], 0.008)
-      }
-      for (let j = 0; j < 4; j++) {
-        k.rod(coal, [-1 + j * 0.21, 1.45, -L + 0.258], [-1 + j * 0.21, H, -L + 0.23], 0.011)
-        k.tube(brass, -1 + j * 0.21, 1.705, -L + 0.253, 0.039, 0.43)
-      }
-      who(1.16, -0.617, 'officer', -2.68)
+      wireless(k, f, root, ticks, p)
+      break
+    case 'purser':
+      purser(k, f, root, ticks, p)
+      break
+    case 'mail':
+      mail(k, f, root, ticks, p)
+      f.region[2] = -3 * L + 0.095
+      break
+    case 'store':
+      store(k, f, root, ticks, p)
       break
     case 'gym':
       gym(k, f, root, ticks, p)
@@ -274,32 +285,6 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
       f.spawn.pitch = -0.197
       break
     }
-    case 'steerage':
-    case 'berths':
-      for (const s of sides) {
-        const span = id === 'steerage' ? 0.75 : 1
-        const x = s * (W - 0.602 * span)
-        for (let z = -L + 1.3; z < L - 0.88; z += 2.6) {
-          bed(k, x, z, true, span)
-          f.add(x, z, 0.966 * span, 2.024)
-        }
-      }
-      break
-    case 'purser': {
-      // Leave a working passage round the end of the counter.
-      const centre = -0.514
-      k.box('2/4/1', centre, 0.548, -0.54, width * 0.78, 1.1, 0.749)
-      k.box('1', centre, 1.104, -0.54, width * 0.79, 0.087, 0.838)
-      f.add(centre, -0.54, width * 0.8, 0.91)
-      for (let i = -4; i < 5; i++) {
-        k.box(brass, centre + i * 0.621, 1.87, -0.55, 0.042, 1.53, 0.042)
-        k.box(cream, centre + i * 0.592, 1.167, -0.461, 0.25, 0.038, 0.16, i * 0.49)
-      }
-      writing(0.151, -L + 0.684)
-      who(-0.88, -1.56, 'steward', 0.36)
-      who(0.93, 0.4, 'guest', pi)
-      break
-    }
     case 'dining':
       dining(k, f, root, ticks, p)
       break
@@ -323,22 +308,6 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
       break
     case 'squash':
       racquets(k, f, W, L, H)
-      break
-    case 'mail':
-    case 'store':
-      if (id === 'mail') writing(0, -L + 0.757)
-      for (const s of sides)
-        for (let z = -L + 0.974; z < L - 0.6; z += 1.284) {
-          const x = s * (W - 1.023)
-          for (let j = 0; j < (id === 'mail' ? 3 : 2 + Math.sin(11 * z)); j++) {
-            const y = 0.341 + 0.69 * j
-            k.box('0', x, y, z, 1.203, 0.682, 1.22)
-            for (const d of sides) k.box(dark, x, y, z + d * 0.454, 1.217, 0.688, 0.062)
-            k.box(linen, x - s * 0.614, y, z, 0.026, 0.215, 0.364)
-          }
-          f.add(x, z, 1.24, 1.24)
-        }
-      who(0.66, -0.926, 'worker', -0.638)
       break
     case 'engine':
       engineRoom(k, f, root, ticks, p)
