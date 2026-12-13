@@ -1,41 +1,108 @@
 <!doctype html>
 <html lang="de">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#0a1422">
-  <title>RMS Titanic – Rundgang in 3D</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/src/app/style.css">
-</head>
-<body>
-  <canvas id="view" tabindex="-1"></canvas>
-  <div id="ui"></div>
-
-  <div id="start" hidden>
-    <div class="liner">White Star Line</div>
-    <h2 id="start-title">RMS Titanic</h2>
-    <button id="start-btn" type="button">Rundgang starten</button>
-    <button id="sink-btn" type="button">Untergang starten</button>
-    <div class="start-keys">
-      <span><b>W A S D</b> bewegen</span>
-      <span><b>Maus</b> umsehen</span>
-      <span><b>M</b> Karte anzeigen</span>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#071522" />
+    <title>R.M.S. Titanic · Eine Reise ins Jahr 1912</title>
+    <link rel="icon" href="./star.svg" />
+    <link rel="stylesheet" href="./src/screen.css" />
+  </head>
+  <body>
+    <canvas id="world" aria-label="Begehbares Schiffsmodell"></canvas>
+    <div id="fade"></div>
+    <main id="home">
+      <header>
+        <div class="brand"><img src="./star.svg" alt="" /> White Star Line</div>
+        <div class="actions">
+          <button data-icon="pause" data-action="motion" aria-label="Animation anhalten"></button>
+          <button data-icon="volume" data-action="sound" aria-label="Ton ausschalten"></button>
+          <button data-icon="expand" data-action="full" aria-label="Vollbild"></button>
+          <button data-icon="settings" data-action="settings" aria-label="Einstellungen"></button>
+        </div>
+      </header>
+      <section class="title">
+        <div class="rms">R.M.S.</div>
+        <h1>Titanic</h1>
+        <div class="route">Southampton <span></span> New York</div>
+        <div class="modes">
+          <button class="primary" data-action="tour" data-icon="compass">Rundgang starten</button>
+          <button data-action="movie" data-icon="play">Untergang ansehen</button>
+        </div>
+      </section>
+      <footer>
+        <div class="links">
+          <button data-action="map" data-icon="map">Deckplan</button>
+          <button data-action="help" data-icon="keys">Steuerung</button>
+          <button data-action="info" data-icon="book">Geschichte</button>
+        </div>
+        <div class="date">
+          <div><span>Nordatlantik</span>14. April 1912</div>
+          <svg viewBox="-36 -36 72 72" aria-hidden="true" id="rose"></svg>
+        </div>
+      </footer>
+    </main>
+    <section id="hud" hidden>
+      <div class="top">
+        <div class="actions">
+          <button data-action="back" data-icon="back" aria-label="Hauptmenü"></button>
+          <div class="where"><small id="deck"></small><strong id="location"></strong></div>
+        </div>
+        <div class="actions">
+          <button data-icon="moon" data-action="day" aria-label="Tag oder Nacht (N)"></button>
+          <button data-icon="volume" data-action="sound" aria-label="Ton ausschalten"></button>
+          <button data-icon="settings" data-action="settings" aria-label="Einstellungen"></button>
+        </div>
+      </div>
+      <button id="minimap" data-action="mini" aria-label="Minikarte · Grundriss öffnen" title="Grundriss öffnen" hidden><canvas width="384" height="384"></canvas></button>
+      <div id="tip"></div>
+      <div id="spray"></div>
+      <div id="guide" hidden><span id="bearing">↑</span><span id="range"></span></div>
+      <button id="meet" data-action="meet" hidden></button>
+      <div class="bottom">
+        <div class="actions">
+          <button data-action="map" data-icon="map">Deckplan</button
+          ><button data-icon="orbit" data-action="orbit" aria-label="Außenansicht (F)"></button
+          ><button data-icon="keys" data-action="help" aria-label="Steuerung (H)"></button>
+        </div>
+        <div class="actions">
+          <button data-action="prev" data-icon="left" aria-label="Vorige Station"></button
+          ><button data-action="read" id="read" data-icon="book">Rauminfo</button
+          ><button data-action="next" data-icon="right" aria-label="Nächste Station"></button>
+        </div>
+      </div>
+      <div id="pad">
+        <button data-key="KeyW">↑</button><button data-key="KeyA">←</button><button data-key="KeyS">↓</button
+        ><button data-key="KeyD">→</button>
+      </div>
+    </section>
+    <div id="cinema" hidden>
+      <div class="controls">
+        <button data-action="back" data-icon="close" aria-label="Film beenden"></button>
+        <button data-action="pause" data-icon="pause" aria-label="Pause"></button>
+        <input id="scrub" type="range" min="0" max="74" step=".01" value="0" aria-label="Filmposition" />
+        <button data-icon="volume" data-action="sound" aria-label="Ton ausschalten"></button>
+        <button data-icon="expand" data-action="full" aria-label="Vollbild"></button>
+      </div>
     </div>
-  </div>
-
-  <div id="loading">
-    <div class="emblem">★</div>
-    <div class="liner">White Star Line</div>
-    <h1>RMS Titanic</h1>
-    <div class="subtitle">Southampton – New York, April 1912</div>
-    <div class="rule"></div>
-    <div class="bar"><div id="loading-bar"></div></div>
-    <div id="loading-label">Das Schiff wird vorbereitet …</div>
-    <div id="loading-warn"></div>
-  </div>
-
-  <noscript><p style="position:fixed;inset:auto 0 20px;text-align:center;z-index:99">Für den Rundgang wird JavaScript benötigt.</p></noscript>
-  <script type="module" src="/src/main.js"></script>
-</body>
+    <section id="end" hidden>
+      <div class="modes">
+        <button class="primary" data-action="movie" data-icon="play">Noch einmal</button
+        ><button data-action="tour" data-icon="compass">Zum Rundgang</button
+        ><button data-action="back" data-icon="back">Hauptmenü</button>
+      </div>
+    </section>
+    <div id="busy">
+      <img src="./star.svg" alt="" width="64" height="44" />
+      <p>R.M.S. Titanic</p>
+      <progress id="progress" aria-label="Schiff laden" value="2" max="100"></progress>
+      <div><span id="loadingStage" role="status">Reise wird vorbereitet</span><span id="percent">2 %</span></div>
+    </div>
+    <dialog aria-labelledby="modalTitle">
+      <div id="inner"></div>
+      <button class="close" autofocus data-action="close" data-icon="close" aria-label="Schließen"></button>
+    </dialog>
+    <div role="status" id="status"></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
 </html>

@@ -1,0 +1,336 @@
+import * as T from 'three'
+import { windowShader } from './waterView.ts'
+import { boiserie } from './boiserie.ts'
+
+export const V = T.Vector3,
+  pi = Math.PI,
+  half = pi / 2
+export type XYZ = [number, number, number]
+export const sides = [-1, 1]
+export function rng(seed: number) {
+  return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+}
+const shapes = new Map<string, T.BufferGeometry>()
+function shape(key: string, build: () => T.BufferGeometry) {
+  if (!shapes.has(key)) shapes.set(key, build())
+  return shapes.get(key)!
+}
+export const cube = shape('cube', () => new T.BoxGeometry())
+const globe = shape('ball', () => new T.SphereGeometry(1, 16, 10))
+const up = new V(0, 1, 0)
+export const brass = 0xbb8441,
+  dark = 0x202327,
+  linen = 0xf9ead3,
+  coal = 0x11181f,
+  cream = 0xf2ead9,
+  red = 0x782a34
+export type Finish = number | string | T.Material
+export const light = new T.MeshBasicMaterial({ color: new T.Color(4, 2.35, 1.04) })
+export const ports = new T.MeshStandardMaterial({ color: 0x2b404b, roughness: 0.21, metalness: 0.3 })
+export const dayglass = new T.ShaderMaterial({
+  uniforms: {
+    marine: { value: null as T.Texture | null },
+    night: { value: 0 },
+    t: { value: 0 },
+    haze: { value: 0 },
+    twilight: { value: 0 },
+    heightOffset: { value: 0 },
+    normalSampler: { value: null as T.Texture | null },
+  },
+  vertexShader: `varying vec3 ray;
+ void main(){
+   vec4 world=modelMatrix*instanceMatrix*vec4(position,1.);
+   ray=world.xyz-cameraPosition;
+   gl_Position=projectionMatrix*viewMatrix*world;
+ }`,
+  fragmentShader: windowShader,
+})
+const mats = new Map<string, T.Material>()
+export const costumes = [new T.Texture(), new T.Texture(), new T.Texture(), new T.Texture()]
+export const tiles: T.CanvasTexture[] = []
+export async function materials(decoded?: () => void) {
+  const [atelier, yard, front, back, portraits, coats, trims, cabinet] = await Promise.all(
+    ['atelier', 'yard', 'cast', 'backs', 'portraits', 'coats', 'trims', 'cabinet'].map(async (name) => {
+      const img = new Image()
+      img.src = './' + name + '.png'
+      await img.decode()
+      decoded?.()
+      return img
+    }),
+  )
+  for (const [i, img] of [front, back, portraits, coats].entries()) {
+    const t = costumes[i]
+    t.image = img
+    t.anisotropy = 8
+    t.colorSpace = T.SRGBColorSpace
+    t.needsUpdate = true
+  }
+  for (const img of [atelier, yard, trims, cabinet]) {
+    const n = img === atelier ? 4 : img === trims ? 2 : 3,
+      size = img.width / n
+    for (let i = 0; i < n * n; i++) {
+      const c = document.createElement('canvas')
+      c.width = c.height = Math.floor(size - 4)
+      c.getContext('2d')!.drawImage(
+        img,
+        (i % n) * size + 2,
+        Math.floor(i / n) * size + 2,
+        size - 4,
+        size - 4,
+        0,
+        0,
+        c.width,
+        c.height,
+      )
+      const t = new T.CanvasTexture(c)
+      t.colorSpace = T.SRGBColorSpace
+      t.wrapS = t.wrapT = T.RepeatWrapping
+      t.anisotropy = 8
+      tiles.push(t)
+    }
+  }
+}
+export function finish(f: Finish) {
+  if (typeof f === 'object') return f
+  const key = String(f)
+  if (mats.has(key)) return mats.get(key)!
+  let mat: T.MeshStandardMaterial
+  if (typeof f === 'number') {
+    mat = new T.MeshStandardMaterial({
+      color: f,
+      roughness: f === brass ? 0.28 : 0.66,
+      metalness: f === brass ? 0.73 : 0.07,
+    })
+  } else {
+    const [i, u = 1, v = 1] = f.split('/').map(Number)
+    if (i === 3) {
+      mat = boiserie(u, v)
+      mats.set(key, mat)
+      return mat
+    }
+    if (!tiles[i]) throw new Error('Material ' + i + ' fehlt')
+    const map = tiles[i].clone()
+    map.repeat.set(u, v)
+    map.needsUpdate = true
+    mat = new T.MeshStandardMaterial({
+      map,
+      roughness: [0, 1, 2, 7, 11].includes(i) ? 0.42 : 0.73,
+      bumpMap: map,
+      bumpScale: i === 10 ? 0.012 : 0.021,
+    })
+    if (i === 19) {
+      mat.roughness = 0.28
+      mat.metalness = 0.31
+      mat.emissiveMap = map
+    }
+    if (i === 20 || i === 0 || i === 1) {
+      mat.color.set(0xd2baa1)
+      mat.roughness = 0.48
+    }
+    if (i === 5 || i === 6) {
+      mat.emissiveMap = map
+      mat.emissive.setScalar(i === 6 ? 1.5 : 0.55)
+    }
+  }
+  mats.set(key, mat)
+  return mat
+}
+const shadow = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0x170b03, opacity: 0.58 })
+function contact() {
+  if (!shadow.map) {
+    const c = document.createElement('canvas')
+    c.width = c.height = 128
+    const g = c.getContext('2d')!,
+      r = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+    r.addColorStop(0, '#fff')
+    r.addColorStop(0.46, 'rgba(255,255,255,.63)')
+    r.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = r
+    g.fillRect(0, 0, 128, 128)
+    shadow.map = new T.CanvasTexture(c)
+  }
+  return shadow
+}
+// Builders only collect local transforms. Shared shapes are allocated once per application.
+const mirrorBack = new T.MeshBasicMaterial({ color: 0x62767b })
+export class Craft {
+  panes: { x: number; y: number; z: number; w: number; h: number; yaw: number }[] = []
+  seats: { x: number; z: number; yaw: number; pitch: number }[] = []
+  glass(x: number, y: number, z: number, w: number, h: number, yaw = 0) {
+    this.panes.push({ x, y, z, w, h, yaw })
+  }
+  bins = new Map<string, { geometry: T.BufferGeometry; material: T.Material; transforms: T.Matrix4[] }>()
+  put(g: T.BufferGeometry, f: Finish, p: XYZ, size: XYZ = [1, 1, 1], rot: XYZ | T.Quaternion = [0, 0, 0]) {
+    const material = finish(f),
+      key = g.id + ':' + material.id
+    if (!this.bins.has(key)) this.bins.set(key, { geometry: g, material, transforms: [] })
+    const q = rot instanceof T.Quaternion ? rot : new T.Quaternion().setFromEuler(new T.Euler(...rot, 'YXZ'))
+    this.bins.get(key)!.transforms.push(new T.Matrix4().compose(new V(...p), q, new V(...size)))
+  }
+  box(
+    f: Finish,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    yaw = 0,
+    tilt = 0,
+    roll = 0,
+  ) {
+    this.put(cube, f, [x, y, z], [w, h, d], [tilt, yaw, roll])
+  }
+  ball(f: Finish, x: number, y: number, z: number, a: number, b = a, c = a) {
+    this.put(globe, f, [x, y, z], [a, b, c])
+  }
+  tube(
+    f: Finish,
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    h: number,
+    ratio = 1,
+    n = 20,
+    yaw = 0,
+    tilt = 0,
+    roll = 0,
+    depth = 1,
+  ) {
+    this.put(
+      shape('c' + ratio + ':' + n, () => new T.CylinderGeometry(ratio, 1, 1, n)),
+      f,
+      [x, y, z],
+      [r, h, r * depth],
+      [tilt, yaw, roll],
+    )
+  }
+  rod(f: Finish, a: XYZ, b: XYZ, r = 0.02, n = 8) {
+    const v = new V(...b),
+      u = new V(...a),
+      d = v.clone().sub(u)
+    this.put(
+      shape('c1:' + n, () => new T.CylinderGeometry(1, 1, 1, n)),
+      f,
+      u.lerp(v, 0.5).toArray(),
+      [r, d.length(), r],
+      new T.Quaternion().setFromUnitVectors(up, d.normalize()),
+    )
+  }
+  ring(f: Finish, x: number, y: number, z: number, r: number, t = 0.025, tilt = 0, yaw = 0) {
+    const k = +(t / r).toFixed(3)
+    this.put(
+      shape('o' + k, () => new T.TorusGeometry(1, k, 6, 32)),
+      f,
+      [x, y, z],
+      [r, r, r],
+      [tilt, yaw, 0],
+    )
+  }
+  shade(x: number, z: number, w: number, d = w, y = 0.006) {
+    this.put(
+      shape('flat', () => new T.PlaneGeometry()),
+      contact(),
+      [x, y, z],
+      [w, d, 1],
+      [-half, 0, 0],
+    )
+  }
+  merge(other: Craft, x = 0, y = 0, z = 0, yaw = 0, scale = 1) {
+    const tr = new T.Matrix4()
+      .makeRotationY(yaw)
+      .scale(new V(scale, scale, scale))
+      .setPosition(x, y, z)
+    for (const a of other.panes) {
+      const p = new V(a.x, a.y, a.z).applyMatrix4(tr)
+      this.glass(p.x, p.y, p.z, a.w * scale, a.h * scale, a.yaw + yaw)
+    }
+    for (const a of other.seats) {
+      const p = new V(a.x, 0, a.z).applyMatrix4(tr)
+      this.seats.push({ x: p.x, z: p.z, yaw: a.yaw + yaw, pitch: a.pitch })
+    }
+    for (const [key, bin] of other.bins) {
+      if (!this.bins.has(key)) this.bins.set(key, { ...bin, transforms: [] })
+      const dest = this.bins.get(key)!.transforms
+      for (const m of bin.transforms) dest.push(new T.Matrix4().multiplyMatrices(tr, m))
+    }
+  }
+  // A single batch spanning the ship survives even a narrow window frustum.
+  // Split only the expensive, stationary batches. Door rigs rely on insertion
+  // order and moving parts keep their own transforms.
+  bakeSections(parent: T.Object3D) {
+    for (const [key, bin] of [...this.bins]) {
+      const { geometry, material, transforms } = bin
+      const vertices = geometry.index?.count ?? geometry.attributes.position.count
+      if (material.transparent || transforms.length < 24 || vertices * transforms.length < 24000) continue
+      this.bins.delete(key)
+      for (const tr of transforms) {
+        const m = tr.elements
+        const cell = key + '@' + Math.floor(m[12] / 24) + '/' + Math.sign(m[14])
+        let batch = this.bins.get(cell)
+        if (!batch) this.bins.set(cell, (batch = { geometry, material, transforms: [] }))
+        batch.transforms.push(tr)
+      }
+    }
+    this.bake(parent)
+  }
+  bake(parent: T.Object3D) {
+    for (const { x, y, z, w, h, yaw } of this.panes) {
+      const pane = new T.Mesh(
+        shape('pane' + w + ':' + h, () => new T.PlaneGeometry(w, h)),
+        mirrorBack,
+      )
+      pane.position.set(x, y, z)
+      pane.rotation.y = yaw
+      pane.userData.lookingGlass = [w, h]
+      parent.add(pane)
+    }
+    this.panes.length = 0
+    for (const { geometry, material, transforms } of this.bins.values()) {
+      const m = new T.InstancedMesh(geometry, material, transforms.length)
+      transforms.forEach((tr, i) => m.setMatrixAt(i, tr))
+      m.castShadow = !material.transparent && material !== light && material !== ports && material !== dayglass
+      m.receiveShadow = !material.transparent
+      parent.add(m)
+    }
+    this.bins.clear()
+  }
+}
+export function release(o: T.Object3D) {
+  o.traverse((m) => {
+    m.userData.disposeWater?.()
+    if (m instanceof T.SkinnedMesh) m.skeleton.dispose()
+    if (m instanceof T.InstancedMesh) m.dispose()
+    if (m.userData.privateMap && m instanceof T.Mesh) {
+      m.material.map?.dispose()
+      m.material.dispose()
+    }
+    if (m.userData.unique && m instanceof T.Mesh) m.geometry.dispose()
+  })
+  o.removeFromParent()
+}
+export function group(parent: T.Object3D, x = 0, y = 0, z = 0) {
+  const g = new T.Group()
+  g.position.set(x, y, z)
+  parent.add(g)
+  return g
+}
+export function lit(
+  parent: T.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  power: number,
+  range = 9,
+  color = 0xffbd76,
+) {
+  const l = new T.PointLight(color, power, range, 2)
+  l.position.set(x, y, z)
+  parent.add(l)
+  return l
+}
+export type Tick = (seconds: number, dt: number) => void
+export function clamp(x: number, l = 0, h = 1) {
+  return Math.min(h, Math.max(l, x))
+}

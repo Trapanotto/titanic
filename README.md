@@ -1,41 +1,108 @@
-# RMS Titanic – begehbarer 3D-Rundgang
+# Titanic · 1912
 
-Die komplette RMS Titanic als begehbares 3D-Modell im Webbrowser: alle zehn Decks vom Bootsdeck bis zu den
-Kesselräumen, rund 1 100 Räume, Tag und Nacht des 14. April 1912. Alles ist prozedural erzeugt (Three.js),
-ohne externe Modelle oder Texturen.
+Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 nummerierten Kabineneinträgen. Ein eigener 74-sekündiger Kurzfilm zeigt den Untergang. Das Modell läuft mit TypeScript, Three.js und WebGL 2. Für einen Spielstart sind keine Dienste oder Schlüssel erforderlich. Bilder, Schriften, 24 Tondateien und Audioerzeugung sind lokal.
 
-**Live:** https://trapanotto.github.io/titanic/
+[Rundgang auf GitHub Pages starten](https://trapanotto.github.io/titanic/)
 
-## Steuerung
+GitHub Pages veröffentlicht den Neubau aus [main](https://github.com/Trapanotto/titanic/tree/main). Die [vorherige Version](https://github.com/Trapanotto/titanic/tree/codex/main-vor-neubau-a23a34b) bleibt im Archiv verfügbar.
 
-| Taste | Funktion |
-|---|---|
-| W A S D / Pfeiltasten | bewegen |
-| Maus | umsehen |
-| Shift | rennen |
-| Leertaste | springen |
-| C | kriechen / ducken |
-| F | Flugmodus |
-| N | Tag / Nacht |
-| V | Wetter (klar / diesig / Nebel) |
-| M | Deckplan mit Schnellreise |
-| J / K / + − | Minikarte ein/aus, Ausrichtung, Zoom |
-| E | Info-Tafel lesen |
-| G | Grafikqualität (niedrig / mittel / hoch) |
-| H | Hilfe |
+## Auf diesem Rechner
 
-## Lokal starten
+Die folgenden Beispiele verwenden die [lokale Vorschau](http://127.0.0.1:4188/). Die Anleitung für die Vorschau und die [Entwicklungsfassung](http://127.0.0.1:5188/) steht unter [Start und Build](#start-und-build).
 
-```
-npm install
+### Direkt ausprobieren
+
+Der Ladebalken folgt dem Einlesen der Texturen, dem Aufbau von Schiff und Besatzung sowie der ersten berechneten Kameraansicht. Das Menü zeigt das dreidimensionale Schiff in der Abenddämmerung. Der Pausenknopf oben hält die Animation an. Bei reduzierter Bewegung im Betriebssystem bleibt die Kamera ruhig, während sich Wasser und Rauch weiter bewegen.
+
+* [Vom Zahlmeister zur Morsetaste](http://127.0.0.1:4188/?raum=zahlmeister&blick=rohrpost&ziel=morsetaste) führt vom Schalter auf C zur [Marconi-Station](WIRELESS.md). Mit **R** lassen sich die Rohrpost und die Morsetaste bedienen.
+* [Vom Sortierraum ins Postlager](http://127.0.0.1:4188/?raum=schiffspost&ziel=kettenzug) führt über die interne Treppe vom G-Deck hinunter auf Orlop. Am anderen Ende des Lagers führt eine zweite Tür auf den Gang. Die [Schiffspost und die sechs Vorratskammern](POST.md) sind einzeln begehbar.
+* [Vom Café Parisien zum Restaurant](http://127.0.0.1:4188/?raum=paris&ziel=tischfuerzwei) führt durch die verglaste Schiebetür. Der [Speisesaal auf F](DRITTE-KLASSE.md) ist sowohl vom F-Deck als auch von der [Scotland Road auf E](http://127.0.0.1:4188/?raum=scotlandroad&ziel=fruehstueckskarte) erreichbar.
+* Die [Quartiere](QUARTIERE.md) sind über die [Mannschaftsräume auf E](http://127.0.0.1:4188/?raum=mannschaft) und die [Mehrbettkabinen auf G](http://127.0.0.1:4188/?raum=mehrbettkabinen&blick=sechsbettkabine) erreichbar. Der Deckplan enthält außerdem die [medizinischen Räume](LAZARETT.md), [Küchen und Anrichten](KUECHEN.md) sowie [Laderäume](LADERAEUME.md).
+
+* [Vom Steuerbordcafé in den Rauchsalon](http://127.0.0.1:4188/?raum=veranda&ziel=kohlenfeuer) führt über die achtere Promenade zum Backbordcafé und durch die Drehtür. Auf dem Weg genügt es, dem Pfeil mit **W** zu folgen und mit der Maus zu lenken.
+* [Vom Schreibzimmer in den Salon](http://127.0.0.1:4188/?raum=schreibzimmer&ziel=salon) führt durch einen gemeinsamen Gang. Am Sekretär lässt sich mit **R** ein Brief schreiben.
+* Auf dem Bootsdeck kann man [am Steuer beginnen](http://127.0.0.1:4188/?raum=bruecke&ziel=gymnastik), am Telegrafen Befehle einstellen und im [Gymnastikraum](http://127.0.0.1:4188/?raum=gymnastik) ein Gerät ausprobieren. In der [Bibliothek auf C](http://127.0.0.1:4188/?raum=bibliothek) liegen vier Bücher zum Aufklappen.
+* Der [Weg von Kesselraum 1 nach Kesselraum 6](http://127.0.0.1:4188/?raum=kesselraum1&ziel=kesselraum6) führt direkt durch die Querbunker. Der [Weg vom Feuerstand zum Manöverstand](http://127.0.0.1:4188/?raum=kesselraum2&blick=feuerstand23achtern&ziel=manoeverstand) führt durch Schott K. Vor den [Feuerungen](SCOTCH.md) öffnet und schließt **R** die Tür.
+
+Ein Klick auf die erste Schaltfläche im Hauptmenü startet den Rundgang mit Wegpfeil. Für eine kurze Strecke eignet sich [von der Freitreppe auf D durch den Empfang zum Speisesaal](http://127.0.0.1:4188/?treppe=D&blick=empfang&ziel=speisesaal). Der [Weg vom Kühlraum auf F zum Speisesaal auf D](http://127.0.0.1:4188/?raum=bad&blick=kuehlraum&ziel=speisesaal) führt über E. Weitere Beispiele sind [Schwimmbad bis Umkleide 13](http://127.0.0.1:4188/?raum=schwimmbad&ziel=Umkleide13) und [C41 bis B51](http://127.0.0.1:4188/?kabine=C41&blick=spiegel&ziel=B51). Die Entfernung gilt für die gerade angezeigte Etappe.
+
+* [Freitreppe auf dem Bootsdeck](http://127.0.0.1:4188/?treppe=Boot) öffnet den oberen Eingang. Neben dem Geländer beginnen die beiden Läufe zur Uhr. Für einen vollständigen Abstieg mit **M** nach „Freitreppe F-Deck“ suchen und **Zu Fuß** wählen. Auf F geht es links und rechts der Gangtür zum [Schwimmbad](http://127.0.0.1:4188/?raum=schwimmbad) und zum [türkischen Bad](http://127.0.0.1:4188/?raum=bad).
+* Auf dem [A-Deck](http://127.0.0.1:4188/?treppe=A) zur linken Wand drehen, vor ein Aufzugsgitter treten, **R** drücken und D auswählen. Am [Absatz auf D](http://127.0.0.1:4188/?treppe=D) führt die offene Halle gegenüber der Treppe in den [Empfangssalon](http://127.0.0.1:4188/?raum=empfang). **R** an der Klavierbank setzt die Musik in Gang.
+* Auf **M → Freies Ziel wählen** einen Bereich auswählen, mit Mausrad oder Plus und Minus vergrößern und einen freien Punkt anklicken. **Zu Fuß** startet den Kompass. **Punkt merken** bewahrt das Ziel für einen späteren Weg in derselben Sitzung auf. Innerhalb des aktuellen Grundrisses zeigt eine Linie den Weg um die Hindernisse.
+* Auf [F-Deck](http://127.0.0.1:4188/?treppe=F) mit **M** beispielsweise „Umkleide 13“, „Dusche 2“ oder „Kühlraum“ suchen und **Zu Fuß** wählen. Im Schwimmbad mit Blick zum Wasser über **R** einsteigen. Im Kühlraum steht neben dem Spiegel ein Trinkbrunnen mit drehbarem Handrad.
+* Die beiden Türen neben der Tapisserie öffnen den [Speisesaal](http://127.0.0.1:4188/?raum=speisesaal). Vor dem Buffet unter der Uhr öffnet **R** die Speisekarte.
+
+* [Privatpromenade B51](http://127.0.0.1:4188/?kabine=B51&blick=promenade) startet im verglasten Wandelgang. Vor einem Fenster mit R den Schieber absenken. Der Weg zum öffentlichen Gang führt über den Salon oder durch die vordere Doppeltür in die Einschiffung.
+* [B52](http://127.0.0.1:4188/?kabine=B52), [C55](http://127.0.0.1:4188/?kabine=C55) und [C62](http://127.0.0.1:4188/?kabine=C62) öffnen die drei anderen Salons. M zeigt zusätzlich einen anklickbaren Detailplan mit dem Standort.
+* [C41 am Spiegel](http://127.0.0.1:4188/?kabine=C41&blick=spiegel) öffnet den Rundgang nach Klick auf „C41 betreten“ am Waschtisch. Mit R das Wasser aufdrehen, seitlich gehen und dabei das Spiegelbild beobachten.
+* In [C45](http://127.0.0.1:4188/?kabine=C45) bis neben das Bett gehen, zur Wand drehen und mit R die Oberkoje ausklappen. In [C40](http://127.0.0.1:4188/?kabine=C40) lässt sich das Sofa zum Schlafplatz umbauen.
+* Auf dem Bootsdeck zwischen den Rettungsbootgruppen an die offene Reling gehen und die Leertaste drücken. Nach dem Eintauchen mit WASD schwimmen und mit R an Bord zurückkehren.
+
+## Start und Build
+
+Mit einer aktuellen Node-Version, hier getestet mit 26.15.0, im Projektverzeichnis ausführen.
+
+```sh
+npm ci
 npm run dev
 ```
 
-Danach http://localhost:5173 öffnen. `npm run build` erzeugt die statische Seite in `dist/`.
+`npm run build` prüft TypeScript und erstellt die statische Website in `dist/`. `npm run preview` bedient diesen Ordner lokal. Für beide Server wird ausschließlich die IPv4-Loopback-Adresse verwendet. Die Seite über HTTP öffnen, da das direkte Öffnen der HTML-Datei den Modulimport einschränkt.
 
-## Hinweise
+## Rundgang
 
-- Benötigt einen aktuellen Desktop-Browser mit WebGL 2 und eine dedizierte Grafikkarte; das Laden dauert
-  je nach Rechner 20–40 Sekunden und braucht viel Arbeitsspeicher.
-- Grundrisse, Kabinennummern und Rumpfform sind vereinfacht und nicht zentimetergenau historisch.
-- Aufbau des Codes: `docs/CONTRACT.md` (Modulvertrag) und `docs/KIT.md` (Innenraum-Baukasten).
+| Eingabe | Wirkung |
+| --- | --- |
+| W, A, S, D oder Pfeiltasten | Gehen und drehen |
+| Ziehen mit der Maus oder einem Finger | Umsehen |
+| Umschalt halten | Rennen |
+| Leertaste | Hüpfen |
+| C halten | Kriechen |
+| M | Grundriss, Raumsuche und Stationen |
+| E | Informationen zum aktuellen Ort |
+| R | Ansprechen, Tür, Leiter, Aufzug, Speisekarte, Schiebefenster, Licht, Wasserhahn, Koje, Sitzplatz, Steuerrad, Telegraf, Funk oder Schwimmbad |
+| F | Außenansicht und Rückkehr |
+| Mausrad oder W und S | Entfernung in der Außenansicht |
+| N und V | Tageszeit und Sicht auf See |
+| H und Escape | Hilfe und zurück |
+| Leertaste an der offenen Reling | Über Bord springen |
+| Leertaste im Film | Pause und Wiedergabe |
+
+### Zu Fuß an Bord
+
+Über die Minikarte oben rechts oder mit **M** den Plan aufrufen, das Ziel suchen und **Zu Fuß** wählen. Der Pfeil weist den nächsten Abschnitt, die Entfernung endet am angegebenen Zwischenziel. Der Name einer Station oder eines Raums erlaubt weiterhin den Direkteinstieg. Mit **M → Standort merken** lassen sich begehbare Punkte bis zum Neuladen der Seite speichern. Auch Punkte auf übereinanderliegenden Wartungsstegen bleiben getrennt. Eine gespeicherte Position startet den Fußweg dorthin. Der Weg lässt sich im Plan wieder beenden.
+
+Die Gänge, Treppen, vier großen Suiten und die meisten Kabinen liegen in zusammenhängenden 3D-Bereichen. An 74 öffentlichen Gangtüren wird die andere Seite beim Annähern perspektivisch eingeblendet. Beim Übertreten der Schwelle bleiben Blickrichtung und Bewegung relativ zur Tür erhalten. Eine Rückkehr über eine andere Außentür führt am neuen Ort wieder zum Gang. Beide Seiten der Außendecks sind achtern verbunden. Beim Squashplatz führen Türen nach F und G. Die Treppe hinter dem Spielfeld verbindet die Ebenen. Im Maschinenraum führen Leitern zu acht Stegen, in jedem der sechs Kesselräume zu vier. Vor die Sprossen treten und **R** drücken. Der Wegpfeil berücksichtigt die Höhe der Stege.
+
+### Sicht aufs Schiff
+
+Von der Promenade aus sieht man in der Nähe von [A29](http://127.0.0.1:4188/?kabine=A29) den Schreibtisch, den Schrank und die Tür. Beim seitlichen Gehen verschieben sie sich hinter dem Fensterrahmen. Aus der Kabine sieht man die geschützte Promenade und dahinter das Meer.
+
+Auf Bootsdeck und A sind 118 Fenster zugeordnet. 38 zeigen einzelne Räume, 42 die Gänge und 38 größere Bereiche wie den Gymnastikraum und das Treppenhaus. Der Blick verwendet die Raumgeometrie des Rundgangs. In den Einzelräumen und Gängen wird auch der Gegenblick aufs Deck berechnet. Bei großer Entfernung und an den übrigen Fenstern bleibt die Darstellung vereinfacht. Die Anordnung folgt dem spielbaren Grundriss.
+
+### Umfang und Grenzen
+
+Das Verzeichnis umfasst 1.241 Raum- und Zugangseinträge. Davon führen 34 nach draußen. Zusätzlich lassen sich 147 Positionen innerhalb der Stationen suchen. Davon liegen 22 auf F in den beiden Bädern, 22 auf dem Bootsdeck, A und C sowie 56 in der Maschinenanlage. 47 weitere Punkte verteilen sich auf Speisesäle, Restaurant, Café, Quartiere, Funkstation, Zahlmeisterbüro, Schiffspost und Vorratsräume. Die 1.207 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 367 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. Die sechs [Kesselräume](KESSELRAEUME.md) mit ihren 29 Kesseln bilden mit dem [Kolbenmaschinenraum](MASCHINENRAUM.md) einen zusammenhängenden Abschnitt.
+
+Die Kabinen, Waschräume, Friseursalons und Suiten enthalten 539 Spiegelflächen. Weitere Spiegel hängen unter anderem in der Bibliothek, im Kühlraum und im Speisesaal der zweiten Klasse. Die Reflexion folgt der Position und Blickrichtung. Als Spielfigur dient ein fiktiver Reisender im dunklen Anzug. 19 Varianten beruhen auf sechs Porträt- und Kostümvorlagen. Die Figuren bewegen Augen, Lider, Brauen, Mund und Kopf. Auf den Promenaden und in vielen Gesellschaftsräumen folgen sie zeitversetzt ihren Wegen, weichen aus und halten für Gespräche oder Kontrollen an. Figuren und Bewegungsfolgen wiederholen sich.
+
+Die vordere Freitreppe mit sieben Geschossen und fünf Zwischenabsätzen, der Empfang und der Speisesaal auf D sowie beide Bäder auf F bilden eine einzige begehbare Szene. Die beiden Längsgänge, Querverbindungen, zwei weitere Treppenwege und die meisten Einzelräume liegen in gemeinsamen Schiffskoordinaten. Die Einrichtung entsteht beim Annähern an die Tür. Beim Wechsel zwischen diesem Gangnetz, der Freitreppe, den übrigen großen Stationen und den Außendecks wird an der jeweiligen Tür ein anderer Bereich geladen. Der Deckplan ist ein spielbarer Entwurf. Die Archivquellen belegen ausgewählte Maße und Ausstattungen. Das Modell hat wiederkehrende Grundrisse und deutlich weniger individuell ausgearbeitete Räume als das Vorbild. Figuren und Bewegungen sind stilisiert. Die Filminszenierung verdichtet die letzte Nacht.
+
+## Reproduzierbare Prüfungen
+
+* `node tests/isolated.mjs motion infirmary holds mail galley purser wireless doorways` prüft den Ladevorgang, die 3D-Kamerafahrt, Pause, reduzierte Bewegung, Hüpfen und Kriechen sowie die neuen Bereiche im Browser.
+
+* `npm test` prüft die Hin- und Rückwege aller 1.241 Einträge zum jeweiligen Treppenabsatz, 1.406 gerichtete Verbindungen innerhalb der gemeinsamen Szene, 42 gerichtete Laufwege in der Maschinenanlage, die Bedienung von 159 Feuerungen, die Erreichbarkeit aller 88 Grundrisse untereinander, 2.262 Prüfungen eingerichteter Räume, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
+* `npm run test:browser` benötigt die Entwicklungsfassung und einen installierten Edge-Browser. `BROWSER=chrome` als Umgebungsvariable wählt Chrome. Mit `ALL=1` werden alle Stationen fotografiert. Ausgaben landen unter `qa-runs/`.
+* `npm run test:tour` prüft im Entwicklungsbuild unter anderem Audio, Sprung, Schwimmen, Deckwechsel, Wasserhahn, Spiegel, Beleuchtung, Kojen und Sitzplätze.
+* `npm run test:all-tours` startet für die Dauer der Prüfung eine lokale Instanz ohne automatisches Neuladen. Die Tests prüfen die Stationen, beide Suitenpaare, den Kompass, das Bedienen der Fenster, die Tonänderung am Fenster, die Leitern und den durchgehenden Fußweg.
+* `node tests/isolated.mjs floorChart bathWalk dDeck startWalk` prüft die freie Zielwahl auf zwei Decks, die Suche nach den Baderäumen und die offenen Durchgänge.
+* `node tests/isolated.mjs doorways deckA stokeholds` prüft die 74 Gangtüren in beiden Richtungen sowie die Wege über die beiden Verandacafés bis zum Salon und zwischen den Kesselräumen. Mit `lounge writing smoking library bridge gym` lassen sich die neuen Raumprüfungen einzeln aufrufen.
+* `node tests/isolated.mjs through` folgt dem sichtbaren Wegpfeil über mehrere Decks und wieder zurück zu einer frei gesetzten Markierung.
+* `node tests/foyers.mjs` öffnet einen eigenen QA-Server und fotografiert die Treppenabsätze sowie eine Fahrt mit dem Aufzug. `node tests/isolated.mjs descent` führt den Abstieg mit beiden Bädern und den Rückweg über den Speisesaal aus.
+* `npm run test:film` lässt den Film über die laufende Vorschau vollständig abspielen und prüft die Rückkehr zur Freitreppe.
+* `node tests/visual.mjs ansichten` erstellt auf der Entwicklungsfassung vergleichbare Aufnahmen. Weitere Argumente wählen Stationen wie `boat-close`, `stairs`, `fore` und `film13`. Der Name des Zielordners steht an erster Stelle.
+
+## Dokumentation
+
+[Technischer Audit und offene Arbeit](AUDIT.md) · [Historische Quellen](QUELLEN.md) · [Wege](WEGE.md) · [Freitreppe und Aufzüge](FREITREPPE.md) · [Empfang](EMPFANG.md) · [Speisesaal](SPEISESAAL.md) · [Schwimmbad](SCHWIMMBAD.md) · [Türkisches Bad](BÄDER.md) · [Reisende und Besatzung](FIGUREN.md) · [Suiten auf C-Deck](C-DECK.md) · [Untergang und Boote](FILM.md) · [Bildmaterial und Generierungsaufträge](BILDER.md) · [Audio, Himmel und Gesichtsmodell](public/credits/README.txt)

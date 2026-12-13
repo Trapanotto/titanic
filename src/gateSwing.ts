@@ -1,0 +1,85 @@
+import { doorOffset, type Frame } from './aDoors.ts'
+import { hingeDepth } from './gateLeaf.ts'
+import type { Gateway } from './gateways.ts'
+import type { Walker } from './passages.ts'
+import type { Floor } from './walk.ts'
+
+const limit = Math.PI * 0.515
+function smooth(x: number) {
+  const r = Math.max(0, Math.min(1, x))
+  return r * r * (3 - 2 * r)
+}
+// The physical hinge is always on the left jamb as seen from the room.
+// Passing through the portal reverses both offsets, never the door's pose.
+export function roomOffsets(link: Gateway, p: { x: number; z: number }) {
+  const { depth, side } = doorOffset(link.here, p)
+  const s = link.fromHall ? -1 : 1
+  return { depth: depth * s, side: side * s }
+}
+export function pin(frame: Frame, turn: number) {
+  const c = Math.cos(frame.yaw),
+    s = Math.sin(frame.yaw)
+  return {
+    x: frame.x - 0.55 * c + hingeDepth * s,
+    z: frame.z + 0.55 * s + hingeDepth * c,
+    yaw: frame.yaw - limit * turn,
+  }
+}
+
+export class GateSwing {
+  private gate?: Gateway['gate']
+  private room?: Frame
+  private position = 0
+  private hold = 0
+  get turn() {
+    return smooth(this.position)
+  }
+  private same(link: Gateway) {
+    const f = link.fromHall ? link.there : link.here
+    return this.gate === link.gate && this.room?.x === f.x && this.room.z === f.z && this.room.yaw === f.yaw
+  }
+  aperture(link: Gateway, p: Walker, dt: number) {
+    const { depth, side } = roomOffsets(link, p)
+    const distance = Math.abs(depth)
+    const near = Math.abs(side)
+    if (!this.same(link)) {
+      this.gate = link.gate
+      this.room = link.fromHall ? link.there : link.here
+      this.position = this.hold = 0
+    }
+    // Ease towards the open limit, then hold through the return path.
+    // Minimum clearance also covers sprinting and a frame after loading.
+    const facing = Math.cos(p.yaw - link.here.yaw)
+    const approaching = near < 0.91 && distance < 2.427 && facing > 0.28
+    const inPassage = near < 0.727 && distance < 1.523
+    const pastShoulder = this.position > 0.43 && near < 0.932 && distance < 1.734
+    if (approaching || inPassage || pastShoulder) this.hold = 0.179
+    else this.hold = Math.max(0, this.hold - dt)
+    const forward = this.hold > 0
+    const guard = smooth((1.076 - near) / 0.373) * smooth((2.039 - distance) / 0.642)
+    const fade = Math.min(1, (2.91 - distance) / 0.35, (1.443 - near) / 0.421)
+    this.position = Math.max(guard, Math.min(Math.max(0, fade), this.position + dt * (forward ? 2.19 : -1.89)))
+    return this.turn > 0.0001
+  }
+  constrain(link: Gateway, p: Walker, x: number, z: number, f: Floor) {
+    if (link.fromHall) return
+    const a = doorOffset(link.here, { x, z }),
+      b = doorOffset(link.here, p)
+    // The open leaf extends from the jamb into the room. Slide along its
+    // face, keeping the near plane outside the brass knob and raised panel.
+    if (b.depth < -0.023 || b.depth > 1.426 || b.side > -0.256 || b.side < -1.053) return
+    if (!this.same(link) || this.turn < 0.73) return
+    const wall = -0.55 - 0.046 * (b.depth - hingeDepth)
+    const limit = a.side < -0.55 - 0.046 * (a.depth - hingeDepth) ? wall - 0.289 : wall + 0.289
+    if ((b.side - limit) * (a.side < -0.55 - 0.046 * (a.depth - hingeDepth) ? -1 : 1) >= 0) return
+    const u = p.x + (limit - b.side) * Math.cos(link.here.yaw)
+    const v = p.z - (limit - b.side) * Math.sin(link.here.yaw)
+    if (f.clear(u, v)) {
+      p.x = u
+      p.z = v
+    } else {
+      p.x = x
+      p.z = z
+    }
+  }
+}

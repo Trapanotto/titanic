@@ -1,0 +1,56 @@
+import { inOpening, type Frame } from './aDoors.ts'
+export type Rect = [number, number, number, number]
+type Point = { x: number; z: number }
+export type Seat = { x: number; z: number; yaw: number; pitch: number }
+export type Ladder = { side: number; x: number; z: number; destination: Floor }
+export class Floor {
+  threshold?: Frame
+  tier = 0
+  well?: Map<number, Floor>
+  ladders: Ladder[] = []
+  seats: Seat[] = []
+  seatAt(p: Seat) {
+    let chosen: Seat | undefined
+    let best = 1.85
+    for (const s of this.seats) {
+      const x = p.x - s.x,
+        z = p.z - s.z,
+        d = Math.hypot(x, z)
+      const toward = x * Math.sin(p.yaw) + z * Math.cos(p.yaw)
+      const score = d + 0.72 * (d - toward)
+      if (toward > 0.4 * d && score < best) {
+        best = score
+        chosen = s
+      }
+    }
+    return chosen
+  }
+  region: Rect
+  blocks: Rect[] = []
+  spawn = { x: 0, z: 0, yaw: 0, pitch: 0 }
+  height = (x: number, z: number) => 0
+  constructor(width: number, length: number) {
+    this.region = [-width / 2, width / 2, -length / 2, length / 2]
+  }
+  add(x: number, z: number, w: number, d: number) {
+    this.blocks.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2])
+  }
+  clear(x: number, z: number) {
+    if (this.threshold && inOpening(this.threshold, x, z)) return true
+    const radius = 0.246
+    const [l, r, a, b] = this.region
+    if (x < l + radius || x > r - radius || z < a + radius || z > b - radius) return false
+    return !this.blocks.some(
+      ([l, r, a, b]) => x > l - radius && x < r + radius && z > a - radius && z < b + radius,
+    )
+  }
+  move(p: Point, dx: number, dz: number) {
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12))
+    for (let i = 0; i < n; i++) {
+      const x = p.x + dx / n,
+        z = p.z + dz / n
+      if (this.clear(x, p.z) && Math.abs(this.height(p.x, p.z) - this.height(x, p.z)) < 0.22) p.x = x
+      if (this.clear(p.x, z) && Math.abs(this.height(p.x, p.z) - this.height(p.x, z)) < 0.22) p.z = z
+    }
+  }
+}

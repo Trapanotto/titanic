@@ -1,0 +1,190 @@
+import * as T from 'three'
+import { cast } from './cast.ts'
+import { complexion, features, expression } from './expression.ts'
+import { details } from './profile.ts'
+import { spectacles, hat } from './outfitter.ts'
+import { bonnet } from './millinery.ts'
+import landmarks from './landmarks.json' with { type: 'json' }
+import { brass, costumes, Craft, pi, sides } from './craft.ts'
+
+// MediaPipe canonical topology (Apache 2.0). Coordinates are in cm.
+// Each vertex is registered to a separate set of measured portrait coordinates.
+const faces = new Map<number, T.BufferGeometry>()
+const pixels: Uint8ClampedArray[] = []
+export function coordinate(side: number, center: number, v: number, offset: number) {
+  if (!pixels[side]) {
+    const img = costumes[side].image as HTMLImageElement
+    if (!img?.naturalWidth) return center + offset
+    const c = document.createElement('canvas')
+    c.width = c.height = 1254
+    const g = c.getContext('2d', { willReadFrequently: true })!
+    g.drawImage(img, 0, 0)
+    pixels[side] = g.getImageData(0, 0, 1254, 1254).data
+  }
+  const data = pixels[side]
+  // Restrict texture coordinates to the cloth. Keep space for the mip footprint.
+  const inside = (x: number) => {
+    const i = (Math.round(v) * 1254 + x) * 4
+    return data[i + 1] < Math.max(data[i], data[i + 2]) * 1.137 + 4
+  }
+  const x = Math.round(center + offset)
+  const test = (u: number) => inside(u) && inside(u - 3) && inside(u + 3)
+  for (let j = 0; j < 56; j++) {
+    if (test(x - j)) return x - j
+    if (test(x + j)) return x + j
+  }
+  return center + offset
+}
+function face(identity: number, distant: boolean) {
+  const key = identity * 2 + Number(distant)
+  const member = cast[identity],
+    id = member.face
+  if (faces.has(key)) return faces.get(key)!
+  const g = new T.BufferGeometry()
+  const pos: number[] = [],
+    uv: number[] = [],
+    secondary: number[] = [],
+    indices = landmarks.f.flat()
+  for (const [i, [x, y, z]] of landmarks.v.entries()) {
+    const [u, v] = landmarks.uv[id][i]
+    const [u2, v2] = landmarks.uv[member.donor ?? id][i]
+    const scale = id === 1 ? 0.968 : id === 5 ? 1.037 : 1
+    const f = (center: number, width: number) => Math.exp(-(((y - center) / width) ** 2))
+    const jaw = f(-6.64, 2.89),
+      brow = f(5.45, 3.29)
+    const eye = f(2.68, 1.57) * Math.exp(-(((Math.abs(x) - 3.11) / 1.75) ** 2))
+    const nose = f(-0.73, 2.26) * Math.exp(-((x / 1.13) ** 2))
+    const chin = f(-9.32, 2.188)
+    const breadth =
+      scale *
+      (1 + jaw * ((member.jaw ?? 1) - 1.036) + brow * ((member.brow ?? 1) - 1) + eye * ((member.eyes ?? 1) - 1))
+    const px = x * 0.0101 * breadth
+    const py = 0.101 + y * 0.01033 + 0.011 * chin - 0.0005 * jaw + eye * (y - 2.66) * 0.00091
+    const pz =
+      0.038 +
+      z * 0.0106 +
+      0.028 * nose * ((member.nose ?? 1) - 1) +
+      chin * ((member.chin ?? 1) * 0.037 - 0.041) -
+      0.0028 * jaw +
+      0.0009 * eye
+    pos.push(px, py, pz)
+    uv.push(u / 1536, 1 - v / 1024)
+    secondary.push(u2 / 1536, 1 - v2 / 1024, (member.blend ?? 0) * (1 - 0.95 * eye))
+  }
+  // Round the temples back into the hairline and close the lower jaw.
+  const ring = landmarks.rings[0]
+  let last = ring
+  const count = distant ? 6 : 14
+  for (let j = 1; j <= count; j++) {
+    const angle = (j * pi) / (2 * count)
+    const next = ring.map((i) => {
+      const idx = pos.length / 3,
+        x = pos[i * 3],
+        y = pos[i * 3 + 1] - 0.101,
+        z = pos[i * 3 + 2]
+      // The underside turns under the chin first, then rises into the
+      // digastric triangle. The broad mandibular angle meets the ear.
+      const c = Math.cos(angle),
+        s = Math.sin(angle)
+      const jaw = T.MathUtils.smoothstep(-y, 0.024, 0.069)
+      const under = jaw * Math.exp(-((x / 0.044) ** 2))
+      const d = 0.106 - 0.007 * jaw
+      const py = 0.101 + y * c + under * (0.006 * Math.sin(2 * angle) - 0.004 * Math.sin(4 * angle))
+      pos.push(x * c * (1 - 0.14 * jaw * s), py, z * c - d * s)
+      const nearEar = Math.abs(x) > 0.052
+      const shift = nearEar ? Math.min(38, s * 53) : s * 13
+      const v = landmarks.uv[id][i][1]
+      const u = landmarks.uv[id][i][0]
+      uv.push((u - Math.sign(x) * shift) / 1536, 1 - (v + Math.min(13, s * 19)) / 1024)
+      secondary.push(0, 0, 0)
+      return idx
+    })
+    for (let i = 0; i < ring.length; i++) {
+      const a = (i + 1) % ring.length
+      indices.push(last[a], last[i], next[i], last[a], next[i], next[a])
+    }
+    last = next
+  }
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setAttribute('secondary', new T.Float32BufferAttribute(secondary, 3))
+  features(g, pos, id)
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  faces.set(key, g)
+  return g
+}
+const hats = new Map<number, T.Group>()
+export function portrait(head: T.Group, identity: number, distant = false) {
+  const member = cast[identity],
+    id = member.coat
+  const surface = new T.Mesh(face(identity, distant), complexion(identity))
+  surface.castShadow = surface.receiveShadow = true
+  head.add(surface)
+  if (distant) {
+    // The silhouette is still a solid articulated model beyond the close-up range.
+    const k = new Craft()
+    const hair = member.hair
+    k.ball(hair, 0, 0.119, -0.031, 0.083, 0.109, 0.094)
+    if (member.hat !== 'bare') {
+      const c = member.hatTone ?? [0x211d1c, 0xa3845e, 0, 0x141829, 0x4c4238, 0xdac29a][id]
+      k.tube(
+        c,
+        0,
+        0.181,
+        0.007,
+        id === 1 ? 0.237 : id === 5 ? 0.153 : 0.124,
+        0.012,
+        1,
+        18,
+        0,
+        0,
+        id === 1 ? -0.116 : 0,
+      )
+      k.tube(c, 0, 0.224, 0, id === 1 ? 0.121 : 0.102, 0.085, 0.956, 16)
+      k.tube(id === 1 ? 0x621d29 : 0x191b24, 0, 0.206, 0, id === 1 ? 0.123 : 0.103, 0.025, 1, 16)
+    }
+    k.bake(head)
+    return () => {}
+  }
+  // Small accessories share rigid geometry across all copies of a character.
+  if (!hats.has(identity)) {
+    const k = new Craft(),
+      lady = id === 1
+    const colour = [0x211d1c, 0xc1a477, 0x1a1514, 0x121b2a, 0x4b3e32, 0xd5b384][id]
+    if (lady) {
+      for (const s of sides) {
+        k.ball(0xeee4c4, s * 0.071, 0.074, 0.017, 0.0048)
+        k.ball(brass, s * 0.071, 0.08, 0.017, 0.0022)
+      }
+    }
+    if (member.glasses) spectacles(k, member)
+    if (member.hat !== 'bare' && !lady && id !== 3) hat(k, member, identity)
+    if (id === 3) {
+      const y = 0.178
+      k.tube(colour, 0, y, 0.01, 0.111, 0.009, 1, 52, 0, 0, 0, 1.21)
+      k.tube(colour, 0, y + 0.029, 0.001, 0.098, 0.058, 1.16, 48, 0, 0, 0, 1.16)
+      k.ball(colour, 0, y + 0.058, 0, 0.114, 0.012, 0.111)
+      k.tube(0x211c1a, 0, y + 0.023, 0.001, 0.1, 0.032, 1, 48, 0, 0, 0, 1.16)
+      k.ring(brass, 0, y + 0.041, 0.131, 0.017, 0.002)
+      for (let j = 0; j <= 16; j++) {
+        const a0 = (j - 8) * 0.062,
+          a1 = a0 + 0.061
+        const point = (a: number): [number, number, number] => [
+          0.109 * Math.sin(a),
+          y + 0.016 + 0.024 * a * a,
+          0.128 * Math.cos(a),
+        ]
+        k.rod(brass, point(a0), point(a1), 0.0023)
+      }
+      k.ball(brass, 0, y + 0.038, 0.129, 0.015, 0.018, 0.004)
+      k.rod(brass, [-0.065, y + 0.015, 0.096], [0.065, y + 0.015, 0.096], 0.003)
+    }
+    const g = new T.Group()
+    k.bake(g)
+    if (lady && member.hat !== 'bare') bonnet(g, member)
+    hats.set(identity, g)
+  }
+  details(head, identity)
+  head.add(hats.get(identity)!.clone())
+  return expression(surface, member.face)
+}

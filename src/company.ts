@@ -1,0 +1,215 @@
+import { cast, casting } from './cast.ts'
+import { planted } from './gait.ts'
+import { dress } from './tailoring.ts'
+import * as T from 'three'
+import { Craft, group, pi, clamp, type Tick } from './craft.ts'
+import { traffic, type Site } from './errands.ts'
+export { moveAmong } from './errands.ts'
+export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?: Site) {
+  const assign = traffic(site, eye)
+  const choose = casting(
+    site === 'weather'
+      ? 0
+      : typeof site === 'function'
+        ? 2
+        : site
+          ? Math.round(site.region[1] * 25 + site.region[3] * 8)
+          : 1,
+  )
+  let index = 0
+  return function person(
+    x: number,
+    z: number,
+    role: 'guest' | 'lady' | 'officer' | 'steward' | 'worker',
+    yaw: number,
+    walk = 0,
+    y = 0,
+  ) {
+    const id = index++,
+      g = group(root, x, y, z)
+    const identity = choose(role)
+    const member = cast[identity],
+      model = member.coat
+    g.userData.identity = identity
+    g.userData.role = role
+    g.scale.setScalar((model === 1 ? 0.957 : 1) + 0.022 * Math.sin(id * 23))
+    const near = group(g),
+      far = group(g)
+    const full = dress(near, model, false, identity)
+    const reduced = eye ? dress(far, model, true, identity) : full
+    far.visible = false
+    const build = member.build ?? 1
+    for (const body of eye ? [full, reduced] : [full]) {
+      body.base.scale.set(build, 1, 1 + (build - 1) * 0.9)
+      body.head.scale.set(
+        (1 + 0.017 * Math.sin(id * 1.719)) / build,
+        1 + 0.014 * Math.cos(id * 1.251),
+        1 / body.base.scale.z,
+      )
+    }
+    let attention = 0,
+      turn = 0,
+      nod = 0,
+      eyeX = 0,
+      eyeY = 0,
+      contact = 0
+    g.userData.watch = (dx: number, dy: number, dz: number, dt: number) => {
+      const distance = Math.hypot(dx, dz)
+      const diff = Math.atan2(-dx, -dz) - g.rotation.y
+      const bearing = Math.atan2(Math.sin(diff), Math.cos(diff))
+      const pitch = Math.atan2(dy, distance)
+      const interaction = traveler.state.duty
+      const personal =
+        interaction === 'talk' || interaction === 'listen'
+          ? 1.57
+          : interaction === 'inspect' || interaction === 'watch'
+            ? 1.92
+            : 2.5
+      const focus =
+        distance < personal + (attention > 0.55 ? 0.27 : 0) && Math.abs(dy) < 0.96 && Math.abs(bearing) < 1.38
+      contact = focus ? contact + dt : 0
+      // Glance first, then turn towards the visitor. Break eye contact briefly
+      // during a long encounter rather than staring straight through them.
+      const glance = contact > 4.6 && contact % 5.27 > 4.36
+      const engage = focus ? (glance ? 0.54 : 1) : 0
+      const rate = 1 - Math.exp(-dt * 5.4)
+      attention += (engage - attention) * rate
+      const headTurn = clamp(bearing, -1.04, 1.04) * (glance ? 0.89 : 1)
+      turn += ((focus ? headTurn : 0) - turn) * rate
+      nod += ((focus ? clamp(pitch, -0.327, 0.421) : 0) - nod) * rate
+      eyeX = focus ? clamp((bearing - turn * 0.892) * 2.2 + (glance ? 0.465 : 0), -0.784, 0.784) : 0
+      eyeY = focus ? clamp((nod * 0.822 - pitch) * 2.5 - (glance ? 0.458 : 0), -0.647, 0.647) : 0
+    }
+    const shade = new Craft()
+    shade.shade(0, 0, 0.9, 0.6)
+    shade.bake(g)
+    const span = (model === 1 ? 0.803 : model === 5 ? 0.995 : 1.126) + 0.044 * Math.sin(id)
+    const traveler = assign(id, g.position, yaw, walk, role, g.scale.x, span)
+    g.userData.travel = traveler.state
+    const footRotation = new T.Euler()
+    const orientation = new T.Quaternion()
+    ticks.push((t, dt) => {
+      const { body, feet, gait, counter, look, gesture } = traveler.advance(dt)
+      const steps = planted(body, feet, g.scale.x)
+      g.rotation.y = body.yaw
+      const distant = eye && g.position.distanceToSquared(eye) > (far.visible ? 22 ** 2 : 25 ** 2)
+      near.visible = !distant
+      far.visible = !!distant
+      const { base, head, joints, skirt, drape, blink } = distant ? reduced : full
+      const beat = t * (0.944 + 0.104 * Math.sin(id * 1.632)) + id * 2.91
+      const breathe = Math.sin(beat * 1.566) + 0.27 * Math.cos(beat * 2.642)
+      const shift = Math.sin(beat * 0.69 + 0.627) + 0.174 * Math.sin(beat * 1.99)
+      const { duty, started } = traveler.state
+      const free = 1 - attention
+      const cue = gesture * free
+      const check = duty === 'watch' ? cue * Math.sin(clamp(started / 3.34) * pi) ** 2 : 0
+      const inspect =
+        duty === 'inspect'
+          ? cue *
+            (0.88 + 0.12 * Math.cos(beat * 2.19)) *
+            (traveler.state.hold === Infinity ? clamp(0.4 + 0.91 * Math.cos(beat * 0.598)) : 1)
+          : 0
+      const lookout = duty === 'lookout' ? cue : 0
+      const exchange = (duty === 'talk' || duty === 'listen') && traveler.chatting()
+      const voice = clamp((Math.sin(t * 0.963 + (id % 2) * pi) - 0.14) * 3.75)
+      const speaking = exchange ? cue * voice : 0
+      const listen = exchange ? cue * (1 - voice) : 0
+      const answer = Math.sin(beat * 1.79) ** 6
+      const aside =
+        (site === 'weather' && exchange ? -0.157 * Math.sign(z) * cue : 0) +
+        look * 0.83 +
+        lookout * 0.48 * Math.sin(started * 0.86 - 0.94) -
+        check * 0.28
+      const down =
+        check * 0.47 +
+        inspect * 0.347 +
+        listen * 0.083 * answer +
+        speaking * 0.042 * Math.sin(3.31 * beat) -
+        lookout * 0.091
+
+      const greeting = contact > 0.15 && contact < 1.24 ? Math.sin(((contact - 0.15) / 1.09) * pi) ** 2 : 0
+      blink(
+        t * (1 + 0.067 * Math.cos(id * 2)) + id * 1.41,
+        eyeX + aside * 0.65 * free,
+        eyeY - down * 0.55,
+        Math.max(attention, Math.abs(aside), down),
+        dt,
+        speaking,
+      )
+      base.rotation.y = 0.085 * counter + 0.052 * shift * (1 - attention) + 0.184 * turn + 0.16 * aside * free
+      base.rotation.z = 0.013 * shift + 0.011 * counter
+      base.position.x = 0.014 * counter + 0.018 * shift * (1 - gait)
+      base.rotation.x =
+        0.018 * gait + 0.036 * listen + 0.008 * breathe + 0.017 * greeting + 0.117 * inspect + 0.035 * check
+      const scan =
+        0.212 * Math.sin(beat * 0.57) + 0.167 * Math.cos(beat * 0.949) + 0.047 * Math.sin(beat * 1.63)
+      head.rotation.y = (scan * (1 - 0.8 * gesture) + aside) * free + 0.732 * turn - 0.078 * counter
+      head.rotation.x = 0.039 * breathe * free + 0.822 * nod + 0.079 * greeting - 0.024 * gait + down
+      head.rotation.z = 0.029 * Math.cos(1.39 * beat) - 0.021 * attention * shift
+      for (const { s, arm, elbow, leg, knee, wrist, ankle } of joints) {
+        const step = steps[s < 0 ? 0 : 1]
+        base.position.y = step.height + 0.014 + 0.0028 * breathe
+        leg.position.y = step.height
+        leg.rotation.set(step.hip, 0, step.roll, 'ZXY')
+        knee.rotation.x = step.knee
+        orientation.setFromEuler(footRotation.set(step.ankle, step.yaw, 0, 'YXZ'))
+        ankle.quaternion.copy(leg.quaternion).multiply(knee.quaternion).invert().multiply(orientation)
+        const signal =
+          s === (id % 2 ? 1 : -1)
+            ? speaking * (0.32 + 0.53 * answer) + (1 - gait) * greeting * 0.47 + inspect * 0.26
+            : 0
+        const formal = model === 2 || model === 3 ? gesture : 0
+        const working = model === 4 ? 1 - gait : 0
+        const carrying =
+          inspect * (s === 1 ? 0.72 : 0.32) + working * (s === 1 ? 0.18 : 0.07) * (0.6 + 0.4 * shift)
+        const rest = (model === 1 ? 0.294 : model === 4 ? 0.317 : 0.182) + formal * 0.54 + 0.66 * carrying
+        arm.rotation.x = 0.183 * step.swing - 0.026 + 0.022 * breathe - 0.208 * carrying
+        arm.rotation.z =
+          s * (0.054 + working * 0.015 + 0.019 * Math.cos(beat * 1.38) + signal * 0.118 - formal * 0.033)
+        elbow.rotation.order = 'YXZ'
+        elbow.rotation.x = -rest - 0.076 * Math.sin(beat * 1.28 + s) - signal - 0.126 * Math.max(0, -step.swing)
+        elbow.rotation.y = -s * (0.195 + formal * 0.61 + 0.12 * Math.sin(beat * 0.788) + signal * 0.39)
+        wrist.rotation.x = 0.055 * Math.sin(beat * 1.5 + s) - signal * 0.152
+        wrist.rotation.z = -s * (0.093 + 0.064 * Math.sin(beat * 0.87 + s) + signal * 0.204)
+        wrist.rotation.y =
+          -s * (0.158 + 0.42 * signal + 0.076 * Math.cos(beat * 0.744 + s)) + 0.31 * s * carrying
+        const fingers = wrist.morphTargetInfluences
+        if (fingers) {
+          const relax = 0.31 + 0.092 * Math.sin(beat * 1.37 + s) + 0.082 * gait
+          const cup = clamp(relax + 0.18 * listen + 0.37 * carrying + 0.34 * check - 0.38 * signal)
+          const rate = 1 - Math.exp(-dt * 9.7)
+          fingers[0] += (cup - fingers[0]) * rate
+          fingers[1] += (signal * (1 - 0.6 * carrying) - fingers[1]) * rate
+        }
+        // On the listening beat, relax one forearm across the waistcoat.
+        if (exchange && s === 1) {
+          const settle = listen * (0.66 + 0.21 * Math.cos(beat * 0.938))
+          arm.rotation.x -= settle * 0.131
+          elbow.rotation.x -= settle * 1.289
+          elbow.rotation.y -= settle * 0.75
+          wrist.rotation.z -= settle * 0.3
+        }
+        // Bring up the left cuff, turn the wrist to catch the light.
+        if (s < 0 && check) {
+          arm.rotation.x -= check * 0.54
+          arm.rotation.z -= check * 0.11
+          elbow.rotation.x -= check * (1.33 - formal * 0.35)
+          elbow.rotation.y += check * (0.57 - formal * 0.41)
+          wrist.rotation.y += check * 1.17
+        }
+      }
+      if (skirt) {
+        skirt.rotation.x = -0.017 * gait * Math.abs(counter) + 0.012 * breathe - base.rotation.x * 0.73
+        skirt.rotation.z = -0.016 * counter
+        if (drape) {
+          for (let j = 0; j < 2; j++) {
+            const swing = steps[j].swing
+            const draped = clamp(0.17 * gait + Math.max(0, swing) * 1.13)
+            drape[j] += (draped - drape[j]) * (1 - Math.exp(-dt * (draped > drape[j] ? 21 : 7.2)))
+          }
+          drape[2] += (0.79 * counter + 0.12 * shift - drape[2]) * (1 - Math.exp(-dt * 5.3))
+        }
+      }
+    })
+  }
+}

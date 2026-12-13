@@ -1,0 +1,7 @@
+# Bunker, Laderäume und Wäschekammern
+
+Der [Kohlentrimmer George Cavell schilderte 1912 vor der britischen Untersuchungskommission](https://www.titanicinquiry.org/BOTInq/BOTInq05Cavell01.php) die Arbeit an den seitlichen Bunkern im Bereich des vierten Kesselraums. [Tafel V von 1911](https://www.ggarchives.com/CVimages/OT/Titanic/TheShipbuilder/1911-Midsummer/Plate5-DeckPlans-Middle-Lower-Orlop-LowerOrlop-TankTop.jpg) zeigt die Lage der Bunker, Vorräte und Ladung auf den unteren Decks. Der [Bericht zur Kühlanlage](https://www.encyclopedia-titanica.org/refrigerating-installation.html) beschreibt die getrennte Kühlung nach Waren und das Soleleitungssystem.
+
+Die 16 Bunker im Gangmodell zeigen Schüttungen aus gebrochenen Stücken an unterschiedlich geneigten Böschungen, Schüttbretter, Streukohle und eine Schaufel. 24 Frachträume enthalten je nach Aufgabe Taurollen, Maschinenteile, Koffer, Pakete, Postsäcke, Kisten, Fässer oder Stahlschränke. In den sechs Kühlräumen lagern unter anderem Eis, eingehülltes Kühlgut und Fisch auf Eis. In den 20 Wäsche- und Ausstattungsräumen stehen beispielsweise Wäschepressen oder Kleiderständer. Die Formen der Schüttungen, die konkrete Ausstattung und die Aufteilung in kleinere begehbare Räume folgen dem vorhandenen Gangmodell und gestalterischen Entscheidungen.
+
+`tests/holds.test.mjs` prüft die Bewegungsflächen aller 81 Räume, die Mittelgänge und den Aufbau der Schüttungen. `tests/holds.mjs` besucht 15 Räume im Browser und speichert Ansichten unter `qa-runs/holds/`.

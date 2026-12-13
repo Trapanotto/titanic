@@ -1,0 +1,58 @@
+import { Craft, brass, cream, dayglass, half, sides } from './craft.ts'
+import { deckBays } from './deckBays.ts'
+import type { Room } from './manifest.ts'
+
+// Local +Z faces the room. The outside and inside use the same opening and sash height.
+export function hasPane(c: Room) {
+  return (
+    c.deck < 2 &&
+    c.dir === c.side &&
+    deckBays.some((q) => q.deck === c.deck && q.side === c.side && q.x === c.x)
+  )
+}
+export const cabinSash = -4.469
+const passageSash = 0.061
+// Place the view 3 mm in front of the glass, behind the horizontal brass rail.
+const viewOffset = 0.071 + 0.014 / 2 + 0.003
+export function sashZ(side: number, room?: Room) {
+  return room ? room.z - side * (cabinSash + viewOffset) : side * (7.2 - passageSash - viewOffset)
+}
+export function innerSash(k: Craft, z: number) {
+  const wood = '20'
+  k.box(wood, 0, 1.63, z, 1.226, 1.269, 0.085)
+  k.box(brass, 0, 1.63, z + 0.048, 1.113, 1.181, 0.031)
+  k.box(dayglass, 0, 1.63, z + 0.071, 1.059, 1.124, 0.014)
+  for (const s of sides) {
+    k.box(cream, 0.587 * s, 1.63, z + 0.057, 0.099, 1.289, 0.128)
+    k.box(cream, 0, 1.63 + 0.61 * s, z + 0.055, 1.28, 0.096, 0.179)
+    k.box(wood, s * 0.46, 1.858, z + 0.086, 0.073, 0.053, 0.023)
+    k.tube(brass, s * 0.064, 1.87, z + 0.111, 0.015, 0.055, 1, 10, 0, half)
+  }
+  k.box(brass, 0, 1.844, z + 0.091, 1.08, 0.043, 0.025)
+  k.box(wood, 0, 1.011, z + 0.091, 1.341, 0.049, 0.204)
+}
+export function partition(c: Room, k: Craft, rich: boolean) {
+  const a = new Craft(),
+    trim = rich ? '20' : 0x666f6e
+  a.box(rich ? '3/3/1' : '16', 0, 1.279, 0, c.w, 2.56, 0.096)
+  for (const height of [0.091, 0.78, 2.394]) {
+    a.box(trim, 0, height, 0.069, c.w - 0.012, height === 0.091 ? 0.166 : 0.049, 0.052)
+    if (rich) a.box(brass, 0, height + 0.034, 0.073, c.w - 0.012, 0.01, 0.051)
+  }
+  a.rod(trim, [-c.w / 2, 0.833, 0.143], [c.w / 2, 0.833, 0.143], 0.034, 12)
+  for (const s of sides) {
+    const x = s * (c.w / 2 - 0.047)
+    a.box(rich ? cream : 0x83817c, x, 1.276, 0.064, 0.083, 2.54, 0.061)
+    a.rod(brass, [x, 0.789, 0.092], [x, 0.83, 0.141], 0.018, 9)
+    a.tube(brass, x, 0.833, 0.143, 0.043, 0.041, 1, 12, 0, 0, half)
+  }
+  if (hasPane(c)) innerSash(a, passageSash)
+  else if (rich && c.dir !== c.side && Math.round(c.x / c.w) % 3 === 0) {
+    // A print under glass, in a gilt-edged walnut frame.
+    a.box('1', 0, 1.655, 0.079, 1.516, 1.007, 0.05)
+    a.box(brass, 0, 1.655, 0.112, 1.436, 0.946, 0.022)
+    a.box(cream, 0, 1.655, 0.129, 1.379, 0.89, 0.017)
+    a.box('12', 0, 1.655, 0.145, 1.212, 0.763, 0.021)
+  }
+  k.merge(a, c.x, 0, c.z, c.dir === 1 ? Math.PI : 0)
+}
