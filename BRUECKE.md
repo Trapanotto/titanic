@@ -22,7 +22,13 @@ Die lokale Szene umfasst die Kommandobrücke auf dem Bootsdeck mit neun vorderen
 
 Die Anordnung der Peilgeräte, der Rettungsringe, der Flaggleinen und der geöffneten Fernglaskästen stützt sich auf [Bob Read, Abbildungen 16 bis 21](https://titanic-cad-plans.website/wp-content/uploads/2024/11/The-Instruments-and-Equipment-of-Titanics-Navigating-Bridge.pdf#page=12). Die [Wightman-Taste in Abbildung 22](https://titanic-cad-plans.website/wp-content/uploads/2024/11/The-Instruments-and-Equipment-of-Titanics-Navigating-Bridge.pdf#page=16) liefert die Vorlage für die beleuchteten Buchstabenspalten.
 
-Drei Offiziere halten Wache, einer wechselt seine Beobachtungsposition. Das Ruderhaus ist durch die hintere Verglasung einsehbar. Begehbar sind die Navigationsbrücke und die beiden Nocken. Zur Verbindung mit dem Gang befindet sich im Modell eine mittige Tür. Die beiden Kartentische an der Rückwand fassen Arbeitsplätze aus dem benachbarten Kartenraum zusammen. Kartenbild und Logbuch sind eigens gezeichnete Requisiten.
+Drei Offiziere halten Wache, einer wechselt seine Beobachtungsposition. Die beiden Kartentische an der Rückwand fassen Arbeitsplätze aus dem benachbarten Kartenraum zusammen. Kartenbild und Logbuch sind eigens gezeichnete Requisiten.
+
+### [Ruderhaus](https://trapanotto.github.io/titanic/?raum=ruderhaus)
+
+Auf beiden Seiten der Kartentische gelangt man durch eine offene Schiebetür ins Ruderhaus. Das zweite Steuerrad lässt sich mit **R** bedienen. Hinter dem Rad liegen zwei Uhren, ein Neigungsmesser und vier Telefone. Die Gräting vor dem Rad, der Kompass und die Beschläge sind im Raum modelliert. Beide Türen, beide Flügel und die Steuerstände nutzen dieselbe Gehfläche.
+
+[Art Braunschweiger](https://www.encyclopedia-titanica.org/on-titanics-bridge.html) beschreibt die seitlichen Zugänge und die rückwärtigen Verbindungen zum Kartenraum, zum Gang der Offiziere und zum Navigationszimmer. Im Rundgang führt die rückwärtige Steuerbordtür direkt ins Navigationszimmer und weiter zur Kapitänskajüte. Die Backbordtür öffnet sich zum Offiziersgang vor dem Kartenraum. Ein eigener direkter Zugang vom Ruderhaus in den Kartenraum fehlt weiterhin. Die Positionen der beiden Öffnungen am Rand der Verglasung ergeben sich aus der vorhandenen Geometrie. Im Modell folgen beide Räder bei der Vorführung demselben Ausschlag. Beim regulären Wachdienst auf See wurde das vordere Rad ausgekuppelt.
 
 ## Prüfung
 

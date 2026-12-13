@@ -413,7 +413,9 @@ function shell(root: T.Group, d: number) {
   signs(root, layouts[d])
 }
 export type Walker = { x: number; z: number; yaw: number; pitch: number }
-export function localRoom(d: number, p: Walker) {
+// Register entry just beyond the jamb. On the way out wait until the
+// eye actually clears it, so a turn at the sill cannot replay both sounds.
+export function localRoom(d: number, p: Walker, previous?: Room) {
   return layouts[d].find(
     (c) =>
       c.kind &&
@@ -421,7 +423,7 @@ export function localRoom(d: number, p: Walker) {
       Math.abs(c.x - p.x) <= c.w / 2 + 1e-6 &&
       (p.z - c.z) * c.dir <= (c.depth ?? roomDepth) + 1e-6 &&
       Math.sign(p.z) === c.side &&
-      (p.z - c.z) * c.dir > (c.area && !c.number ? -1e-6 : 0.06),
+      (p.z - c.z) * c.dir > (c.area && !c.number ? -1e-6 : c === previous ? 0 : 0.06),
   )
 }
 export function facingDoor(d: number, p: Walker) {
@@ -457,9 +459,16 @@ export function passage(
   >()
   let live = '',
     fittings: T.Group | undefined,
+    occupied: Room | undefined,
     last: Room | undefined
 
   let upper: ReturnType<typeof bunk> | undefined
+  // Keep a small working set of cabin furniture on each resident deck.
+  // Retain its seats and moving berth along with the instanced meshes.
+  // Parenting hidden sets to the deck lets release() reclaim them on unload.
+  type Furnishings = { node: T.Group; seats: Floor['seats']; berth: typeof upper }
+  const stores = new WeakMap<T.Group, Map<string, Furnishings>>()
+  let retained = false
   // A separate exterior passage only shows the fixed lights in the corridor.
   // Cabin lights are part of the individual room behind its own window.
   const illuminate = exterior ? undefined : cabinLight(root, false, off)
@@ -477,9 +486,11 @@ export function passage(
     }
     return floors.get(d)!
   }
-  function update(d: number, p: Walker, dt: number) {
+  function update(d: number, p: Walker, dt: number, throughPorthole = false) {
     const { floor: f, group: base, leaves, inner } = load(d)
-    const stairwell = !exterior && trunks.some((x) => Math.abs(p.x - x) < 12)
+    // A closed outside door looks into the level side passage. Do not
+    // submit adjacent decks for the secondary view through its small pane.
+    const stairwell = !exterior && !throughPorthole && trunks.some((x) => Math.abs(p.x - x) < 12)
     if (stairwell) {
       if (d > 0) load(d - 1)
       if (d < 9) load(d + 1)
@@ -491,7 +502,8 @@ export function passage(
         floors.delete(n)
       }
     }
-    const current = localRoom(d, p)
+    const current = localRoom(d, p, occupied)
+    occupied = current
     const front = facingDoor(d, p)
     const requested =
       current ??
@@ -527,11 +539,26 @@ export function passage(
     const replaced = live !== identifier
     if (replaced) {
       live = identifier
-      if (fittings) release(fittings)
+      if (fittings) {
+        if (retained) fittings.visible = false
+        else release(fittings)
+        fittings = undefined
+      }
+      retained = !!near && !near.area
+      const store = stores.get(base) ?? new Map<string, Furnishings>()
+      if (retained) stores.set(base, store)
+      const ready = retained && store.get(identifier)
       upper = undefined
       motion = undefined
       f.seats = []
-      if (pair) {
+      if (ready) {
+        store.delete(identifier)
+        store.set(identifier, ready)
+        fittings = ready.node
+        fittings.visible = true
+        f.seats = ready.seats
+        upper = ready.berth
+      } else if (pair) {
         // Keep the entire connected space, its mirror and each tap/light
         // alive while crossing the threshold in either direction.
         fittings = group(base)
@@ -589,6 +616,14 @@ export function passage(
         }))
         k.bake(fittings)
         base.userData[near.key] = true
+      }
+      if (retained && !ready && fittings) {
+        store.set(identifier, { node: fittings, seats: f.seats, berth: upper })
+        if (store.size > 8) {
+          const oldest = store.keys().next().value!
+          release(store.get(oldest)!.node)
+          store.delete(oldest)
+        }
       }
     }
     breeze = motion?.(p, dt) ?? 0

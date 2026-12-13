@@ -1,5 +1,6 @@
 import { windowViews } from './throughGlass.ts'
-import { watchStops } from './watch.ts'
+import { returnGate, watchStops } from './watch.ts'
+import { navigationRoom } from './wheelhousePlan.ts'
 import { illuminateWindows } from './deckWindows.ts'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
@@ -7,7 +8,15 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { climb, ladderAt } from './catwalk.ts'
 import { splash } from './spray.ts'
 import { atmosphere, effects } from './atlantic.ts'
-import { deckSun, shadowSpan, saveSun, stablePCF, auxiliaryShadow, deckShadow } from './stableShadow.ts'
+import {
+  deckSun,
+  shadowSpan,
+  saveSun,
+  stablePCF,
+  cabinLamps,
+  auxiliaryShadow,
+  deckShadow,
+} from './stableShadow.ts'
 import { FrameBudget } from './frameBudget.ts'
 import { filmDetail } from './filmDetail.ts'
 import { passageSun, windowSun } from './daylight.ts'
@@ -17,11 +26,12 @@ import { liftAt, type lifts } from './lifts.ts'
 import { aSuite } from './aDeck.ts'
 import { doorView } from './doorView.ts'
 import { hearthSound } from './smokingSound.ts'
-import { nearGate, type Gateway } from './gateways.ts'
+import { gateFrames, nearGate, type Gateway } from './gateways.ts'
 import { openings, insideDoor, across, doorOffset, type Frame } from './aDoors.ts'
 import { letterAt } from './writingLetter.ts'
 import { menuAt } from './menuCard.ts'
-import { crossWell } from './landings.ts'
+import { crossWell, wellY } from './landings.ts'
+import { landingPictures } from './foyer.ts'
 import { company, moveAmong } from './company.ts'
 import { deckReaders } from './readers.ts'
 import { connected, connection } from './saloonDoors.ts'
@@ -74,11 +84,12 @@ export async function init(
 ) {
   let loaded = 0
   const decoded = () => report?.(6 + ++loaded * 6, 'Materialien und Himmel')
-  const [panorama] = await Promise.all([
+  const [panorama, paintings] = await Promise.all([
     new HDRLoader().loadAsync('./horizon.hdr').then((hdr) => {
       decoded()
       return hdr
     }),
+    landingPictures(),
     materials(decoded),
   ])
   report?.(63, 'Licht und Atlantik')
@@ -98,7 +109,9 @@ export async function init(
   renderer.toneMappingExposure = 1.08
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
+  for (const texture of paintings) renderer.initTexture(texture)
   stablePCF()
+  cabinLamps()
   const grade = optics(renderer)
   const simple = simpleOutput(renderer)
   const scene = new T.Scene(),
@@ -129,7 +142,7 @@ export async function init(
   const refreshDeckShadow = deckShadow(sun)
   const budget = new FrameBudget()
   scene.add(sun, sun.target, fill)
-  report?.(73, 'Schiff und Decks')
+  report?.(68, 'Schiff und Decks')
   if (report) await new Promise(requestAnimationFrame)
   const waves = splash(scene),
     water = atmosphere(scene, panorama),
@@ -137,7 +150,7 @@ export async function init(
     s = makeVessel(scene),
     shipTicks: Tick[] = []
   dayglass.uniforms.normalSampler.value = water.sea.material.uniforms.normalSampler.value
-  report?.(83, 'Passagiere und Besatzung')
+  report?.(72, 'Passagiere und Besatzung')
   if (report) await new Promise(requestAnimationFrame)
   const board = group(s.ship),
     who = company(board, shipTicks, camera.position, 'weather')
@@ -320,7 +333,7 @@ export async function init(
     return other
   }
   function entrance(sight = false) {
-    if (seat || swim || climbing || state.current) return
+    if (seat || swim || climbing || (state.current && state.current !== navigationRoom)) return
     return nearGate(state.id, state.floor, state.view, lastGate, lastSide, sight)
   }
   function transit(link: Gateway) {
@@ -1108,7 +1121,12 @@ export async function init(
         const next = destination(link)
         const { to, there } = link
         const mapped = across(link.here, there, state.view)
-        next.network?.update(link.gate.deck, { ...mapped, ...insideDoor(there, 0.59) }, dt)
+        next.network?.update(
+          link.gate.deck,
+          { ...mapped, ...insideDoor(there, 0.59) },
+          dt,
+          door.closedPorthole(link),
+        )
         const h = next.floor.height(there.x, there.z)
         const node = next.tank?.current.node ?? next.salons?.rooms[to]?.node ?? next.root
         const remote = door.camera
@@ -1187,7 +1205,9 @@ export async function init(
     windows.draw(id, camera, t, dt, state.high, network?.furnished, () => {
       for (const tick of shipTicks) tick(t, dt)
     })
-    refreshDeckShadow(id, t, !inside && tour && state.loadLevel > 0 && !door.moving())
+    // At high refresh rates two successive frames can share a sun map.
+    // Keep full resolution, redraw on any swing and on every 60 Hz frame.
+    refreshDeckShadow(id, t, !inside && tour && !door.moving(), state.loadLevel ? 0.031 : 0.011)
     if (state.high) grade(scene, camera, night, tour ? state : undefined, sun, shaftLight, state.loadLevel)
     else simple(scene, camera)
     if (preview) return
@@ -1214,7 +1234,7 @@ export async function init(
   // Keep the upper passage (also shared by all its outdoor entrances) ready.
   // The first request for the carved wall material, the ship and its glass
   // shaders otherwise happens during the first door swing.
-  report?.(86, 'Gänge und Türen')
+  report?.(75, 'Gänge und Türen')
   if (report) await new Promise(requestAnimationFrame)
   const halls = prepare(hallId(1))
   const upper = halls.network!
@@ -1246,7 +1266,12 @@ export async function init(
   }
   // Real first draws complement asynchronous compilation on drivers that
   // defer pipeline creation. Only use offscreen targets during the load.
-  function preparePassages() {
+  async function preparePassages() {
+    const stage = async (progress: number, name: string) => {
+      if (!report) return
+      report(progress, name)
+      await new Promise(requestAnimationFrame)
+    }
     const scratch = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType })
     const previous = renderer.getRenderTarget()
     const restore = saveSun(sun)
@@ -1295,12 +1320,16 @@ export async function init(
         }
       }
       sun.castShadow = true
+      await stage(78, 'Decks und Takelage')
       submit(s.ship)
       door.prime(eye)
+      await stage(80, 'Fenster und Treppenabsätze')
       windows.primePassage(0)
+      windows.primePassage(1)
       // Drivers may defer native pipeline creation until a real draw. A
       // small render at eye height also uploads the deck and the close crew.
-      for (const x of [53, 33]) {
+      await stage(83, 'Ausblick vom Bootsdeck')
+      for (const x of [57, 52, 43, 33]) {
         eye.position.set(x, B + 1.61, 8.91)
         eye.lookAt(x - 16, B + 1.25, 9)
         deckSun(sun, eye.position, false, 0, true)
@@ -1312,6 +1341,7 @@ export async function init(
         renderer.render(scene, eye)
       }
       windows.hide()
+      await stage(85, 'Licht in den Gängen')
       water.sea.visible = s.ship.visible = false
       halls.root.visible = true
       submit(halls.root)
@@ -1327,6 +1357,19 @@ export async function init(
       const reset = doorShadow('prepare', 0)
       try {
         grade.preparePassage(scene, eye, sun)
+        renderer.setRenderTarget(scratch)
+        // As a deck door starts to swing the landing and its lower flight
+        // become visible together. Upload their instanced buffers now,
+        // including the shadow pass looking in from the transverse passage.
+        const { hall } = gateFrames(returnGate)
+        const entry = { ...insideDoor(hall, 0.59), yaw: 0, pitch: 0 }
+        upper.update(0, entry, 0)
+        eye.position.set(entry.x, B + 1.61, entry.z)
+        eye.lookAt(entry.x, B, 4)
+        shadowSpan(sun, passageSun(sun, 0, eye.position, undefined, 0))
+        sun.shadow.needsUpdate = true
+        renderer.render(scene, eye)
+        await stage(87, 'Kabineneinrichtung und Spiegel')
         // Cabin materials and mirrors are installed on demand. Start with
         // the actual joinery, then restore the doors to their closed state.
         for (const { goal: c, id } of watchStops) {
@@ -1336,7 +1379,15 @@ export async function init(
           eye.position.set(c.x, B + 1.61, view.z)
           eye.lookAt(c.x, B + 1.2, c.z + c.dir * 2)
           reflect(halls.root, eye, view.yaw, 0, 0, true, false, false)
+          if (c === watchStops[1].goal) {
+            // This is the first interior view of a sunlit deck. It needs
+            // the portal shader, the crew and the exterior shadow pass.
+            windows.draw('hall0', eye, 0, 0, true, c, () => {
+              for (const tick of shipTicks) tick(0, 0)
+            })
+          }
           renderer.render(scene, eye)
+          windows.hide()
         }
         upper.update(0, { ...opening, z: 6 }, 0.6)
       } finally {
@@ -1346,6 +1397,7 @@ export async function init(
       // fittings into view together. Compile the whole rig, including
       // off-camera faces, with precisely this room's active lights.
       halls.root.visible = false
+      await stage(89, 'Kommandobrücke und Ruderhaus')
       bridge.root.visible = true
       submit(bridge.root, false)
       door.prime(eye, 'salon')
@@ -1353,14 +1405,55 @@ export async function init(
       eye.lookAt(0, 1.24, 1.8)
       for (const tick of bridge.updates) tick(0, 0)
       renderer.render(scene, eye)
+      // Warm both shadow directions at a threshold. Three renders depth
+      // before replacing the preceding camera's light list. A single draw
+      // of each area therefore misses variants needed on the way back.
+      const facing = new T.PerspectiveCamera(84, 2.4, 0.044, 140)
+      facing.position.set(navigationRoom.x, B + 1.61, navigationRoom.z + 1.5)
+      facing.rotation.y = -half
+      const passageView = (area: Area) => {
+        area.root.visible = false
+        halls.root.visible = true
+        shadowSpan(sun, passageSun(sun, 0, facing.position, undefined, 0))
+        renderer.render(scene, facing)
+        halls.root.visible = false
+        area.root.visible = true
+      }
+      passageView(bridge)
+      shadowSpan(sun, windowSun('bridge', bridge.root, sun, 0))
+      eye.position.set(3.56, 1.61, place('bridge').length / 2 + 2.52)
+      eye.lookAt(0, 1.2, 0)
+      renderer.render(scene, eye)
       bridge.root.visible = false
+      await stage(91, 'Große Freitreppe')
       publicRooms.root.visible = true
-      eye.position.set(0, 4.9, 5.83)
+      eye.position.set(0, wellY(0) + 1.61, place('stairs').length / 2 - 0.23)
       publicRooms.salons!.present('stairs', eye, 0)
       const stairs = publicRooms.salons!.rooms.stairs.node
       submit(stairs, false)
       door.prime(eye, 'salon')
-      eye.lookAt(stairs.position)
+      shadowSpan(sun, windowSun('stairs', stairs, sun, 0))
+      eye.lookAt(stairs.position.x, eye.position.y - 0.67, stairs.position.z)
+      camera.position.copy(eye.position)
+      for (const tick of publicRooms.updates) tick(0, 0)
+      renderer.render(scene, eye)
+      passageView(publicRooms)
+      shadowSpan(sun, windowSun('stairs', stairs, sun, 0))
+      renderer.render(scene, eye)
+      // The D- and F-deck rooms share this root. Prepare their light and
+      // depth variants too, including the people beyond the next landing.
+      await stage(93, 'Empfang und Bäder')
+      for (const d of [4, 6]) {
+        eye.position.set(0, wellY(d) + 1.61, place('stairs').length / 2 - 1)
+        publicRooms.salons!.present('stairs', eye, 0)
+        eye.rotation.set(0, pi, 0)
+        camera.position.copy(eye.position)
+        for (const tick of publicRooms.updates) tick(0, 0)
+        renderer.render(scene, eye)
+      }
+      eye.position.set(0, wellY(0) + 1.61, 5.83)
+      publicRooms.salons!.present('stairs', eye, 0)
+      eye.rotation.set(-0.35, 0, 0)
       renderer.render(scene, eye)
     } finally {
       camera.position.copy(originalEye)
@@ -1373,8 +1466,7 @@ export async function init(
       scratch.dispose()
     }
   }
-  report?.(90, 'Deckzugänge')
-  preparePassages()
+  await preparePassages()
   last = performance.now()
   return {
     state,

@@ -1,4 +1,21 @@
-import { ShaderChunk, Vector3, type DirectionalLight } from 'three'
+import { ShaderChunk, Vector3, MeshDepthMaterial, type DirectionalLight, type Object3D } from 'three'
+
+// Three copies each colour map onto its shared depth material before this
+// callback. Fully opaque silhouettes never need it. Keep cutouts untouched,
+// including the fine perforations in the Turkish baths and wicker backs.
+export const solidShadow: Object3D['onBeforeShadow'] = (
+  _renderer,
+  _scene,
+  _eye,
+  _light,
+  _geometry,
+  depth,
+) => {
+  if (depth instanceof MeshDepthMaterial && !depth.alphaTest && !depth.alphaHash) {
+    depth.map = null
+    depth.alphaMap = null
+  }
+}
 
 export const daylight = new Vector3(84, 34, 48).normalize()
 
@@ -15,6 +32,33 @@ export function stablePCF() {
   const samples = /vogelDiskSample\( (\d), 5, phi \)/g
   if (source.match(samples)?.length !== pattern.length) return
   ShaderChunk.shadowmap_pars_fragment = source.replace(samples, (_, i) => pattern[Number(i)])
+}
+
+// Three normally emits a separate copy of the physically based lighting
+// model per bulb. Connected rooms can have dozens of bulbs. With no point
+// shadow samplers the same light array can be indexed in a single loop.
+// The original unrolled path remains available for shadowed point lights.
+export function cabinLamps() {
+  const chunk = ShaderChunk.lights_fragment_begin
+  if (chunk.includes('int lampIndex')) return
+  const loop =
+    /#pragma unroll_loop_start\s*for \( int i = 0; i < NUM_POINT_LIGHTS; i \+\+ \) \{[\s\S]+?#pragma unroll_loop_end/
+  ShaderChunk.lights_fragment_begin = chunk.replace(
+    loop,
+    (source) => `
+    #if NUM_POINT_LIGHT_SHADOWS == 0 && NUM_POINT_LIGHTS > 3
+      for (int lampIndex = 0; lampIndex < NUM_POINT_LIGHTS; ++lampIndex) {
+        pointLight = pointLights[lampIndex];
+        getPointLightInfo(pointLight, geometryPosition, directLight);
+        if (directLight.visible) {
+          RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+        }
+      }
+    #else
+      ${source}
+    #endif
+  `,
+  )
 }
 
 // Use the same basis as the orthographic shadow camera looking at its target.
@@ -116,7 +160,7 @@ export function deckShadow(sun: DirectionalLight) {
   const centre = new Vector3()
   let stamp = -Infinity,
     deck = ''
-  return (id: string, time: number, limit: boolean) => {
+  return (id: string, time: number, limit: boolean, interval = 0.031) => {
     const map = sun.shadow
     map.autoUpdate = !limit
     if (!limit || !sun.castShadow) {
@@ -127,7 +171,7 @@ export function deckShadow(sun: DirectionalLight) {
       deck !== id ||
       !map.map ||
       time < stamp ||
-      time - stamp >= 0.031 ||
+      time - stamp >= interval ||
       centre.distanceToSquared(sun.target.position) > 1
     ) {
       map.needsUpdate = true

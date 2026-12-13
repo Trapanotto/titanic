@@ -1,4 +1,5 @@
 import { lowerRooms } from './lowerRooms.ts'
+import { seaService } from './seaService.ts'
 import { breadthAt } from './beam.ts'
 import { reserveStations } from './stations.ts'
 import {
@@ -48,7 +49,7 @@ export type Room = {
 }
 export const berths = [0, 34, 97, 148, 100, 180, 188, 93, 0, 0]
 const gates: Record<string, [number, number]> = {
-  bridge: [65, 1],
+  bridge: [65, -1],
   wireless: [40, -1],
   gym: [23, 1],
   stairs: [stairDoor, 1],
@@ -303,7 +304,9 @@ export function deckPlan(deck: number) {
     for (const side of [-1, 1])
       for (const x of [-64, -26, 0, 13, 37, 57]) {
         const id = deck ? 'promenade' : 'boat'
-        assign(x, 'gate', place(id).title, side, id, true)
+        // Starboard passage between the fourth officer and the smoking room.
+        const station = !deck && side === 1 && x === 57 ? 52.31 : x
+        assign(station, 'gate', place(id).title, side, id, true)
       }
   if (deck === 0) {
     assign(62, 'office', 'Navigationszimmer', 1, '', true)
@@ -314,7 +317,7 @@ export function deckPlan(deck: number) {
     assign(59.28, 'officers', 'Erster Offizier', -1, '', true)
     assign(54.88, 'officers', 'Zweiter Offizier', -1, '', 'inner')
     assign(52.31, 'officers', 'Dritter Offizier', -1, '', true)
-    assign(52.31, 'officers', 'Vierter Offizier', 1, '', true)
+    assign(55.79, 'officers', 'Vierter Offizier', 1, '', true)
     assign(48.82, 'officers', 'Fünfter Offizier', -1, '', true)
     assign(47.38, 'officers', 'Sechster Offizier', -1, '', 'inner')
     assign(40, 'officers', 'Funkerkabine', 1)
@@ -401,6 +404,7 @@ export function deckPlan(deck: number) {
       for (const x of additionalExits[deck]) assign(x, 'gate', place(kind).title, side, kind, true)
   }
   if (deck < 3) lowerRooms(deck, cells)
+  seaService(deck, space)
   if (deck < 2) {
     for (const c of cells) if (deckPortal(c)) c.z = c.side * (passageEnd + 0.245)
   }

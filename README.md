@@ -6,7 +6,7 @@ Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 
 
 ### [Vom Steuerrad zur Freitreppe](https://trapanotto.github.io/titanic/?weg=bruecke)
 
-**Brückenrundgang starten** bringt dich ans Steuerrad. Schaue ein Instrument an und drücke **R**, um es zu bedienen. Der Pfeil zeigt den Weg zum Navigationszimmer. Die weiteren Ziele schalten beim Gehen automatisch um. Von der Kajüte geht es über den Gang zum Schlafzimmer, direkt ins Privatbad, weiter zu den Offizieren und hinaus auf das Bootsdeck. Der Rundgang endet unter der Glaskuppel auf A.
+**Brückenrundgang starten** bringt dich ans Steuerrad. Schaue ein Instrument an und drücke **R**, um es zu bedienen. Der Pfeil führt durch das [Ruderhaus](https://trapanotto.github.io/titanic/?raum=ruderhaus) direkt ins Navigationszimmer. Die weiteren Ziele schalten beim Gehen automatisch um. Von der Kajüte geht es über den Gang zum Schlafzimmer, direkt ins Privatbad, weiter zu den Offizieren und hinaus auf das Bootsdeck. Der Rundgang endet unter der Glaskuppel auf A.
 
 Du kannst den Weg auch von deinem aktuellen Standort aus beginnen. Öffne mit **M** den Deckplan und wähle **Brückenrundgang**. Im selben Menü kannst du die Führung beenden.
 
@@ -109,13 +109,15 @@ Von der Promenade aus sieht man in der Nähe von [A29](http://127.0.0.1:4188/?ka
 
 Direkte Einstiege führen in die [Kapitänskajüte](https://trapanotto.github.io/titanic/?raum=kapitaenskajuete), den [Kartenraum](https://trapanotto.github.io/titanic/?raum=kartenraum), das [Privatbad des Kapitäns](https://trapanotto.github.io/titanic/?raum=privatbaddeskapitaens) und die [Offiziersmesse](https://trapanotto.github.io/titanic/?raum=offiziersmesse). Mit `?raum=` lassen sich auch weitere eindeutig benannte Räume öffnen. Für den Weg zu Fuß wählt man `?ziel=` mit dem Raumnamen.
 
-Auf Bootsdeck und A sind 131 Fenster zugeordnet. 48 zeigen einzelne Räume, 43 die Gänge und 40 größere Bereiche wie den Gymnastikraum und das Treppenhaus. Der Blick verwendet die Raumgeometrie des Rundgangs. In den Einzelräumen und Gängen wird auch der Gegenblick aufs Deck berechnet. Bei großer Entfernung und an den übrigen Fenstern bleibt die Darstellung vereinfacht. Die Anordnung folgt dem spielbaren Grundriss.
+Auf Bootsdeck und A sind 131 Fenster zugeordnet. 49 zeigen einzelne Räume, 42 die Gänge und 40 größere Bereiche wie den Gymnastikraum und das Treppenhaus. Der Blick verwendet die Raumgeometrie des Rundgangs. In den Einzelräumen und Gängen wird auch der Gegenblick aufs Deck berechnet. Bei großer Entfernung und an den übrigen Fenstern bleibt die Darstellung vereinfacht. Die Anordnung folgt dem spielbaren Grundriss.
 
 Der [Weg zum Rauchzimmer der Ingenieure](http://127.0.0.1:4188/?ziel=rauchzimmer-der-ingenieure) führt über einen der 32 seitlichen Zugänge zum Längsgang. Die [Prüfung der Raumfolge](STATIONEN.md) beschreibt den Abgleich mit den Deckplänen und die Grenzen des Modells.
 
 ### Umfang und Grenzen
 
-Das Verzeichnis umfasst 1.264 Raum- und Zugangseinträge. Davon führen 34 nach draußen. Zusätzlich lassen sich 147 Positionen innerhalb der Stationen suchen. Davon liegen 22 auf F in den beiden Bädern, 22 auf dem Bootsdeck, A und C sowie 56 in der Maschinenanlage. 47 weitere Punkte verteilen sich auf Speisesäle, Restaurant, Café, Quartiere, Funkstation, Zahlmeisterbüro, Schiffspost und Vorratsräume. Die 1.230 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 390 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. Die sechs [Kesselräume](KESSELRAEUME.md) mit ihren 29 Kesseln bilden mit dem [Kolbenmaschinenraum](MASCHINENRAUM.md) einen zusammenhängenden Abschnitt.
+Die [Ausstattung der Kabinen](KABINENDETAILS.md) unterscheidet sich je nach Klasse und Belegung.
+
+Das Verzeichnis umfasst 1.289 Raum- und Zugangseinträge. Davon führen 34 nach draußen. Zusätzlich lassen sich 148 Positionen innerhalb der Stationen suchen. Davon liegen 22 auf F in den beiden Bädern, 23 auf dem Bootsdeck, A und C sowie 56 in der Maschinenanlage. 47 weitere Punkte verteilen sich auf Speisesäle, Restaurant, Café, Quartiere, Funkstation, Zahlmeisterbüro, Schiffspost und Vorratsräume. Die 1.255 Innenraumeinträge verteilen sich auf 840 nummerierte Kabinen einschließlich der Salons von Suiten und 415 weitere Ziele. Mehrere Türen können in denselben Szenentyp führen. Die sechs [Kesselräume](KESSELRAEUME.md) mit ihren 29 Kesseln bilden mit dem [Kolbenmaschinenraum](MASCHINENRAUM.md) einen zusammenhängenden Abschnitt.
 
 Die Kabinen, Waschräume, Friseursalons und Suiten enthalten 539 Spiegelflächen. Weitere Spiegel hängen unter anderem in der Bibliothek, im Kühlraum und im Speisesaal der zweiten Klasse. Die Reflexion folgt der Position und Blickrichtung. Als Spielfigur dient ein fiktiver Reisender im dunklen Anzug. 19 Varianten beruhen auf sechs Porträt- und Kostümvorlagen. Die Figuren bewegen Augen, Lider, Brauen, Mund und Kopf. Auf den Promenaden und in vielen Gesellschaftsräumen folgen sie zeitversetzt ihren Wegen, weichen aus und halten für Gespräche oder Kontrollen an. Figuren und Bewegungsfolgen wiederholen sich.
 
@@ -125,7 +127,7 @@ Die vordere Freitreppe mit sieben Geschossen und fünf Zwischenabsätzen, der Em
 
 * `node tests/isolated.mjs motion infirmary holds mail galley purser wireless doorways` prüft den Ladevorgang, die 3D-Kamerafahrt, Pause, reduzierte Bewegung, Hüpfen und Kriechen sowie die neuen Bereiche im Browser.
 
-* `npm test` prüft die Hin- und Rückwege aller 1.264 Einträge zum jeweiligen Treppenabsatz, 1.406 gerichtete Verbindungen innerhalb der gemeinsamen Szene, 42 gerichtete Laufwege in der Maschinenanlage, die Bedienung von 159 Feuerungen, die Erreichbarkeit aller 88 Grundrisse untereinander, 2.308 Prüfungen eingerichteter Räume, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
+* `npm test` prüft die Hin- und Rückwege aller 1.289 Einträge zum jeweiligen Treppenabsatz, 1.406 gerichtete Verbindungen innerhalb der gemeinsamen Szene, 42 gerichtete Laufwege in der Maschinenanlage, die Bedienung von 159 Feuerungen, die Erreichbarkeit aller 88 Grundrisse untereinander, 2.358 Prüfungen eingerichteter Räume, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
 * `npm run test:browser` benötigt die Entwicklungsfassung und einen installierten Edge-Browser. `BROWSER=chrome` als Umgebungsvariable wählt Chrome. Mit `ALL=1` werden alle Stationen fotografiert. Ausgaben landen unter `qa-runs/`.
 * `npm run test:tour` prüft im Entwicklungsbuild unter anderem Audio, Sprung, Schwimmen, Deckwechsel, Wasserhahn, Spiegel, Beleuchtung, Kojen und Sitzplätze.
 * `node tests/telegram.mjs --walk` folgt dem sichtbaren Wegpfeil vom Bootsdeck über Schreibzimmer und Zahlmeister bis zum Funker. An allen drei Stationen prüft der Test den Abstand zwischen Ankunftshinweis und Aktion. Ohne `--walk` prüft das Skript die Schnellreise. Beide Tests starten einen eigenen Server.
@@ -133,6 +135,7 @@ Die vordere Freitreppe mit sieben Geschossen und fünf Zwischenabsätzen, der Em
 * `node tests/sightlines.mjs` folgt auf dem Entwicklungsserver dem Pfeil vom Bootsdeck ins Rauchzimmer. Der Test vergleicht die Helligkeit von vier Ansichten bei Tag und Nacht und legt die acht Bilder für die Sichtprüfung unter `qa-runs/` ab.
 * `node tests/startup.mjs` misst nach `npm run build` den Einstieg im Produktionsbuild. Für die Vergleichsmessungen der einzelnen Räume siehe [Bestandsaufnahme](BESTAND.md).
 * `npm run test:all-tours` startet für die Dauer der Prüfung eine lokale Instanz ohne automatisches Neuladen. Die Tests prüfen die Stationen, beide Suitenpaare, den Kompass, das Bedienen der Fenster, die Tonänderung am Fenster, die Leitern und den durchgehenden Fußweg.
+* `node tests/isolated.mjs wheelhouseWalk` prüft die beiden hinteren Türen des Ruderhauses vom Navigationszimmer und vom Offiziersgang aus in beiden Richtungen.
 * `node tests/isolated.mjs officers sightlines` prüft zehn Räume auf dem Bootsdeck, das Waschbecken im Privatbad des Kapitäns, den Weg zum Rauchzimmer sowie die Fenster und Türen bei Tag und Nacht.
 * `node tests/isolated.mjs floorChart bathWalk dDeck startWalk` prüft die freie Zielwahl auf zwei Decks, die Suche nach den Baderäumen und die offenen Durchgänge.
 * `node tests/isolated.mjs doorways deckA stokeholds` prüft die 74 Gangtüren in beiden Richtungen sowie die Wege über die beiden Verandacafés bis zum Salon und zwischen den Kesselräumen. Mit `lounge writing smoking library bridge gym` lassen sich die neuen Raumprüfungen einzeln aufrufen.

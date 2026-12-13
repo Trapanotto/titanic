@@ -38,6 +38,11 @@ export function throughPane(remote: T.PerspectiveCamera, eye: T.Vector3, bay: Ba
   return true
 }
 type Fixtures = { off: Set<string>; taps: Set<string>; extra: Set<string> }
+function version(bay: Bay, state: Fixtures) {
+  return (
+    Number(state.off.has(bay.id)) + 2 * Number(state.taps.has(bay.id)) + 4 * Number(state.extra.has(bay.id))
+  )
+}
 function buildView(bay: Bay, state: Fixtures, env: T.Texture | null) {
   const scene = new T.Scene(),
     root = group(scene)
@@ -69,7 +74,7 @@ function buildView(bay: Bay, state: Fixtures, env: T.Texture | null) {
     interior(root, place(bay.id), updates)
     if (bay.id === 'stairs') visibleRails(root, bay.inside.y)
   }
-  return { root, scene, updates, stamp: -1, lastVisible: 0 }
+  return { root, scene, updates, stamp: -1, version: version(bay, state) }
 }
 const innerPane = new T.PlaneGeometry(1.059, 1.124)
 const point = new T.Vector4()
@@ -200,10 +205,31 @@ export function windowViews(
   fill: T.HemisphereLight,
 ) {
   const cache = new Map<string, ReturnType<typeof buildView>>()
-  // The stair spans seven decks and multiple windows. Keep this one
-  // immutable layout across visits. Cabins still refresh on exit to pick
-  // up changes to lamps, bunks and taps.
-  let landing: ReturnType<typeof buildView> | undefined
+  // A passage and its signs can be seen through several different windows.
+  // Keep the three expensive, immutable layouts. Rebuild individual cabins
+  // only if their light, tap or bunk has changed since the last visit.
+  const fixed = new Map<string, ReturnType<typeof buildView>>()
+  function ensure(bay: Bay) {
+    const store = bay.id === 'stairs' || bay.id.startsWith('hall') ? fixed : cache
+    let view = store.get(bay.id)
+    if (view) {
+      store.delete(bay.id)
+      if (view.version !== version(bay, fixtures)) {
+        release(view.root)
+        view = undefined
+      }
+    }
+    if (!view) {
+      view = buildView(bay, fixtures, scene.environment)
+      if (store.size >= 12) {
+        const oldest = store.keys().next().value!
+        release(store.get(oldest)!.root)
+        store.delete(oldest)
+      }
+    }
+    store.set(bay.id, view)
+    return view
+  }
   const remote = new T.PerspectiveCamera(),
     frustum = new T.Frustum(),
     matrix = new T.Matrix4()
@@ -219,11 +245,11 @@ export function windowViews(
       deckBays.find((b) => b.deck === deck && b.id === 'stairs'),
       deckBays.find((b) => b.deck === deck && b.room?.kind === 'officers'),
       deckBays.find((b) => b.deck === deck && b.room?.kind === 'mess'),
+      ...deckBays.filter((b) => deck === 0 && b.deck === deck && b.side === 1 && b.room && b.x > 39),
     ]) {
-      if (!bay || cache.has(bay.id)) continue
-      const view = buildView(bay, fixtures, scene.environment)
-      if (bay.id === 'stairs') landing = view
-      else cache.set(bay.id, view)
+      if (!bay || cache.has(bay.id) || fixed.has(bay.id)) continue
+      const view = ensure(bay)
+      for (const tick of view.updates) tick(0, 0)
       void renderer.compileAsync(view.scene, remote)
       const facing = new T.Vector3(bay.x, bay.y, bay.z + bay.side * 0.55)
       if (throughPane(remote, facing, bay)) renderer.render(view.scene, remote)
@@ -235,8 +261,6 @@ export function windowViews(
       s.mesh.visible = false
       s.bay = undefined
     }
-    for (const entry of cache.values()) release(entry.root)
-    cache.clear()
   }
 
   // One outdoor view for each plane of glazing, irrespective of how many
@@ -350,7 +374,7 @@ export function windowViews(
     for (const s of slots) s.mesh.visible = false
     const deck = id === 'boat' ? 0 : id === 'promenade' ? 1 : -1
     if (deck < 0) {
-      if (cache.size) clear()
+      if (slots.some((s) => s.bay)) clear()
       const d = hallDeck(id)
       if (d === 0 || d === 1) lookOut(d, eye, room, high, animate, t)
       return
@@ -375,17 +399,12 @@ export function windowViews(
     try {
       for (const [i, { bay, d, alpha }] of visible.slice(0, high ? 6 : 3).entries()) {
         if (!throughPane(remote, p, bay)) continue
-        let entry = (bay.id === 'stairs' && landing) || cache.get(bay.id)
-        if (!entry) {
-          entry = buildView(bay, fixtures, scene.environment)
-          cache.set(bay.id, entry)
-        }
+        const entry = ensure(bay)
         dayglass.uniforms.heightOffset.value = bay.id.startsWith('hall') ? 0 : levels[bay.deck]
         if (entry.stamp !== t) {
           for (const tick of entry.updates) tick(t, dt)
           entry.stamp = t
         }
-        entry.lastVisible = t
         const slot = (slots[i] ??= screen(scene))
         const { mesh, target, surface } = slot
         const pixels = renderer.domElement.height / d
@@ -431,11 +450,6 @@ export function windowViews(
       renderer.setRenderTarget(prev)
       dayglass.uniforms.heightOffset.value = height
     }
-    for (const [key, entry] of cache)
-      if (t - entry.lastVisible > 3) {
-        release(entry.root)
-        cache.delete(key)
-      }
   }
   return {
     draw,

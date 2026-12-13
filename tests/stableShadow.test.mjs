@@ -1,7 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DirectionalLight, ShaderChunk, Vector3 } from 'three'
-import { deckSun, saveSun, shadowSpan, snapShadow, stablePCF } from '../src/stableShadow.ts'
+import { cabinLamps, deckSun, saveSun, shadowSpan, snapShadow, stablePCF } from '../src/stableShadow.ts'
+
+test('connected rooms share a light loop and keep the shadow sampler fallback', () => {
+  const original = ShaderChunk.lights_fragment_begin
+  try {
+    cabinLamps()
+    const compiled = ShaderChunk.lights_fragment_begin
+    assert.match(compiled, /NUM_POINT_LIGHT_SHADOWS == 0 && NUM_POINT_LIGHTS > 3/)
+    assert.match(compiled, /getPointShadow\( pointShadowMap/)
+    assert.match(compiled, /pointLights\[lampIndex\]/)
+    cabinLamps()
+    assert.equal(ShaderChunk.lights_fragment_begin, compiled)
+  } finally {
+    ShaderChunk.lights_fragment_begin = original
+  }
+})
 
 test('A window or doorway render restores the original shadow camera and illumination', () => {
   const sun = new DirectionalLight()

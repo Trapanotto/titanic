@@ -74,7 +74,7 @@ export function complexion(identity: number) {
   const m = cast[identity]
   const surface = new T.MeshStandardMaterial({
     map: costumes[2],
-    roughness: 0.676,
+    roughness: 0.625,
     side: T.DoubleSide,
   })
   surface.onBeforeCompile = (shader) => {
@@ -117,16 +117,23 @@ export function complexion(identity: number) {
   float side=(1.-smoothstep(34.,61.,anatomy.z))*smoothstep(24.,57.,abs(anatomy.x))*smoothstep(35.,76.,anatomy.y);
   if(side>.002) {
     float x=anatomy.x<0. ? sideSkin.x : sideSkin.y;
-    vec2 swatch=vec2(32.*sin(.049*anatomy.z),35.*sin(.053*(anatomy.y-100.)));
-    vec2 lookup=vec2(x,1024.-sideSkin.z)+swatch;
-    vec3 tissue=texture2D(map,lookup/vec2(1536.,1024.)).rgb;
+    // Two mirrored skin swatches cross at different angles. The
+    // constant scale avoids stretching across the side of the head.
+    vec2 p=anatomy.zy-vec2(0.,104.);
+    vec2 u=mat2(.941,.338,-.338,.941)*p;
+    vec2 v=mat2(.678,-.736,.736,.678)*p+vec2(17.,21.);
+    vec2 swatch=vec2(x,1024.-sideSkin.z);
+    vec2 size=vec2(1536.,1024.);
+    vec2 first=(4.*abs(fract(u/62.+.25)-.5)-1.)*vec2(31.,32.);
+    vec2 second=(4.*abs(fract(v/47.+.25)-.5)-1.)*vec2(27.,24.);
+    vec3 tissue=mix(texture2D(map,(swatch+first)/size).rgb,texture2D(map,(swatch+second)/size).rgb,.43);
     float ear=length((anatomy.zy-vec2(9.,99.))/vec2(23.,38.));
     float shadow=.49+.51*smoothstep(.69,1.34,ear);
     skin=mix(skin,tissue*shadow,.975*side);
   }
   skin*=undertone;
   float tissue=smoothstep(.033,.18,skin.r);
-  skin+=vec3(.027,.011,.008)*tissue;
+  skin+=vec3(.018,.008,.006)*tissue;
   float cornea=0.;
   vec2 lensNormal=vec2(0.);
   vec2 face=vec2(abs(anatomy.x),anatomy.y);
@@ -145,40 +152,57 @@ export function complexion(identity: number) {
   // Contact shadow beneath the jaw and at the hairline. Keep warmth
   // in areas which receive mainly skylight.
   float temple=face.y+.0052*face.x*face.x+1.86*cos(.172*anatomy.x+.51)+.62*sin(.78*anatomy.x-.2);
-  float roots=smoothstep(153.,175.,temple)*smoothstep(82.,119.,face.y);
-  skin*=mix(vec3(1.),vec3(.45,.364,.299),roots);
-  skin*=.79+.21*smoothstep(12.,34.,face.y);
-  float texel=max(length(dFdx(anatomy.xy)),length(dFdy(anatomy.xy)))*2.43;
+  float roots=smoothstep(159.,185.,temple)*smoothstep(91.,130.,face.y);
+  skin*=mix(vec3(1.),vec3(.55,.433,.35),roots);
+  skin*=.73+.27*smoothstep(10.,37.,face.y);
+  float texel=max(length(dFdx(anatomy)),length(dFdy(anatomy)))*2.43;
+  // Take the microrelief from the registered albedo. Attenuate its
+  // derivatives continuously before the pore detail becomes subpixel.
+  float height=dot(skin,vec3(.34,.54,.12));
+  vec2 pores=clamp(vec2(dFdx(height),dFdy(height))/max(.096,height),-.32,.32);
+  float epidermis=(1.-smoothstep(.89,2.61,texel))*(1.-smoothstep(.18,.87,abs(vSocket.z)));
+  vec2 groove=(face-vec2(36.,122.))/vec2(22.,15.);
+  float lidShadow=exp(-dot(groove,groove))*smoothstep(52.,68.,anatomy.z);
+  skin*=1.+.066*lidShadow;
   if(vSocket.z>1.5){
     skin=browTone*vSocket.w;
   }else if(vSocket.z>.998){
     vec2 size=vec2(1536.,1024.);
     // Work in object space so the eye stays circular as the lids close.
-    vec2 xy=(anatomy.xy-vec2(vSocket.w,128.3))*2.43;
+    float axis=vSocket.w-.46*sign(vSocket.w);
+    vec2 xy=(anatomy.xy-vec2(axis,128.14))*2.43;
     vec2 pupil=xy-gaze.xy*vec2(10.2,7.8);
     float r=length(pupil);
     vec2 rim=patchUV.z<-.5 ? patchUV.xy : vec2(.5,.5-xy.y/25.);
-    vec3 globe=mix(vec3(.382,.348,.331),vec3(.199,.085,.078),smoothstep(13.,36.,abs(xy.x)));
-    globe=mix(globe,vec3(.302,.094,.075),smoothstep(.75,.961,rim.x));
+    vec3 globe=mix(vec3(.333,.303,.293),vec3(.218,.109,.098),smoothstep(11.,33.,abs(xy.x)));
+    // Retain the photographed tear ducts and capillaries at the
+    // corners, stopping short of the iris in the source photograph.
+    float outer=smoothstep(17.4,24.8,abs((vMapUv.x-vSocket.x)*1536.));
+    globe=mix(globe,skin,.48*outer);
+    globe=mix(globe,vec3(.30,.117,.083),smoothstep(.737,.942,rim.x));
     vec3 iris=textureLod(map,vSocket.xy+pupil/size,clamp(log2(max(.1,texel)),0.,2.)).rgb;
     if(irisTone.g>.001)iris=mix(iris,irisTone*dot(iris,vec3(.91,1.35,.86)),.78);
     float detail=1.-smoothstep(2.,7.,texel);
-    iris*=1.+detail*.17*cos(atan(pupil.y,pupil.x+.0001)*43.+.21*r);
-    vec3 shade=mix(vec3(.004,.003,.003),iris*1.08,smoothstep(4.9,6.3,r));
-    shade*=1.-.71*smoothstep(9.7,13.6,r);
-    shade=mix(shade,globe,smoothstep(13.3,15.3,r));
+    float angle=atan(pupil.y,pupil.x+.0001);
+    iris*=1.+detail*(.144*cos(angle*43.+.18*r)+.089*cos(angle*27.-.32*r));
+    float collarette=1.-smoothstep(.24,2.23,abs(r-7.62-.49*sin(angle*17.)));
+    iris+=detail*collarette*vec3(.036,.019,.004);
+    vec3 shade=mix(vec3(.006,.0045,.0035),iris*1.18,smoothstep(5.66,7.09,r));
+    shade*=1.-.69*smoothstep(10.,14.,r);
+    shade=mix(shade,globe,smoothstep(13.1,15.8,r));
     lensNormal=(xy-gaze.xy*vec2(4.,3.))/37.;
     // The catchlight moves with the observer, independently of the iris.
     vec2 view=normalize(transpose(normalMatrix)*(isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition))).xy;
     vec2 reflected=pupil-view*10.+gaze.xy*vec2(3.7,2.1);
     float light=length(reflected-vec2(-4.2,3.1));
-    float catchlight=1.-smoothstep(.8,2.43,light);
-    shade+=vec3(.045,.061,.079)*(1.-smoothstep(2.,9.,length(reflected-vec2(.4,6.))));
-    shade*=.39+.57*smoothstep(-.04,.68,rim.y);
-    shade*=1.-.28*smoothstep(.76,.98,rim.y);
-    float moisture=1.-smoothstep(.016,.095,abs(rim.y-.929));
-    shade+=vec3(.92,1.04,1.13)*catchlight+.083*(1.-smoothstep(.3,1.7,length(reflected-vec2(5.,-3.))));
-    shade+=moisture*vec3(.077,.067,.061)*detail;
+    float catchlight=1.-smoothstep(.56,2.14,light);
+    shade*=.29+.68*smoothstep(-.04,.52,rim.y);
+    shade*=1.-.29*smoothstep(.73,.98,rim.y);
+    vec2 skyDelta=(reflected-vec2(.4,5.))/vec2(10.,5.9);
+    shade+=vec3(.031,.046,.068)*(1.-smoothstep(.33,1.28,length(skyDelta)));
+    float moisture=1.-smoothstep(.018,.092,abs(rim.y-.936));
+    shade+=vec3(.94,1.05,1.14)*catchlight+.112*(1.-smoothstep(.28,1.52,length(reflected-vec2(5.,-3.))));
+    shade+=moisture*vec3(.094,.083,.071)*detail;
     cornea=(1.-smoothstep(28.,34.,abs(xy.x)))*(1.-smoothstep(.77,1.,gaze.z));
     skin=mix(skin,shade,cornea);
   }else if(vSocket.z<-.998){
@@ -188,6 +212,7 @@ export function complexion(identity: number) {
     teeth*=.63+.37*smoothstep(0.,.09,abs(fract(face.x/8.+.5)-.5));
     skin=mix(vec3(.033,.007,.006),vec3(.271,.221,.162),teeth);
   }
+  skin*=1.-.69*smoothstep(.66,.998,-vSocket.z)*(1.-smoothstep(.01,.52,gaze.w));
   diffuseColor.rgb*=skin;`,
         )
         .replace(
@@ -195,7 +220,8 @@ export function complexion(identity: number) {
           `
       #include <roughnessmap_fragment>
       float noseOil=(1.-smoothstep(7.,22.,face.x))*smoothstep(81.,106.,anatomy.z);
-      roughnessFactor-=.094*vermilion+.079*cheek+.243*cornea+.111*noseOil;
+      roughnessFactor-=.12*vermilion+.054*cheek+.287*cornea+.108*noseOil;
+      roughnessFactor+=epidermis*min(.06,length(pores)*.21);
       if(vSocket.z<-.98)roughnessFactor=.98;
       `,
         )
@@ -203,6 +229,7 @@ export function complexion(identity: number) {
           '#include <normal_fragment_maps>',
           `
       #include <normal_fragment_maps>
+      normal=normalize(normal+epidermis*vec3(-pores*.29,0.));
       if(cornea>.01){
         vec3 bulge=normalize(vec3(lensNormal,sqrt(max(.14,1.-dot(lensNormal,lensNormal)))));
         normal=normalize(mix(normal,normalMatrix*bulge,.87*cornea));
@@ -212,7 +239,12 @@ export function complexion(identity: number) {
         .replace(
           '#include <opaque_fragment>',
           `
-      vec3 fill=reflectedLight.indirectDiffuse*(.16+.34*cheek)*vec3(.29,.114,.071);
+      vec3 fill=reflectedLight.indirectDiffuse*(.17+.29*cheek)*vec3(.31,.141,.083);
+      // Approximate diffuse scattering across the terminator. Scale
+      // it with the actual lighting rather than a fixed emissive glow.
+      float grazing=1.-smoothstep(.0,.46,max(0.,normal.z));
+      float shadow=1.-smoothstep(.018,.33,dot(reflectedLight.directDiffuse,vec3(.3,.6,.1)));
+      fill+=reflectedLight.indirectDiffuse*shadow*(.19+.32*grazing)*vec3(.92,.43,.31);
       // A soft, warm edge to soften grazing angles over thin skin.
       float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
       fill+=reflectedLight.indirectDiffuse*edge*vec3(.355,.194,.124);
@@ -335,9 +367,14 @@ export function expression(face: T.Mesh, id: number, identity = id) {
     const interval = 3.86 + Math.cos(identity * 2.53) * 0.847
     const cycle = Math.floor((t + 1.54) / interval)
     const gap = ((t + 1.54) % interval) - 0.612 * Math.sin(cycle * 5.121) - 1.21
-    const blink = (q: number) => (q < 0 ? clamp(1 + q / 0.067) : clamp(1 - q / 0.124))
+    // Fast closing, a brief contact between the lids, then a slower
+    // reopening. The cubic easing keeps both ends free of sudden snaps.
+    const blink = (q: number) => {
+      const openness = q < 0 ? clamp(-q / 0.068) : clamp((q - 0.014) / 0.131)
+      return 1 - openness * openness * (3 - 2 * openness)
+    }
     m[0] = Math.max(
-      0.037 + 0.026 * Math.sin(t * 1.73 + id) + 0.052 * interest,
+      0.054 + 0.032 * Math.sin(t * 1.73 + phase) + 0.042 * interest,
       blink(gap),
       cycle % 4 === 0 ? blink(gap - 0.327) : 0,
     )

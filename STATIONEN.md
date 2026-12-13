@@ -28,13 +28,13 @@ Der [britische Untersuchungsbericht von 1912](https://titanicinquiry.org/BOTInq/
 
 Die [Grundrissprüfung](tests/layoutAudit.test.mjs) vergleicht auf zehn Ebenen die belegten Flächen des Gangrasters. Bei den eingerichteten Räumen unter A wird die Rumpfbreite an beiden Enden der Zelle berücksichtigt. Dazu kommen die freien Standorte vor 131 Fenstern und die 32 Schwellen zum Bootsdeck und zur A-Promenade. Der [Browsertest](tests/doorways.mjs) geht in beiden Richtungen über 74 Übergänge und prüft den vollständigen Weg zwischen Deck und Rauchzimmer.
 
-Die 1.264 Verzeichniseinträge umfassen Räume und Zugänge. Große Säle und Teile der Maschinenanlage haben eigene lokale Koordinaten. Die Prüfung auf Überschneidungen im Gangraster erfasst dort die Zugänge. Sie belegt weder die maßstäbliche Lage jedes Saals im Rumpf noch die historische Identität aller 840 nummerierten Kabinen. Die [Quellenübersicht](QUELLEN.md) beschreibt den Stand der Kabinenaufteilung.
+Die 1.289 Verzeichniseinträge umfassen Räume und Zugänge. Große Säle und Teile der Maschinenanlage haben eigene lokale Koordinaten. Die Prüfung auf Überschneidungen im Gangraster erfasst dort die Zugänge. Sie belegt weder die maßstäbliche Lage jedes Saals im Rumpf noch die historische Identität aller 840 nummerierten Kabinen. Die [Quellenübersicht](QUELLEN.md) beschreibt den Stand der Kabinenaufteilung.
 
 ## Offiziersquartiere und Kapitän
 
 Der fünfte Offizier Harold Lowe schilderte vor dem [US-Senat](https://www.titanicinquiry.org/USInq/AmInq05Lowe03.php), auf welcher Schiffsseite seine Kollegen wohnten. Auf Steuerbord lagen die Räume des Kapitäns und die Kabine des vierten Offiziers. Auf Backbord folgen von vorn der leitende Offizier und die Offiziere eins, zwei, drei, fünf und sechs. Diese Reihenfolge und der Zugang zur Brücke über Navigationszimmer und Ruderhaus folgen der [Beschreibung der Offiziersquartiere](https://www.titanicpages.com/officersquarters). [Titanic Officers](https://www.titanicofficers.com/titanic_01_smith_09.html) beschreibt die Aufteilung der Kapitänswohnung in Wohnraum, Schlafzimmer und Bad.
 
-Im Rundgang verbindet eine Innentür den Wohnraum mit dem Navigationszimmer, eine zweite das Schlafzimmer mit dem Privatbad. Die Lage der Türöffnungen, die Anschläge und die interne Verbindung zwischen Schlafraum und Bad sind für das Gangmodell rekonstruiert. Alle vier Räume behalten ihren eigenen Zugang vom Steuerbordgang. Über diesen Gang führt auch der Weg zwischen Wohnraum und Schlafzimmer und weiter zur Brücke. Der direkte historische Durchgang zum Ruderhaus fehlt.
+Im Rundgang verbindet eine Innentür den Wohnraum mit dem Navigationszimmer, eine zweite das Schlafzimmer mit dem Privatbad. Die Lage der Türöffnungen, die Anschläge und die interne Verbindung zwischen Schlafraum und Bad sind für das Gangmodell rekonstruiert. Alle vier Räume behalten ihren eigenen Zugang vom Steuerbordgang. Vom Wohnraum gelangt man durch das Navigationszimmer und die hintere Steuerbordtür ins Ruderhaus. Zum Schlafzimmer führt der Weg über den Gang.
 
 Die [beiden Türöffnungen](src/captainDoors.ts) sind im Bootsdeckgrundriss 1,12 m breit. Ihre Mitten liegen bei (56,75 m / 3,30 m) und (61,03 m / 8,70 m). Die Türflügel schwenken auf festen Scharnieren in Richtung Bad und Navigationszimmer. Die Kollisionsflächen bewegen sich mit. Die Einrichtung beider Räume bleibt beim Durchqueren sichtbar. Die [Durchgangstests](tests/captainDoors.test.mjs) prüfen freie Sicht und Anschläge am 3D-Modell, die geführten Wege in beiden Richtungen und die geschlossenen Türen in der Außenansicht.
 
@@ -62,18 +62,30 @@ Die beiden rechten Spalten zeigen je Längsgang das größte Intervall zwischen 
 
 | Deck | Einträge | Davon nummeriert | Davon Übergänge | Backbord in m | Steuerbord in m |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Bootsdeck | 51 | 0 | 20 | 13,9 | 17,4 |
-| A | 73 | 34 | 21 | 14,1 | 12,9 |
-| B | 132 | 97 | 5 | 7,2 | 10,5 |
-| C | 197 | 148 | 4 | 9,2 | 12,0 |
-| D | 149 | 100 | 4 | 13,9 | 13,9 |
-| E | 219 | 180 | 3 | 9,3 | 10,5 |
-| F | 225 | 188 | 5 | 8,5 | 11,7 |
-| G | 129 | 93 | 3 | 13,9 | 16,8 |
-| Orlop | 52 | 0 | 2 | 20,9 | 23,5 |
+| Bootsdeck | 55 | 0 | 20 | 13,9 | 17,4 |
+| A | 75 | 34 | 21 | 14,1 | 12,9 |
+| B | 133 | 97 | 5 | 7,2 | 10,5 |
+| C | 199 | 148 | 4 | 6,1 | 12,0 |
+| D | 155 | 100 | 4 | 13,9 | 13,9 |
+| E | 224 | 180 | 3 | 4,7 | 10,5 |
+| F | 228 | 188 | 5 | 8,5 | 11,7 |
+| G | 130 | 93 | 3 | 13,9 | 16,8 |
+| Orlop | 53 | 0 | 2 | 20,9 | 23,5 |
 | Tankdecke | 37 | 0 | 7 | 21,0 | 21,0 |
 
 Ein nummerierter Eintrag kann zugleich der Zugang zu einer eigenen Szene sein. Die längste Strecke auf dem Orlop liegt an Steuerbord. Für die historische Prüfung ist dort zuerst der Verlauf der Ladungs- und Vorratsbereiche mit einem maßstäblichen Plan zu vergleichen.
+
+## Nachtrag zu Schiffsführung und Dienstbereichen
+
+Die [zusätzlichen Räume](src/seaService.ts) belegen 25 freie Felder des Gangmodells. Der [Geometrietest](tests/cabinSpace.test.mjs) prüft ihre Zuordnung und ihre Möblierung. Das [Ruderhaus](BRUECKE.md) ist Teil der Kommandobrücke und erhält keinen zusätzlichen Eintrag im Gangraster.
+
+| Bereich | Grundlage | Übertragung ins Modell |
+| --- | --- | --- |
+| Bootsdeck | [Titanic Pages, Officers’ Quarters](https://www.titanicpages.com/officersquarters) führt Rauchzimmer, Anrichte, Toiletten und eine Kabine für die Stewards der Offiziere auf. | Der Quergang aufs Bootsdeck liegt an Steuerbord zwischen dem Rauchzimmer der Offiziere und der Kabine des vierten Offiziers. Die Türmitten folgen im Modell bei 48,82 m, 52,31 m und 55,79 m aufeinander. |
+| A bis C | Der [Planschlüssel](https://www.encyclopedia-titanica.org/deck-plan-key.html) nennt einen achteren Lüfterraum auf A. [The Shipbuilder, Kitchens, Pantries, etc.](https://www.encyclopedia-titanica.org/passenger-accommodation.html) beschreibt eigene Anrichten für Rauchsalons, Büfetts und Gesellschaftsräume. | Der Lüfterraum, die Anrichte beim Verandacafé, die Anrichten an den Rauchzimmern und der Teedienst bei der Bibliothek bilden diese Funktionen ab. Die Zuordnung jedes einzelnen Teedienstes zu einer eigenen Tür ist eine Rekonstruktion. |
+| D | [The Shipbuilder](https://www.encyclopedia-titanica.org/passenger-accommodation.html) nennt Gemüsevorbereitung, Kohlenvorrat und Vorratskammer an Steuerbord sowie den Aufzug zu den gekühlten Vorräten, kalte Anrichten und Apparate zur Milchbereitung. | Die Küche erhält die drei Steuerbordräume und eine Ladestelle mit vergittertem Lastenkorb. Der Aufzug befördert im Rundgang keine Personen. Die Aufteilung in kalte Anrichte und Tee- und Milchküche dient der Darstellung der Geräte. |
+| E und F | Der [Untersuchungsbericht](https://titanicinquiry.org/BOTInq/BOTReport/botRepAccomo.php) verortet Personalquartiere an Backbord und Wäscheräume beim Schwimmbad auf F. Die [Aufstellung der Mannschaftsquartiere](https://www.oocities.org/thetitanicsite/crewqsal.html) unterscheidet Personal für Speisesaal, Kabinen, Küche und Restaurant. | Vierbettgruppen zeigen die verschiedenen Dienste. Zahl, Maße und Bettverteilung der originalen Mannschaftsquartiere lassen sich daraus nicht ableiten. |
+| G und Orlop | Der [Bericht zu den Decks C, G und unter G](https://titanicinquiry.org/BOTInq/BOTReport/botRepAccomo.php) beschreibt Maschinenwerkstatt und Gerätevorräte sowie den Zugriff über die vorderen Luken auf Gepäck und Post. Der [Orlop-Plan](https://titanic.fandom.com/wiki/Orlop_Deck) führt die Gepäckräume der ersten und zweiten Klasse zusammen. | Die Armaturen liegen an der Werkstatt, die Koffer beim Postlager. Es bleibt zu prüfen, wie groß die jeweiligen Abteilungen waren und an welchen Spanten ihre Zugänge lagen. |
 
 ## Lampenraum
 

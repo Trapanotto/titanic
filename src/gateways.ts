@@ -8,6 +8,7 @@ import { aExits, doorOffset, insideDoor, type Frame } from './aDoors.ts'
 import { isFlight, deckOnStairs } from './landings.ts'
 import { squashEntrance, squashExitZ } from './racquets.ts'
 import { gateStyle } from './gateLeaf.ts'
+import { navigationDoor, wheelGate, wheelPort, wheelStarboard } from './wheelhousePlan.ts'
 import type { Walker } from './passages.ts'
 import type { Floor } from './walk.ts'
 
@@ -18,7 +19,8 @@ export function gateFrames(gate: Room) {
   const hall = { x: gate.x, z: gate.z - gate.dir * 0.245, yaw: gate.dir > 0 ? Math.PI : 0 }
   let rooms: Frame[]
   const a = aExits(id)
-  if (outdoor.has(id)) {
+  if (id === 'bridge') rooms = [wheelPort]
+  else if (outdoor.has(id)) {
     const door = outsideDoor(id, gate)!
     rooms = [{ ...door, ...insideDoor(door, 0.332) }]
   } else if (a.length) rooms = a.map((q) => ({ ...q, ...insideDoor(q, 0.188) }))
@@ -62,6 +64,10 @@ export function nearGate(
               : place(id).deck
   let selected: Gateway | undefined,
     score = Infinity
+  if (id === 'bridge')
+    consider({ gate: wheelGate, to: hallId(0), here: wheelStarboard, there: navigationDoor, fromHall: false })
+  if (hall === 0 && p.z > 7.25)
+    consider({ gate: wheelGate, to: 'bridge', here: navigationDoor, there: wheelStarboard, fromHall: true })
   for (const { gate, hall: front, rooms } of gates[d] ?? []) {
     if (hall >= 0) {
       const preferred =

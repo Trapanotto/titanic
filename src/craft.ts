@@ -2,6 +2,7 @@ import * as T from 'three'
 import { windowShader } from './waterView.ts'
 import { boiserie } from './boiserie.ts'
 import { surface } from './surface.ts'
+import { solidShadow } from './stableShadow.ts'
 
 export const V = T.Vector3,
   pi = Math.PI,
@@ -322,6 +323,7 @@ export class Craft {
         material !== dayglass &&
         !material.userData.skylight
       m.receiveShadow = !material.transparent
+      if (m.castShadow) m.onBeforeShadow = solidShadow
       parent.add(m)
     }
     this.bins.clear()

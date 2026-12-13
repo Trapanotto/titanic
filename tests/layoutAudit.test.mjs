@@ -11,7 +11,7 @@ import { facingDoor, floorPlan, localRoom } from '../src/passages.ts'
 import { across, insideDoor } from '../src/aDoors.ts'
 
 test('Every booked cell has a distinct footprint and every fitted lower-deck room fits at both hull frames', () => {
-  assert.equal(rooms.length, 1264)
+  assert.equal(rooms.length, 1289)
   for (const [deck, cells] of layouts.entries()) {
     const occupied = cells.filter((c) => c.kind)
     for (const [i, c] of occupied.entries()) {

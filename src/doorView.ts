@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { gateStyle, leafModel, type GateStyle } from './gateLeaf.ts'
+import { gateStyle, hingeDepth, leafModel, type GateStyle } from './gateLeaf.ts'
 import { GateSwing, pin } from './gateSwing.ts'
 import type { Gateway } from './gateways.ts'
 
@@ -104,12 +104,13 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   jamb.add(lintel)
   jamb.visible = false
   scene.add(jamb)
-  const leaves = new Map<GateStyle, T.Group>()
-  for (const style of ['utility', 'deck', 'salon', 'iron'] as const) {
+  const leaves = new Map<GateStyle | 'bridge', T.Group>()
+  const leaf = (gate: Gateway['gate']) => leaves.get(gate.target === 'bridge' ? 'bridge' : gateStyle(gate))!
+  for (const style of ['utility', 'deck', 'salon', 'iron', 'bridge'] as const) {
     const hinge = new T.Group()
     hinge.name = 'Portal leaf · ' + style
     hinge.visible = false
-    leafModel(style).bake(hinge)
+    leafModel(style === 'bridge' ? 'salon' : style, style === 'bridge').bake(hinge)
     scene.add(hinge)
     leaves.set(style, hinge)
   }
@@ -133,6 +134,12 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
     lastTurn = -1
   const toClip = new T.Matrix4(),
     corner = new T.Vector4()
+  // On the exterior side the main camera draws the solid leaf and its rim.
+  // The remote camera only needs rays passing through the centre of the
+  // bore. Seen from the hall the remote camera also draws the leaf itself.
+  function closedPorthole(link: Gateway) {
+    return !link.fromHall && swing.turn === 0 && gateStyle(link.gate) === 'deck'
+  }
   // Cull before acquiring the adjacent room. At a pair of opposite doors the
   // nearer one can be entirely behind the observer. A leaf swinging into the
   // current room can still be visible even when the aperture itself is not.
@@ -150,11 +157,15 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
       bottom = 1,
       top = -1,
       behind = 0
-    const dx = 0.55 * Math.cos(f.yaw),
-      dz = -0.55 * Math.sin(f.yaw)
+    const glazed = closedPorthole(link)
+    const radius = glazed ? 0.265 : 0.55
+    const dx = radius * Math.cos(f.yaw),
+      dz = -radius * Math.sin(f.yaw)
+    const x = f.x + (glazed ? hingeDepth * Math.sin(f.yaw) : 0)
+    const z = f.z + (glazed ? hingeDepth * Math.cos(f.yaw) : 0)
     for (const side of [-1, 1]) {
-      for (const h of [0, 2.04]) {
-        corner.set(f.x + side * dx, y + h, f.z + side * dz, 1).applyMatrix4(toClip)
+      for (const h of glazed ? [1.498 - radius, 1.498 + radius] : [0, 2.04]) {
+        corner.set(x + side * dx, y + h, z + side * dz, 1).applyMatrix4(toClip)
         if (corner.w <= 0.0001) {
           behind++
           continue
@@ -177,7 +188,7 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   }
   function mount(link: Gateway, room: T.Group, y: number) {
     const { gate, fromHall, there, here } = link
-    const hinge = leaves.get(gateStyle(gate))!
+    const hinge = leaf(gate)
     const pose = pin(fromHall ? there : here, swing.turn)
     hinge.position.set(pose.x, y, pose.z)
     room.localToWorld(hinge.position)
@@ -204,7 +215,7 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
     night = false,
   ) {
     const { here, there, fromHall } = link
-    const hinge = fromHall ? mount(link, dest, height) : leaves.get(gateStyle(link.gate))!
+    const hinge = fromHall ? mount(link, dest, height) : leaf(link.gate)
     const normal = new T.Vector3(Math.sin(there.yaw), 0, Math.cos(there.yaw))
     const center = dest.localToWorld(new T.Vector3(there.x, height, there.z))
     normal.transformDirection(dest.matrixWorld)
@@ -262,6 +273,7 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   }
   return {
     camera,
+    closedPorthole,
     moving: () => swing.turn > 0 && swing.turn < 1,
     prime(eye: T.PerspectiveCamera, style: GateStyle = 'deck') {
       allocate()

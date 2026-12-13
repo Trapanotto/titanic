@@ -1,56 +1,87 @@
 import * as T from 'three'
 import { cast } from './cast.ts'
-import { clamp, pi, rng, sides, type XYZ } from './craft.ts'
+import { clamp, costumes, pi, rng, sides, type XYZ } from './craft.ts'
+import { scalp } from './scalp.ts'
 
-// Hair co-ordinates are in millimetres about the head joint. The continuous
-// cap keeps the part and nape closed. Swept sections follow the comb line
-// with a curved cross-section, tapering into small wisps at each end.
+// The painted root is registered to the exact piece of skin it grows
+// from. The filament direction drives both colour and reflected light.
 const combed = new T.MeshStandardMaterial({
   vertexColors: true,
-  roughness: 0.605,
+  roughness: 0.71,
   side: T.DoubleSide,
 })
 combed.onBeforeCompile = (shader) => {
+  shader.uniforms.portraits = { value: costumes[2] }
   shader.vertexShader =
-    'attribute float hairline; varying float roots; varying vec2 flow;\n' +
+    'attribute vec3 hairline; varying vec3 root; varying vec2 flow;\n' +
     shader.vertexShader.replace(
       '#include <begin_vertex>',
       `
     #include <begin_vertex>
-    flow=uv; roots=hairline;`,
+    flow=uv; root=hairline;`,
     )
   shader.fragmentShader =
-    'varying float roots; varying vec2 flow;\n' +
+    `uniform sampler2D portraits;
+    varying vec3 root;
+    varying vec2 flow;
+    float strand(float n){
+      float h=fract(n*.1031);
+      h*=h+33.33;
+      return fract(h*(h+h));
+    }
+    float comb(float a) {
+      float e=fract(a);
+      float depth=mix(strand(floor(a)),strand(floor(a)+1.),e*e*(3.-2.*e));
+      return (depth-.5)*(1.-smoothstep(.21,1.24,fwidth(a)));
+    }
+    ` +
     shader.fragmentShader
       .replace(
         '#include <color_fragment>',
         `
     #include <color_fragment>
-    // The strand coordinate follows the local comb line. Filter its
-    // fine structure in screen space to prevent distant crawling.
-    float a=flow.x+1.86*sin(flow.y*6.76+flow.x*.054)+.32*sin(flow.y*14.7+flow.x*.218);
-    float fade=1.-smoothstep(.37,3.79,fwidth(a));
-    float wave=.5+.5*cos(1.067*a+.48*sin(.44*a));
-    float fiber=(.42*sin(a)+.29*sin(1.67*a+.246)+.21*cos(a*2.32+1.677))*fade;
-    float locks=.96+.196*sin(.236*a+flow.y*2.2)+.079*sin(a*.73+sin(2.7*flow.y));
-    float curl=.5+.5*cos(flow.y*11.6+sin(.29*a+flow.y*8.2));
-    // Break the scalp edge up along the comb direction. Fade the fine
-    // strand mask to its mean well before it becomes subpixel.
-    float taper=.41+.071*sin(a*.518)+.031*cos(a*.78)+.195*fiber;
-    if(roots<taper)discard;
-    diffuseColor.rgb*=max(.24,1.+fiber)*mix(.93,locks,1.-smoothstep(1.6,10.,fwidth(a)));
-    diffuseColor.rgb*=(.86+.27*curl)*(.79+.21*smoothstep(.12,.94,roots));
+    // The three scales break up the streaks at close range. Their
+    // derivative filters converge to a stable value as they recede.
+    float a=flow.x+1.38*sin(flow.y*9.81+flow.x*.037)+.6*cos(flow.y*19.3+flow.x*.108);
+    float filaments=comb(a*.585)*.892+comb(a*.297+17.431)*.637;
+    float tuft=comb(a*.147+.73*sin(9.3*flow.y+a*.021));
+    float band=comb(a*.049+flow.y*1.2);
+    float lift=.66+.34*cos(flow.y*11.6+sin(.039*a+flow.y*9.3));
+    float cover=smoothstep(.091,.912,root.z+filaments*.638+tuft*.314+band*.12);
+    diffuseColor.rgb*=max(.34,.955+filaments+.46*tuft+.285*band)*(.85+.21*lift);
+    if(root.z<.999){
+      // Mix in linear light instead of cutting an aliased outline out
+      // of the scalp. No alpha blending or per-strand sorting.
+      vec3 base=textureLod(portraits,root.xy,1.).rgb;
+      vec3 umber=base*vec3(.93,.804,.742);
+      diffuseColor.rgb=mix(umber,diffuseColor.rgb,cover);
+    }
     `,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `
     #include <roughnessmap_fragment>
-    roughnessFactor+=.108-.122*curl-.118*fade*wave;
+    roughnessFactor+=.034-.127*lift-.083*filaments-.047*tuft;
     `,
       )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+    #if NUM_DIR_LIGHTS > 0
+    vec3 along=dFdx(vViewPosition)*dFdy(a)-dFdy(vViewPosition)*dFdx(a);
+    along*=inversesqrt(max(1e-12,dot(along,along)));
+    vec3 H=normalize(directionalLights[0].direction+normalize(vViewPosition));
+    float t=dot(along,H)+.11+.12*tuft;
+    float gloss=exp(-t*t*38.)*(.48+.35*filaments+.24*lift);
+    float rim=max(dot(normal,directionalLights[0].direction),.0);
+    outgoingLight+=directionalLights[0].color*diffuseColor.rgb*gloss*rim*.142*cover;
+    #endif
+    #include <opaque_fragment>
+      `,
+      )
 }
-export function coiffure(identity: number) {
+export function coiffure(identity: number, skin: T.BufferGeometry) {
   const member = cast[identity],
     lady = member.coat === 1
   const tone = new T.Color(member.hair)
@@ -58,17 +89,27 @@ export function coiffure(identity: number) {
   const random = rng(717 + identity * 543)
   const side = identity % 3 === 0 ? -1 : 1
   const wave = 1.9 + random() * 1.6
-  const radius = 85 * (1 + ((member.brow ?? 1) - 1) * 0.47) + (lady ? 8 : 0) + (member.face === 5 ? 4 : 0)
-  const top = bare ? 232 : lady ? 229 : 218
+  const radius = 84 * (1 + ((member.brow ?? 1) - 1) * 0.47) + (lady ? 9 : 0) + (member.face === 5 ? 4 : 0)
+  const top = bare ? 227 : lady ? 229 : 218
   const pos: number[] = [],
     uv: number[] = [],
     rgb: number[] = [],
     roots: number[] = [],
     idx: number[] = []
-  function point(x: number, y: number, z: number, u: number, v: number, value: number, coverage = 1) {
+  function point(
+    x: number,
+    y: number,
+    z: number,
+    u: number,
+    v: number,
+    value: number,
+    coverage = 1,
+    tU = 0,
+    tV = 0,
+  ) {
     pos.push(x * 0.001, y * 0.001, z * 0.001)
     uv.push(u, v)
-    roots.push(coverage)
+    roots.push(tU, tV, coverage)
     rgb.push(tone.r * value, tone.g * value, tone.b * value)
   }
   function join(n: number, i: number, j: number) {
@@ -76,50 +117,91 @@ export function coiffure(identity: number) {
     const k = pos.length / 3 - 1
     idx.push(k - n - 2, k - n - 1, k, k - n - 2, k, k - 1)
   }
-  const n = 92
-  for (let i = 0; i <= 16; i++)
+  const n = 136
+  const { roots: hairline, sample } = scalp(skin, identity, n)
+  const rows = [
+    0, 0.018, 0.039, 0.062, 0.091, 0.128, 0.174, 0.231, 0.297, 0.365, 0.436, 0.506, 0.573, 0.637, 0.698,
+    0.753, 0.81, 0.86, 0.907, 0.954, 1,
+  ]
+  const part = (0.54 + 0.193 * Math.sin(2.31 * identity)) * side
+  const spring = identity * 1.879
+  // Comb the continuous surface from each person's hairline to the
+  // crown. The part, wave and root heights differ between people.
+  for (const [i, v] of rows.entries())
     for (let j = 0; j <= n; j++) {
-      const v = i / 16,
-        a = (2 * pi * j) / n + pi,
-        s = Math.sin(a),
+      const a = (2 * pi * j) / n - pi
+      const s = Math.sin(a),
         c = Math.cos(a)
+      const root = hairline[j % n]
+      const front = T.MathUtils.smoothstep(c, 0.1, 0.92)
+      const back = Math.max(0, -c)
+      const spread = Math.sin((a - part) * 1.15)
+      const sweep = 0.219 * Math.tanh(spread * 2.84) * front + 0.23 * s
+      const q = a - sweep * Math.sin(v * pi * 0.92) + 0.069 * Math.sin(6.3 * v + a + spring)
       const ripple =
-        0.54 * Math.cos(10 * a - 4 * v) + 0.37 * Math.sin(13 * a + 6 * v) + 0.17 * Math.sin(24 * a + 4 * v)
-      const temple = Math.exp(-(((c - 0.36) * 7.1) ** 2))
-      const low =
-        104 +
-        (lady ? 60 : 63) * c -
-        3 * (1 - c) -
-        11 * temple +
-        2.85 * ripple +
-        0.76 * Math.sin(a * 37.85) +
-        2.7 * Math.sin(3 * a + 0.385) * c * c +
-        5 * Math.max(0, -c) ** 2
-      const start = Math.asin((low - 116) / (top - 116))
+        0.68 * Math.sin(q * 9 + v * 7 + spring) +
+        0.38 * Math.cos(q * 17 - 3 * v) +
+        0.2 * Math.sin(q * 27 + 6 * v)
+      const division = front * Math.exp(-(((q - part) * 12) ** 2))
+      const swell = (lady ? 4.9 : wave) * ripple - division * 5
+      const start = Math.asin(clamp((root.y - 116) / (top - 116), -0.92, 0.916))
       const b = start + (pi * 0.5 - start) * v
-      const neckline = Math.max(0, -c) ** 2 * (1 - clamp(v * 4.5))
-      const ear = Math.exp(-(((c - 0.11) * 5.86) ** 2)) * (1 - clamp(v * 5))
-      const r =
-        Math.max(0, Math.cos(b)) * (1 - 0.215 * neckline - 0.104 * ear) * (0.968 + 0.032 * clamp(v * 8))
-      const swell = (lady ? 6 : wave) * ripple * (0.42 + 0.58 * clamp(v * 6))
+      const r = Math.cos(b)
+      const path = (b - start) * 104
+      const volume = T.MathUtils.smoothstep(path, 2, lady ? 36 : 42)
+      const fullness = (lady ? 5 : bare ? 4 : 0) * Math.max(0, 1 - v * 2.6)
+      const yy = 116 + Math.sin(b) * (top - 116) + swell * r * 0.61 * volume
+      // A second sample along the same azimuth prevents the temple or
+      // occipital ridge emerging through the hair, even on a wide head.
+      const under = yy < 189 ? sample(j % n, yy) : null
+      const floor = under?.u ? Math.hypot(under.x, under.z + 5) + Math.min(6.2, path * 0.32) - 0.24 : 0
+      const shell = r * (radius + swell + fullness + front * (lady ? 44 : 53) + back * 23)
+      const R = floor === 0 ? shell : T.MathUtils.lerp(floor, Math.max(shell, floor), volume)
+      const azimuth = Math.hypot(root.x, root.z + 5)
+      const xx = (R * root.x) / azimuth - 4 * side * v * T.MathUtils.smoothstep(yy, 176, 203)
+      const rear = (R * (root.z + 5)) / azimuth - 5
+      const tuck = T.MathUtils.smoothstep(back, 0.66, 0.985) * T.MathUtils.smoothstep(path, 0, 7.2)
+      const nape = -(73 + 33 * T.MathUtils.smoothstep(yy, 51, 92)) * back
+      const zz = T.MathUtils.lerp(rear, Math.min(rear, nape), tuck)
+      const f = q * 286 + 6.1 * Math.sin(7 * q + v * 6.5) + 2.78 * Math.sin(19 * q + v * 9)
       point(
-        r * (radius + swell + 2.4) * s - 5 * side * v,
-        116 + Math.sin(b) * (top - 116) + swell * r + 11 * neckline + 16 * ear,
-        -13 + c * r * ((c > 0 ? 142 : 111) + swell) + 34 * neckline * neckline,
-        j * 32 + side * v * 275 + 22 * Math.sin(a * 4 + v),
+        xx,
+        yy,
+        zz,
+        f,
         v,
-        (0.66 + 0.17 * ripple) * (0.76 + 0.24 * clamp(v * 9)),
-        clamp(v * 9.4),
+        0.764 + 0.121 * ripple - 0.29 * division,
+        clamp(path / (12.8 + back * 3.7)),
+        under?.u || root.u,
+        under?.v || root.v,
       )
       join(n, i, j)
     }
+  // Sample the newly fitted surface for loose hairs. Their tips remain
+  // tapered even in profile; no disconnected ribbons or straight fringe.
+  function at(j: number, row: number, offset: number): XYZ {
+    const i = Math.floor(row)
+    const col = Math.floor(j)
+    const alpha = j - col
+    const p = new T.Vector3()
+    for (let a = 0; a < 2; a++)
+      for (let b = 0; b < 2; b++) {
+        const k = 3 * ((i + a) * (n + 1) + ((col + n + b) % n))
+        const f = (a ? row - i : 1 + i - row) * (b ? alpha : 1 - alpha) * 1000
+        p.x += f * pos[k]
+        p.y += f * pos[k + 1]
+        p.z += f * pos[k + 2]
+      }
+    const outward = new T.Vector3(p.x, p.y - 103, p.z + 6).normalize()
+    return p.addScaledVector(outward, offset).toArray() as XYZ
+  }
   // Round under the nape and fill the rolled chignon. Each strand is
   // anchored to a solid mass, including when seen from behind.
   if (lady) {
-    for (let i = 0; i <= 22; i++)
-      for (let j = 0; j <= 48; j++) {
-        const a = (pi * j) / 24,
-          b = pi * (i / 22 - 0.5),
+    for (let i = 0; i <= 18; i++)
+      for (let j = 0; j <= 42; j++) {
+        const a = (pi * j) / 21,
+          b = pi * (i / 18 - 0.5),
           r = Math.cos(b)
         point(
           57 * r * Math.sin(a),
@@ -129,13 +211,13 @@ export function coiffure(identity: number) {
           b,
           0.59 + 0.11 * Math.sin(a * 13 + b),
         )
-        join(48, i, j)
+        join(42, i, j)
       }
   }
   function lock(nodes: XYZ[], width: number, depth: number, light: number, steps = 11) {
     const curve = new T.CatmullRomCurve3(nodes.map((p) => new T.Vector3(...p)))
     const shift = random() * 93
-    const count = width < 1 ? 1 : width < 3 ? 3 : 5
+    const count = width < 1 ? 1 : width < 4 ? 2 : 4
     for (let i = 0; i <= steps; i++) {
       const t = i / steps
       const p = curve.getPoint(t),
@@ -155,7 +237,7 @@ export function coiffure(identity: number) {
           pointAt.x,
           pointAt.y,
           pointAt.z,
-          shift + q * width * 6.8 + 2.28 * Math.sin(t * 6.3 + 0.05 * shift),
+          shift + q * width * 2.2 + 2.28 * Math.sin(t * 6.3 + 0.05 * shift),
           t,
           light * (0.74 + 0.26 * h) * (0.56 + 0.44 * w),
         )
@@ -164,107 +246,58 @@ export function coiffure(identity: number) {
     }
   }
 
-  // Thin, staggered wisps at the leading edge, following the sweep of
-  // the fringe rather than standing vertically like a row of bristles.
-  for (let i = 0; i < 64; i++) {
-    const a = (i / 63 - 0.5) * 2.12 + (random() - 0.5) * 0.052,
-      c = Math.cos(a)
-    const y = 118 + 54 * c - 3 * (1 - c) + Math.cos(a * 11) * 2.8
-    const p: XYZ[] = []
-    for (let j = 0; j <= 4; j++) {
-      const t = j / 4,
-        b = a + side * (0.018 + 0.24 * t + 0.065 * t * t) + 0.012 * random()
-      const h = y - 5.6 * random() + t * (bare ? 20 : 17)
-      const f = Math.sqrt(Math.max(0, 1 - ((h - 116) / (top - 116)) ** 2))
-      p.push([(radius + 1.6) * f * Math.sin(b), h, -13 + (140 + 1.9 * Math.sin(pi * t)) * f * Math.cos(b)])
+  for (let i = 0; i < 202; i++) {
+    const j = i < 166 ? n * 0.25 + random() * n * 0.5 : random() * n
+    const a = (2 * pi * j) / n - pi
+    const turn = Math.abs(a) < 1.11 ? Math.tanh((a - part) * 4.5) : Math.sign(a)
+    const span = 3.7 + random() * 3.9
+    const wave = turn * (1.91 + random() * 4.1)
+    const y = 0.38 + random() * 2.51
+    const rise = 0.72 + random() * 1.26
+    const shift = 0.93 + random() * 1.45
+    const nodes: XYZ[] = []
+    for (let k = 0; k <= 5; k++) {
+      const t = k / 5
+      const [x, h, z] = at(j + wave * t, y + span * t * t, Math.sin(t * pi) * rise - 1.11 * (1 - t) ** 4)
+      nodes.push([x, h - shift * (1 - t) ** 3, z])
     }
-    lock(p, 0.16 + random() * 0.26, 0.31, 0.8 + random() * 0.86, 6)
-    const fine = p.map(([x, y, z], j) => [x - 3 * side, y - 3 + 0.43 * j, z + 1.78] as XYZ)
-    lock(fine, 0.26, 0.21, 1.12, 6)
+    lock(nodes, 0.072 + random() * 0.087, 0.104, 0.69 + random() * 0.37, 6)
   }
-
-  // Offset part with a long wave combed over the forehead. Stagger the
-  // fine strands so the silhouette breaks softly at the temples.
-  const loose = [2, 10, 12, 15].includes(identity)
-  const lift = bare ? (loose ? 5 : member.coat === 4 ? 7 : 12) : lady ? 8 : 12
-  for (let i = 0; i < (bare || lady ? 15 : 0); i++) {
-    const q = i / 14,
-      h = q * 36 + lift
-    const line: XYZ[] = [
-      [side * (38 + q * 7), 173 + h * 0.66, 69 - 19 * q],
-      [side * (16 + q * 18), 177 + h, 96 - 38 * q],
-      [side * (-15 + q * 34), (loose ? 168 : 174) + h * 1.08, 100 - 40 * q],
-      [side * (-47 + q * 24), 170 + h * 0.95, 83 - 16 * q],
-      [side * (-70 + q * 15), 163 + h * 0.84, 54 - 12 * q],
-      [side * -72, 140 + h * 0.73, 19 - 18 * q],
-    ]
-    for (const a of line) {
-      a[1] += random() * 2.4
-      a[2] += random() * 1.4
+  // Smaller raised waves lie directly on the combed head underneath.
+  // A restrained amount of lift avoids a stack of disconnected sections.
+  for (let j = 0; j < (lady ? 37 : bare ? 26 : 18); j++) {
+    const a = (random() - 0.5) * 2.65
+    const col = n * (0.5 + a / (2 * pi))
+    const y = 2.5 + random() * 5.81
+    const length = 5.9 + random() * 4.38
+    const turn = Math.tanh((a - part) * 4.6)
+    const rise = (lady ? 1.98 : 1.25) * (0.76 + random() * 0.52)
+    const sweep = (5.74 + random() * 4.7) * turn
+    const nodes: XYZ[] = []
+    for (let k = 0; k <= 7; k++) {
+      const t = k / 7
+      const v = y + length * t
+      nodes.push(at(col + sweep * (t + 0.13 * Math.sin(t * 5.7)), v, rise * Math.sin(t * pi) - 1.54))
     }
-    lock(line, 7 + random() * 3, 0.82 + random() * 1.22, 0.72 + random() * 0.56)
-    const wisp = line.map(([x, y, z]) => [x, y - 1.75 + random() * 1.5, z + 2.38] as XYZ)
-    lock(wisp, 0.37, 0.46, 0.87 + random() * 0.62)
+    lock(nodes, 0.19 + random() * 0.28, 0.141, 0.64 + random() * 0.34, 12)
   }
-  for (const s of sides) {
-    // Sideburns and swept locks over the ear.
-    for (let j = 0; j < 12; j++) {
-      const f = j / 11,
-        h = f * 32 + (lady ? 0 : 5)
-      const sideWidth = radius + (lady ? 5 : 0)
-      const points: XYZ[] = [
-        [s * (30 + 13 * f), 172 + h * 0.82, 65 - 19 * f],
-        [s * (57 + 6 * f), 165 + h, 70 - 23 * f],
-        [s * (sideWidth - 12), 150 + h, 44 - 14 * f],
-        [s * (sideWidth - 5), 142 + h * 0.86, 10],
-        [s * (sideWidth - 8), 133 + h * 0.75, -17],
-        [s * (sideWidth - 24), 107 + h * 0.48, -61],
-        [s * 41, 91 + h * 0.31, -91],
-      ]
-      for (const p of points) {
-        p[1] += (random() - 0.5) * 4.86
-        p[0] += s * (random() - 0.5) * 2.28
+  if (lady)
+    for (const s of sides) {
+      for (let j = 0; j < 35; j++) {
+        const h = j * 0.18 + random() * 0.65
+        const start = 0.89 + random() * 0.26
+        const rise = 1.08 + 0.82 * random()
+        const points: XYZ[] = []
+        for (let k = 0; k <= 11; k++) {
+          const t = k / 11
+          const angle = start + t * 1.45
+          const row = 3.98 + h + 2.95 * t - 0.88 * Math.sin(7 * t)
+          points.push(at(n * (0.5 + (s * angle) / (2 * pi)), row, rise * Math.sin(t * pi) - 1.15))
+        }
+        lock(points, 0.16 + 0.26 * random(), 0.162, 0.62 + 0.37 * random(), 17)
       }
-      lock(points, lady ? 10 : 6, lady ? 3.5 : 1.45, 0.71 + random() * 0.48)
-      const wisp = points.map(
-        ([x, y, z]) => [x + s * (2 + random() * 3), y + random() * 8 - 3, z + 2.6] as XYZ,
-      )
-      lock(wisp, 0.28 + random() * 0.24, 0.52, 1.02 + random() * 0.54)
-    }
-    for (let j = 0; j < 6; j++) {
-      const d = j * 1.95
-      lock(
-        [
-          [s * 72, 156, 45 - d],
-          [s * 78, 139, 38 - d],
-          [s * 75, 126, 33 - d],
-          [s * 73, 107 + random() * 17, 31 - d],
-        ],
-        2.3,
-        1.75,
-        0.75 + random() * 0.4,
-        9,
-      )
-    }
-    if (lady) {
-      for (let j = 0; j < 9; j++) {
-        const h = j * 4.7
-        lock(
-          [
-            [s * 61, 152 + h * 0.68, 28],
-            [s * 84, 125 + h, 10],
-            [s * 94, 108 + h, -28],
-            [s * 80, 94 + h, -67],
-            [s * 44, 90 + h * 0.91, -101],
-            [s * 7, 113 + h * 0.59, -114],
-          ],
-          12,
-          7.6,
-          0.75 + random() * 0.64,
-        )
-      }
-      for (let j = 0; j < 12; j++) {
-        const a = (j * pi) / 6
+      for (let j = 0; j < 10; j++) {
+        const a = (j * pi) / 5
         const p: XYZ[] = []
         for (let k = 0; k <= 8; k++) {
           const t = k / 8,
@@ -275,30 +308,33 @@ export function coiffure(identity: number) {
             -109 - 48 * Math.sin(t * 2.23),
           ])
         }
-        lock(p, 13.4, 8, 0.81 + random() * 0.42)
+        lock(p, 13.4, 6, 0.71 + random() * 0.21)
       }
-      for (let j = 0; j < 5; j++) {
-        const d = j * 0.88
+      for (let j = 0; j < 13; j++) {
+        const d = random() * 3.4
+        const z = 23 + random() * 1.8
+        const h = random() * 5
         lock(
           [
-            [s * 81, 123, 29],
-            [s * (86 + d), 105, 25],
-            [s * (88 + d), 98, 10],
-            [s * (83 + d), 83, 7],
-            [s * (83 + d), 77, 14],
+            [s * 74, 139, z + 8],
+            [s * (79 + d), 129, z + 6],
+            [s * (81 + d), 116 + h, z + 4],
+            [s * (79 + d), 111 + h, z + 9],
+            [s * 77, 107 + h, z + 14],
+            [s * 72, 105 + h, z + 11],
           ],
-          0.68,
-          0.44,
-          1.14,
+          0.094 + random() * 0.196,
+          0.18,
+          0.56 + random() * 0.5,
+          10,
         )
       }
     }
-  }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
-  g.setAttribute('hairline', new T.Float32BufferAttribute(roots, 1))
+  g.setAttribute('hairline', new T.Float32BufferAttribute(roots, 3))
   g.setIndex(idx)
   g.computeVertexNormals()
   const hair = new T.Mesh(g, combed)

@@ -48,7 +48,7 @@ const lining = new T.MeshStandardMaterial({
 })
 export function gateLeaf(k: Craft, c: Room) {
   const style = gateStyle(c)
-  k.merge(leafModel(style), 0.55, 0, 0.245 - hingeDepth, pi)
+  k.merge(leafModel(style, c.target === 'bridge'), 0.55, 0, 0.245 - hingeDepth, pi)
   // Rebate and stops continue to the actual plane of the passage.
   const trim = style === 'iron' ? 0x343531 : style === 'utility' ? cream : '20'
   for (const s of sides) k.box(trim, s * 0.579, 1.02, 0.156, 0.076, 2.048, 0.19)
@@ -56,7 +56,7 @@ export function gateLeaf(k: Craft, c: Room) {
   k.box(brass, 0, 0.009, 0.166, 1.115, 0.017, 0.154)
 }
 
-export function leafModel(type: GateStyle) {
+export function leafModel(type: GateStyle, officers = false) {
   const k = new Craft()
   if (type === 'salon') k.box('20', 0.548, 1.017, 0, 1.102, 2.047, 0.043)
   else {
@@ -104,7 +104,13 @@ export function leafModel(type: GateStyle) {
       }
     } else
       for (const y of [0.517, 1.529]) {
-        k.box(y < 1 ? '2' : '5', 0.548, y, 0.031 * s, 0.889, 0.825, 0.021)
+        k.box(officers ? '1' : y < 1 ? '2' : '5', 0.548, y, 0.031 * s, 0.889, 0.825, 0.021)
+        if (officers) {
+          for (const x of [0.33, 0.766]) {
+            k.box('20', x, y, 0.045 * s, 0.394, 0.764, 0.014)
+            k.box('1', x, y, 0.052 * s, 0.356, 0.726, 0.015)
+          }
+        }
         for (const r of sides) {
           k.box('0', 0.548 + r * 0.45, y, s * 0.045, 0.043, 0.871, 0.023)
           k.box('0', 0.548, y + r * 0.416, s * 0.045, 0.891, 0.044, 0.023)

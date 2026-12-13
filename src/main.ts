@@ -119,6 +119,7 @@ const requestedCabin = query
 const roomsByLink = new Map([
   ['bibliothek', 'library'],
   ['bruecke', 'bridge'],
+  ['ruderhaus', 'bridge'],
   ['gymnastik', 'gym'],
   ['bootsdeck', 'boat'],
   ['promenade', 'promenade'],
@@ -153,7 +154,9 @@ const direct = boilerEntry?.target ?? roomsByLink.get(roomQuery)
 if (watchTour) document.querySelector('#home [data-action=tour]')!.textContent = 'Brückenrundgang starten'
 else if (direct)
   document.querySelector('#home [data-action=tour]')!.textContent =
-    (boilerEntry?.title ?? (direct === 'dining' ? 'Speisesaal' : place(direct).title)) + ' betreten'
+    (roomQuery === 'ruderhaus'
+      ? 'Ruderhaus'
+      : (boilerEntry?.title ?? (direct === 'dining' ? 'Speisesaal' : place(direct).title))) + ' betreten'
 const entry = query.get('treppe')?.toUpperCase()
 const stairEntry = rooms.find(
   (c) => c.target === 'stairs' && (c.deck === 0 ? 'BOOT' : decks[c.deck][0]) === entry,
@@ -838,7 +841,7 @@ async function beginTour() {
     if (world && onTour()) route = new WatchRoute()
     return
   }
-  const aim = token(query.get('blick') ?? '')
+  const aim = token(query.get('blick') ?? (roomQuery === 'ruderhaus' ? roomQuery : ''))
   if (destination) {
     const c = destination
     await go(c.target || hallId(c.deck), c.key)
@@ -1348,27 +1351,32 @@ function loop(now: number) {
         const stairDeck = active === 'stairs' ? deckOnStairs(s.floor.tier) : -1
         if (stairDeck >= 0 && !dialog.open) menuDeck = stairDeck
         if (!dialog.open && active === 'third') menuDeck = upperDining ? 5 : 6
-        const title = mailStore
-          ? 'Postlager'
-          : stairDeck >= 0
-            ? isFlight(s.floor.tier)
-              ? 'Große Freitreppe · Zwischenabsatz'
-              : 'Große Freitreppe'
-            : s.floor.tier
-              ? (s.compartment?.title ?? place(active).title) + ' · Steg ' + Math.abs(s.floor.tier)
-              : onGallery
-                ? 'Squashgalerie'
-                : upperDining
-                  ? 'Treppe zur Scotland Road'
-                  : s.swimming
-                    ? 'Nordatlantik'
-                    : s.current
-                      ? nameOf(s.current)
-                      : d >= 0
-                        ? hallTitle(d)
-                        : active === 'orbit'
-                          ? 'Außenansicht'
-                          : (s.compartment?.title ?? localBathTitle(active, s.view) ?? place(active).title)
+        const title =
+          active === 'bridge' && s.view.z > place('bridge').length / 2
+            ? 'Ruderhaus'
+            : mailStore
+              ? 'Postlager'
+              : stairDeck >= 0
+                ? isFlight(s.floor.tier)
+                  ? 'Große Freitreppe · Zwischenabsatz'
+                  : 'Große Freitreppe'
+                : s.floor.tier
+                  ? (s.compartment?.title ?? place(active).title) + ' · Steg ' + Math.abs(s.floor.tier)
+                  : onGallery
+                    ? 'Squashgalerie'
+                    : upperDining
+                      ? 'Treppe zur Scotland Road'
+                      : s.swimming
+                        ? 'Nordatlantik'
+                        : s.current
+                          ? nameOf(s.current)
+                          : d >= 0
+                            ? hallTitle(d)
+                            : active === 'orbit'
+                              ? 'Außenansicht'
+                              : (s.compartment?.title ??
+                                localBathTitle(active, s.view) ??
+                                place(active).title)
         if ($('location').textContent !== title) $('location').textContent = title
         const deck = mailStore
           ? decks[8]

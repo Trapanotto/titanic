@@ -35,7 +35,7 @@ export function selection(stations: Station[], p: View) {
   return best
 }
 
-export function watch(root: Group, stations: Station[]) {
+export function watch(root: Group, stations: Station[], passage: number, innerZ: number) {
   const turns = [0, 12, 24, 12, 0, -12, -24, -12]
   let turn = 0
   stations.push({
@@ -55,7 +55,15 @@ export function watch(root: Group, stations: Station[]) {
       audio.tone(731, 189, 0.217, 0.73, true)
     },
   })
+  const helm = stations[stations.length - 1]
+  const inner = stations.length
+  stations.push({ ...helm, z: innerZ, reach: 1.35 })
+  const wheelhouse = [stations[inner]]
   root.userData.bridgeAction = (p: View): Action | undefined => {
+    if (p.z > passage) {
+      if (selection(wheelhouse, p) < 0) return
+      return { kind: 'helm', label: helm.prompt(), target: String(inner) }
+    }
     const i = selection(stations, p)
     if (i < 0) return
     return { kind: stations[i].kind, label: stations[i].prompt(), target: String(i) }

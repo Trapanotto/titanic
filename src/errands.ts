@@ -125,7 +125,10 @@ export function traffic(site?: Site, camera?: Eye) {
     const stops = itinerary(district, p.x, p.z, yaw, walk, role, id)
     // Leave room for a swinging door and the visitor emerging behind it.
     // Both the waiting positions and their connecting paths use this lane.
-    const lane = district === 'boat' ? 8.86 : district === 'promenade' ? 11.04 : 0
+    // Forward of the first-class stair, the davits leave a narrow strip.
+    // The inboard edge must clear 7.332 + 1.48 m of doorway and the
+    // visitor's shoulder radius. The outboard edge is at 9.92 m.
+    const lane = district === 'boat' ? (p.x > 30 ? 9.51 : 8.86) : district === 'promenade' ? 11.04 : 0
     if (lane) for (const stop of stops) stop.z = Math.sign(stop.z) * Math.max(lane, Math.abs(stop.z))
     const margin = district === 'room' && role === 'steward' ? 0.33 : 0.362
     const start = stops[0],

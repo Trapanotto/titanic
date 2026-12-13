@@ -1,4 +1,5 @@
 import { bouquet } from './botany.ts'
+import { pillow } from './cabinLinen.ts'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { Craft, half, pi, light, brass, red, cream, dark, linen, sides, type Finish } from './craft.ts'
 
@@ -31,19 +32,6 @@ export function chandelier(k: Craft, x: number, y: number, z: number, size = 1) 
 }
 const cushion = new RoundedBoxGeometry(1, 1, 1, 4, 0.25)
 const mattress = new RoundedBoxGeometry(1, 1, 1, 3, 0.125)
-const pillow = new RoundedBoxGeometry(0.822, 0.154, 0.46, 9, 0.076)
-{
-  const p = pillow.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      z = p.getZ(i),
-      y = p.getY(i)
-    const crown = (1 - (x / 0.415) ** 2) * (1 - (z / 0.235) ** 2)
-    const pinch = Math.sin(x * 56 + z * 8) * Math.cos(z * 41 + x * 3) * 0.007
-    p.setY(i, y * (0.6 + 0.96 * crown) + pinch + 0.033 * Math.pow(x / 0.41, 4))
-  }
-  pillow.computeVertexNormals()
-}
 export function chair(k: Craft, x: number, z: number, yaw: number, color: Finish = red, wide = false) {
   const a = new Craft(),
     frame = wide ? '1' : '0'
@@ -125,32 +113,34 @@ export { palm } from './botany.ts'
 export function cushionForBerth(k: Craft, x: number, y: number, z: number, scale: number) {
   k.put(pillow, linen, [x, y, z], [scale, 0.76, 0.82], [0.13, -0.049, 0.015])
 }
-export function bed(k: Craft, x: number, z: number, bunk: boolean, span = 1) {
+export function bed(k: Craft, x: number, z: number, bunk: boolean, span = 1, boxed = false) {
   k.shade(x, z, 1.82, 3.1)
-  for (const s of sides)
-    for (const t of sides) {
-      k.tube(
-        bunk ? dark : brass,
-        x + s * 0.461 * span,
-        bunk ? 0.92 : 0.54,
-        z + t * 0.971,
-        0.027,
-        bunk ? 1.84 : 1.08,
-      )
-      k.ball(brass, x + s * 0.461 * span, bunk ? 1.84 : 1.08, z + t * 0.971, 0.051)
-    }
+  if (!boxed)
+    for (const s of sides)
+      for (const t of sides) {
+        k.tube(
+          bunk ? dark : brass,
+          x + s * 0.461 * span,
+          bunk ? 0.92 : 0.54,
+          z + t * 0.971,
+          0.027,
+          bunk ? 1.84 : 1.08,
+        )
+        k.ball(brass, x + s * 0.461 * span, bunk ? 1.84 : 1.08, z + t * 0.971, 0.051)
+      }
   for (const y of bunk ? [0.4, 1.39] : [0.51]) {
     k.box(bunk ? dark : '0', x, y - 0.11, z, 0.946 * span, 0.105, 1.96)
     k.put(mattress, linen, [x, y, z], [0.93 * span, 0.167, 1.938])
-    k.box(bunk ? 0x767b72 : '32', x, y + 0.08, z + 0.194, 0.945 * span, 0.058, 1.56)
+    k.box(bunk ? linen : '32', x, y + 0.08, z + 0.194, 0.945 * span, 0.058, 1.56)
     k.put(pillow, linen, [x, y + 0.191, z - 0.698], [span, 1, 1], [0.238, -0.039, 0.021])
-    for (const t of sides)
-      k.rod(
-        brass,
-        [x - 0.46 * span, y + 0.33, z + t * 0.971],
-        [x + 0.46 * span, y + 0.33, z + t * 0.971],
-        0.023,
-      )
+    if (!boxed)
+      for (const t of sides)
+        k.rod(
+          brass,
+          [x - 0.46 * span, y + 0.33, z + t * 0.971],
+          [x + 0.46 * span, y + 0.33, z + t * 0.971],
+          0.023,
+        )
   }
 }
 export function desk(k: Craft, x: number, z: number, powered = true) {

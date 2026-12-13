@@ -258,7 +258,7 @@ test('a marked point beyond a narrow gap remains routable in both directions', (
     assert.ok(nav.reached('hall1', undefined, p), JSON.stringify(p))
   }
 })
-test('the common landing and all 1264 entries are mutually reachable with the displayed guidance', () => {
+test('the common landing and all 1289 entries are mutually reachable with the displayed guidance', () => {
   const failures = []
   let visited = 0
   for (const [deck, entries] of layouts.entries()) {
@@ -327,7 +327,7 @@ test('the common landing and all 1264 entries are mutually reachable with the di
       visited++
     }
   }
-  assert.equal(visited, 1264)
+  assert.equal(visited, 1289)
   assert.deepEqual(failures, [])
 })
 test('only the twenty-three sliding windows respond to a direct gaze', () => {

@@ -31,8 +31,37 @@ function bridge() {
       for (const tick of ticks) tick(t, 1 / 60)
     }
   }
-  return { root, act, use, advance, tones }
+  return { root, act, use, advance, tones, floor }
 }
+
+test('both wheelhouse thresholds lead to the working sea helm without leaving the bridge', () => {
+  const { root, act, use, advance, floor } = bridge()
+  const L = place('bridge').length / 2
+  for (const s of [-1, 1]) {
+    const p = { x: s * 4.08, z: 0 }
+    assert.equal(floor.clear(s * 3.4, L), false)
+    assert.equal(floor.clear(s * 5.4, L + 1.9), false)
+    assert.equal(floor.clear(0, L + 2.116), false)
+    const walk = (x, z) => {
+      floor.move(p, x - p.x, z - p.z)
+      assert.ok(Math.hypot(p.x - x, p.z - z) < 0.001, JSON.stringify(p))
+    }
+    walk(p.x, L + 2.16)
+    walk(s * 1.1, p.z)
+    walk(p.x, L + 2.76)
+    walk(0, p.z)
+    const wheel = act(p.x, p.z, 0)
+    assert.equal(wheel.kind, 'helm')
+    use(wheel)
+    advance(30)
+    assert.ok(root.userData.angle)
+    assert.equal(act(p.x, p.z, Math.PI), undefined)
+    walk(-s * 1.1, p.z)
+    walk(p.x, L + 2.16)
+    walk(-s * 4.08, p.z)
+    walk(p.x, 0)
+  }
+})
 
 test('each wing has a working sight, a transmitting key and whistle controls', () => {
   const { root, act, use, advance } = bridge()

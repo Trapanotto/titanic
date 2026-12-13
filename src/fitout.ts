@@ -1,6 +1,10 @@
 import { barber } from './lowerBarber.ts'
+import { dutyFit } from './dutyCabins.ts'
 import { commanders } from './navigationFittings.ts'
 import { officerDetails } from './officerCabins.ts'
+import { bedJoinery, washJug, washPanel, travelPiece, wallLinen } from './cabinBerths.ts'
+import { dressBerth } from './cabinLinen.ts'
+import { deskTrim, lampTrim, scuttle, sofaTrim, wardrobe } from './cabinHardware.ts'
 import { serviceFit, serviceLining } from './serviceFit.ts'
 import { boatFittings } from './boatFittings.ts'
 import { cabinWindow, lightSource } from './insidePane.ts'
@@ -9,7 +13,7 @@ import { washroom } from './washroom.ts'
 import { galley } from './galley.ts'
 import { infirmary } from './infirmary.ts'
 import { holds } from './holds.ts'
-import { Craft, brass, cream, dark, half, light, dayglass, rng, sides } from './craft.ts'
+import { Craft, brass, cream, half, light, dayglass, rng, sides } from './craft.ts'
 import { fittings } from './lodging.ts'
 import { chinaBasin } from './basin.ts'
 import { palm } from './botany.ts'
@@ -21,6 +25,9 @@ import { nightstand, washFront, sofaArms } from './cabinStorage.ts'
 import { workshop } from './workshops.ts'
 
 export function roomLining(kind: string) {
+  if (kind === 'class2') return 0xf1e9d6
+  if (kind === 'class3') return 0xe4e1d8
+  if (kind.startsWith('duty-')) return kind === 'duty-club' ? '1' : 0xe9e4d7
   const service = serviceLining(kind)
   if (service !== undefined) return service
   if (['electric', 'work', 'coal', 'cargo', 'tank', 'deckchairs', 'casing'].includes(kind)) return '16/2/1'
@@ -68,6 +75,18 @@ export function fit(
   const wood = first ? (number % 3 === 0 ? '1' : '31') : kind === 'crew' ? 0x6b675f : '20'
   const fabric = [0x31565a, 0x823d32, 0x8d6b39, 0x43614b, 0x523748][Math.floor(rand() * 5)]
   const ice = kind === 'cold' || c.title === 'Privatbad des Kapitäns'
+  // A rich corridor can border either class. Keep its gilded wall finish
+  // on the public face of the bulkhead only.
+  if (kind === 'class2' || kind === 'class3') {
+    const paint = roomLining(kind)!
+    const halfWall = w / 2 - 0.56
+    for (const s of sides) {
+      k.box(paint, s * (0.56 + halfWall / 2), 1.273, -0.054, halfWall, 2.546, 0.015)
+      for (let j = 1; j <= 6; j++)
+        k.box(paint, s * (W - 0.001), 1.274, -0.65 * j, 0.029, 2.54, 0.046)
+    }
+    k.box(paint, 0, 2.31, -0.054, 1.12, 0.47, 0.015)
+  }
   k.box(
     ice ? '11/3/4' : first ? (number % 2 ? '30/2/3' : '9/2/3') : '10/2/3',
     0,
@@ -91,11 +110,8 @@ export function fit(
   } else if (opening === 'porthole') {
     k.put(collar(0.33, 0.268), brass, [0, 1.64, -4.488], [1, 1, 0.132])
     k.tube(dayglass, 0, 1.64, -4.416, 0.272, 0.017, 1, 36, 0, half)
-    k.ring(brass, 0, 1.64, -4.395, 0.277, 0.021)
-    for (let i = 0; i < 8; i++)
-      k.ball(brass, 0.306 * Math.cos(0.7854 * i), 1.64 + 0.306 * Math.sin(0.7854 * i), -4.413, 0.021)
+    scuttle(k)
     for (const s of sides) {
-      k.ball(dark, 0.33 * s, 1.64, -4.39, 0.044)
       if (first)
         for (let j = 0; j < 6; j++)
           k.tube(
@@ -108,14 +124,16 @@ export function fit(
           )
     }
     if (first) k.rod(brass, [-0.99, 2.4, -4.34], [0.99, 2.4, -4.34], 0.026)
-  } else if (deck < 6 && !first && !roomLining(kind)) {
+  } else if (deck < 6 && !first && kind !== 'class3' && !roomLining(kind)) {
     k.box('1', 0, 1.63, -4.477, 1.18, 0.83, 0.092)
     k.box('12', 0, 1.63, -4.42, 1.05, 0.71, 0.033)
   }
-  k.tube(brass, 0, 2.431, -2.15, 0.122, 0.207)
+  lampTrim(k, first)
+  k.tube(brass, 0, 2.385, -2.15, 0.12, 0.122)
   k.ball(lit ? light : cream, 0, 2.29, -2.15, 0.143, 0.16, 0.143)
   k.ring(brass, 0, 2.327, -2.15, 0.153, 0.013, half)
   if (commanders(c, k, block, lit, running) || serviceFit(c, k, block)) return
+  if (kind.startsWith('duty-')) return dutyFit(c, k, block)
   if (kind === 'barber') return barber(c, k, block)
   if (['tank', 'deckchairs', 'engineers', 'crewmess'].includes(kind)) return boatFittings(c, k, block)
   if (kind === 'hospital') return infirmary(c, k, block)
@@ -123,6 +141,7 @@ export function fit(
   function bureau(dx = 0) {
     const writing = new Craft()
     desk(writing, 0, -4.03, lit)
+    deskTrim(writing)
     // The chair projects into the room only at the centre of the desk.
     block(dx, -4.002, 1.72, 0.804)
     block(dx, -3.218, 0.52, 0.584)
@@ -136,9 +155,11 @@ export function fit(
   }
   function cupboard(s: number, z: number) {
     const x = (W - 0.293) * s
+    const mirror = kind === 'class2' || kind === 'suite'
+    wardrobe(k, x, z, s, mirror)
     k.box(wood, x, 1.018, z, 0.544, 2, 0.888)
     k.box(first ? '2' : wood, x - s * 0.283, 1.048, z, 0.04, 1.79, 0.782)
-    k.ball(brass, x - s * 0.344, 1.044, z + 0.278, 0.038)
+    k.ball(brass, x - s * 0.344, 1.044, z + (mirror ? 0.368 : 0.278), mirror ? 0.025 : 0.038)
     k.box(wood, x, 2.04, z, 0.593, 0.073, 0.924)
     block(x, z, 0.61, 0.94)
   }
@@ -151,13 +172,15 @@ export function fit(
     for (const a of pair ? sides : [s]) {
       const x = a * (W - 0.53)
       const shift = first ? 0 : 0.302
-      bed(k, x, -2.28 + shift, bunk)
+      bed(k, x, -2.28 + shift, bunk, 1, kind === 'class3')
+      bedJoinery(k, x, -2.28 + shift, kind)
       block(x, -2.28 + shift, 0.982, 2.062)
       for (const y of bunk ? [0.4, 1.39] : [0.51]) {
-        k.box(first ? '32' : fabric, x, y + 0.129, -1.88 + shift, 0.955, 0.047, 1.118)
-        k.box(cream, x, y + 0.155, -2.4 + shift, 0.934, 0.033, 0.211)
-        for (let i = 0; i < 9; i++)
-          k.box(cream, x - 0.411 + i * 0.102, y + 0.151, -1.351 + shift, 0.009, 0.004, 0.063)
+        dressBerth(k, x, y, -2.28 + shift, kind, number + (a + 1) + (y > 1 ? 1 : 0))
+      }
+      if (!first && (a === s || kind === 'class3')) {
+        const height = a === s ? 1.39 : 0.4
+        travelPiece(k, x, height + 0.159, -2.06 + shift, number + deck + (a + 1))
       }
     }
     if (first) {
@@ -185,18 +208,23 @@ export function fit(
         k.box(i % 2 ? '1' : fabric, offset + 0.378, 0.909 + i * 0.042, -4.03, 0.249, 0.042, 0.173, 0.077 * i)
         k.box(cream, offset + 0.378, 0.909 + i * 0.042, -4.025, 0.236, 0.032, 0.174, 0.077 * i)
       }
+    } else if (kind === 'class3') {
+      washPanel(k, !!opening)
+      block(0, -4.248, 1.38, 0.456)
     } else {
       k.box(wood, 0, 0.45, -4.114, 1.31, 0.855, 0.654)
       k.box(cream, 0, 0.923, -4.114, 1.41, 0.091, 0.68)
       washFront(k, wood, false)
       chinaBasin(k, 0.161, 0.974, -4.058)
-      k.tube(cream, -0.328, 1.11, -4.129, 0.113, 0.341, 0.59)
-      k.ring(cream, -0.445, 1.157, -4.121, 0.089, 0.019)
+      washJug(k)
+      wallLinen(k)
       block(0, -4.114, 1.44, 0.754)
     }
     if (!pair) {
       const cupboardZ = first ? -0.703 : -1.079
       cupboard(-s, cupboardZ)
+      if (kind === 'class2' || (kind === 'class1' && number % 3 === 0))
+        travelPiece(k, -s * (W - 0.293), 2.077, cupboardZ, number + deck)
       if (kind === 'class2') {
         k.box('1', -s * (W - 0.621), 1.24, cupboardZ, 0.044, 1.31, 0.716)
         k.glass(-s * (W - 0.65), 1.24, cupboardZ, 0.665, 1.25, s * half)
@@ -219,6 +247,7 @@ export function fit(
         k.box(wood, x, 0.312, -2.77 + shift, 0.677, 0.55, first ? 1.771 : 1.482)
         k.box(first ? '34/2/2' : fabric, x, 0.61, -2.77 + shift, 0.676, 0.123, 1.52)
         k.box(first ? '34/3/1' : fabric, x - 0.256 * s, 0.819, -2.77 + shift, 0.147, 0.49, 1.51)
+        sofaTrim(k, x, -2.77 + shift, s)
         if (first) {
           // The end rails fold flat under the prepared berth. Keep the
           // footprint invariant when the passenger remakes the bed.

@@ -20,12 +20,15 @@ import {
   Box3,
   PerspectiveCamera,
   Raycaster,
+  MeshDepthMaterial,
+  Texture,
   HemisphereLight,
   DirectionalLight,
   Vector3,
 } from 'three'
 import { doorView } from '../src/doorView.ts'
 import { leafModel } from '../src/gateLeaf.ts'
+import { solidShadow } from '../src/stableShadow.ts'
 
 // Texture sources are immaterial to geometry tests. Real WebGL and image decoding run in journey.mjs.
 globalThis.Image = class {
@@ -42,6 +45,87 @@ globalThis.document = {
   },
 }
 await materials()
+
+test('opaque depth passes ignore colour textures but preserve alpha-tested silhouettes', () => {
+  const depth = new MeshDepthMaterial()
+  const texture = new Texture()
+  for (const alpha of [0, 0.5, 0]) {
+    depth.alphaTest = alpha
+    depth.map = depth.alphaMap = texture
+    solidShadow(null, null, null, null, null, depth)
+    assert.equal(depth.map, alpha ? texture : null)
+    assert.equal(depth.alphaMap, depth.map)
+  }
+})
+
+test('returning to a cabin reuses its fittings, seats and switch state without duplicating obstacles', () => {
+  const root = new Group(),
+    off = new Set(),
+    taps = new Set()
+  const tour = passage(root, 1, off, new Set(), taps)
+  const floor = tour.initial
+  const cabins = deckBays.filter((b) => b.deck === 1 && b.room?.kind === 'class1').map((b) => b.room)
+  assert.ok(cabins.length > 8)
+  const enter = (c) => {
+    const p = { x: c.x, z: c.z + c.dir, yaw: c.dir === 1 ? Math.PI : 0, pitch: 0 }
+    assert.equal(tour.update(1, p, 0.5).current, c)
+    return floor.seats
+  }
+  const c = cabins[0],
+    seats = enter(c)
+  assert.ok(seats.length)
+  enter(cabins[1])
+  const count = floor.blocks.length
+  assert.equal(enter(c), seats)
+  off.add(c.key)
+  const night = enter(c)
+  assert.notEqual(night, seats)
+  taps.add(c.key)
+  assert.notEqual(enter(c), night)
+  off.clear()
+  taps.clear()
+  assert.equal(enter(c), seats)
+  assert.equal(floor.blocks.length, count)
+  for (const cabin of cabins.slice(1, 9)) enter(cabin)
+  assert.notEqual(enter(c), seats)
+  release(root)
+})
+
+test('deck windows keep their real interiors between visits and respond to cabin switches', () => {
+  const bay = deckBays.find((b) => b.room?.kind === 'class1')
+  const eye = new PerspectiveCamera(45, 1, 0.044, 200)
+  const off = new Set(),
+    fixtures = { off, taps: new Set(), extra: new Set() }
+  const renderer = {
+    domElement: { height: 900 },
+    getRenderTarget: () => null,
+    setRenderTarget() {},
+    render(scene) {
+      this.seen = scene
+    },
+  }
+  const views = windowViews(
+    renderer,
+    new Scene(),
+    fixtures,
+    new Group(),
+    new DirectionalLight(),
+    new HemisphereLight(),
+  )
+  eye.position.set(bay.x, bay.y, bay.z + bay.side * 0.97)
+  eye.lookAt(bay.x, bay.y, bay.z)
+  const visit = (time) => {
+    views.draw('orbit', eye, time, 0, true)
+    renderer.seen = null
+    views.draw('promenade', eye, time, 0, true)
+    assert.ok(renderer.seen)
+    return renderer.seen
+  }
+  const first = visit(0)
+  assert.equal(first, visit(12))
+  off.add(bay.id)
+  assert.notEqual(first, visit(13))
+})
 
 test('portholes are glazed through the entire leaf on both sides, with a solid surround', () => {
   for (const style of ['deck', 'utility', 'iron']) {
@@ -196,6 +280,26 @@ test('the promenade stays in the sash from the open doorway through the return t
     }
   }
   release(gang)
+})
+test('only the exterior view through a closed deck porthole skips neighbouring decks', () => {
+  const root = new Group()
+  const network = passage(root, 0, new Set(), new Set())
+  const eye = { x: 38.36, y: 1.6, z: 10.54, yaw: 0, pitch: 0 }
+  const door = doorView({}, new Scene())
+  const link = { gate: { target: 'boat' }, fromHall: false, here: { x: eye.x, z: 7.332, yaw: 0 } }
+  assert.ok(door.closedPorthole(link))
+  assert.ok(!door.closedPorthole({ ...link, fromHall: true }))
+  const peek = () => {
+    network.update(0, eye, 1 / 60, door.closedPorthole(link))
+    return root.children.some((o) => o.isGroup && o.position.y === levels[1] && o.visible)
+  }
+  assert.equal(peek(), false)
+  door.aperture(link, { ...eye, z: 8.25 }, 1 / 60)
+  assert.ok(!door.closedPorthole(link))
+  assert.equal(peek(), true)
+  door.aperture(link, eye, 1)
+  assert.equal(peek(), false)
+  release(root)
 })
 test('a door behind the viewer does not request a render of the destination', () => {
   const source = new Group(),

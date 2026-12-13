@@ -27,6 +27,18 @@ globalThis.document = {
   },
 }
 await materials()
+test('turning on a sill changes room and door sound only once in each direction', () => {
+  for (const title of ['Privatbad des Kapitäns', 'Vierter Offizier']) {
+    const room = layouts[0].find((c) => c.title === title)
+    let previous
+    const sequence = [0.01, 0.08, 0.054, 0.07, 0.02, -0.01, 0.033, -0.18].map((depth) => {
+      const p = { x: room.x, z: room.z + room.dir * depth, yaw: 0, pitch: 0 }
+      previous = localRoom(0, p, previous)
+      return previous === room
+    })
+    assert.deepEqual(sequence, [false, true, true, true, true, false, false, false])
+  }
+})
 test('both passage sides keep their door spacing, including public and service entrances', () => {
   for (const [d, cells] of layouts.entries()) {
     for (const side of [-1, 1]) {
@@ -138,7 +150,8 @@ test('every doorway has a clear walking path from the cross passage through its 
   }
   assert.equal(
     mirrors,
-    522 +
+    523 +
+      rooms.filter((r) => r.kind === 'class3' && !r.target && !r.area).length +
       rooms.filter((r) => r.kind === 'wash' && r.title.startsWith('Waschraum')).length +
       rooms.filter((r) => r.kind === 'barber').length * 2,
     'actual mirror panes across all cabins and public suites',

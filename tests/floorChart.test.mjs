@@ -37,7 +37,8 @@ test('88 location choices use 88 floor plans and distinguish each boiler room an
 test('free route previews guide around the pool edge and past furniture on both sides of each deck', () => {
   const pool = charts.find((c) => c.id === 'pool')
   assert.equal(chartRoute(pool, { x: 0, z: 0 }), undefined)
-  assert.equal(tourStops.length, bathStops.length + 22 + 3 + 53 + 47)
+  assert.equal(tourStops.length, bathStops.length + 22 + 3 + 54 + 47)
+  assert.ok(tourStops.find((s) => s.name === 'Ruderhaus' && s.id === 'bridge'))
   for (const p of tourStops) {
     const sheet = charts.find((c) => c.id === p.id && (!c.compartment || c.compartment === p.goal))
     const r = chartRoute(sheet, p)

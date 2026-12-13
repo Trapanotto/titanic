@@ -1,8 +1,29 @@
 # Titanic im Browser · Bestandsaufnahme vom 13. Dezember 2026
 
-## Vom Steuerrad zur Freitreppe
+## Ruderhaus, Offiziersquartiere und Kabinen
 
-Der [Brückenrundgang](https://trapanotto.github.io/titanic/?weg=bruecke) führt über neun Stationen bis auf das A-Deck. Beim letzten Messpaar lief je ein frischer Edge-Browser mit WebGL 2 auf der GeForce RTX 3080 bei 1920 × 1080. Der Lauf beginnt am Steuerrad nach dem Laden. Der Test hält die Vorwärtstaste, richtet die Blickrichtung anhand des sichtbaren Pfeils aus und erfasst die Abstände zwischen den Animationsbildern des Browsers. Die acht Teilstrecken dauern zusammen rund 37 Sekunden. Alle Türen werden im normalen Rundgang durchquert.
+Der [Brückenrundgang](https://trapanotto.github.io/titanic/?weg=bruecke) führt vom Manövrierrad über das [Ruderhaus](BRUECKE.md) unmittelbar ins Navigationszimmer. Die zweite Tür öffnet sich zum Gang der Offiziere. Die Schwellen werden beim Gehen in beiden Richtungen durchquert. Ein eigener direkter Durchgang zum Kartenraum fehlt weiterhin.
+
+Vom Bootsdeck bis Orlop sind 25 weitere [Räume](STATIONEN.md) eingerichtet. Die 1.289 Einträge umfassen auch Zugänge und mehrfach genutzte Grundrisse. 1.179 Räume werden direkt im Gangmodell eingerichtet. Zu ihnen gehören 826 [Standardkabinen](KABINENDETAILS.md) der drei Klassen. Alle 377 Kabinen der dritten Klasse haben nun einen nutzbaren Spiegel. Ort und Abmessungen der einzelnen Abteile sind im Gangmodell zum Teil rekonstruiert. Eine vollständige Übereinstimmung mit der historischen Raumaufteilung ist offen.
+
+Bei den 19 [Figurenvarianten](FIGUREN.md) folgen Kiefer, Augen, Haaransatz und Frisur jetzt enger der jeweiligen Kopfform. Die sechs Porträtvorlagen wiederholen sich weiterhin. Besonders im Profil bleiben die Übergänge zwischen Haut, Haar und Kragen erkennbar.
+
+Die Grafik hält häufig verwendete Kabinen und Fensteransichten vor. Beim Blick von außen durch eine geschlossene Deckstür begrenzt die zweite Kamera ihr Bild auf das Bullauge. Die darunterliegende Etage wird erst mit dem Öffnen der Tür sichtbar. Die Ladephase bereitet diese Ansicht, die Lichtberechnung und die Gemälde im Treppenhaus vor.
+
+### Messung auf der erweiterten Strecke
+
+Gemessen vor der Korrektur der Standortanzeige auf Türschwellen. Je ein frischer Edge-Browser mit WebGL 2 auf einer GeForce RTX 3080 bei 1920 × 1080. Der [Lauftest](tests/watchWalk.mjs) folgt mit der Vorwärtstaste dem Wegpfeil über neun Stationen vom Steuerrad zur Freitreppe auf A. Beide Läufe dauerten rund 38 Sekunden. Die Messwerte sind Abstände zwischen den Animationsbildern des Browsers nach dem Einstieg. Ladezeit und Ausgabe am Monitor werden nicht erfasst.
+
+| Modus | Bilder | Ø Bilder/s | P95 | P99 | Bis 16,67 ms | Über 50,5 ms | Längster Abstand |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Maximal | 5100 | 132,6 | 13,9 ms | 14,0 ms | 99,9 % | 0 | 41,7 ms |
+| Auto | 2868 | 74,5 | 20,6 ms | 25,1 ms | 76,8 % | 0 | 43,1 ms |
+
+Im Auto-Lauf wechselte die Grafik auf die beiden niedrigeren Leistungsstufen. In einem früheren Lauf auf derselben Strecke blieb Auto auf der höchsten Stufe und erreichte 135,3 Bilder/s. Die Ursache für die Streuung ist offen. Bei der ersten Messung dieser Strecke vor dem Eingrenzen der zweiten Kamera lagen die P99-Werte bei 20,8 ms. Einzelne Bilder überschreiten weiterhin das Zeitbudget von 16,67 ms. Für die übrigen Wege über das Schiff liegt keine flächendeckende Leistungsmessung vor.
+
+## Vor dem Einbau des Ruderhauses
+
+Der [Brückenrundgang](https://trapanotto.github.io/titanic/?weg=bruecke) führt über neun Stationen bis auf das A-Deck. Beim damaligen Messpaar lief je ein frischer Edge-Browser mit WebGL 2 auf der GeForce RTX 3080 bei 1920 × 1080. Der Lauf beginnt am Steuerrad nach dem Laden. Der Test hält die Vorwärtstaste, richtet die Blickrichtung anhand des sichtbaren Pfeils aus und erfasst die Abstände zwischen den Animationsbildern des Browsers. Die acht Teilstrecken dauern zusammen rund 37 Sekunden. Alle Türen werden im normalen Rundgang durchquert.
 
 | Modus | Bilder | Ø Bilder/s | P95 | P99 | Bis 16,67 ms | Über 50,5 ms | Längster Abstand |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -11,7 +32,7 @@ Der [Brückenrundgang](https://trapanotto.github.io/titanic/?weg=bruecke) führt
 
 Die Automatik blieb in diesem Durchgang auf der höchsten Stufe. Auch bei diesem Ergebnis stockten einzelne Bilder beim Verlassen der Brücke, auf dem Bootsdeck und vor dem Treppenhaus. Die Werte schwankten zwischen den Entwicklungsläufen. Durchgehend 60 Bilder/s auf dem ganzen Schiff sind damit weiterhin offen. Der Test erfasst weder den Seitenaufbau noch die exakte Ausgabe am Monitor. Er lässt sich mit den [Befehlen im README](README.md) wiederholen.
 
-Die Grafik bereitet zusätzliche Materialien, Kabinen, Fenster und Spiegel schon in der Ladephase vor. Der Blick durch eine Tür übernimmt die Tageslichtquelle des jeweiligen Zielraums. Für die Treppengeländer kann die Grafik die Eisenarbeiten einzelner Läufe hinter mehreren Absätzen auslassen. Der neue Materialaufbau für Holz, Teak und Stoffe sowie die Anpassungen der 19 Figurenvarianten werden im gesamten Rundgang verwendet. Die [Figuren](FIGUREN.md) haben weiterhin sechs Porträtvorlagen. Die [Raumfolge](STATIONEN.md) enthält noch Lücken, insbesondere beim historischen direkten Weg zum Ruderhaus.
+Die Grafik bereitet zusätzliche Materialien, Kabinen, Fenster und Spiegel schon in der Ladephase vor. Der Blick durch eine Tür übernimmt die Tageslichtquelle des jeweiligen Zielraums. Für die Treppengeländer kann die Grafik die Eisenarbeiten einzelner Läufe hinter mehreren Absätzen auslassen. Der neue Materialaufbau für Holz, Teak und Stoffe sowie die Anpassungen der 19 Figurenvarianten werden im gesamten Rundgang verwendet. Die [Figuren](FIGUREN.md) haben weiterhin sechs Porträtvorlagen. Dieser Lauf fand vor der Erweiterung der [Raumfolge](STATIONEN.md) um das Ruderhaus statt.
 
 ## Zweite Messung mit dem erweiterten Bootsdeck
 

@@ -11,6 +11,7 @@ function station(label: string, depth = 1.5): Mark {
 // the split staircase down to the clock. No changes to the visitor's pose.
 const deck = rooms.filter((c) => c.deck === 0 && c.side === 1 && c.target === 'boat')
 const gates = deck.sort((a, b) => b.x - a.x)
+export const returnGate = gates[1]
 const stair = rooms.find((c) => c.deck === 0 && c.target === 'stairs')!
 export const wheel = tourStops.find((q) => q.name === 'Steuerrad')!
 export const watchStops: Mark[] = [
@@ -21,7 +22,7 @@ export const watchStops: Mark[] = [
   station('Privatbad des Kapitäns'),
   station('Vierter Offizier', 1.02),
   station('Offiziersmesse', 1.02),
-  { label: 'Bootsdeck', goal: gates[0], id: 'boat', tier: 0, x: gates[1].x + 2.8, z: 9.22 },
+  { label: 'Bootsdeck', goal: gates[0], id: 'boat', tier: 0, x: returnGate.x + 2.8, z: 9.22 },
   { label: 'Freitreppe · A-Deck', goal: stair, id: 'stairs', tier: 0, x: 0, z: 3.92 },
 ]
 

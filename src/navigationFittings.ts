@@ -6,6 +6,9 @@ import { bed, chair, desk, table } from './furniture.ts'
 import { basin } from './basin.ts'
 import { luggage } from './joinery.ts'
 import type { Room } from './manifest.ts'
+import { leafModel } from './gateLeaf.ts'
+import { navigationDoor, navigationRoom } from './wheelhousePlan.ts'
+import { enamel } from './yard.ts'
 
 type Block = (x: number, z: number, w: number, d: number) => void
 const wood = '1',
@@ -290,7 +293,16 @@ function navigation(k: Craft, block: Block, W: number, chart: boolean, lit: bool
       block(x, z, W - 1.23, 0.99)
     }
   }
-  sidecase(k, block, W, -1, -1.76, 2.374, !chart)
+  if (chart) sidecase(k, block, W, -1, -1.76, 2.374, false)
+  else {
+    const x = navigationRoom.x - navigationDoor.x
+    const edge = navigationRoom.z - navigationDoor.z
+    k.merge(leafModel('salon', true), x - 0.155, 0, edge + 0.55, half)
+    for (const side of sides) k.box(wood, x - 0.114, 1.036, edge + side * 0.59, 0.207, 2.09, 0.088)
+    k.box(wood, x - 0.114, 2.08, edge, 0.207, 0.091, 1.288)
+    k.box(enamel('WHEELHOUSE'), x - 0.099, 2.237, edge, 0.871, 0.164, 0.079, half)
+    sidecase(k, block, W, -1, -2.746, 0.84, true)
+  }
   // Only the chart room has uninterrupted shelving on the right.
   if (chart) sidecase(k, block, W, 1, -1.32, 1.48, true)
   const a = new Craft()

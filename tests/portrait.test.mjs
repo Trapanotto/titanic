@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Vector3 } from 'three'
+import { Group, Raycaster, Vector3 } from 'three'
 import { portrait } from '../src/portrait.ts'
 import { cast } from '../src/cast.ts'
 import { materials } from '../src/craft.ts'
@@ -16,6 +16,38 @@ globalThis.document = {
   }),
 }
 await materials()
+
+test('Hair roots meet each individual skull and the crown clears the skin', () => {
+  for (const [id] of cast.entries()) {
+    const head = new Group()
+    portrait(head, id)
+    const [skin, parts] = head.children
+    const { position, hairline } = parts.children[0].geometry.attributes
+    assert.ok(position.array.every(Number.isFinite))
+    assert.ok(hairline.array.every(Number.isFinite))
+    const pitch = 137
+    for (let j = 0; j < pitch - 1; j += 8) {
+      // Measure independently with Three's triangle intersections.
+      for (const row of [0, 4]) {
+        const i = row * pitch + j
+        const start = new Vector3(0, position.getY(i), -0.005)
+        const offset = new Vector3().fromBufferAttribute(position, i).sub(start)
+        const length = offset.length()
+        const hit = new Raycaster(start, offset.normalize()).intersectObject(skin, false).at(-1)
+        if (row === 0) {
+          assert.ok(hit && Math.abs(length - hit.distance) < 0.0004, 'root at ' + j + ' on portrait ' + id)
+          assert.ok(hairline.getX(i) > 0 && hairline.getY(i) > 0)
+        } else if (hit) {
+          assert.ok(length > hit.distance + 0.0005, 'hair clearance at ' + j + ' on portrait ' + id)
+        }
+      }
+    }
+    const duplicate = new Group()
+    portrait(duplicate, id)
+    assert.equal(duplicate.children[0].geometry, skin.geometry)
+    assert.equal(duplicate.children[1].children[0].geometry, parts.children[0].geometry)
+  }
+})
 
 test('Lip contact, jaw excursion and blinking survive smiling and a lateral gaze for every identity', () => {
   for (const [id] of cast.entries()) {

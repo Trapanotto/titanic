@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { solidShadow } from './stableShadow.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cast, fabric } from './cast.ts'
 import { neck } from './profile.ts'
@@ -383,6 +384,10 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
         s,
       )
     return { s, arm, leg, elbow, knee, wrist, ankle }
+  })
+  base.traverse((mesh) => {
+    if (mesh.castShadow && mesh instanceof T.Mesh && !mesh.customDepthMaterial)
+      mesh.onBeforeShadow = solidShadow
   })
   return { base, head, joints, skirt, drape, blink }
 }

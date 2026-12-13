@@ -2,6 +2,7 @@ import * as T from 'three'
 import { cast } from './cast.ts'
 import { complexion, features, expression } from './expression.ts'
 import { details } from './profile.ts'
+import { roundProfile } from './jaw.ts'
 import { spectacles, hat } from './outfitter.ts'
 import { bonnet } from './millinery.ts'
 import landmarks from './landmarks.json' with { type: 'json' }
@@ -96,7 +97,10 @@ function face(identity: number, distant: boolean) {
       0.0032 * cheek * cheekbone +
       0.0017 * mouth * flare +
       0.0018 * brow * forehead
-    pos.push(px, py, pz)
+    // Slight mastoid depression directly below the root of the ear.
+    // Keeps the cheek mesh behind the concha across different builds.
+    const concha = Math.abs(x) > 6.5 ? Math.exp(-((y / 2.35) ** 2 + ((z + 2.49) / 1.91) ** 2)) : 0
+    pos.push(px - Math.sign(x) * 0.00247 * concha, py, pz)
     uv.push(u / 1536, 1 - v / 1024)
     secondary.push(u2 / 1536, 1 - v2 / 1024, (member.blend ?? 0) * (1 - 0.95 * eye))
   }
@@ -118,7 +122,9 @@ function face(identity: number, distant: boolean) {
       const jaw = T.MathUtils.smoothstep(-y, 0.024, 0.069)
       const under = jaw * Math.exp(-((x / 0.044) ** 2))
       const d = 0.106 - 0.007 * jaw
-      const py = 0.101 + y * c + under * (0.007 * Math.sin(2 * angle) - 0.003 * Math.sin(4 * angle))
+      const throat = Math.exp(-(((angle - 0.59) / 0.26) ** 2))
+      const py =
+        0.101 + y * c + under * (0.007 * Math.sin(2 * angle) - 0.003 * Math.sin(4 * angle) - 0.0065 * throat)
       pos.push(x * c * (1 - 0.14 * jaw * s), py, z * c - d * s)
       const nearEar = Math.abs(x) > 0.052
       const shift = nearEar ? Math.min(38, s * 53) : s * 13
@@ -134,6 +140,7 @@ function face(identity: number, distant: boolean) {
     }
     last = next
   }
+  if (!distant) roundProfile(pos, uv, secondary, indices)
   features(g, pos, uv, secondary, indices, identity, distant)
   g.setIndex(indices)
   g.computeVertexNormals()
@@ -180,8 +187,8 @@ export function portrait(head: T.Group, identity: number, distant = false) {
     const colour = [0x211d1c, 0xc1a477, 0x1a1514, 0x121b2a, 0x4b3e32, 0xd5b384][id]
     if (lady) {
       for (const s of sides) {
-        k.ball(0xeee4c4, s * 0.073, 0.0665, 0.021, 0.0048)
-        k.ball(brass, s * 0.073, 0.0725, 0.021, 0.0022)
+        k.ball(0xeee4c4, s * 0.0755, 0.0665, 0.021, 0.0048)
+        k.ball(brass, s * 0.0755, 0.0725, 0.021, 0.0022)
       }
     }
     if (member.glasses) spectacles(k, member)
@@ -211,7 +218,7 @@ export function portrait(head: T.Group, identity: number, distant = false) {
     if (lady && member.hat !== 'bare') bonnet(g, member)
     hats.set(identity, g)
   }
-  details(head, identity)
+  details(head, identity, surface.geometry)
   head.add(hats.get(identity)!.clone())
   return expression(surface, member.face, identity)
 }

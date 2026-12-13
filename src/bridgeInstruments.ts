@@ -243,8 +243,7 @@ export function instruments(k: Craft, f: Floor, root: T.Group, ticks: Tick[], co
     }
   })
 }
-function binnacle(k: Craft, f: Floor, root: T.Group, ticks: Tick[]) {
-  const z = -1.384
+export function binnacle(k: Craft, f: Floor, root: T.Group, ticks: Tick[], z = -1.384) {
   const fixture = new Craft()
   fixture.box(timber, 0, 0.039, 0, 0.563, 0.078, 0.584)
   fixture.tube(timber, 0, 0.606, 0, 0.219, 1.075, 1, 28)
@@ -337,7 +336,7 @@ const spoke = new T.LatheGeometry(
 )
 const rim = new T.TorusGeometry(0.469, 0.041, 14, 112)
 const moulding = new T.TorusGeometry(1, 0.014, 8, 112)
-export function navigatingHelm(k: Craft, f: Floor, root: T.Group, ticks: Tick[]) {
+export function navigatingHelm(k: Craft, f: Floor, root: T.Group, ticks: Tick[], innerZ: number) {
   const y = 1.024,
     z = -0.141
   shaft(k, 0, z - 0.219, 0.925, 0.106)
@@ -381,6 +380,9 @@ export function navigatingHelm(k: Craft, f: Floor, root: T.Group, ticks: Tick[])
     wheel.merge(a)
   }
   wheel.bake(hub)
+  const inner = hub.clone()
+  inner.position.set(0, 1.08, innerZ)
+  root.add(inner)
   const dial = group(root, 0.516, 2.403, -1.997)
   const face = new Craft()
   face.box(ebony, 0, 0, 0, 0.366, 0.325, 0.174)
@@ -406,6 +408,7 @@ export function navigatingHelm(k: Craft, f: Floor, root: T.Group, ticks: Tick[])
   k.ball(ebony, 1.166, 0.977, -1.827, 0.032)
   ticks.push((t, dt) => {
     hub.rotation.z += ((root.userData.angle ?? 0) - hub.rotation.z) * (1 - Math.exp(-dt * 4.2))
+    inner.rotation.z = hub.rotation.z
     // Evershed dial marks one degree per PI/79 radians.
     arrow.rotation.z = (hub.rotation.z * 18) / 79
     const night = dayglass.uniforms.night.value

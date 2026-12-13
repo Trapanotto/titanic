@@ -68,13 +68,19 @@ test('Lowe’s officer groups and the captain’s three rooms share the correct 
     'Navigationszimmer',
     'Kapitänskajüte',
     'Schlafzimmer des Kapitäns',
-    'Privatbad des Kapitäns',
     'Vierter Offizier',
+    'Privatbad des Kapitäns',
+    'Rauchzimmer der Offiziere',
   ].map((t) => find(0, t))
   for (const [i, c] of starboard.entries()) {
     assert.equal(c.side, 1)
     if (i) assert.ok(c.x < starboard[i - 1].x, c.title)
   }
+  const passage = layouts[0].filter(
+    (c) => c.target === 'boat' && c.side === 1 && c.x > starboard[5].x && c.x < starboard[3].x,
+  )
+  assert.equal(passage.length, 1)
+  assert.ok(Math.abs(passage[0].x - 52.31) < 0.1)
 })
 
 test('the nine staff cabins and unnumbered C deck service spaces retain their locations', () => {

@@ -2,6 +2,7 @@ import { mailDeckAt, thirdDeckAt } from './mealDoors.ts'
 import { bathStops } from './bathStops.ts'
 import { sections } from './stokeholds.ts'
 import { rooms } from './manifest.ts'
+import { place } from './catalog.ts'
 import type { Mark } from './navigator.ts'
 
 export type TourStop = Mark & { index: number; name: string; yaw: number; pitch?: number }
@@ -58,6 +59,7 @@ const points: [string, string, number, number, number, number][] = [
   ['third', 'Treppe zur Scotland Road', 0, -6.56, 3.141592653589793, -0.426],
   ['third', 'Achterer Speisesaal', 3.84, 13.94, -0.52, -0.13],
   ['bridge', 'Steuerrad', 0, 1.017, 0, -0.27],
+  ['bridge', 'Ruderhaus', 0, place('bridge').length / 2 + 2.76, 0, -0.24],
   ['bridge', 'Maschinentelegraf', -3.473, -0.474, 0.932, -0.569],
   ['bridge', 'Kartentisch', -2.496, 0.41, pi, -0.569],
   ['bridge', 'Brückennock', -9.58, 0.752, 1.008, -0.145],

@@ -5,7 +5,24 @@ import { makeWell, crossWell } from '../src/landings.ts'
 import { Floor } from '../src/walk.ts'
 import { GateSwing } from '../src/gateSwing.ts'
 import { gateFrames, nearGate } from '../src/gateways.ts'
-import { insideDoor } from '../src/aDoors.ts'
+import { insideDoor, across } from '../src/aDoors.ts'
+import { wheelPort, wheelStarboard, navigationDoor } from '../src/wheelhousePlan.ts'
+
+test('the two after doors of the wheelhouse lead to distinct spaces and map back to their original hinges', () => {
+  for (const frame of [wheelPort, wheelStarboard]) {
+    const p = { ...insideDoor(frame, 0.23), yaw: Math.PI, pitch: -0.1 }
+    const route = nearGate('bridge', new Floor(30, 16), p)
+    assert.equal(route.here, frame)
+    if (frame === wheelStarboard) assert.deepEqual(route.there, navigationDoor)
+    else assert.ok(route.there.z < 0)
+    const other = { ...route.there, ...insideDoor(route.there, 0.23), pitch: 0 }
+    const reverse = nearGate('hall0', new Floor(140, 24), other)
+    assert.deepEqual(reverse.there, frame)
+    const q = across(reverse.here, reverse.there, across(frame, route.there, p))
+    assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < 1e-6)
+    assert.ok(Math.cos(q.yaw - p.yaw) > 0.999999)
+  }
+})
 import { captainLink } from '../src/captainDoors.ts'
 import { floorPlan, localRoom } from '../src/passages.ts'
 
@@ -27,7 +44,7 @@ test('Bridge walk has distinct reachable marks and the two captain door pairs in
   assert.equal(route, undefined)
 })
 
-test('The bridge passage stays shut behind the helmsman until he turns around', () => {
+test('The rear port door stays shut at the helm and swings on approach from the wheelhouse', () => {
   const gate = wheel.goal
   const {
     hall,
@@ -36,7 +53,8 @@ test('The bridge passage stays shut behind the helmsman until he turns around', 
   const link = { gate, here, there: hall, fromHall: false }
   const swing = new GateSwing()
   assert.equal(swing.aperture(link, wheel, 1 / 60), false)
-  assert.ok(swing.aperture(link, { ...wheel, yaw: Math.PI }, 1 / 60))
+  assert.equal(swing.aperture(link, { ...wheel, yaw: Math.PI }, 1 / 60), false)
+  assert.ok(swing.aperture(link, { ...here, z: here.z - 1.12, pitch: 0 }, 1 / 60))
 })
 
 test('The bearing leads past the hinged leaf and back down to deck A at different frame intervals', () => {

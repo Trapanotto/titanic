@@ -9,6 +9,7 @@ import { outdoor, place, decks } from './catalog.ts'
 import { beam, deckDoors, type DeckDoor } from './hull.ts'
 import { hallDeck, nearestGate, hallId, nameOf, roomByKey, type Room } from './manifest.ts'
 import type { Walker } from './passages.ts'
+import { navigationDoor, navigationRoom, wheelPort, wheelStarboard } from './wheelhousePlan.ts'
 
 export function exposed(id: string, p: Walker) {
   if (!outdoor.has(id) || id === 'orbit') return false
@@ -45,6 +46,10 @@ export function approach(
   const { x, z, yaw } = p
   const forward = Math.cos(yaw)
   const d = hallDeck(id)
+  if (current === navigationRoom) {
+    const facing = facesOpening(p, navigationDoor, 0.73)
+    if (facing) return { kind: 'passage', target: 'bridge', label: 'Ruderhaus betreten', ...facing }
+  }
   if (current)
     return { kind: 'light', label: 'Deckenlicht ' + (off.has(current.key) ? 'einschalten' : 'ausschalten') }
   if (d >= 0) {
@@ -120,6 +125,12 @@ export function approach(
       }
     }
     const dist = (id === 'boilers' ? chamber(roomByKey.get(gate)).hall : place(id).length / 2) - z
+    if (id === 'bridge') {
+      const port = x < 0
+      const facing = facesOpening(p, port ? wheelPort : wheelStarboard, 0.73)
+      if (facing) return { ...corridor(facing.near), label: port ? 'Zum Gang' : 'Navigationszimmer betreten' }
+      return
+    }
     if (id === 'stairs' && isFlight(tier)) return
     if (['stairs', 'reception', 'dining', 'bath', 'pool'].includes(id)) {
       for (const target of ['reception', 'dining', 'stairs', 'pool', 'bath']) {

@@ -14,16 +14,33 @@ const works = [
   ['emigrant', 1200 / 931],
   ['landscape', 1200 / 928],
 ] as const
-const pictures = new Map<string, T.Material>()
+const pictures = new Map<string, T.MeshStandardMaterial>()
+const ready: Promise<void>[] = []
 function painting(name: string) {
   if (!pictures.has(name)) {
-    const map =
-      typeof window === 'undefined' ? new T.Texture() : new T.TextureLoader().load('./' + name + '.jpg')
+    const map = new T.Texture()
+    if (typeof window !== 'undefined') {
+      const image = new Image()
+      image.src = './' + name + '.jpg'
+      ready.push(
+        image.decode().then(() => {
+          map.image = image
+          map.needsUpdate = true
+        }),
+      )
+    }
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 8
     pictures.set(name, new T.MeshStandardMaterial({ map, roughness: 0.704 }))
   }
   return pictures.get(name)!
+}
+// A TextureLoader started by the first landing can miss the warm-up render.
+// Decode alongside the sky and explicitly upload even the canvases behind us.
+export async function landingPictures() {
+  const maps = works.map(([name]) => painting(name).map!)
+  await Promise.all(ready)
+  return maps
 }
 function baluster(k: Craft, x: number, z: number, y: number) {
   k.box('2', x, y + 0.504, z, 0.26, 1.035, 0.26)

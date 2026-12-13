@@ -10,6 +10,7 @@ import { threshold } from './pilot.ts'
 import { deckDoors } from './hull.ts'
 import { decks, place, outdoor } from './catalog.ts'
 import type { Floor } from './walk.ts'
+import { navigationRoom, wheelPort, wheelStarboard } from './wheelhousePlan.ts'
 
 export type Position = { x: number; z: number }
 type Stop = Position & { align?: number; through?: boolean; extend?: Position; label: string }
@@ -165,6 +166,18 @@ const length = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.z - b.z)
 function exits(id: string, deck: number, p: Position, room: Room, compartment?: Room): Stop[] {
   if (deck < 0) {
     const label = 'Zum Gang'
+    if (id === 'bridge') {
+      const starboard = room === navigationRoom || (room.deck === 0 && room.title === 'Kapitänskajüte')
+      const frame = starboard ? wheelStarboard : wheelPort
+      return [
+        {
+          ...insideDoor(frame, 0.617),
+          extend: insideDoor(frame, -0.45),
+          label: starboard ? 'Zum Navigationszimmer' : label,
+          through: true,
+        },
+      ]
+    }
     if (outdoor.has(id)) {
       return deckDoors(id).map((door) => ({
         ...threshold(door, 1.92),

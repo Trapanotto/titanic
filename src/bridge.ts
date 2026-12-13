@@ -1,14 +1,15 @@
 import { deckWindow } from './deckWindows.ts'
+import { wheelhouse, innerHelm } from './wheelhouse.ts'
 import * as T from 'three'
 import { Craft, pi, half, sides, dayglass, lit, light, cream, coal, type Tick } from './craft.ts'
 import { company } from './company.ts'
 import type { Place } from './catalog.ts'
 import type { Floor } from './walk.ts'
-import { enamel, cover, windlass, winch } from './yard.ts'
+import { cover, windlass, winch } from './yard.ts'
 import { chart, log, canvasPanel, fixes, plot } from './bridgeFaces.ts'
 import { watch, type Station } from './bridgeWatch.ts'
 import { bridgeFlank, whistles } from './bridgeSignals.ts'
-import { ebony, golden, honey, glazing, instruments, navigatingHelm } from './bridgeInstruments.ts'
+import { ebony, golden, honey, glazing, instruments, navigatingHelm, binnacle } from './bridgeInstruments.ts'
 
 const timber = '20',
   casework = '1',
@@ -284,18 +285,12 @@ function chartReader(root: T.Group, ticks: Tick[], stations: Station[], x: numbe
 function lining(k: Craft, f: Floor, H: number, L: number) {
   // Rear windows look into the wheelhouse. The telemotor and dedicated
   // telephone sets are visible through the panes from the chart desks.
-  k.box('10/6/2', 0, -0.072, L + 1.71, 9.372, 0.144, 3.47)
+  k.box('10/6/2', 0, -0.072, L + 1.71, 9.372, 0.144, 3.42)
   k.box('16/4/2', 0, 1.443, L + 3.42, 9.351, 2.903, 0.103)
   k.box(wall, 0, H, L + 1.708, 9.363, 0.127, 3.45)
   k.tube(ebony, 0, 0.681, L + 1.808, 0.183, 1.368)
   k.tube(golden, 0, 1.07, L + 1.801, 0.244, 0.28, 1, 32, 0, half)
-  k.ring(timber, 0, 1.08, L + 2.116, 0.492, 0.043)
-  for (let i = 0; i < 8; i++) {
-    const a = (i * pi) / 4
-    k.rod(timber, [0, 1.08, L + 2.116], [0.661 * Math.sin(a), 1.08 + 0.661 * Math.cos(a), L + 2.116], 0.024)
-  }
-  k.tube(timber, 0, 0.684, L + 0.831, 0.22, 1.36, 1, 24)
-  k.tube(golden, 0, 1.477, L + 0.831, 0.25, 0.239, 0.38, 36)
+  k.tube(honey, 0, 1.08, L + 1.988, 0.072, 0.19, 1, 32, 0, half)
   for (const s of sides) {
     k.box(wall, s * 4.636, H / 2, L + 1.648, 0.142, H, 3.49)
     k.box(timber, s * 4.531, 1.4, L + 1.232, 0.186, 2.82, 0.136)
@@ -334,35 +329,30 @@ function lining(k: Craft, f: Floor, H: number, L: number) {
     }
   }
 
-  // Two chart stations flanking the central passage. The after face of the
-  // wheelhouse is the limit of the playable 14-foot-deep floor.
+  // Leave a clear route past the outboard end of each chart table.
   for (const s of sides) {
     const w = 4.125
-    k.box('16/3/2', s * 2.616, 0.561, L + 0.041, w, 1.122, 0.14)
+    k.box('16/3/2', s * 2.092, 0.561, L + 0.041, 3.077, 1.122, 0.14)
     k.box(wall, s * 2.616, 2.596, L + 0.041, w, 0.693, 0.14)
-    for (let i = 0; i < 5; i++) {
-      const x = s * (0.978 + 0.819 * i)
+    for (let i = 0; i < 4; i++) {
+      const x = s * (0.957 + 0.764 * i)
       for (const d of sides) {
-        k.box(timber, x + d * 0.379, 1.709, L - 0.044, 0.065, 1.164, 0.093)
-        k.box(wall, x + d * 0.401, 1.709, L + 0.033, 0.046, 1.16, 0.109)
-        k.box(timber, x, 1.709 + d * 0.552, L - 0.044, 0.761, 0.068, 0.093)
+        k.box(timber, x + d * 0.35, 1.709, L - 0.044, 0.065, 1.164, 0.093)
+        k.box(wall, x + d * 0.359, 1.709, L + 0.033, 0.046, 1.16, 0.109)
+        k.box(timber, x, 1.709 + d * 0.552, L - 0.044, 0.702, 0.068, 0.093)
       }
-      k.box(glazing, x, 1.709, L - 0.082, 0.698, 1.064, 0.021)
-      k.box(cream, x, 1.829, L - 0.118, 0.692, 0.037, 0.044)
+      k.box(glazing, x, 1.709, L - 0.082, 0.64, 1.064, 0.021)
+      k.box(cream, x, 1.829, L - 0.118, 0.638, 0.037, 0.044)
       k.box(cream, x, 1.71, L - 0.117, 0.031, 1.054, 0.043)
-      k.box(timber, x, 1.132, L - 0.087, 0.818, 0.087, 0.164)
-      k.box('0', x, 0.549, L - 0.072, 0.748, 0.928, 0.082)
+      k.box(timber, x, 1.132, L - 0.087, 0.763, 0.087, 0.164)
+      k.box('0', x, 0.549, L - 0.072, 0.694, 0.928, 0.082)
     }
     k.box(timber, s * 0.614, 1.057, L - 0.067, 0.124, 2.115, 0.135)
     k.box(golden, s * 0.584, 1.037, L - 0.145, 0.014, 2.074, 0.024)
-    k.box(timber, s * 0.281, 1.023, L - 0.058, 0.546, 2.037, 0.108)
-    for (const y of [0.538, 1.518]) {
-      k.box('1', s * 0.28, y, L - 0.121, 0.438, 0.792, 0.035)
-      k.box('0', s * 0.28, y, L - 0.151, 0.378, 0.728, 0.022)
-      k.box(golden, s * 0.28, y - 0.365, L - 0.165, 0.372, 0.012, 0.016)
-    }
-    k.box(honey, s * 0.113, 1.014, L - 0.165, 0.052, 0.159, 0.026)
-    k.ball(golden, s * 0.113, 1.026, L - 0.206, 0.032)
+    k.box('0', s * 0.28, 0.556, L - 0.047, 0.562, 1.117, 0.123)
+    k.box('1', s * 0.28, 0.546, L - 0.121, 0.439, 0.793, 0.035)
+    k.box(glazing, s * 0.28, 1.716, L - 0.078, 0.56, 1.116, 0.021)
+    k.box(cream, s * 0.28, 1.829, L - 0.116, 0.56, 0.037, 0.044)
     chartDesk(k, f, s * 2.579, L - 0.566)
     for (const t of sides) {
       k.box(cream, s * 4.692, H / 2, t * (L - 0.207), 0.143, H, 0.414)
@@ -373,16 +363,15 @@ function lining(k: Craft, f: Floor, H: number, L: number) {
       k.rod(cream, [s * 4.683, 2.325, z], [s * 4.683, 2.683, z * 0.643], 0.028)
     }
   }
-  k.box(wall, 0, 2.47, L + 0.041, 1.15, 0.875, 0.127)
-  k.box(timber, 0, 2.095, L - 0.06, 1.35, 0.123, 0.179)
-  k.box(enamel('PASSAGE'), 0, 2.267, L - 0.083, 0.783, 0.151, 0.063)
+  k.box(wall, 0, 2.596, L + 0.041, 1.15, 0.693, 0.127)
+  k.box(timber, 0, 1.709, L - 0.044, 0.065, 1.164, 0.093)
+  for (const y of [1.132, 2.261]) k.box(timber, 0, y, L - 0.087, 1.156, 0.087, 0.164)
 }
 
 export function bridge(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place) {
   const W = p.width / 2,
     L = p.length / 2,
     H = p.height
-  // Leave the swing arc of the passage door behind the observer.
   f.spawn = { x: 0, z: 1.017, yaw: 0, pitch: -0.27 }
   k.box('10/14/2', 0, -0.103, 0, 2 * W, 0.206, 2 * L)
   k.box('16/6/3', 0, H + 0.072, 0, 9.565, 0.145, 2 * L + 0.242)
@@ -399,16 +388,19 @@ export function bridge(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Plac
   lookout(k)
   wings(k, f, W, L, H)
   lining(k, f, H, L)
+  wheelhouse(k, f, L, H)
+  binnacle(k, f, root, ticks, L + 0.831)
   const controls: Station[] = []
   instruments(k, f, root, ticks, controls)
-  navigatingHelm(k, f, root, ticks)
+  navigatingHelm(k, f, root, ticks, L + innerHelm)
   whistles(k, root, ticks, controls, -0.512, -L + 0.209)
   for (const s of sides) {
     bridgeFlank(k, f, root, ticks, controls, s, L, H)
     chartReader(root, ticks, controls, s * 2.579, L - 0.566)
   }
-  watch(root, controls)
+  watch(root, controls, L, L + innerHelm)
   const lightWell: T.PointLight[] = []
+  const binnacleLight = lit(root, -0.17, 2.31, L + 2.943, 3.45, 3.72, 0xffdbad)
   for (const s of sides) {
     for (const x of [2.693, 7.714, 12.071]) {
       const A = s * x
@@ -422,6 +414,7 @@ export function bridge(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Plac
   }
   ticks.push(() => {
     const night = dayglass.uniforms.night.value
+    binnacleLight.intensity = night ? 0.62 : 3.45
     for (const l of lightWell) {
       l.color.setHex(night ? 0xff9c55 : 0xf4f7ff)
       l.intensity = night ? 0.612 : 4.271
