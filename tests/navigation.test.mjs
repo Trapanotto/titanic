@@ -201,7 +201,12 @@ test('all twelve maintenance walks can be climbed, traversed and descended on bo
     for (const side of [-1, 1]) {
       const top = id === 'engine' ? 4 : 2
       let f = base
-      const p = { x: base.ladders.find((l) => l.side === side).x, z: 0, yaw: 0, pitch: 0 }
+      const p = {
+        x: base.ladders.find((l) => l.side === side).x,
+        z: 0,
+        yaw: 0,
+        pitch: 0,
+      }
       for (const dir of [1, -1]) {
         for (let i = 0; i < top; i++) {
           const l = f.ladders.find((l) => l.destination.tier === f.tier + dir * side)
@@ -253,7 +258,7 @@ test('a marked point beyond a narrow gap remains routable in both directions', (
     assert.ok(nav.reached('hall1', undefined, p), JSON.stringify(p))
   }
 })
-test('the common landing and all 1241 entries are mutually reachable with the displayed guidance', () => {
+test('the common landing and all 1264 entries are mutually reachable with the displayed guidance', () => {
   const failures = []
   let visited = 0
   for (const [deck, entries] of layouts.entries()) {
@@ -322,13 +327,18 @@ test('the common landing and all 1241 entries are mutually reachable with the di
       visited++
     }
   }
-  assert.equal(visited, 1241)
+  assert.equal(visited, 1264)
   assert.deepEqual(failures, [])
 })
 test('only the twenty-three sliding windows respond to a direct gaze', () => {
   for (const side of [-1, 1]) {
     for (let i = 0; i < 12; i++) {
-      const p = { x: windowX(i), z: side * 12.21, yaw: side === 1 ? Math.PI : 0, pitch: 0 }
+      const p = {
+        x: windowX(i),
+        z: side * 12.21,
+        yaw: side === 1 ? Math.PI : 0,
+        pitch: 0,
+      }
       assert.equal(!!windowAt(p), side !== 1 || i !== 1)
       assert.equal(windowAt({ ...p, pitch: -1 }), undefined)
       assert.equal(windowAt({ ...p, yaw: p.yaw + Math.PI }), undefined)

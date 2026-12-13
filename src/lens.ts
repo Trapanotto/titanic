@@ -3,7 +3,13 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { scattering, screenVertex } from './scattering.ts'
 
-type Profile = { lens: number; sharpness: number; shafts: boolean; vignette: number }
+type Profile = {
+  lens: number
+  sharpness: number
+  shafts: boolean
+  vignette: number
+  loadLevel: number
+}
 
 // Keep the same linear scene shaders on both quality settings. Drawing
 // directly to the canvas otherwise recompiles every material on entry.
@@ -38,16 +44,22 @@ export function simpleOutput(renderer: T.WebGLRenderer) {
 // Use the existing depth buffer for contact shading. A second geometry pass would
 // double the cost of drawing the ocean reflection and the people aboard.
 export function optics(renderer: T.WebGLRenderer) {
-  const target = new T.WebGLRenderTarget(1, 1, {
-    type: T.HalfFloatType,
-    samples: 4,
-    depthTexture: new T.DepthTexture(1, 1),
-  })
-  const bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.32, 0.38, 1.24)
-  const beams = scattering(target)
+  function pipeline(level: number) {
+    const target = new T.WebGLRenderTarget(1, 1, {
+      type: T.HalfFloatType,
+      samples: level ? 0 : 4,
+      depthTexture: new T.DepthTexture(1, 1),
+    })
+    const bloom = new UnrealBloomPass(new T.Vector2(1, 1), 0.32, 0.38, 1.24)
+    return { target, bloom, beams: scattering(target) }
+  }
+  // Keep the targets between changes to avoid repeatedly allocating depth
+  // and bloom buffers at a threshold. The final grade always runs at native size.
+  const pool = [pipeline(0)]
   const u = {
-    colorFrame: { value: target.texture },
-    depthFrame: { value: target.depthTexture },
+    colorFrame: { value: pool[0].target.texture },
+    depthFrame: { value: pool[0].target.depthTexture },
+    taps: { value: 14 },
     pixel: { value: new T.Vector2(1, 1) },
     nearClip: { value: 0.1 },
     focal: { value: 500 },
@@ -56,7 +68,7 @@ export function optics(renderer: T.WebGLRenderer) {
     sharpness: { value: 0 },
     tour: { value: false },
     shafts: { value: false },
-    scatter: { value: beams.texture },
+    scatter: { value: pool[0].beams.texture },
     sunPoint: { value: new T.Vector2() },
   }
   const grade = new FullScreenQuad(
@@ -73,6 +85,7 @@ export function optics(renderer: T.WebGLRenderer) {
    uniform float focal;
    uniform vec2 pixel;
    uniform float lens,sharpness,vignette;
+   uniform int taps;
    uniform bool tour,shafts;
    uniform sampler2D scatter;
    uniform vec2 sunPoint;
@@ -102,29 +115,31 @@ export function optics(renderer: T.WebGLRenderer) {
       vec3 mean=.25*(texture2D(colorFrame,uv+dx).rgb+texture2D(colorFrame,uv-dx).rgb+
                      texture2D(colorFrame,uv+dy).rgb+texture2D(colorFrame,uv-dy).rgb);
       vec3 limit=.18*col+.009;
-      col+=sharpness*clamp(col-mean,-limit,limit)*(1.-radius2*.85);
+      vec3 delta=col-mean;
+      float edge=taps==14 ? 0. : smoothstep(.21,.85,length(delta)/(length(mean)+.08));
+      col+=sharpness*clamp(delta,-limit,limit)*(1.-radius2*.85)*(1.-edge)-delta*.31*edge;
     }
     if(d<70.){
      float r=clamp(.65*focal/d,4.,57.);
      float ao=0.;
      vec3 reflected=vec3(0.);
      vec2 normal=vec2(cos(grain*6.283),sin(grain*6.283));
-     for(int i=0;i<14;i++){
+     for(int i=0;i<taps;i++){
        normal=mat2(-.73737,.67549,-.67549,-.73737)*normal;
-       float offset=1.+pow((float(i)+grain)/14.,1.6)*r;
+       float offset=1.+pow((float(i)+grain)/float(taps),1.6)*r;
        vec2 delta=pixel*offset*normal;
        float spread=max(.005,d*offset/focal);
        float a=(d-depth(uv+delta))/spread, b=(d-depth(uv-delta))/spread;
        float ax=a*inversesqrt(1.+a*a),bx=b*inversesqrt(1.+b*b);
        float limit=1.-smoothstep(.36,1.38,max(a,b)*spread);
        ao+=clamp(ax+bx-.064,0.,1.)*limit;
-       if(tour && i>=6){
+       if(tour && i>=taps*3/7){
          vec3 incoming=min(vec3(3.),texture2D(colorFrame,uv+delta).rgb);
          reflected+=incoming*max(0.,ax+bx)*limit;
        }
      }
-     col*=1.-(tour?.87:.68)*ao/14.;
-     col+=sqrt(max(col,vec3(0.)))*reflected*.027;
+     col*=1.-(tour?.87:.68)*ao/float(taps);
+     col+=sqrt(max(col,vec3(0.)))*reflected*(.216/float(taps-taps*3/7));
     }
     if(shafts) col+=vec3(1.,.628,.302)*shaftsAt(uv,d);
     if(tour){
@@ -152,20 +167,28 @@ export function optics(renderer: T.WebGLRenderer) {
   )
   const size = new T.Vector2()
   const sunRay = new T.Vector3()
-  return (
+  function present(
     scene: T.Scene,
     camera: T.PerspectiveCamera,
     night: boolean,
     profile?: Profile,
     sun?: T.DirectionalLight,
     interiorSun = false,
-  ) => {
+  ) {
     renderer.getDrawingBufferSize(size)
+    const level = profile?.loadLevel ?? 0
+    const { target, bloom, beams } = pool[level] ?? (pool[level] = pipeline(level))
+    if (level === 2) size.multiplyScalar(0.8).round()
     if (size.x !== target.width || size.y !== target.height) {
       target.setSize(size.x, size.y)
-      bloom.setSize(size.x, size.y)
-      u.pixel.value.set(1 / size.x, 1 / size.y)
+      const scale = level ? 0.5 : 1
+      bloom.setSize(Math.round(size.x * scale), Math.round(size.y * scale))
     }
+    u.pixel.value.set(1 / size.x, 1 / size.y)
+    u.taps.value = level === 2 ? 5 : level === 1 ? 8 : 14
+    u.colorFrame.value = target.texture
+    u.depthFrame.value = target.depthTexture
+    u.scatter.value = beams.texture
     u.nearClip.value = camera.near
     u.focal.value = (size.y * 0.5) / Math.tan((camera.fov * Math.PI) / 360)
     renderer.setRenderTarget(target)
@@ -193,4 +216,14 @@ export function optics(renderer: T.WebGLRenderer) {
     renderer.setRenderTarget(null)
     grade.render(renderer)
   }
+  // Upload the shadow receiver and compile the interior scattering pass
+  // against a tiny depth texture while the first passage is already visible.
+  present.preparePassage = (scene: T.Scene, eye: T.PerspectiveCamera, sun: T.DirectionalLight) => {
+    const { target, beams } = pool[0]
+    target.setSize(4, 4)
+    renderer.setRenderTarget(target)
+    renderer.render(scene, eye)
+    if (sun.shadow.map?.depthTexture) beams.draw(renderer, sun, eye)
+  }
+  return present
 }

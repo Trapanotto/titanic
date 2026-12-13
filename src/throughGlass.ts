@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { cutAtDoor, cropView } from './doorView.ts'
-import { deckSun, saveSun, shadowSpan } from './stableShadow.ts'
+import { deckSun, saveSun, shadowSpan, auxiliaryShadow } from './stableShadow.ts'
 import { sashZ } from './insidePane.ts'
+import { visibleSash } from './sidePassages.ts'
 import { hallDeck, type Room } from './manifest.ts'
 import { deckBays, type Bay } from './deckBays.ts'
 import { opening } from './deckWindows.ts'
@@ -154,7 +155,11 @@ function outlook(scene: T.Scene) {
 function screen(parent: T.Scene) {
   const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType })
   const surface = new T.ShaderMaterial({
-    uniforms: { picture: { value: target.texture }, opacityIn: { value: 1 }, night: dayglass.uniforms.night },
+    uniforms: {
+      picture: { value: target.texture },
+      opacityIn: { value: 1 },
+      night: dayglass.uniforms.night,
+    },
     vertexShader: `varying vec2 coord;void main(){
      coord=position.xy/vec2(1.106,1.168)+.5;
      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -222,12 +227,14 @@ export function windowViews(
   const extent = new T.Vector3(1.059, 1.124, 0.002)
   const resolution = new T.Vector2()
   const outside = [outlook(scene), outlook(scene)]
+  const skyShadow = auxiliaryShadow(sun)
   function lookOut(
     deck: number,
     eye: T.PerspectiveCamera,
     room: Room | undefined,
     high: boolean,
     animate: () => void,
+    t: number,
   ) {
     const p = eye.position,
       side = Math.sign(p.z)
@@ -240,6 +247,7 @@ export function windowViews(
       if (b.room ? b.room !== room : b.id !== 'hall' + deck) continue
       const z = sashZ(side, b.room)
       if (side * (z - p.z) < 0.045) continue
+      if (!visibleSash(b, p, z)) continue
       bounds.setFromCenterAndSize(origin.set(b.x, b.y, z), extent)
       if (frustum.intersectsBox(bounds)) groups[b.room ? 1 : 0].push(b)
     }
@@ -283,7 +291,12 @@ export function windowViews(
         slot.target.setSize(width, height)
         if (!cropWindows(bays, z, matrix, remote, slot.target)) continue
         renderer.setRenderTarget(slot.target)
-        renderer.render(scene, remote)
+        const undo = skyShadow(deck + '/' + side, t)
+        try {
+          renderer.render(scene, remote)
+        } finally {
+          undo()
+        }
         slot.frame(bays, z)
       }
     } finally {
@@ -314,7 +327,7 @@ export function windowViews(
     if (deck < 0) {
       if (cache.size) clear()
       const d = hallDeck(id)
-      if (d === 0 || d === 1) lookOut(d, eye, room, high, animate)
+      if (d === 0 || d === 1) lookOut(d, eye, room, high, animate, t)
       return
     }
     const p = eye.position,

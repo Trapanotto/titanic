@@ -10,12 +10,18 @@ const windows = new Set(
   deckBays.filter((b) => b.id === hallId(b.deck)).map((b) => [b.deck, b.side, b.x].join('/')),
 )
 const runs = new Map<Room, { left: boolean; right: boolean; end: number }>()
+const reveals = new Map<string, [number, number]>()
 for (const deck of layouts.slice(0, 2)) {
   for (const side of sides) {
     const row = deck.filter((c) => c.side === side && c.dir === side).sort((a, b) => a.x - b.x)
     const extended = row.map((c) => deckPortal(c) || windows.has([c.deck, side, c.x].join('/')))
     row.forEach((c, i) => {
       if (!extended[i]) return
+      let a = i,
+        b = i
+      while (extended[a - 1]) a--
+      while (extended[b + 1]) b++
+      reveals.set([c.deck, side, c.x].join('/'), [row[a].x - row[a].w / 2, row[b].x + row[b].w / 2])
       runs.set(c, {
         left: !extended[i - 1],
         right: !extended[i + 1],
@@ -23,6 +29,23 @@ for (const deck of layouts.slice(0, 2)) {
       })
     })
   }
+}
+
+// A line of sight to any part of the sash must first cross the open end
+// of its side passage. Neighbouring bays can share an undivided landing.
+export function visibleSash(
+  bay: { deck: number; side: number; x: number; room?: Room },
+  eye: { x: number; z: number },
+  paneZ: number,
+) {
+  const { deck, side, x, room } = bay
+  const walls = room ? [x - 0.576, x + 0.576] : reveals.get([deck, side, x].join('/'))
+  if (!walls) return true
+  const eyeZ = eye.z * side
+  if (eyeZ > aisleWall && room) return Math.abs(eye.x - x) < room.w / 2 + 0.1
+  const t = Math.max(0, (aisleWall - eyeZ) / (side * paneZ - eyeZ))
+  const mid = eye.x + (x - eye.x) * t
+  return mid + 0.54 * t >= walls[0] - 0.06 && mid - 0.54 * t <= walls[1] + 0.06
 }
 
 export function sideFloor(c: Room, floor: Floor) {

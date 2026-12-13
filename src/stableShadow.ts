@@ -37,7 +37,12 @@ export function snapShadow(aim: Vector3, direction: Vector3, radius: number, res
 export function shadowSpan(sun: DirectionalLight, radius: number) {
   const { camera } = sun.shadow
   if (camera.right === radius) return
-  Object.assign(camera, { left: -radius, right: radius, top: radius, bottom: -radius })
+  Object.assign(camera, {
+    left: -radius,
+    right: radius,
+    top: radius,
+    bottom: -radius,
+  })
   camera.updateProjectionMatrix()
   sun.shadow.normalBias = radius < 32 ? 0.005 : 0.022
   sun.shadow.bias = radius < 32 ? -0.000025 : -0.00017
@@ -68,5 +73,67 @@ export function saveSun(sun: DirectionalLight) {
     sun.intensity = intensity
     sun.castShadow = castShadow
     shadowSpan(sun, radius)
+  }
+}
+
+// A door or window can see the sun from a different coordinate system.
+// Keep that depth texture separate so a secondary view never overwrites
+// the main shadow map. A small eye translation does not move the sun.
+export function auxiliaryShadow(sun: DirectionalLight) {
+  const shadow = sun.shadow.clone()
+  shadow.mapSize.set(1024, 1024)
+  shadow.autoUpdate = false
+  const centre = new Vector3()
+  let key = '',
+    stamp = -Infinity
+  return (id: string, time: number, dynamic = false) => {
+    const previous = sun.shadow
+    sun.shadow = shadow
+    shadowSpan(sun, previous.camera.right)
+    if (
+      sun.castShadow &&
+      (!shadow.map ||
+        key !== id ||
+        centre.distanceToSquared(sun.target.position) > 1 ||
+        time < stamp ||
+        time - stamp > (dynamic ? 0.031 : 0.091))
+    ) {
+      shadow.needsUpdate = true
+      centre.copy(sun.target.position)
+      stamp = time
+      key = id
+    }
+    return () => {
+      sun.shadow = previous
+    }
+  }
+}
+
+// In daylight the deck and sun are fixed relative to one another. Keep the
+// previous light matrix paired with its map between updates. Force updates
+// during a door swing, on a change of scene and after a large move.
+export function deckShadow(sun: DirectionalLight) {
+  const centre = new Vector3()
+  let stamp = -Infinity,
+    deck = ''
+  return (id: string, time: number, limit: boolean) => {
+    const map = sun.shadow
+    map.autoUpdate = !limit
+    if (!limit || !sun.castShadow) {
+      deck = ''
+      return
+    }
+    if (
+      deck !== id ||
+      !map.map ||
+      time < stamp ||
+      time - stamp >= 0.031 ||
+      centre.distanceToSquared(sun.target.position) > 1
+    ) {
+      map.needsUpdate = true
+      centre.copy(sun.target.position)
+      stamp = time
+      deck = id
+    }
   }
 }

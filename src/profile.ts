@@ -31,7 +31,11 @@ const reference = [
     [1488, 779, 11, 53],
   ],
 ]
-const skin = new T.MeshStandardMaterial({ map: costumes[2], roughness: 0.78, side: T.DoubleSide })
+const skin = new T.MeshStandardMaterial({
+  map: costumes[2],
+  roughness: 0.78,
+  side: T.DoubleSide,
+})
 const workSkin = new T.MeshStandardMaterial({
   map: costumes[3],
   vertexColors: true,
@@ -63,13 +67,12 @@ function skinFor(identity: number) {
   surface.color.setHex(m.complexion)
   return surface
 }
-function ear(identity: number, s: number) {
+function ears(identity: number) {
   const id = cast[identity].face
   const pos: number[] = [],
     uv: number[] = [],
     ind: number[] = []
-  const [cx, cy, rx, ry] = reference[id][s > 0 ? 1 : 0]
-  const n = 32
+  const n = 24
   // Concha, antihelix, triangular fossa, rounded outer helix and back.
   const shape = [
     [0, -0.001],
@@ -87,21 +90,24 @@ function ear(identity: number, s: number) {
     [0, -0.003],
   ]
   const scale = id === 1 ? 0.917 : id === 5 ? 1.06 : 1
-  for (const [i, [r, relief]] of shape.entries()) {
-    for (let j = 0; j <= n; j++) {
-      const a = (j * 2 * pi) / n,
-        u = r * Math.sin(a),
-        v = r * Math.cos(a)
-      const p = pos.length / 3
-      const ridge = relief * (0.85 + 0.18 * v) + 0.002 * Math.exp(-19 * ((u + 0.43) ** 2 + (v + 0.2) ** 2))
-      const y = 0.099 + scale * 0.031 * v
-      const z = 0.012 - scale * (0.016 * u * (1 + v * 0.173) + 0.004 * v) + ridge * 0.423
-      const x = 0.0755 * scale + 0.0018 * v + 0.0073 * u + ridge
-      pos.push(s * x, y, z)
-      uv.push((cx + s * rx * (u + 0.13 * v)) / 1536, 1 - (cy - ry * v) / 1024)
-      if (i && j) {
-        if (s === 1) ind.push(p - n - 2, p - n - 1, p, p - n - 2, p, p - 1)
-        else ind.push(p - n - 2, p, p - n - 1, p - n - 2, p - 1, p)
+  for (const s of sides) {
+    const [cx, cy, rx, ry] = reference[id][s > 0 ? 1 : 0]
+    for (const [i, [r, relief]] of shape.entries()) {
+      for (let j = 0; j <= n; j++) {
+        const a = (j * 2 * pi) / n,
+          u = r * Math.sin(a),
+          v = r * Math.cos(a)
+        const p = pos.length / 3
+        const ridge = relief * (0.85 + 0.18 * v) + 0.002 * Math.exp(-19 * ((u + 0.43) ** 2 + (v + 0.2) ** 2))
+        const y = 0.101 + scale * 0.0305 * v
+        const z = 0.012 - scale * (0.016 * u * (1 + v * 0.217) + 0.006 * v) + ridge * 0.423
+        const x = 0.0755 * scale + 0.0018 * v + 0.0073 * u + ridge - 0.0018 * Math.max(0, -v)
+        pos.push(s * x, y, z)
+        uv.push((cx + s * rx * (u + 0.13 * v)) / 1536, 1 - (cy - ry * v) / 1024)
+        if (i && j) {
+          if (s === 1) ind.push(p - n - 2, p - n - 1, p, p - n - 2, p, p - 1)
+          else ind.push(p - n - 2, p, p - n - 1, p - n - 2, p - 1, p)
+        }
       }
     }
   }
@@ -112,7 +118,7 @@ export function details(head: T.Group, id: number) {
   if (!parts.has(id)) {
     const g = new T.Group()
     g.add(coiffure(id))
-    for (const s of sides) g.add(ear(id, s))
+    g.add(ears(id))
     parts.set(id, g)
   }
   head.add(parts.get(id)!.clone())

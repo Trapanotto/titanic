@@ -7,14 +7,17 @@ Auf dem Bootsdeck führen die beiden Personen nahe der mittleren Reling ein Gesp
 Die Besetzung umfasst 19 fiktive Varianten. 17 davon sind auf Bootsdeck und Promenade vertreten. Grundlage bleiben sechs Porträts und sechs Kostümschnitte. Die Varianten teilen daher einzelne Gesichtszüge und können mehrmals an Bord vorkommen.
 
 - `src/cast.ts` kombiniert Gesicht, Körperbau und Schnitt. Die zugehörigen Geometrien variieren an Kinn, Wangen, Stirn, Nase und Augen. Die Porträts liegen als Texturen auf beweglichen 3D-Köpfen. Für einige Gesichter werden zwei Vorlagen über gemeinsame anatomische Bezugspunkte gemischt.
-- `src/portrait.ts` rundet den Unterkiefer vom Kinn zu den Ohren. `src/profile.ts` bindet den Hals an zwei Gelenke. Der Kragen bleibt am Oberkörper und der Nacken folgt der Drehung und Neigung des Kopfs.
+- `src/portrait.ts` formt Kiefer, Wangenknochen, Nasenspitze, Augenabstand und Lippen für jede Figur. Die Gesichter sind leicht asymmetrisch. Für den zweiten Hautton setzt sich die Farbe beim Übergang von Wange zu Ohr fort. `src/profile.ts` verbindet beide Ohren in einem gemeinsamen Netz und bindet den Hals an zwei Gelenke. Der Kragen bleibt am Oberkörper und der Nacken folgt der Drehung und Neigung des Kopfs.
+- `src/expression.ts` unterscheidet Haut, Lippen, Augenweiß und Hornhaut durch Farbe und Lichtreflexion. Die Iris wird in lokalen Millimetern auf dem Kopf positioniert. Damit bleiben die Pupillen rund, wenn die Lider sich schließen. Die Figuren wechseln ihren Blickpunkt in individuellen Abständen und korrigieren ihn anschließend leicht. Bei Blickkontakt werden die Ausschläge kleiner. Beim Sprechen öffnet sich der Mund aus einer fast geschlossenen Ruhelage. Erst bei stärkerer Öffnung sieht man die oberen Schneidezähne.
 - `src/barber.ts` formt Scheitel, Schläfen, Dutt und Bart aus gebogenen, sich verjüngenden Strähnen. `src/outfitter.ts` und `src/millinery.ts` modellieren unter anderem Melone, Filzhut, Schiebermütze, Strohhut, Rosetten und Drahtbrillen.
 - `src/tailoring.ts`, `src/sleeves.ts` und `src/haberdashery.ts` passen Oberkörper, Ärmel, Revers und Fliege aneinander an. Das Revers folgt den gemessenen Nähten des jeweiligen Schnitts. Mehrere Anzüge und Kleider verwenden neu gefärbte Stoffe.
 
 - `src/trousers.ts` modelliert die Arbeitshose mit gemeinsamer Mittelnaht bis zur Schrittgabel. Die Gewichte verteilen die Bewegung auf Becken, Oberschenkel und Knie. Über dem offenen Arbeitshemd liegen gewölbte Hosenträger mit Lederriemen und Schnallen. Die Schiebermütze hat acht Bahnen mit Nähten und einem prozeduralen Webmuster.
 - `src/hands.ts` biegt die Finger bei Inspektionen oder im Gespräch und öffnet die Hand bei Gesten. Der Rocksaum hat getrennte Formen für beide Schritte und eine seitliche Auslenkung, die verzögert auf Richtungswechsel reagiert.
 
-Die Erweiterung verwendet die vorhandenen Projekttexturen und eigene Geometrie. Die Herkunft der vorhandenen Gesichtstopologie ist in `public/credits/README.txt` dokumentiert. Bei größerer Entfernung wechselt die Darstellung zu vereinfachten Modellen. Einzelne feine Accessoires und Haare entfallen dabei.
+Die Haarsträhnen haben einen der Kämmrichtung folgenden Glanz. Feine Muster werden nach ihrer Größe im Bild gefiltert. Die sieben Federn des Damenhuts behalten je 94 einzelne Äste. Diese verjüngen sich zur Spitze. Die Blüten teilen sich ein Modell für die Seidenblätter. In der Nahansicht braucht der Kopf mit diesem Hut 38.328 Dreiecke, der Gast mit Melone 15.958. Bei größerer Entfernung wechselt die Darstellung zu vereinfachten Modellen. Einzelne feine Accessoires und Haare entfallen dabei.
+
+Die Erweiterung verwendet die vorhandenen Projekttexturen und eigene Geometrie. Die Herkunft der vorhandenen Gesichtstopologie ist in `public/credits/README.txt` dokumentiert. Die Figuren sind künstlerisch rekonstruiert. Haaransatz, Mundinnenraum und die Lichtbrechung am Auge bleiben auch aus nächster Nähe vereinfacht. Insbesondere die fünf Damen beruhen auf demselben weiblichen Porträt.
 
 ## Bewegung und Kollision
 
@@ -30,6 +33,8 @@ Das Verhalten veranschaulicht mögliche Situationen an Bord. Die Dienstwege sind
 `node tests/people.mjs people-final` speichert sieben Spielansichten vom Bootsdeck, aus dem Maschinenraum und dem Kesselraum unter `qa-runs/people-final/`. Die Kamera richtet sich nach den aktuellen Positionen des Maschinenpersonals. Für den Direktvergleich von Kopf und Körper unter konstantem Licht eignet sich die separate Figurenansicht.
 
 `node --experimental-strip-types --test tests/people.test.mjs` prüft die Mittelnaht beim Beugen, den Hals bei Kopfdrehungen und die unabhängige Bewegung der Finger und des Rocksaums.
+
+`node --experimental-strip-types --test tests/portrait.test.mjs` prüft bei allen 19 Köpfen die Lippen in Ruhe und beim Sprechen, den Lidschluss mit gleichzeitigem Lächeln und Blickwechsel sowie die Zahl der Dreiecke. Ein zweiter Test vergleicht die Blickbewegungen zweier Varianten mit und ohne Blickkontakt.
 
 `node --experimental-strip-types --test tests/motion.test.mjs tests/traffic.test.mjs` prüft Fußkontakt, Schritttempo bei unterschiedlichen Bildraten, alle Außenrouten, die Gänge auf zehn Decks, Begegnungen und Mimik.
 

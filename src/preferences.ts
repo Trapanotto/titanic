@@ -35,6 +35,7 @@ export function preferences(raw: unknown, reducedMotion: boolean) {
   const value = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const result = {
     high: true,
+    adaptive: true,
     night: false,
     haze: 0,
     sensitivity: 1,
@@ -50,7 +51,7 @@ export function preferences(raw: unknown, reducedMotion: boolean) {
     readingTime: 1,
     sound: true,
   }
-  for (const key of ['high', 'night', 'shafts', 'sound'] as const) {
+  for (const key of ['high', 'adaptive', 'night', 'shafts', 'sound'] as const) {
     if (typeof value[key] === 'boolean') result[key] = value[key]
   }
   for (const key of Object.keys(limits) as (keyof typeof limits)[]) {
@@ -68,7 +69,12 @@ export function preferences(raw: unknown, reducedMotion: boolean) {
   return result
 }
 
-export type SavedView = Seat & { id: string; key: string; tier: number; label: string }
+export type SavedView = Seat & {
+  id: string
+  key: string
+  tier: number
+  label: string
+}
 export function checkpoint(mark: Mark, p: Seat): SavedView {
   return {
     id: mark.id,

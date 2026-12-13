@@ -80,7 +80,6 @@ const gates: Record<string, [number, number]> = {
 const sections: string[][] = [
   [
     '62|office|Kartenraum',
-    '50|officers|Erster Offizier|Leitender Offizier|Zweiter Offizier|Dritter Offizier|Vierter Offizier|Fünfter Offizier|Sechster Offizier',
     '43|wash|Offiziersbad|Waschraum',
     '-55|office|Eingang der zweiten Klasse',
     '45|mess|Offiziersmesse',
@@ -123,7 +122,7 @@ const sections: string[][] = [
     '-34|galley|Hauptküche|Bratenküche|Gemüseküche|Fischküche|Bäckerei|Konditorei|Suppenküche|Metzgerei|Speiseeis',
     '-42|electric|Notdynamos',
     '-51|hospital|Krankenstation|Isolierzimmer|Behandlungszimmer|Apotheke',
-    '-48|officers|Schiffsarzt|Assistenzarzt|Krankenpfleger',
+    '-48|officers|Schiffsarzt|Hospitaldienst|Krankenpfleger',
     '-50|pantry|Anrichte zweiter Klasse|Spülküche',
     '-106|wash|Waschraum|Toiletten|Badezimmer',
     '41|linen|Wäschekammer|Garderobe',
@@ -131,7 +130,8 @@ const sections: string[][] = [
   [
     '101|crew|Kohlenzieher I|Kohlenzieher II|Kohlenzieher III',
     '81|wash|Seemannsbad|Waschraum|Toiletten|Mannschaftsbad',
-    '54|crew|Decksleute|Bootsleute|Quartiermeister|Stewards|Stewards|Stewardessen',
+    '54|crew|Decksleute|Bootsleute|Quartiermeister|Stewards|Stewards',
+    '50|stewardess|Stewardessen der ersten Klasse · E',
     '9|mess|Ingenieursmesse|Messe der Stewards|Messe der Unteroffiziere',
     '-19|officers|Leitender Ingenieur|Zweiter Ingenieur|Maschinisten|Elektriker',
     '-24|work|Maschinenzugang|Schreinerei|Heizertunnel',
@@ -142,7 +142,8 @@ const sections: string[][] = [
     '104|crew|Heizerwache III|Heizerunterkunft',
     '41|linen|Badewäsche|Badetücher|Bademäntel',
     '23|wash|Waschraum|Warmbad|Badezimmer|Brauseraum|Privatbad',
-    '22|crew|Stewards|Bademeister|Stewardessen',
+    '22|crew|Stewards|Bademeister',
+    '19|stewardess|Stewardessen der zweiten Klasse · F',
     '-10|mess|Speisesaal achtern',
     '-19|galley|Küche der dritten Klasse|Spülküche|Bäckerei',
     '-20|pantry|Anrichte|Geschirrkammer',
@@ -165,12 +166,13 @@ const sections: string[][] = [
     '58|cargo|Postlager|Wertsachen',
     '18|coal|Reservebunker|Reservebunker|Reservebunker|Reservebunker',
     '-76|cargo|Achterschiffsvorräte|Schiffsausrüstung|Wäschereiartikel',
-    '-64|pantry|Mehlkammer|Weinkeller|Obstkammer|Kartoffeln|Butter und Käse|Trockenlager|Konserven',
-    '-72|cold|Kühlraum Fleisch|Kühlraum Fisch|Geflügel|Milchprodukte|Eiskammer|Gefrierraum',
+    '-65|pantry|Mehlkammer|Weinkeller|Obstkammer|Kartoffeln|Speck und Käse|Trockenlager|Konserven',
+    '-72|cold|Kühlraum Fleisch|Kühlraum Fisch|Geflügel und Wild|Milch und Butter|Eiskammer|Gefrierraum',
   ],
   [
     '89|work|Heizergang|Pumpenraum|Rohrtunnel',
-    '-47|electric|Turbinenraum|Lichtmaschinen|Schaltraum|Kondensatoren',
+    '-51|electric|Turbinenraum|Kondensatoren',
+    '-67|electric|Lichtmaschinen|Schaltraum',
     '-73|work|Wellentunnel Backbord|Wellentunnel Steuerbord|Mittlerer Wellentunnel|Lenzpumpen',
     '-93|cargo|Achterpiek|Wellenlager',
   ],
@@ -180,7 +182,12 @@ export const depthScale = (c: Room) => (!c.area && c.depth ? c.depth / roomDepth
 // The plan shows the approach to a side exit, not an extra room at sea.
 export function footprint(c: Room) {
   const back = deckPortal(c) ? c.side * aisleWall : c.z + c.dir * (c.depth ?? roomDepth)
-  return { left: c.x - c.w / 2, right: c.x + c.w / 2, low: Math.min(c.z, back), high: Math.max(c.z, back) }
+  return {
+    left: c.x - c.w / 2,
+    right: c.x + c.w / 2,
+    low: Math.min(c.z, back),
+    high: Math.max(c.z, back),
+  }
 }
 export function deckPlan(deck: number) {
   const cells: Room[] = []
@@ -235,6 +242,20 @@ export function deckPlan(deck: number) {
     }
   if (deck === 2) for (const s of [-1, 1]) cells.push(...apartments(s))
   if (deck === 3) for (const s of [-1, 1]) cells.push(...cRooms(s))
+  if (deck === 8) {
+    // Only the provision block has narrow chambers. Keep the fore and
+    // after holds at full width and retain keys outside the remodelled run.
+    for (const side of [-1, 1]) {
+      const bays = cells.filter((c) => c.side === side && c.dir === -side && c.x > -80 && c.x < -58)
+      const width = 22 / 7
+      for (let i = 0; i < 7; i++) {
+        const c = bays[i] ?? { ...bays[0], key: deck + '-' + cells.length }
+        c.x = -80 + (i + 0.5) * width
+        c.w = width
+        if (!bays[i]) cells.push(c)
+      }
+    }
+  }
   // Keep both outer corners of each fitted room inside the narrowing hull.
   const available = cells.filter((c) => {
     if (c.area) return true
@@ -287,6 +308,15 @@ export function deckPlan(deck: number) {
   if (deck === 0) {
     assign(62, 'office', 'Navigationszimmer', 1, '', true)
     assign(59, 'suite', 'Kapitänskajüte', 1, '', true)
+    assign(58.63, 'suite', 'Schlafzimmer des Kapitäns', 1, '', 'inner')
+    assign(54.88, 'suite', 'Privatbad des Kapitäns', 1, '', 'inner')
+    assign(62.77, 'officers', 'Leitender Offizier', -1, '', true)
+    assign(59.28, 'officers', 'Erster Offizier', -1, '', true)
+    assign(54.88, 'officers', 'Zweiter Offizier', -1, '', 'inner')
+    assign(52.31, 'officers', 'Dritter Offizier', -1, '', true)
+    assign(52.31, 'officers', 'Vierter Offizier', 1, '', true)
+    assign(48.82, 'officers', 'Fünfter Offizier', -1, '', true)
+    assign(47.38, 'officers', 'Sechster Offizier', -1, '', 'inner')
     assign(40, 'officers', 'Funkerkabine', 1)
     assign(37, 'electric', 'Funkmaschinenraum', -1, '', 'inner')
     // Keep the glazed return around the stair head clear. Place the
@@ -307,7 +337,7 @@ export function deckPlan(deck: number) {
         +x,
         kind,
         name,
-        deck === 5 && kind === 'crew' && +x === 54
+        kind === 'stewardess' || (deck === 5 && kind === 'crew' && +x === 54)
           ? -1
           : (deck === 4 && (kind === 'hospital' || kind === 'officers')) || name.endsWith('Steuerbord')
             ? 1

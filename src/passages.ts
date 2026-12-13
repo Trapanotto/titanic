@@ -231,13 +231,18 @@ export function cabinDoors(base: T.Group, d: number) {
   return {
     doors,
     update(active: Room | undefined, z: number, dt: number) {
+      let moving = false
       for (const [c, door] of doors) {
         if (c !== active && door.phase === 0) continue
         let phase = clamp(door.phase + dt * (c === active ? 3.65 : -1.96))
         if (c === active) phase = Math.max(phase, clamp((1.09 - Math.abs(c.z - z)) / 0.72))
-        if (phase !== door.phase) door.set(phase)
+        if (phase !== door.phase) {
+          door.set(phase)
+          moving = true
+        }
         door.phase = phase
       }
+      return moving
     },
   }
 }
@@ -458,7 +463,11 @@ export function passage(
     if (!floors.has(d)) {
       const g = group(root, 0, levels[d])
       shell(g, d)
-      floors.set(d, { group: g, floor: floorPlan(d), leaves: cabinDoors(g, d) })
+      floors.set(d, {
+        group: g,
+        floor: floorPlan(d),
+        leaves: cabinDoors(g, d),
+      })
     }
     return floors.get(d)!
   }
@@ -493,7 +502,7 @@ export function passage(
     const depth = current ? (p.z - current.z) * current.dir : 0
     const towardsExit = current && Math.cos(p.yaw) * current.dir > 0.32
     const swing = !current || depth < 1.16 || (towardsExit && depth < 1.94)
-    leaves.update(swing ? requested : undefined, p.z, dt)
+    const swinging = leaves.update(swing ? requested : undefined, p.z, dt)
     // Keep the last furnishings visible until the closing leaf covers the opening.
     const near: Room | undefined = requested ?? (last && leaves.doors.get(last)?.phase ? last : undefined)
     last = near
@@ -505,7 +514,8 @@ export function passage(
         (features?.sofa && extra.has(open) ? 'made' : '') +
         (off.has(open) ? 'off' : '') +
         (taps.has(open) ? 'tap' : '')
-    if (live !== identifier) {
+    const replaced = live !== identifier
+    if (replaced) {
       live = identifier
       if (fittings) release(fittings)
       upper = undefined
@@ -551,7 +561,7 @@ export function passage(
     }
     breeze = motion?.(p, dt) ?? 0
     upper?.(extra.has(open), dt)
-    illuminate?.(near, !!near && !off.has(open))
+    illuminate?.(near, !!near && !off.has(open), swinging || replaced || !!motion || !!upper)
     return { current, front }
   }
   return {

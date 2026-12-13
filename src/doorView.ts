@@ -118,6 +118,19 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   let deckDoor = false
   const size = new T.Vector2()
   const crop = new T.Vector4()
+  const lastView = new T.Matrix4()
+  const lastCrop = new T.Vector4()
+  let lastFocal = 0
+  function matchesView(eye: T.Matrix4, tolerance: number) {
+    const saved = lastView.elements
+    for (let i = 0; i < 15; i++) {
+      if (Math.abs(saved[i] - eye.elements[i]) > tolerance * (i < 12 ? 1 : 1.5)) return false
+    }
+    return true
+  }
+  let stamp = -Infinity,
+    previousGate = '',
+    lastTurn = -1
   const toClip = new T.Matrix4(),
     corner = new T.Vector4()
   // Cull before acquiring the adjacent room. At a pair of opposite doors the
@@ -181,7 +194,15 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
     const scale = Math.min(1, 1920 / size.x)
     target.setSize(Math.round(size.x * scale), Math.round(size.y * scale))
   }
-  function paint(link: Gateway, source: T.Group, y: number, dest: T.Group, height: number) {
+  function paint(
+    link: Gateway,
+    source: T.Group,
+    y: number,
+    dest: T.Group,
+    height: number,
+    time = 0,
+    night = false,
+  ) {
     const { here, there, fromHall } = link
     const hinge = fromHall ? mount(link, dest, height) : leaves.get(gateStyle(link.gate))!
     const normal = new T.Vector3(Math.sin(there.yaw), 0, Math.cos(there.yaw))
@@ -198,12 +219,37 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
     const bottom = Math.max(0, Math.floor(crop.y * target.height) - 2)
     const right = Math.min(target.width, Math.ceil((crop.x + crop.z) * target.width) + 2)
     const top = Math.min(target.height, Math.ceil((crop.y + crop.w) * target.height) + 2)
+    const focal = camera.projectionMatrix.elements[5]
     if (!cropView(camera, target, x, bottom, right, top)) return
     const previous = renderer.getRenderTarget()
     try {
       jamb.visible = hinge.visible = fromHall
-      renderer.setRenderTarget(target)
-      renderer.render(scene, camera)
+      const key = link.gate.key + '/' + link.fromHall + '/' + night + '/' + target.width + '/' + target.height
+      // Breathing alone can shift the projected porthole by a fraction of
+      // a pixel. Reuse the last image within its two-pixel guard. Opening
+      // or crossing the door still renders a new perspective every frame.
+      const closed = swing.turn === 0
+      if (
+        key !== previousGate ||
+        lastTurn !== swing.turn ||
+        time < stamp ||
+        time - stamp >= (closed ? 0.06 : 0.032) ||
+        lastFocal !== focal ||
+        x < lastCrop.x - 1 ||
+        bottom < lastCrop.y - 1 ||
+        right > lastCrop.z + 1 ||
+        top > lastCrop.w + 1 ||
+        !matchesView(camera.matrixWorld, closed ? 0.4 / (target.height * focal) : 0)
+      ) {
+        renderer.setRenderTarget(target)
+        renderer.render(scene, camera)
+        lastView.copy(camera.matrixWorld)
+        lastFocal = focal
+        lastCrop.set(x, bottom, right, top)
+        lastTurn = swing.turn
+        stamp = time
+        previousGate = key
+      }
     } finally {
       jamb.visible = hinge.visible = !fromHall
       renderer.setRenderTarget(previous)
@@ -216,6 +262,7 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   }
   return {
     camera,
+    moving: () => swing.turn > 0 && swing.turn < 1,
     prime(eye: T.PerspectiveCamera) {
       allocate()
       renderer.initRenderTarget(target)

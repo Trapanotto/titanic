@@ -45,6 +45,14 @@ function face(identity: number, distant: boolean) {
     uv: number[] = [],
     secondary: number[] = [],
     indices = landmarks.f.flat()
+  // The outer jaw and the more local changes to cheek, lower lip and
+  // bridge use independent falloffs. Preserve central eye and lip seams.
+  const length = 1 + 0.061 * Math.cos(identity * 2.13 + 0.29)
+  const cheekbone = Math.sin(identity * 8.624 + 0.94)
+  const cupid = Math.cos(identity * 7.17 - 1.52)
+  const flare = Math.sin(identity * 3.717 + 1.5)
+  const cheekWidth = 1 + (id === 1 ? 0.039 : 0.018) * cheekbone
+  const forehead = Math.sin(identity * 4.793)
   for (const [i, [x, y, z]] of landmarks.v.entries()) {
     const [u, v] = landmarks.uv[id][i]
     const [u2, v2] = landmarks.uv[member.donor ?? id][i]
@@ -55,18 +63,39 @@ function face(identity: number, distant: boolean) {
     const eye = f(2.68, 1.57) * Math.exp(-(((Math.abs(x) - 3.11) / 1.75) ** 2))
     const nose = f(-0.73, 2.26) * Math.exp(-((x / 1.13) ** 2))
     const chin = f(-9.32, 2.188)
+    const cheek = f(-0.34, 2.83) * Math.exp(-(((Math.abs(x) - 4.47) / 2.74) ** 2))
+    const mouth = f(-4.24, 1.46) * Math.exp(-((x / 3.14) ** 4))
+    const tip = f(-1.34, 1.09) * Math.exp(-((x / 1.84) ** 2))
     const breadth =
       scale *
-      (1 + jaw * ((member.jaw ?? 1) - 1.036) + brow * ((member.brow ?? 1) - 1) + eye * ((member.eyes ?? 1) - 1))
-    const px = x * 0.0101 * breadth
-    const py = 0.101 + y * 0.01033 + 0.011 * chin - 0.0005 * jaw + eye * (y - 2.66) * 0.00091
+      (1 +
+        jaw * ((member.jaw ?? 1) - 1.04) +
+        brow * ((member.brow ?? 1) - 1) +
+        eye * ((member.eyes ?? 1) - 1) +
+        cheek * (cheekWidth - 1) +
+        0.083 * mouth * cupid +
+        0.119 * tip * flare)
+    const px =
+      x * 0.0101 * breadth + 0.00071 * nose * cheekbone + Math.sign(x) * (id === 2 ? 0.00105 : 0.00207) * eye
+    const py =
+      0.101 +
+      y * 0.01033 +
+      (0.009 - (length - 1) * 0.056) * chin +
+      eye * (y - 2.66) * 0.00084 +
+      0.0018 * tip * cupid +
+      0.0016 * cheek * flare +
+      mouth * (0.00045 * x * cheekbone + 0.00052 * x * x) +
+      (id === 1 ? 0.00037 * flare * (Math.abs(x) - 3.1) * eye : 0)
     const pz =
       0.038 +
       z * 0.0106 +
       0.028 * nose * ((member.nose ?? 1) - 1) +
-      chin * ((member.chin ?? 1) * 0.037 - 0.041) -
+      chin * ((member.chin ?? 1) * 0.037 - 0.039) -
       0.0028 * jaw +
-      0.0009 * eye
+      0.0017 * eye +
+      0.0032 * cheek * cheekbone +
+      0.0017 * mouth * flare +
+      0.0018 * brow * forehead
     pos.push(px, py, pz)
     uv.push(u / 1536, 1 - v / 1024)
     secondary.push(u2 / 1536, 1 - v2 / 1024, (member.blend ?? 0) * (1 - 0.95 * eye))
@@ -89,14 +118,14 @@ function face(identity: number, distant: boolean) {
       const jaw = T.MathUtils.smoothstep(-y, 0.024, 0.069)
       const under = jaw * Math.exp(-((x / 0.044) ** 2))
       const d = 0.106 - 0.007 * jaw
-      const py = 0.101 + y * c + under * (0.006 * Math.sin(2 * angle) - 0.004 * Math.sin(4 * angle))
+      const py = 0.101 + y * c + under * (0.007 * Math.sin(2 * angle) - 0.003 * Math.sin(4 * angle))
       pos.push(x * c * (1 - 0.14 * jaw * s), py, z * c - d * s)
       const nearEar = Math.abs(x) > 0.052
       const shift = nearEar ? Math.min(38, s * 53) : s * 13
       const v = landmarks.uv[id][i][1]
       const u = landmarks.uv[id][i][0]
       uv.push((u - Math.sign(x) * shift) / 1536, 1 - (v + Math.min(13, s * 19)) / 1024)
-      secondary.push(0, 0, 0)
+      secondary.push(secondary[i * 3], secondary[i * 3 + 1], secondary[i * 3 + 2] * Math.max(0, 1 - s * 2.72))
       return idx
     })
     for (let i = 0; i < ring.length; i++) {
@@ -186,5 +215,5 @@ export function portrait(head: T.Group, identity: number, distant = false) {
   }
   details(head, identity)
   head.add(hats.get(identity)!.clone())
-  return expression(surface, member.face)
+  return expression(surface, member.face, identity)
 }

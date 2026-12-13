@@ -1,4 +1,7 @@
 import { barber } from './lowerBarber.ts'
+import { commanders } from './navigationFittings.ts'
+import { officerDetails } from './officerCabins.ts'
+import { serviceFit, serviceLining } from './serviceFit.ts'
 import { boatFittings } from './boatFittings.ts'
 import { cabinWindow, lightSource } from './insidePane.ts'
 import { collar } from './lightOpenings.ts'
@@ -18,6 +21,8 @@ import { nightstand, washFront, sofaArms } from './cabinStorage.ts'
 import { workshop } from './workshops.ts'
 
 export function roomLining(kind: string) {
+  const service = serviceLining(kind)
+  if (service !== undefined) return service
   if (['electric', 'work', 'coal', 'cargo', 'tank', 'deckchairs', 'casing'].includes(kind)) return '16/2/1'
   if (['wash', 'galley', 'pantry', 'crew', 'hospital', 'linen', 'cold', 'crewmess'].includes(kind))
     return 0xe9e4d7
@@ -62,9 +67,9 @@ export function fit(
     first = ['class1', 'suite', 'officers'].includes(kind)
   const wood = first ? (number % 3 === 0 ? '1' : '31') : kind === 'crew' ? 0x6b675f : '20'
   const fabric = [0x31565a, 0x823d32, 0x8d6b39, 0x43614b, 0x523748][Math.floor(rand() * 5)]
-  const ice = kind === 'cold'
+  const ice = kind === 'cold' || c.title === 'Privatbad des Kapitäns'
   k.box(
-    first ? (number % 2 ? '30/2/3' : '9/2/3') : ice ? '11/3/4' : '10/2/3',
+    ice ? '11/3/4' : first ? (number % 2 ? '30/2/3' : '9/2/3') : '10/2/3',
     0,
     0.011,
     -2.31,
@@ -110,6 +115,7 @@ export function fit(
   k.tube(brass, 0, 2.431, -2.15, 0.122, 0.207)
   k.ball(lit ? light : cream, 0, 2.29, -2.15, 0.143, 0.16, 0.143)
   k.ring(brass, 0, 2.327, -2.15, 0.153, 0.013, half)
+  if (commanders(c, k, block, lit, running) || serviceFit(c, k, block)) return
   if (kind === 'barber') return barber(c, k, block)
   if (['tank', 'deckchairs', 'engineers', 'crewmess'].includes(kind)) return boatFittings(c, k, block)
   if (kind === 'hospital') return infirmary(c, k, block)
@@ -138,6 +144,7 @@ export function fit(
   }
   if (kind.startsWith('class') || ['officers', 'crew'].includes(kind)) {
     const s = roomSide(c)
+    if (deck === 0 && kind === 'officers') officerDetails(k, c, s)
     rand()
     const bunk = ['crew', 'class3', 'class2'].includes(kind)
     const pair = ['crew', 'class3'].includes(kind)

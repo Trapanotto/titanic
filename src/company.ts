@@ -95,7 +95,7 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
       const { body, feet, gait, counter, cycle, cushion, look, gesture } = traveler.advance(dt)
       const steps = planted(body, feet, g.scale.x, counter, cushion)
       g.rotation.y = body.yaw
-      const distant = eye && g.position.distanceToSquared(eye) > (far.visible ? 22 ** 2 : 25 ** 2)
+      const distant = eye && g.position.distanceToSquared(eye) > (far.visible ? 12 ** 2 : 15 ** 2)
       near.visible = !distant
       far.visible = !!distant
       const { base, head, joints, skirt, drape, blink } = distant ? reduced : full

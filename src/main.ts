@@ -157,9 +157,12 @@ const stairEntry = rooms.find(
 )
 if (stairEntry)
   document.querySelector('#home [data-action=tour]')!.textContent = 'Freitreppe · ' + decks[stairEntry.deck]
-const destination = rooms.find((c) => c.number && code(c) === requestedCabin)
+const matches = direct || !roomQuery ? [] : rooms.filter((c) => !c.target && token(c.title) === roomQuery)
+const destination =
+  rooms.find((c) => c.number && code(c) === requestedCabin) ?? (matches.length === 1 ? matches[0] : undefined)
 if (destination)
-  document.querySelector('#home [data-action=tour]')!.textContent = code(destination) + ' betreten'
+  document.querySelector('#home [data-action=tour]')!.textContent =
+    (destination.number ? code(destination) : destination.title) + ' betreten'
 initIcons()
 const actionButtons = (action: string, symbol: string, label: string) => {
   document.querySelectorAll<HTMLButtonElement>('[data-action="' + action + '"]').forEach((b) => {
@@ -567,7 +570,7 @@ function settings() {
       '<label>Ton<input type="checkbox" id="volume" ' +
       (audio.enabled ? 'checked' : '') +
       '></label>' +
-      '<label>Bildqualität<select id="quality"><option value="1">Hoch</option><option value="0">Sparsam</option></select></label>' +
+      '<label>Bildqualität<select id="quality"><option value="1">Auto · 60 FPS</option><option value="2">Maximal</option><option value="0">Sparsam</option></select></label>' +
       '<label>Tageszeit<select id="light"><option>Tag</option><option>Nacht</option></select></label>' +
       '<label>Sicht auf See<select id="mist"><option>Klar</option><option>Dunst</option><option>Nebel</option></select></label>' +
       '<label>Blickempfindlichkeit<input type="range" min=".3" max="2" value="' +
@@ -604,7 +607,7 @@ function settings() {
     controls.shafts = $<HTMLInputElement>('shafts').checked
     apply()
   }
-  $<HTMLSelectElement>('quality').value = String(+controls.high)
+  $<HTMLSelectElement>('quality').value = controls.high ? (controls.adaptive ? '1' : '2') : '0'
   $<HTMLSelectElement>('light').selectedIndex = +controls.night
   $<HTMLSelectElement>('mist').selectedIndex = controls.haze
   $('volume').onchange = () => {
@@ -612,7 +615,9 @@ function settings() {
     apply()
   }
   $('quality').onchange = () => {
-    controls.high = $<HTMLSelectElement>('quality').value === '1'
+    const value = $<HTMLSelectElement>('quality').value
+    controls.high = value !== '0'
+    controls.adaptive = value === '1'
     options()
     apply()
   }
@@ -733,7 +738,12 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
       world.state.floor.clear(stop.x, stop.z)
     ) {
       const { x, z, yaw } = stop
-      Object.assign(world.state.view, { x, z, yaw, pitch: stop.pitch ?? -0.09 })
+      Object.assign(world.state.view, {
+        x,
+        z,
+        yaw,
+        pitch: stop.pitch ?? -0.09,
+      })
     }
     active = world.state.id
     visibility()
@@ -837,7 +847,12 @@ async function beginTour() {
   } else if (stairEntry) {
     await go('stairs', stairEntry.key)
     if (world && stairEntry.deck === 4 && aim === 'empfang')
-      Object.assign(world.state.view, { x: 0.05, z: 2.38, yaw: Math.PI, pitch: -0.088 })
+      Object.assign(world.state.view, {
+        x: 0.05,
+        z: 2.38,
+        yaw: Math.PI,
+        pitch: -0.088,
+      })
   } else {
     const point = tourStops.find(
       (stop) => stop.id === direct && (!boilerEntry || stop.goal === boilerEntry) && token(stop.name) === aim,

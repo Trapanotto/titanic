@@ -271,12 +271,28 @@ export class Craft {
       const vertices = geometry.index?.count ?? geometry.attributes.position.count
       if (material.transparent || transforms.length < 24 || vertices * transforms.length < 24000) continue
       this.bins.delete(key)
+      // Curtain rings and rivets occur hundreds of times on the weather
+      // decks. Preserve every fitting, using finer tessellation for the
+      // larger shapes that share the same source material and geometry.
+      const small = !decks
+        ? undefined
+        : geometry === globe
+          ? shape('rivet', () => new T.SphereGeometry(1, 10, 6))
+          : geometry instanceof T.TorusGeometry
+            ? shape(
+                'loop' + geometry.parameters.tube,
+                () => new T.TorusGeometry(1, geometry.parameters.tube, 5, 16),
+              )
+            : undefined
+      if (small) small.userData.fitting = true
       for (const tr of transforms) {
         const m = tr.elements
         const tier = decks ? (m[13] < 15.35 ? -1 : m[13] < 18.44 ? 0 : 1) : 0
-        const cell = key + '@' + Math.floor(m[12] / 24) + '/' + Math.sign(m[14]) + '/' + tier
+        const detail = small && tr.getMaxScaleOnAxis() < 0.026 ? small : geometry
+        const cell =
+          key + '@' + Math.floor(m[12] / 24) + '/' + Math.sign(m[14]) + '/' + tier + '/' + detail.id
         let batch = this.bins.get(cell)
-        if (!batch) this.bins.set(cell, (batch = { geometry, material, transforms: [] }))
+        if (!batch) this.bins.set(cell, (batch = { geometry: detail, material, transforms: [] }))
         batch.transforms.push(tr)
       }
     }
@@ -298,6 +314,7 @@ export class Craft {
       const m = new T.InstancedMesh(geometry, material, transforms.length)
       transforms.forEach((tr, i) => m.setMatrixAt(i, tr))
       m.castShadow =
+        !geometry.userData.fitting &&
         !material.transparent &&
         material !== light &&
         material !== ports &&

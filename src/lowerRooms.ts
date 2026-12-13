@@ -36,7 +36,7 @@ const additions: Partial<Record<number, Entry[]>> = {
     [1, -27, 'barber', 'Friseursalon der zweiten Klasse'],
     [-1, -8, 'office', 'Büro der Ingenieure', true],
     [-1, 0, 'pantry', 'Anrichte der Ingenieursmesse', true],
-    [1, -8, 'crew', 'Unterkunft der Stewardessen', true],
+    [1, -8, 'stewardess', 'Stewardessen der zweiten Klasse · E', true],
     [1, 1, 'linen', 'Wäscheschrank für den Kabinendienst'],
   ],
   6: [
@@ -64,7 +64,7 @@ const additions: Partial<Record<number, Entry[]>> = {
     [1, -3.7, 'casing', 'Achterer Kesselschacht · Steuerbord'],
     [-1, 37.8, 'casing', 'Vorderer Kesselschacht · Backbord'],
     [1, 37.8, 'casing', 'Vorderer Kesselschacht · Steuerbord'],
-    [-1, -52, 'cold', 'Kühlraum für verderbliche Fracht'],
+    [-1, -86, 'cold', 'Kühlraum für verderbliche Fracht'],
     [-1, -26, 'work', 'Pumpenraum der Solekühlung'],
     [1, -21, 'work', 'Rohrtunnel der Kälteanlage'],
     [-1, 47, 'coal', 'Kohlenreserve im dritten Laderaum'],

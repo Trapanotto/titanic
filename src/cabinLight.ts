@@ -21,10 +21,15 @@ export function cabinLight(root: T.Group, remote = false) {
   bulb.shadow.normalBias = 0.009
   bulb.shadow.radius = 1.8
   bulb.target.position.y = -1
-  return (c: Room | undefined, on: boolean) => {
+  let previous: Room | undefined
+  let powered = false
+  return (c: Room | undefined, on: boolean, moving = false) => {
     // Allocate one spot map for the entire network, even across door swings.
     // Only draw the extra shadow pass while a furnished cabin is lit.
-    bulb.shadow.autoUpdate = on || !bulb.shadow.map
+    bulb.shadow.autoUpdate = false
+    if (!bulb.shadow.map || (on && (c !== previous || !powered || moving))) bulb.shadow.needsUpdate = true
+    previous = c
+    powered = on
     sideLamp.intensity = 0
     if (!c) {
       sky.intensity = bulb.intensity = reading.intensity = bounce.intensity = 0

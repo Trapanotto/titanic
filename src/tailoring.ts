@@ -1,10 +1,13 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cast, fabric } from './cast.ts'
 import { neck } from './profile.ts'
 import { fasten, lapels } from './haberdashery.ts'
 import { hand } from './hands.ts'
 import { breeches } from './trousers.ts'
 import { sleeve } from './sleeves.ts'
+import { woven } from './weave.ts'
+import { leatherShoes } from './cobbler.ts'
 import { portrait, coordinate } from './portrait.ts'
 import { group, pi, sides, costumes } from './craft.ts'
 // Each garment is a pair of curved half-surfaces. Rings encode axial position,
@@ -26,6 +29,28 @@ cloth.onBeforeCompile = (s) => {
     )
 }
 const cache = new Map<string, T.BufferGeometry>()
+const closeCloth = cloth.clone()
+// The two source photographs have different lighting. Feather them at
+// the sewing line using the matching position on the opposite panel.
+closeCloth.onBeforeCompile = (shader, renderer) => {
+  cloth.onBeforeCompile(shader, renderer)
+  shader.vertexShader =
+    'attribute vec3 joining; varying vec3 vJoining;\n' +
+    shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vJoining = joining;')
+  shader.fragmentShader =
+    'varying vec3 vJoining;\n' +
+    shader.fragmentShader.replace(
+      'c.g=min(c.g,',
+      `if(vJoining.z > 0.) {
+      vec2 facing = vJoining.xy;
+      vec3 edge = facing.x>2.?texture2D(coatMap, facing-vec2(2.,0.)).rgb:
+        facing.x>1.?texture2D(verso, facing-vec2(1.,0.)).rgb:texture2D(map,facing).rgb;
+      c = mix(c,edge,vJoining.z);
+    }
+    c.g=min(c.g,`,
+    )
+}
+woven(closeCloth)
 export function dress(root: T.Group, id: number, distant = false, identity = id) {
   const member = cast[identity]
   const lady = id === 1,
@@ -36,7 +61,7 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
   const row = id >= 3 ? 630 : 0,
     center = [208, 625, 1043, 211, 625, 1045][id]
   let index = 0
-  function form(parent: T.Object3D, rows: Slice[], s = 1, coat = false, folds = 0) {
+  function form(parent: T.Object3D, rows: Slice[], s = 1, coat = false, folds = 0, knee?: T.Group) {
     const key = (distant ? 'far' : 'near') + id + '-' + index++
     const trouser = !coat && !lady && rows[0][3] === 271
     let geo = cache.get(key)
@@ -53,10 +78,35 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
             const angle = (j / n - 0.5 + back) * pi,
               sine = Math.sin(angle),
               cos = Math.cos(angle)
-            const r = 1 + folds * (Math.cos(15 * angle + y * 2) + 0.45 * Math.sin(8 * angle - 3 * y))
+            const ripple = Math.cos(15 * angle + y * 2) + 0.45 * Math.sin(8 * angle - 3 * y)
+            // Pressed front crease, kneecap and fabric bunching above the shoe.
+            const knee = Math.exp(-(((y + 0.425) / 0.071) ** 2))
+            const shoe = Math.exp(-(((y + 0.771) / 0.05) ** 2))
+            const line = Math.max(0, cos) ** 35
+            const crease = trouser
+              ? 0.054 * line + (0.077 * shoe + 0.051 * knee) * Math.cos(y * 113 + 2.6 * cos + 1.5 * s * sine)
+              : 0
+            // Slightly asymmetric gathers and side seams. The skirt flares
+            // gradually, with folds launched from the hips, not the hem.
+            const jacquard =
+              lady && !coat
+                ? (0.037 * Math.cos(angle * 9 + 0.34 * Math.sin(y * 3.6)) +
+                    0.013 * Math.sin(13 * angle + y)) *
+                  T.MathUtils.smoothstep(-y, -0.07, 0.26)
+                : 0
+            const r = 1 + folds * ripple + crease + jacquard
             const tuck = trouser ? T.MathUtils.smoothstep(y, -0.17, 0.028) : 0
             const px = x * s + w * r * sine * (1 - (worker ? 0 : 0.105) * tuck) - s * 0.009 * tuck
             let pz = h * r * cos * (1 - (worker ? 0 : 0.147) * tuck) + z
+            if (coat && i > 3 && i < 11) {
+              // The fitted waist draws into the small of the back. Allow
+              // ease over the shoulder blades and the curved princess seams.
+              const dart = Math.exp(-(((Math.abs(sine) - 0.52) / 0.21) ** 2))
+              const bust = Math.exp(-(((y - 0.359) / 0.084) ** 2))
+              const waist = Math.exp(-(((y - 0.218) / 0.086) ** 2))
+              if (back) pz += (0.011 * waist - 0.007 * bust * dart) * -cos
+              else pz += ((0.008 + (lady ? 0.016 : 0.004) * dart) * bust - 0.003 * waist * dart) * cos
+            }
             const idx = pos.length / 3
             const vent =
               coat && i === 11 && !lady && id !== 2 && id !== 3 && id !== 4
@@ -100,8 +150,9 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
           bones: number[] = []
         for (let i = 1; i < pos.length; i += 3) {
           const waist = T.MathUtils.smoothstep(pos[i], end - 0.118, end)
-          weights.push(waist, 1 - waist, 0, 0)
-          bones.push(0, 1, 0, 0)
+          const knee = T.MathUtils.smoothstep(-pos[i], 0.364, 0.48)
+          weights.push(waist, 1 - waist - knee, knee, 0)
+          bones.push(0, 1, 2, 0)
         }
         geo.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
         geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(bones, 4))
@@ -111,6 +162,17 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
       const normals = geo.attributes.normal
       const average = new T.Vector3()
       const half = rows.length * (n + 1)
+      if (!distant) {
+        const joining = new T.BufferAttribute(new Float32Array(half * 6), 3)
+        for (let i = 0; i < half; i++) {
+          const j = i % (n + 1)
+          const other = half + i + n - 2 * j
+          const fraction = 0.5 * (1 - T.MathUtils.smoothstep(Math.min(j, n - j), 0, 0.19 * n))
+          joining.setXYZ(i, uv[2 * other], uv[2 * other + 1], fraction)
+          joining.setXYZ(other, uv[2 * i], uv[2 * i + 1], fraction)
+        }
+        geo.setAttribute('joining', joining)
+      }
       for (let i = 0; i < half; i += n + 1) {
         for (const offset of [0, n]) {
           const a = i + offset,
@@ -151,24 +213,35 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
           return new T.Float32BufferAttribute(delta, 3)
         })
       }
+      if (coat && !distant) {
+        const facing = lapels(geo, id)
+        facing.setAttribute(
+          'joining',
+          new T.BufferAttribute(new Float32Array(facing.attributes.position.count * 3), 3),
+        )
+        geo = mergeGeometries([geo, facing])
+      }
       cache.set(key, geo)
     }
-    const material = fabric(cloth, coat ? member.jacket : rows[0][3] >= 580 ? undefined : member.lower)
+    const material = fabric(
+      distant ? cloth : closeCloth,
+      coat ? member.jacket : rows[0][3] >= 580 ? undefined : member.lower,
+    )
     const m = trouser && !distant ? new T.SkinnedMesh(geo, material) : new T.Mesh(geo, material)
     m.receiveShadow = m.castShadow = true
     parent.add(m)
     if (m instanceof T.SkinnedMesh) {
       const waist = new T.Bone(),
-        thigh = new T.Bone()
+        thigh = new T.Bone(),
+        shin = new T.Bone()
       base.add(waist)
       parent.add(thigh)
+      knee!.add(shin)
       root.updateWorldMatrix(true, true)
-      m.bind(new T.Skeleton([waist, thigh]))
+      m.bind(new T.Skeleton([waist, thigh, shin]))
+      m.name = 'Pressed trousers'
     }
-    if (coat && !distant) {
-      fasten(parent, geo, id)
-      lapels(parent, geo, m.material, id)
-    }
+    if (coat && !distant) fasten(parent, geo, id)
     return m
   }
   const chin = [101, 121, 96, 99, 91, 96][id]
@@ -247,45 +320,68 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
           [-0.073, 0.093, 0.121, 345, 24, 33],
           [-0.136, 0.089, 0.111, 364, 24, 34],
           [-0.244, 0.084, 0.099, 398, 21, 36],
-          [-0.389, 0.07, 0.077, 444, 17, 39],
-          [-0.451, 0.068, 0.075, 465, 16, 41],
+          [-0.3, 0.078, 0.092, 417, 19, 38],
+          [-0.35, 0.074, 0.082, 432, 18, 39],
+          ...(!distant
+            ? ([
+                [-0.383, 0.072, 0.081, 444, 17, 39],
+                [-0.409, 0.071, 0.08, 451, 17, 40],
+                [-0.426, 0.072, 0.081, 458, 17, 41],
+                [-0.441, 0.071, 0.077, 465, 17, 41],
+                [-0.46, 0.072, 0.081, 471, 17, 42],
+                [-0.487, 0.07, 0.08, 478, 17, 42],
+                [-0.524, 0.072, 0.086, 487, 17, 43, 0, -0.004],
+                [-0.623, 0.071, 0.082, 522, 16, 45, 0, -0.007],
+                [-0.712, 0.069, 0.075, 555, 17, 46],
+                [-0.736, 0.069, 0.075, 563, 16, 46],
+                [-0.758, 0.072, 0.081, 571, 14, 47],
+                [-0.774, 0.069, 0.074, 575, 14, 47],
+                [-0.792, 0.073, 0.082, 578, 14, 47],
+                [-0.804, 0.071, 0.079, 580, 14, 47],
+                [-0.815, 0.07, 0.078, 581, 14, 47],
+                [-0.816, 0.064, 0.072, 581, 14, 47],
+              ] as Slice[])
+            : [[-0.451, 0.068, 0.075, 465, 16, 41] as Slice]),
         ],
         s,
         false,
         0.015,
-      )
-      form(
         knee,
-        [
-          [0.044, 0.064, 0.072, 435, 16, 39],
-          [0, 0.071, 0.079, 458, 17, 41],
-          [-0.103, 0.072, 0.086, 487, 17, 43],
-          [-0.202, 0.071, 0.082, 522, 16, 45],
-          [-0.291, 0.069, 0.075, 555, 17, 46],
-          [-0.337, 0.072, 0.081, 571, 14, 47],
-          [-0.353, 0.069, 0.074, 575, 14, 47],
-          [-0.371, 0.073, 0.082, 578, 14, 47],
-          [-0.394, 0.069, 0.077, 581, 14, 47],
-        ],
-        s,
-        false,
-        0.023,
       )
+      if (distant)
+        form(
+          knee,
+          [
+            [0.044, 0.064, 0.072, 435, 16, 39],
+            [0, 0.071, 0.079, 458, 17, 41],
+            [-0.103, 0.072, 0.086, 487, 17, 43],
+            [-0.202, 0.071, 0.082, 522, 16, 45],
+            [-0.291, 0.069, 0.075, 555, 17, 46],
+            [-0.337, 0.072, 0.081, 571, 14, 47],
+            [-0.353, 0.069, 0.074, 575, 14, 47],
+            [-0.371, 0.073, 0.082, 578, 14, 47],
+            [-0.394, 0.069, 0.077, 581, 14, 47],
+          ],
+          s,
+          false,
+          0.023,
+        )
     }
     const ankle = group(knee, 0, -0.394)
-    const shoe = group(ankle, 0, 0.394)
-    form(
-      shoe,
-      [
-        [-0.342, 0.052, 0.071, 580, 12, 47],
-        [-0.402, 0.062, 0.104, 593, 13, 49, 0, 0.021],
-        [-0.433, 0.067, 0.151, 602, 15, 53, 0.007, 0.06],
-        [-0.467, 0.068, 0.15, 611, 14, 55, 0.009, 0.06],
-        [-0.477, 0.061, 0.135, 613, 13, 55, 0.009, 0.06],
-        [-0.478, 0.001, 0.002, 613, 1, 55, 0.009, 0.06],
-      ],
-      s,
-    )
+    if (!distant) leatherShoes(ankle, s, id)
+    else
+      form(
+        group(ankle, 0, 0.394),
+        [
+          [-0.342, 0.052, 0.071, 580, 12, 47],
+          [-0.402, 0.062, 0.104, 593, 13, 49, 0, 0.021],
+          [-0.433, 0.067, 0.151, 602, 15, 53, 0.007, 0.06],
+          [-0.467, 0.068, 0.15, 611, 14, 55, 0.009, 0.06],
+          [-0.477, 0.061, 0.135, 613, 13, 55, 0.009, 0.06],
+          [-0.478, 0.001, 0.002, 613, 1, 55, 0.009, 0.06],
+        ],
+        s,
+      )
     return { s, arm, leg, elbow, knee, wrist, ankle }
   })
   return { base, head, joints, skirt, drape, blink }

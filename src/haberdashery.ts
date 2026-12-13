@@ -3,7 +3,7 @@ import { Craft, brass, pi, type Finish } from './craft.ts'
 
 // Recover the actual garment surface from the UV triangle containing each
 // fastening. This keeps three-dimensional accessories seated on curved cloth.
-const registered = new Map<number, T.Group>()
+const registered = new Map<number, T.BufferGeometry>()
 function projection(g: T.BufferGeometry, id: number) {
   const p = g.attributes.position,
     uv = g.attributes.uv,
@@ -34,27 +34,96 @@ function projection(g: T.BufferGeometry, id: number) {
     throw Error('Unmapped garment accessory ' + [id, u, v])
   }
 }
-const pearl = new T.MeshStandardMaterial({ color: 0xe6d7b8, roughness: 0.31, metalness: 0.1 })
+const pearl = new T.MeshStandardMaterial({
+  color: 0xe6d7b8,
+  roughness: 0.31,
+  metalness: 0.1,
+})
 const horn = new T.MeshStandardMaterial({ color: 0x332622, roughness: 0.29 })
+const buttonTop = new T.SphereGeometry(1, 12, 7)
+const buttonEdge = new T.TorusGeometry(1, 0.112, 4, 12)
+const link = new T.TorusGeometry(1, 0.255, 4, 10)
+const linen = new T.MeshStandardMaterial({ color: 0xfff4e2 })
+const trim = new T.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.39,
+  metalness: 0.24,
+})
+
+// All the fittings on one coat share a rigid transform. Bake their small
+// meshes into one indexed batch per pattern, reused by every passenger.
+function fittings(craft: Craft) {
+  const pos: number[] = [],
+    rgb: number[] = [],
+    indices: number[] = []
+  const v = new T.Vector3()
+  for (const { geometry, transforms, material } of craft.bins.values()) {
+    const tint = (material as T.MeshStandardMaterial).color
+    const points = geometry.attributes.position
+    for (const m of transforms) {
+      const start = pos.length / 3
+      for (let i = 0; i < points.count; i++) {
+        v.fromBufferAttribute(points, i).applyMatrix4(m)
+        pos.push(v.x, v.y, v.z)
+        rgb.push(tint.r, tint.g, tint.b)
+      }
+      for (const i of geometry.index!.array) indices.push(start + i)
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  return g
+}
 export function fasten(parent: T.Object3D, g: T.BufferGeometry, id: number) {
   if (!registered.has(id)) {
     const k = new Craft(),
       at = projection(g, id)
     const button = (u: number, v: number, r: number, mat: Finish) => {
       const { x, y, z } = at(u, v)
-      k.ball(mat, x, y, z, r, r, r * 0.47)
-      k.ring(mat, x, y, z + r * 0.293, r * 0.811, r * 0.092)
+      const tilt = Math.atan2(x * 0.7, z)
+      k.put(buttonTop, mat, [x, y, z], [r, r, r * 0.47], [0, tilt, 0])
+      k.put(buttonEdge, mat, [x, y, z + r * 0.293], [r * 0.811, r * 0.811, r * 0.811], [0, tilt, 0])
     }
     if (id === 0 || id === 5) {
       const old = id === 5
       for (const h of old ? [143, 179, 215, 256, 293, 333] : [172, 217, 264, 317, 369])
         button(old ? 275 : 264, h, 0.0089, horn)
       // Free-hanging Albert chain. Alternate the orientation of adjacent links.
-      const start = old ? 274 : 268
+      const start = old ? 277 : 273
       for (let j = 0; j < 41; j++) {
         const q = j / 40
-        const p = at(start + (old ? 58 : 53) * q ** 1.435, (old ? 258 : 262) + 73 * q + 32 * Math.sin(q * pi))
-        k.ring(brass, p.x, p.y, p.z + 0.009 * Math.sin(q * pi), 0.00356, 0.00092, 0, j % 2 ? 1.111 : -0.091)
+        const p = at(start + (old ? 54 : 48) * q ** 1.435, (old ? 256 : 260) + 73 * q + 17 * Math.sin(q * pi))
+        k.put(
+          link,
+          brass,
+          [p.x, p.y, p.z + 0.005 * Math.sin(q * pi)],
+          [0.00356, 0.00356, 0.00356],
+          [0, j % 2 ? 1.111 : -0.091, 0],
+        )
+      }
+      // Folded handkerchief. The linen is tucked into the actual breast
+      // pocket and rises in two overlapping peaks towards the sleeve.
+      const u0 = old ? 351 : 340
+      for (let i = 0; i < 2; i++) {
+        const corners = [
+          at(u0 + i * 9, 172 + i * 4, 0.003 + i * 0.004),
+          at(u0 + 18 + i * 7, 150 + i * 7, 0.012 + i * 0.003),
+          at(u0 + 28 + i * 5, 165 + i * 5, 0.005 + i * 0.004),
+          at(u0 + 16 + i * 5, 164 + i * 4, 0.016 + i * 0.004),
+        ]
+        const peak = new T.BufferGeometry()
+        peak.setAttribute(
+          'position',
+          new T.Float32BufferAttribute(
+            corners.flatMap((v) => v.toArray()),
+            3,
+          ),
+        )
+        peak.setIndex([0, 3, 1, 1, 3, 2, 2, 3, 0])
+        k.put(peak, linen, [0, 0, 0])
       }
     }
     if (id === 1) {
@@ -63,7 +132,12 @@ export function fasten(parent: T.Object3D, g: T.BufferGeometry, id: number) {
       const tilt = 0.716
       for (let j = 0; j < 22; j++) {
         const a = (j * 2 * pi) / 22
-        k.ball(brass, x + 0.021 * Math.cos(a), y + 0.015 * Math.sin(a), z - tilt * 0.015 * Math.sin(a), 0.0027)
+        k.put(
+          buttonTop,
+          brass,
+          [x + 0.021 * Math.cos(a), y + 0.015 * Math.sin(a), z - tilt * 0.015 * Math.sin(a)],
+          [0.0027, 0.0027, 0.0027],
+        )
       }
       k.ball(0x6a341b, x, y, z, 0.019, 0.015, 0.009)
       k.ball(pearl, x + 0.001, y + 0.003, z + 0.008, 0.006, 0.007, 0.003)
@@ -98,23 +172,19 @@ export function fasten(parent: T.Object3D, g: T.BufferGeometry, id: number) {
       for (const v of [115, 164, 213]) button(265, v, 0.0065, pearl)
       for (const u of [146, 195, 340, 382]) button(u, 368, 0.008, horn)
     }
-    const root = new T.Group()
-    k.bake(root)
-    registered.set(id, root)
+    registered.set(id, fittings(k))
   }
-  parent.add(registered.get(id)!.clone())
+  const piece = new T.Mesh(registered.get(id)!, trim)
+  piece.name = 'Fastenings'
+  piece.receiveShadow = true
+  parent.add(piece)
 }
 
 const facings = new Map<number, T.BufferGeometry>()
 // Cut two separate lapels along the printed seams. Sample the actual jacket
 // geometry at each stitch so the fold curls up from the cloth even over
 // the convex chest and the turn of the collar.
-export function lapels(
-  parent: T.Object3D,
-  coat: T.BufferGeometry,
-  material: T.MeshStandardMaterial,
-  id: number,
-) {
+export function lapels(coat: T.BufferGeometry, id: number) {
   if (!facings.has(id)) {
     const g = new T.BufferGeometry()
     const pos: number[] = [],
@@ -286,7 +356,5 @@ export function lapels(
     g.computeVertexNormals()
     facings.set(id, g)
   }
-  const mesh = new T.Mesh(facings.get(id)!, material)
-  mesh.castShadow = mesh.receiveShadow = true
-  parent.add(mesh)
+  return facings.get(id)!
 }

@@ -1,6 +1,28 @@
 # Titanic im Browser · Bestandsaufnahme vom 13. Dezember 2026
 
-## Umsetzung und Nachmessung
+## Zweite Messung mit dem erweiterten Bootsdeck
+
+Mit **L** wählt man die Bildqualität. Die Automatik reagiert auf die tatsächlichen Bildabstände im Browser. Sie behält auch unter Last die Personen und die Umgebung bei. Bei Bedarf spart sie Rechenzeit bei der Kantenglättung, der Umgebungsverdeckung, dem Lichtschein und der Auflösung. Auf Deck darf sie ein Schattenbild für etwa 31 Millisekunden weiterverwenden. Bei einer schwingenden Tür zeichnet sie es sofort neu. In der Einstellung **Maximal** bleibt die Automatik ausgeschaltet.
+
+Die folgenden zwei Durchläufe liefen auf dem lokalen Entwicklungsserver mit Edge 159 und einer GeForce RTX 3080 bei 1920 × 1080. Für die festen Blickpunkte wurden je vier Sekunden ausgewertet. Beim Quergang geht die Kamera jeweils vom Bootsdeck durch dieselbe Tür. Die Spalten mit P95 zeigen den Bildabstand, den 95 Prozent der Bilder einhalten.
+
+| Blickpunkt | Auto · Bilder/s | Auto · P95 in ms | Maximal · Bilder/s | Maximal · P95 in ms |
+| --- | ---: | ---: | ---: | ---: |
+| Bootsdeck | 121,5 | 13,9 | 67,8 | 20,9 |
+| Quergang, erstes Mal | 114,6 | 14,0 | 101,0 | 20,8 |
+| Quergang, zweites Mal | 115,7 | 14,0 | 110,1 | 20,8 |
+| Rauchzimmer der Ingenieure | 90,3 | 20,8 | 137,0 | 7,1 |
+| Längsgang | 144,0 | 7,0 | 143,3 | 7,0 |
+| Große Freitreppe | 139,0 | 7,1 | 143,0 | 7,0 |
+| A-Promenade | 86,4 | 14,0 | 109,1 | 13,9 |
+
+**Die 60 Bilder pro Sekunde sind ein Ziel.** Bereits ein Bildabstand über 16,7 ms verfehlt es. Beim ersten Türdurchgang waren es in der Spitze 62,4 ms mit Automatik und 97,1 ms bei maximaler Qualität. Die Rechnerlast schwankte zwischen den Messungen. In einem früheren Durchlauf vor der Vereinfachung kleiner Deckbeschläge lag das Bootsdeck mit Automatik bei 45,2 Bildern/s. Die getrennten Läufe erlauben keinen direkten Rückschluss auf den Geschwindigkeitsgewinn durch eine einzelne Änderung. Der Median der Dreieckszahl am Startpunkt sank von 2,93 auf 2,23 Millionen pro Bild.
+
+Die entfernten Kostüme im Gang und die Lichtstrahlen werden schon beim Laden vorbereitet. Beim ersten Blick durch die Tür hatten allein zwei bis dahin ungenutzte Programme für die Kleidung in einem Profiling-Lauf rund 480 ms beansprucht. Zum Nachmessen auf dem laufenden Entwicklungsserver dienen `node tests/performance.mjs --only-high` und `node tests/performance.mjs --only-high --max`. Jeder Aufruf überschreibt `qa-runs/performance.json`. Die Datei enthält auch die einzelnen Bildabstände und die Zahl der Bilder in jeder Qualitätsstufe.
+
+Die [Figuren](FIGUREN.md) haben bewegliche Augen und Lider, eine feinere Mundbewegung und neue Haar- und Stoffdetails. Sechs Grundporträts bleiben in 19 Varianten erkennbar. Die [Raumfolge](STATIONEN.md) beschreibt die Quellen für die Offiziersquartiere, den Kabinendienst sowie die Kühl- und Frachträume. Der [Kartenraum](https://trapanotto.github.io/titanic/?raum=kartenraum) und das [Privatbad des Kapitäns](https://trapanotto.github.io/titanic/?raum=privatbaddeskapitaens) haben direkte Einstiege.
+
+## Erste Umsetzung und Nachmessung
 
 Der [Weg des Telegramms](https://trapanotto.github.io/titanic/?raum=schreibzimmer&blick=sekretaer) führt vom Schreibzimmer auf A zum Zahlmeister auf C und weiter zum Funker auf dem Bootsdeck. Beim ersten gerenderten Test versperrte der Steward den Weg zwischen Sessel und Tisch. Nach dem Versetzen seiner Laufstrecke erreichte der Test beide Stationen zu Fuß. Er folgte dem sichtbaren Pfeil, richtete am Ziel die Kamera auf den Schalter bzw. die Taste und prüfte die Quittung für „GRUESSE“. Mit **G** kann man die Etappe erneut ansehen oder direkt zum Ziel wechseln.
 

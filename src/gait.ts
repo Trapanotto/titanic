@@ -1,4 +1,5 @@
 import { clamp, pi } from './craft.ts'
+import { contact } from './cobbler.ts'
 
 // Coordinates in metres. The foot remains at a fixed point on the deck
 // during stance, then follows a cubic swing with heel lift and toe release.
@@ -16,7 +17,13 @@ export function stride(phase: number, span: number, amount: number, side: number
   const y = vertical - 0.129 * lift * amount
   const { hip, knee } = pelvis(forward, y)
   const ankle = -hip - knee + Math.sin(2 * t * pi) * lift * 0.221 * amount
-  return { height: vertical + 0.083, hip, knee, ankle, swing: Math.cos(2 * pi * p) * amount }
+  return {
+    height: vertical + 0.083,
+    hip,
+    knee,
+    ankle,
+    swing: Math.cos(2 * pi * p) * amount,
+  }
 }
 
 function pelvis(forward: number, y: number) {
@@ -31,8 +38,8 @@ type Foot = Pose & { up: number; tilt: number }
 
 // The sole is anchored to the deck. At toe-off the heel lifts around
 // the ball of the shoe, and at heel strike the toes rise around the heel.
-// These offsets follow the sole profile in tailoring.ts, in model metres.
-const sole = 0.084
+// These offsets follow the shoe last in cobbler.ts, in model metres.
+const { sole } = contact
 export function planted(body: Pose, feet: Foot[], scale: number, counter = 0, cushion = 0) {
   const c = Math.cos(body.yaw),
     s = Math.sin(body.yaw)
@@ -40,7 +47,7 @@ export function planted(body: Pose, feet: Foot[], scale: number, counter = 0, cu
     const x = (foot.x - body.x) / scale,
       z = (foot.z - body.z) / scale
     const yaw = foot.yaw - body.yaw
-    const pivot = foot.tilt > 0 ? 0.196 : -0.076
+    const pivot = foot.tilt > 0 ? contact.toe : contact.heel
     const sin = Math.sin(foot.tilt),
       cos = Math.cos(foot.tilt)
     const arc = sole * sin + pivot * (1 - cos)

@@ -24,7 +24,7 @@ import { Floor } from '../src/walk.ts'
 
 test('all galley and pantry workspaces leave their door and central aisle connected', () => {
   const listed = rooms.filter((c) => c.kind === 'galley' || c.kind === 'pantry')
-  assert.equal(listed.length, 52)
+  assert.equal(listed.length, 53)
   const variation = new Set()
   for (const c of listed) {
     const f = new Floor(c.w - 0.104, 4.42),

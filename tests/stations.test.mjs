@@ -3,7 +3,15 @@ import assert from 'node:assert/strict'
 import { boilerRooms, layouts } from '../src/manifest.ts'
 import { readFileSync } from 'node:fs'
 import { chart, drawing } from './stationsDrawing.mjs'
-import { divisions, boilerDivisions, engineDivision, funnelAxes, overCasing } from '../src/shipSection.ts'
+import {
+  divisions,
+  boilerDivisions,
+  engineDivision,
+  funnelAxes,
+  overCasing,
+  stairTrunks,
+  trunkHalfLength,
+} from '../src/shipSection.ts'
 import { funnels } from '../src/hull.ts'
 
 test('the section reproduces the 850 foot table, and the plant doors lie inside the correct compartments', () => {
@@ -47,6 +55,81 @@ function find(deck, title) {
   assert.equal(matches.length, 1, title)
   return matches[0]
 }
+
+test('Lowe’s officer groups and the captain’s three rooms share the correct passage sides', () => {
+  const port = ['Leitender', 'Erster', 'Zweiter', 'Dritter', 'Fünfter', 'Sechster'].map((t) =>
+    find(0, t + ' Offizier'),
+  )
+  for (const [i, c] of port.entries()) {
+    assert.equal(c.side, -1)
+    if (i) assert.ok(c.x < port[i - 1].x, c.title)
+  }
+  const starboard = [
+    'Navigationszimmer',
+    'Kapitänskajüte',
+    'Schlafzimmer des Kapitäns',
+    'Privatbad des Kapitäns',
+    'Vierter Offizier',
+  ].map((t) => find(0, t))
+  for (const [i, c] of starboard.entries()) {
+    assert.equal(c.side, 1)
+    if (i) assert.ok(c.x < starboard[i - 1].x, c.title)
+  }
+})
+
+test('the nine staff cabins and unnumbered C deck service spaces retain their locations', () => {
+  const staff = layouts.flat().filter((c) => c.kind === 'stewardess')
+  assert.deepEqual(
+    staff.filter((c) => c.title.includes('ersten')).map((c) => c.deck),
+    [1, 2, 3, 3, 3, 4, 5],
+  )
+  assert.deepEqual(
+    staff.filter((c) => c.title.includes('zweiten')).map((c) => c.deck),
+    [5, 6],
+  )
+  const officers = ['Oberstewards', 'Restaurantleiters', 'Assistenzarztes'].map((t) =>
+    find(3, 'Kabine des ' + t),
+  )
+  for (const [i, c] of officers.entries()) {
+    assert.equal(c.side, -1)
+    assert.equal(c.dir, -1)
+    assert.equal(c.number, 0)
+    if (i) assert.ok(Math.abs(c.x - officers[i - 1].x - c.w) < 1e-6)
+  }
+  const dining = find(3, 'Speisesalon für Zofen und Kammerdiener')
+  const pantry = find(3, 'Anrichte für Zofen und Kammerdiener')
+  assert.equal(pantry.z, dining.z)
+  assert.ok(Math.abs(dining.x - dining.w / 2 - stairTrunks[0] - trunkHalfLength) < 1e-6)
+  assert.ok(Math.abs(pantry.x - dining.x - dining.w) < 1e-6)
+  assert.equal(find(3, 'Kleiderbügelei').kind, 'pressing')
+})
+
+test('the three refrigeration levels are stacked in K–L and after cargo doors follow the subdivision table', () => {
+  function inDivision(room, letter) {
+    const q = divisions.find((v) => v.from === letter)
+    assert.ok(room.x > q.aft && room.x < q.forward, room.title)
+  }
+  const compressor = find(9, 'Kältemaschinen der Firma J. & E. Hall')
+  const chamber = find(8, 'Verdampferraum der Kälteanlage')
+  const pumps = find(8, 'Pumpenraum der Solekühlung')
+  const tanks = find(7, 'Rücklauftanks der Solekühlung')
+  for (const room of [compressor, chamber, pumps, tanks]) {
+    assert.equal(room.side, -1)
+    inDivision(room, 'K')
+  }
+  assert.equal(chamber.x, compressor.x)
+  assert.ok(Math.abs(chamber.x - tanks.x) < 1)
+  assert.ok(Math.abs(pumps.x - chamber.x - chamber.w) < 1e-6)
+  for (const name of ['Turbinenraum', 'Kondensatoren']) inDivision(find(9, name), 'L')
+  for (const name of ['Lichtmaschinen', 'Schaltraum der Lichtmaschinen']) inDivision(find(9, name), 'M')
+  for (const kind of ['mutton', 'greens', 'florist', 'soda', 'champagne', 'restaurantstores']) {
+    const doors = layouts[8].filter((c) => c.kind === kind)
+    assert.equal(doors.length, 1, kind)
+    inDivision(doors[0], 'M')
+  }
+  inDivision(find(8, 'Kühlraum für verderbliche Fracht'), 'N')
+  inDivision(find(8, 'Frachtraum 7'), 'O')
+})
 
 test('the lamp room is on the port side of the forecastle near the forward well', () => {
   const lamp = find(3, 'Lampenraum')

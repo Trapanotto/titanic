@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { components } from './clearance.mjs'
 import { materials } from '../src/craft.ts'
+import { serviceFit } from '../src/serviceFit.ts'
+import { Box3 } from 'three'
 globalThis.Image = class {
   width = 1254
   async decode() {}
@@ -21,6 +23,32 @@ import { rooms } from '../src/manifest.ts'
 import { fit } from '../src/fitout.ts'
 import { Craft } from '../src/craft.ts'
 import { Floor } from '../src/walk.ts'
+import { commanders } from '../src/navigationFittings.ts'
+
+test('bridge staff fittings have finite vertices and leave the entrance free', () => {
+  const found = []
+  for (const c of rooms) {
+    const model = new Craft()
+    const floor = new Floor(c.w, 4.57)
+    floor.region[2] = -4.57
+    floor.region[3] = 0
+    if (!commanders(c, model, (x, z, w, d) => floor.add(x, z, w, d), true)) continue
+    found.push(c.title)
+    assert.ok(floor.clear(0, -0.58), c.title)
+    assert.ok(!c.target && !c.area && c.deck === 0, c.title)
+    assert.ok([...model.bins.values()].reduce((n, b) => n + b.transforms.length, 0) > 30, c.title)
+    if (c.title === 'Privatbad des Kapitäns') assert.equal(model.panes.length, 1)
+    for (const { geometry, transforms } of model.bins.values()) {
+      geometry.computeBoundingSphere()
+      assert.ok(geometry.boundingSphere.radius > 0, c.title)
+      assert.ok(
+        transforms.every((m) => m.elements.every(Number.isFinite)),
+        c.title,
+      )
+    }
+  }
+  assert.equal(new Set(found).size, 8)
+})
 
 for (const made of [false, true])
   test('All furnished cabin approaches remain connected, berth ' + made, () => {
@@ -42,6 +70,35 @@ for (const made of [false, true])
       }
 
     for (const [k, v] of Object.entries(groups)) console.log(k, v.length, JSON.stringify(v[0]))
-    assert.equal(count, 1131)
+    assert.equal(count, 1154)
     assert.equal(Object.keys(groups).length, 0)
   })
+
+test('service furniture and pressure equipment fit their bays without blocking the door or centre aisle', () => {
+  let count = 0
+  for (const c of rooms) {
+    const model = new Craft()
+    const floor = new Floor(c.w - 0.104, 4.42)
+    floor.region[2] = -4.511
+    floor.region[3] = -0.0925
+    if (!serviceFit(c, model, (x, z, w, d) => floor.add(x, z, w, d))) continue
+    count++
+    assert.ok(!c.area && !c.target && !c.number, c.title)
+    for (let z = -0.421; z >= -3.385; z -= 0.12) assert.ok(floor.clear(0, z), c.title)
+    assert.ok(!floor.clear(c.w / 2 - 0.51, -2.53), c.title)
+    assert.ok(!floor.clear(0.51 - c.w / 2, -2.53), c.title)
+    const bounds = new Box3()
+    for (const { geometry, transforms } of model.bins.values()) {
+      // Soft contact shadows extend below the sides of the furniture.
+      if (geometry.type === 'PlaneGeometry') continue
+      geometry.computeBoundingBox()
+      for (const transform of transforms) bounds.union(geometry.boundingBox.clone().applyMatrix4(transform))
+    }
+    assert.ok(!bounds.isEmpty(), c.title)
+    assert.ok(bounds.min.x >= -c.w / 2 + 0.052 && bounds.max.x <= c.w / 2 - 0.052, c.title)
+    assert.ok(bounds.min.z >= -4.511 && bounds.max.z <= -0.0925, c.title)
+    assert.ok(bounds.min.y >= -1e-6 && bounds.max.y <= 2.54, c.title)
+    if (c.kind === 'servants') assert.equal(model.seats.length, 8)
+  }
+  assert.equal(count, 25)
+})
