@@ -389,7 +389,7 @@ function shell(root: T.Group, d: number) {
     const a = roomWalls(c)
     k.merge(a, x, 0, z, dir === 1 ? pi : 0)
   }
-  k.bake(root)
+  k.bakeSections(root)
   lightPassage(root, -end + 2)
   signs(root, layouts[d])
 }
@@ -578,6 +578,11 @@ export function passage(
     initial: load(deck).floor,
     taps,
     extra,
+    // A window is in view as soon as its door swings open, even when the
+    // observer is still in the passage. Keep it with its furnishings.
+    get furnished() {
+      return last
+    },
     get breeze() {
       return breeze
     },

@@ -256,6 +256,25 @@ export class Craft {
       for (const m of bin.transforms) dest.push(new T.Matrix4().multiplyMatrices(tr, m))
     }
   }
+  // A single batch spanning the ship survives even a narrow window frustum.
+  // Split only the expensive, stationary batches. Door rigs rely on insertion
+  // order and moving parts keep their own transforms.
+  bakeSections(parent: T.Object3D) {
+    for (const [key, bin] of [...this.bins]) {
+      const { geometry, material, transforms } = bin
+      const vertices = geometry.index?.count ?? geometry.attributes.position.count
+      if (material.transparent || transforms.length < 24 || vertices * transforms.length < 24000) continue
+      this.bins.delete(key)
+      for (const tr of transforms) {
+        const m = tr.elements
+        const cell = key + '@' + Math.floor(m[12] / 24) + '/' + Math.sign(m[14])
+        let batch = this.bins.get(cell)
+        if (!batch) this.bins.set(cell, (batch = { geometry, material, transforms: [] }))
+        batch.transforms.push(tr)
+      }
+    }
+    this.bake(parent)
+  }
   bake(parent: T.Object3D) {
     for (const { x, y, z, w, h, yaw } of this.panes) {
       const pane = new T.Mesh(

@@ -324,11 +324,23 @@ export function makeVessel(scene: T.Scene) {
     damage.push(fracture(r, split, front ? 1 : -1, plating(r, a, b, k)))
     const l = Math.max(a, -82),
       h = Math.min(b, 76)
-    house(k, r, folds, l, h, 12.25, 3.02, 27.3, 1.66)
+    // Each deckhouse cap extends 8 cm above the wall (including both folding
+    // sections). Recess it 4 cm below the planks without moving the walk surface.
+    const roofAllowance = 0.08 + 0.04
+    house(k, r, folds, l, h, 12.25, levels[1] - 12.25 - roofAllowance, 27.3, 1.66)
     const left = Math.max(a, -78),
       right = Math.min(b, 73)
     k.box('21/13/18', (left + right) / 2, 15.25, 0, 27.6, 0.2, right - left, half)
-    house(k, r, folds, Math.max(-73.5, left + 0.1), right - 0.1, 15.35, 3, 18.35)
+    house(
+      k,
+      r,
+      folds,
+      Math.max(-73.5, left + 0.1),
+      right - 0.1,
+      levels[1],
+      B - levels[1] - roofAllowance,
+      18.35,
+    )
     k.box('21/13/18', (left + right) / 2, B - 0.09, 0, 27.65, 0.18, right - left, half)
     for (const s of sides) {
       for (const y of [15.35, B]) rail(k, left, right, y, s * 13.7)
@@ -487,7 +499,7 @@ export function makeVessel(scene: T.Scene) {
             k.tube(dark, x + dx, B + 5.09, s * 4, 0.85, 0.07)
           }
       }
-    k.bake(r)
+    k.bakeSections(r)
   }
   const wires = group(ship),
     cables = new Craft()

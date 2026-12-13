@@ -1,3 +1,4 @@
+import { deckBays } from './deckBays.ts'
 import { windowViews } from './throughGlass.ts'
 import { illuminateWindows } from './deckWindows.ts'
 import * as T from 'three'
@@ -188,10 +189,14 @@ export async function init(
     const area = { id, root: fresh, network, salons: nextSalons, floor, updates, compartment, tank }
     if (network) {
       const people = company(fresh, updates, camera.position, () => area.floor)
+      // Keep the outer lane free in front of the promenade doors. The two
+      // aft patrols now share the inboard lane, so separate their turn points.
+      const posts = d < 2 ? [-57, -16, -40, 51] : [-56, -16, -44, 51]
       for (const side of [-1, 1])
-        for (const [i, x] of [d < 2 ? -52 : -56, -16, -44, 51].entries()) {
+        for (const [i, x] of posts.entries()) {
           const type = d >= 7 ? 'worker' : i % 2 ? 'steward' : d < 5 ? 'guest' : 'lady'
-          people(x, side * 6.35, type, half, 6, network.initial.height(x, side * 6.35))
+          const z = side * (d < 2 ? 5.32 : 6.35)
+          people(x, z, type, half, 6, network.initial.height(x, z))
           const person = fresh.children.at(-1)!
           const walk = updates.pop()!
           updates.push((t, dt) => {
@@ -232,8 +237,8 @@ export async function init(
       !other ||
       !(other.id === to || other.salons?.rooms[to] || (other.network && hallDeck(to) >= 0))
     ) {
-      if (other) release(other.root)
-      other = prepare(to, gate)
+      if (other) retire(other.root)
+      other = acquire(to, gate)
     }
     const f = other.network?.floor(gate.deck) ?? other.salons?.rooms[to]?.floor ?? other.floor
     other.floor = f.well?.get(gate.deck - 1) ?? f
@@ -274,19 +279,20 @@ export async function init(
     state.swimming = pool = false
     const film = id === 'film',
       inside = !outdoor.has(id) && !film
-    const area = prepare(id, gate)
+    const area = acquire(id, gate)
     let floor = area.floor
     if (floor.well) floor = floor.well.get(gate?.target === 'stairs' ? gate.deck - 1 : 0)!
     lastGate = area.compartment ?? gate
+    let spawn = floor.spawn
     if (area.network && gate)
-      floor.spawn = gate.area
+      spawn = gate.area
         ? suiteView(gate)
         : { x: gate.x, z: gate.side * 6, yaw: gate.dir === 1 ? pi : 0, pitch: -0.03 }
-    release(building)
-    if (other) release(other.root)
+    retire(building)
+    if (other) retire(other.root)
     other = lastSide = undefined
     activate(area, id, floor)
-    Object.assign(state.view, floor.spawn)
+    Object.assign(state.view, spawn)
     if (id === 'orbit') {
       state.view.yaw = 0.78
       state.view.pitch = 0.177
@@ -932,7 +938,11 @@ export async function init(
     if (id === 'smoking') hearthSound(audio, state.view)
     if (!film) {
       const link = entrance()
-      if (link && door.aperture(link, state.view, dt)) {
+      if (
+        link &&
+        door.aperture(link, state.view, dt) &&
+        door.visible(link, room, state.floor.height(link.here.x, link.here.z), camera)
+      ) {
         const next = destination(link)
         const { to, there } = link
         const mapped = across(link.here, there, state.view)
@@ -991,7 +1001,7 @@ export async function init(
         }
       }
     }
-    windows.draw(id, camera, t, dt, state.high, state.current, () => {
+    windows.draw(id, camera, t, dt, state.high, network?.furnished, () => {
       for (const tick of shipTicks) tick(t, dt)
     })
     if (state.high) grade(scene, camera, night)
@@ -1016,6 +1026,98 @@ export async function init(
       pool,
     })
   }
+  // Keep the upper passage (also shared by all its outdoor entrances) ready.
+  // The first request for the carved wall material, the ship and its glass
+  // shaders otherwise happens during the first door swing.
+  report?.(86, 'Gänge und Türen')
+  if (report) await new Promise(requestAnimationFrame)
+  const halls = prepare(hallId(1))
+  const upper = halls.network!
+  // The stair, reception, dining hall and baths are a single connected model.
+  // Keep one copy behind all of their entrances, including the return journey.
+  const publicRooms = prepare('stairs')
+  function acquire(id: string, gate?: Room) {
+    if (connected(id)) {
+      publicRooms.id = id
+      publicRooms.floor = publicRooms.salons!.rooms[id].floor
+      publicRooms.floor.threshold = undefined
+      return publicRooms
+    }
+    const d = hallDeck(id)
+    if (d !== 0 && d !== 1) return prepare(id, gate)
+    halls.id = id
+    halls.floor = upper.floor(d)
+    halls.floor.threshold = undefined
+    return halls
+  }
+  function retire(node: T.Group) {
+    if (node === halls.root || node === publicRooms.root) node.visible = false
+    else release(node)
+  }
+  async function warmViews() {
+    const cabin = deckBays.find((b) => b.deck === 1 && b.room?.kind === 'class1')!.room!
+    const view = { x: cabin.x, z: cabin.z, yaw: cabin.dir === 1 ? pi : 0, pitch: 0 }
+    const eye = camera.clone()
+    eye.position.set(view.x, levels[1] + 1.63, view.z)
+    eye.rotation.set(0, view.yaw, 0)
+    const scratch = new T.WebGLRenderTarget(96, 64, { type: T.HalfFloatType })
+    upper.floor(0)
+    upper.update(1, view, 0.4)
+    const sea = water.sea.visible,
+      shadows = sun.castShadow
+    // Actually draw each material once. Some drivers defer the final link
+    // until the first draw even if compileAsync has already resolved.
+    const actors: T.Object3D[] = []
+    for (const parent of [board, halls.root]) {
+      for (const child of parent.children)
+        if (child.userData.role)
+          child.traverseVisible((piece) => {
+            if (piece instanceof T.Mesh && piece.frustumCulled) {
+              piece.frustumCulled = false
+              actors.push(piece)
+            }
+          })
+    }
+    try {
+      water.sea.visible = s.ship.visible = sun.castShadow = false
+      report?.(89, 'Fenster und Kabinen')
+      if (report) await new Promise(requestAnimationFrame)
+      renderer.setRenderTarget(scratch)
+      halls.root.visible = true
+      eye.position.z -= cabin.side * 1.46
+      reflect(halls.root, eye, view.yaw, 0, 0, true, false, false)
+      windows.draw(hallId(1), eye, 0, 0, true, upper.furnished, () => {})
+      renderer.render(scene, eye)
+      windows.hide()
+      report?.(92, 'Deckzugänge')
+      if (report) await new Promise(requestAnimationFrame)
+      // Upload both sets of passage fixtures and their sign atlases while
+      // the progress bar is still on screen. Reset the sample door as well.
+      upper.update(1, { ...view, z: cabin.side * 6, yaw: half }, 1)
+      upper.update(0, { x: 0, z: 6, yaw: half, pitch: 0 }, 0)
+      eye.position.set(0, B + 1.63, 6)
+      eye.rotation.set(0, half, 0)
+      renderer.render(scene, eye)
+      halls.root.visible = false
+      publicRooms.root.visible = true
+      eye.position.set(0, 1.63, place('stairs').length / 2 - 0.52)
+      eye.rotation.set(0, 0, 0)
+      publicRooms.salons!.present('stairs', eye, 0)
+      renderer.render(scene, eye)
+      door.prime(eye)
+    } finally {
+      windows.hide()
+      renderer.setRenderTarget(null)
+      scratch.dispose()
+      for (const piece of actors) piece.frustumCulled = true
+      halls.root.visible = publicRooms.root.visible = false
+      water.sea.visible = sea
+      s.ship.visible = true
+      sun.castShadow = shadows
+    }
+  }
+  await warmViews()
+  last = performance.now()
   return {
     state,
     start,

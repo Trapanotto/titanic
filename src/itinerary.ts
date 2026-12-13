@@ -114,7 +114,7 @@ export function itinerary(
   if (district === 'passage') {
     // Keep the middle of the passage clear for through traffic. Officers'
     // quarters, suite detours, stair heads and passages vary by deck.
-    const lane = id % 3 ? 6.68 : 5.32
+    const lane = Math.abs(z) < 6 || id % 3 === 0 ? 5.32 : 6.68
     const door = lane > 6 ? 0 : pi
     const dir = (id % 2 ? 1 : -1) * side
     return [

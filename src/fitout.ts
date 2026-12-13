@@ -1,6 +1,6 @@
 import { barber } from './lowerBarber.ts'
 import { boatFittings } from './boatFittings.ts'
-import { hasPane, innerSash } from './insidePane.ts'
+import { cabinSash, hasPane, innerSash } from './insidePane.ts'
 import { washroom } from './washroom.ts'
 import { galley } from './galley.ts'
 import { infirmary } from './infirmary.ts'
@@ -63,7 +63,7 @@ export function fit(
       k.rod(brass, [-h, 2.469, -3.285 + j * 0.07], [h, 2.469, -3.285 + j * 0.07], 0.006)
     }
   } else if (hasPane(c)) {
-    innerSash(k, -4.469)
+    innerSash(k, cabinSash)
   } else if (c.side === c.dir && deck < 7) {
     k.tube(brass, 0, 1.64, -4.488, 0.33, 0.132, 1, 36, 0, half)
     k.tube(dayglass, 0, 1.64, -4.416, 0.272, 0.017, 1, 36, 0, half)

@@ -82,12 +82,56 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   scene.add(screen)
   const swing = new GateSwing()
   const size = new T.Vector2()
-  function paint(link: Gateway, source: T.Group, y: number, dest: T.Group, height: number) {
-    const { here, there, gate, fromHall } = link
+  const crop = new T.Vector4()
+  const toClip = new T.Matrix4(),
+    corner = new T.Vector4()
+  // Cull before acquiring the adjacent room. At a pair of opposite doors the
+  // nearer one can be entirely behind the observer. A leaf swinging into the
+  // current room can still be visible even when the aperture itself is not.
+  function visible(link: Gateway, source: T.Group, y: number, eye: T.PerspectiveCamera) {
+    if (!link.fromHall) {
+      const leaf = mount(link, source, y)
+      leaf.visible = jamb.visible = true
+    }
+    const f = link.here
+    eye.updateMatrixWorld()
+    source.updateWorldMatrix(true, false)
+    toClip.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(source.matrixWorld)
+    let left = 1,
+      right = -1,
+      bottom = 1,
+      top = -1,
+      behind = 0
+    const dx = 0.55 * Math.cos(f.yaw),
+      dz = -0.55 * Math.sin(f.yaw)
+    for (const side of [-1, 1]) {
+      for (const h of [0, 2.04]) {
+        corner.set(f.x + side * dx, y + h, f.z + side * dz, 1).applyMatrix4(toClip)
+        if (corner.w <= 0.0001) {
+          behind++
+          continue
+        }
+        const u = T.MathUtils.clamp(corner.x / corner.w, -1, 1),
+          v = T.MathUtils.clamp(corner.y / corner.w, -1, 1)
+        left = Math.min(left, u)
+        right = Math.max(right, u)
+        bottom = Math.min(bottom, v)
+        top = Math.max(top, v)
+      }
+    }
+    if (behind === 4) return false
+    if (behind) crop.set(0, 0, 1, 1)
+    else {
+      if (left >= right || bottom >= top) return false
+      crop.set((left + 1) / 2, (bottom + 1) / 2, (right - left) / 2, (top - bottom) / 2)
+    }
+    return true
+  }
+  function mount(link: Gateway, room: T.Group, y: number) {
+    const { gate, fromHall, there, here } = link
     const hinge = leaves.get(gateStyle(gate))!
-    const room = fromHall ? dest : source
     const pose = pin(fromHall ? there : here, swing.turn)
-    hinge.position.set(pose.x, fromHall ? height : y, pose.z)
+    hinge.position.set(pose.x, y, pose.z)
     room.localToWorld(hinge.position)
     room.getWorldQuaternion(hinge.quaternion)
     jamb.position.copy(hinge.position)
@@ -95,6 +139,16 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
     jamb.rotateY((fromHall ? there : here).yaw)
     hinge.rotateY(pose.yaw)
     hinge.userData.open = swing.turn
+    return hinge
+  }
+  function allocate() {
+    renderer.getDrawingBufferSize(size)
+    const scale = Math.min(1, 1920 / size.x)
+    target.setSize(Math.round(size.x * scale), Math.round(size.y * scale))
+  }
+  function paint(link: Gateway, source: T.Group, y: number, dest: T.Group, height: number) {
+    const { here, there, fromHall } = link
+    const hinge = fromHall ? mount(link, dest, height) : leaves.get(gateStyle(link.gate))!
     const normal = new T.Vector3(Math.sin(there.yaw), 0, Math.cos(there.yaw))
     const center = dest.localToWorld(new T.Vector3(there.x, height, there.z))
     normal.transformDirection(dest.matrixWorld)
@@ -102,9 +156,15 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
       jamb.visible = hinge.visible = !fromHall
       return
     }
-    renderer.getDrawingBufferSize(size)
-    const scale = Math.min(1, 1920 / size.x)
-    target.setSize(Math.round(size.x * scale), Math.round(size.y * scale))
+    allocate()
+    // Keep a fixed allocation and shade just the projected doorway plus
+    // a two-pixel guard for bilinear filtering.
+    const x = Math.max(0, Math.floor(crop.x * target.width) - 2)
+    const bottom = Math.max(0, Math.floor(crop.y * target.height) - 2)
+    const right = Math.min(target.width, Math.ceil((crop.x + crop.z) * target.width) + 2)
+    const top = Math.min(target.height, Math.ceil((crop.y + crop.w) * target.height) + 2)
+    target.scissorTest = true
+    target.scissor.set(x, bottom, right - x, top - bottom)
     const previous = renderer.getRenderTarget()
     try {
       jamb.visible = hinge.visible = fromHall
@@ -122,6 +182,12 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   }
   return {
     camera,
+    prime(eye: T.PerspectiveCamera) {
+      allocate()
+      renderer.initRenderTarget(target)
+      renderer.compile(screen, eye, scene)
+    },
+    visible,
     aperture: swing.aperture.bind(swing),
     constrain: swing.constrain.bind(swing),
     paint,
