@@ -93,6 +93,7 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
     const orientation = new T.Quaternion()
     ticks.push((t, dt) => {
       const { body, feet, gait, counter, cycle, cushion, look, gesture } = traveler.advance(dt)
+      if (site === 'weather') g.userData.stridePhase = cycle
       const steps = planted(body, feet, g.scale.x, counter, cushion)
       g.rotation.y = body.yaw
       const distant = eye && g.position.distanceToSquared(eye) > (far.visible ? 12 ** 2 : 15 ** 2)

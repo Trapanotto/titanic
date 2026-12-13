@@ -1,10 +1,74 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DirectionalLight } from 'three'
+import {
+  DirectionalLight,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  PerspectiveCamera,
+  SphereGeometry,
+} from 'three'
+import { filmDetail } from '../src/filmDetail.ts'
+import { light } from '../src/craft.ts'
 import { FrameBudget } from '../src/frameBudget.ts'
 import { deckShadow, auxiliaryShadow } from '../src/stableShadow.ts'
 import { visibleSash } from '../src/sidePassages.ts'
 import { deckBays } from '../src/deckBays.ts'
+
+test('film keeps lights in reflections, brings fine details back on a close shot and restores tour layers', () => {
+  const ship = new Group(),
+    board = new Group(),
+    actor = new Mesh()
+  const camera = new PerspectiveCamera(),
+    water = new PerspectiveCamera()
+  const small = new InstancedMesh(new SphereGeometry(), actor.material, 1)
+  small.setMatrixAt(0, new Matrix4().makeScale(0.02, 0.02, 0.02))
+  const bulb = small.clone()
+  bulb.material = light
+  board.add(actor)
+  ship.add(board, small, bulb)
+  const detail = filmDetail(ship, board, camera)
+  detail(true, true)
+  assert.ok(camera.layers.test(actor.layers))
+  assert.ok(!water.layers.test(actor.layers))
+  assert.ok(!camera.layers.test(small.layers))
+  assert.ok(water.layers.test(bulb.layers))
+  detail(true, false)
+  assert.ok(camera.layers.test(small.layers))
+  assert.ok(!water.layers.test(small.layers))
+  detail(false)
+  for (const node of [camera, actor, small, bulb]) assert.equal(node.layers.mask, 1)
+})
+
+test('wide shot figures follow the passengers and never appear over the original on the return trip', () => {
+  const ship = new Group(),
+    board = new Group(),
+    passenger = new Group()
+  const camera = new PerspectiveCamera(),
+    body = new Mesh()
+  ship.add(board)
+  board.add(passenger)
+  passenger.userData = { role: 'guest', identity: 0, stridePhase: 0.7 }
+  passenger.add(body)
+  passenger.position.set(20, 18, -11)
+  const detail = filmDetail(ship, board, camera)
+  detail(true, true)
+  const proxy = board.children.find((c) => c.isInstancedMesh)
+  assert.ok(proxy.visible && camera.layers.test(proxy.layers))
+  assert.ok(!camera.layers.test(body.layers))
+  const m = new Matrix4()
+  proxy.getMatrixAt(0, m)
+  assert.equal(m.elements[12], 20)
+  passenger.position.x = 22
+  detail(true, true)
+  proxy.getMatrixAt(0, m)
+  assert.equal(m.elements[12], 22)
+  detail(true, false)
+  assert.ok(!proxy.visible && camera.layers.test(body.layers))
+  detail(false)
+  assert.ok(!proxy.visible && camera.layers.test(body.layers))
+})
 
 test('adapt to sustained missed frames, ignore pauses, and restore quality gradually', () => {
   const budget = new FrameBudget()

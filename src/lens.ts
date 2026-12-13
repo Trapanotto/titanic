@@ -174,9 +174,9 @@ export function optics(renderer: T.WebGLRenderer) {
     profile?: Profile,
     sun?: T.DirectionalLight,
     interiorSun = false,
+    level = profile?.loadLevel ?? 0,
   ) {
     renderer.getDrawingBufferSize(size)
-    const level = profile?.loadLevel ?? 0
     const { target, bloom, beams } = pool[level] ?? (pool[level] = pipeline(level))
     if (level === 2) size.multiplyScalar(0.8).round()
     if (size.x !== target.width || size.y !== target.height) {

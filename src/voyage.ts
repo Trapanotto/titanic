@@ -8,6 +8,7 @@ import { splash } from './spray.ts'
 import { atmosphere, effects } from './atlantic.ts'
 import { deckSun, shadowSpan, saveSun, stablePCF, auxiliaryShadow, deckShadow } from './stableShadow.ts'
 import { FrameBudget } from './frameBudget.ts'
+import { filmDetail } from './filmDetail.ts'
 import { passageSun, windowSun } from './daylight.ts'
 import { group, half, clamp, dayglass, ports, release, materials, pi, type Tick } from './craft.ts'
 import { makeVessel, weatherDeck, B } from './hull.ts'
@@ -156,6 +157,7 @@ export async function init(
     who(-16, a * 11.97, 'steward', half, 7, B)
   }
   deckReaders(board, shipTicks, camera.position)
+  const filmLayers = filmDetail(s.ship, board, camera)
   suspendHidden(s.ship)
   for (const person of board.children) suspendHidden(person)
   let room = group(scene),
@@ -334,6 +336,7 @@ export async function init(
     audio.samples?.play('door-01', 0.29)
   }
   function start(id: string, gate?: Room) {
+    filmLayers(false)
     showDeck('', 0, 0)
     if (state.id && state.id !== 'orbit') windows.clear()
     stride.reset()
@@ -832,8 +835,7 @@ export async function init(
     }
     const film = id === 'film',
       night = state.night || film
-    if (!preview)
-      state.loadLevel = budget.update(now, state.high && state.adaptive && !film && id !== 'orbit')
+    if (!preview) state.loadLevel = budget.update(now, state.high && state.adaptive && id !== 'orbit')
     state.time += dt
     if (film) state.filmTime += dt
     const t = film ? state.filmTime : state.time
@@ -856,7 +858,8 @@ export async function init(
         camera.updateProjectionMatrix()
       }
     }
-    if (!inside) for (const tick of shipTicks) tick(t, dt)
+    if (!inside && board.visible) for (const tick of shipTicks) tick(t, dt)
+    if (film) filmLayers(state.adaptive || !state.high, Math.abs(camera.position.z) > 80)
     showDeck(swim ? '' : id, state.view.x, state.view.z)
     for (const tick of ticks) tick(t, dt)
     state.nearby = ''
@@ -1174,7 +1177,7 @@ export async function init(
       for (const tick of shipTicks) tick(t, dt)
     })
     refreshDeckShadow(id, t, !inside && tour && state.loadLevel > 0 && !door.moving())
-    if (state.high) grade(scene, camera, night, tour ? state : undefined, sun, shaftLight)
+    if (state.high) grade(scene, camera, night, tour ? state : undefined, sun, shaftLight, state.loadLevel)
     else simple(scene, camera)
     if (preview) return
     audio.update(id, t, walking && !pool && !stride.airborne, false, {

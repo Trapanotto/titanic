@@ -22,6 +22,12 @@ Die entfernten Kostüme im Gang und die Lichtstrahlen werden schon beim Laden vo
 
 Die [Figuren](FIGUREN.md) haben bewegliche Augen und Lider, eine feinere Mundbewegung und neue Haar- und Stoffdetails. Sechs Grundporträts bleiben in 19 Varianten erkennbar. Die [Raumfolge](STATIONEN.md) beschreibt die Quellen für die Offiziersquartiere, den Kabinendienst sowie die Kühl- und Frachträume. Der [Kartenraum](https://trapanotto.github.io/titanic/?raum=kartenraum) und das [Privatbad des Kapitäns](https://trapanotto.github.io/titanic/?raum=privatbaddeskapitaens) haben direkte Einstiege.
 
+### Wasserspiegelung im Film
+
+Bei der Totalen ab Sekunde 21 zeichnet die Kamera fast das ganze Schiff. Die zweite Kamera für die Wasseroberfläche berechnete selbst die kleinen Vorhangringe und die Körper der einzelnen Personen. Im Vergleich bei Sekunde 22 ergaben sich in einem Test mit vollständiger Spiegelung 26–27 Bilder/s und ohne Berechnung der Spiegelung 58 Bilder/s.
+
+Im Film behalten **Auto** und **Sparsam** die dynamische Spiegelung von Schiff und Lichtern bei. Feine Beschläge und die Reisenden an Deck entfallen im Spiegelbild. In den weiten Aufnahmen zeichnet die Filmkamera die Reisenden gemeinsam als bewegte 3D-Silhouetten. Die Nahaufnahmen, der Rundgang und die Einstellung **Maximal** verwenden weiterhin die einzelnen Figurenmodelle. Die [Prüfung der Kameraebenen](tests/frameBudget.test.mjs) kontrolliert auch die Rückkehr zum Rundgang.
+
 ## Erste Umsetzung und Nachmessung
 
 Der [Weg des Telegramms](https://trapanotto.github.io/titanic/?raum=schreibzimmer&blick=sekretaer) führt vom Schreibzimmer auf A zum Zahlmeister auf C und weiter zum Funker auf dem Bootsdeck. Beim ersten gerenderten Test versperrte der Steward den Weg zwischen Sessel und Tisch. Nach dem Versetzen seiner Laufstrecke erreichte der Test beide Stationen zu Fuß. Er folgte dem sichtbaren Pfeil, richtete am Ziel die Kamera auf den Schalter bzw. die Taste und prüfte die Quittung für „GRUESSE“. Mit **G** kann man die Etappe erneut ansehen oder direkt zum Ziel wechseln.
