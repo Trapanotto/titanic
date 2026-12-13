@@ -4,9 +4,19 @@ import { rooms } from '../src/manifest.ts'
 import { gateFrames, linkedGate } from '../src/gateways.ts'
 import { across, insideDoor, doorOffset } from '../src/aDoors.ts'
 import { GateSwing, roomOffsets, pin } from '../src/gateSwing.ts'
-import { hingeDepth } from '../src/gateLeaf.ts'
+import { gateStyle, hingeDepth } from '../src/gateLeaf.ts'
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' != ' + b)
+test('closed portholes request the view beyond the threshold without starting a swing', () => {
+  for (const gate of rooms.filter(linkedGate)) {
+    const { hall, rooms: sides } = gateFrames(gate)
+    const link = { gate, here: hall, there: sides[0], fromHall: true }
+    const swing = new GateSwing()
+    const p = { ...insideDoor(hall, 2.66), yaw: hall.yaw, pitch: 0 }
+    assert.equal(swing.aperture(link, p, 0.016), gateStyle(gate) !== 'salon')
+    assert.equal(swing.turn, 0)
+  }
+})
 test('Gate swings retain hinge, orientation and angle through both coordinate systems', () => {
   for (const gate of rooms.filter(linkedGate)) {
     const { hall, rooms: sides } = gateFrames(gate)

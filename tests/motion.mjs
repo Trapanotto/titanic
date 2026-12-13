@@ -64,6 +64,10 @@ try {
   await p.keyboard.press('n')
   await wait(500)
   await shot('evening')
+  if (await p.evaluate(() => !!document.pointerLockElement)) {
+    await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !document.pointerLockElement)
+  }
   await p.keyboard.press('Escape')
   await p.waitForSelector('#home.sailing')
   await p.setViewportSize({ width: 390, height: 844 })

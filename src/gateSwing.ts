@@ -1,5 +1,5 @@
 import { doorOffset, type Frame } from './aDoors.ts'
-import { hingeDepth } from './gateLeaf.ts'
+import { gateStyle, hingeDepth } from './gateLeaf.ts'
 import type { Gateway } from './gateways.ts'
 import type { Walker } from './passages.ts'
 import type { Floor } from './walk.ts'
@@ -59,7 +59,8 @@ export class GateSwing {
     const guard = smooth((1.076 - near) / 0.373) * smooth((2.039 - distance) / 0.642)
     const fade = Math.min(1, (2.91 - distance) / 0.35, (1.443 - near) / 0.421)
     this.position = Math.max(guard, Math.min(Math.max(0, fade), this.position + dt * (forward ? 2.19 : -1.89)))
-    return this.turn > 0.0001
+    // A closed porthole still needs the camera in the adjacent room.
+    return this.turn > 0.0001 || gateStyle(link.gate) !== 'salon'
   }
   constrain(link: Gateway, p: Walker, x: number, z: number, f: Floor) {
     if (link.fromHall) return

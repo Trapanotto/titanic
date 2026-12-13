@@ -43,6 +43,10 @@ try {
   await p.waitForFunction(() => document.querySelector('#location').textContent === 'Große Freitreppe')
   await p.waitForTimeout(700)
   await p.screenshot({ path: 'qa-runs/production.jpg', quality: 93 })
+  if (await p.evaluate(() => !!document.pointerLockElement)) {
+    await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !document.pointerLockElement)
+  }
   await p.keyboard.press('Escape')
   await p.waitForSelector('#home:visible')
   assert.deepEqual(issues, [])

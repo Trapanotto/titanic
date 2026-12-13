@@ -85,6 +85,7 @@ export function grand(k: Craft, f: Floor, W: number, L: number, H: number) {
   // Glazed dome with concentric bronze ribs.
   const dome = finish('6/16/3')
   dome.side = T.DoubleSide
+  dome.userData.skylight = true
   k.put(glass, dome, [0, H - 1.7, -0.67], [4.89, 2, 4.89])
   k.ring('0', 0, H - 1.7, -0.67, 4.9, 0.129, half)
   for (let j = 0; j < 24; j++)

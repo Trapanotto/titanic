@@ -7,6 +7,7 @@ import { gangX } from './saloonDoors.ts'
 import { aExits, doorOffset, insideDoor, type Frame } from './aDoors.ts'
 import { isFlight, deckOnStairs } from './landings.ts'
 import { squashEntrance, squashExitZ } from './racquets.ts'
+import { gateStyle } from './gateLeaf.ts'
 import type { Walker } from './passages.ts'
 import type { Floor } from './walk.ts'
 
@@ -37,7 +38,14 @@ export function gateFrames(gate: Room) {
   return { hall, rooms }
 }
 const gates = layouts.map((deck) => deck.filter(linkedGate).map((gate) => ({ gate, ...gateFrames(gate) })))
-export function nearGate(id: string, f: Floor, p: Walker, lastGate?: Room, previousSide?: Frame) {
+export function nearGate(
+  id: string,
+  f: Floor,
+  p: Walker,
+  lastGate?: Room,
+  previousSide?: Frame,
+  sight = false,
+) {
   const hall = hallDeck(id)
   if ((f.tier && !f.well) || isFlight(f.tier) || id === 'orbit') return
   const d =
@@ -66,7 +74,19 @@ export function nearGate(id: string, f: Floor, p: Walker, lastGate?: Room, previ
   }
   function consider(link: Gateway) {
     const { depth, side } = doorOffset(link.here, p)
-    if (depth < -0.225 || depth > 2.94 || Math.abs(side) > 1.45) return
+    if (depth < -0.225) return
+    const glazed = sight && gateStyle(link.gate) !== 'salon'
+    if (depth > 2.94 || Math.abs(side) > 1.45) {
+      // The deep brass sleeve masks the pane at grazing angles. Extending
+      // sight must never change which door the player can walk through.
+      if (!glazed || depth > 10 || Math.abs(side) > Math.min(7, 0.6 + depth * 2.8)) return
+    }
+    if (
+      glazed &&
+      depth > 1.5 &&
+      (p.x - link.here.x) * Math.sin(p.yaw) + (p.z - link.here.z) * Math.cos(p.yaw) < -0.55
+    )
+      return
     const cost =
       Math.hypot(depth, side * 1.45) + (depth > 0.661 ? 0.43 * (1 - Math.cos(p.yaw - link.here.yaw)) : 0)
     if (cost < score) {

@@ -408,10 +408,26 @@ const haunch = (() => {
 })()
 const quarter = new T.TorusGeometry(0.381, 0.039, 7, 20, half)
 
+const ports = Array.from({ length: 7 }, (_, i) => (i - 3.25) * 1.82)
+// Cut the actual openings through both the steel plate and the iron flanges.
+// In this local plane, horizontal runs along the pool and +Z points inboard.
+function portPlate(length: number, height: number) {
+  const sheet = new T.Shape()
+  sheet.moveTo(-length, 0).lineTo(length, 0).lineTo(length, height).lineTo(-length, height).closePath()
+  for (const z of ports) {
+    const hole = new T.Path()
+    hole.absarc(z, 1.549, 0.24, 0, 2 * pi, true)
+    sheet.holes.push(hole)
+  }
+  return new T.ExtrudeGeometry(sheet, { depth: 0.086, bevelEnabled: false, curveSegments: 24 })
+}
+const flange = new T.RingGeometry(0.23, 0.298, 48)
+let plate: T.BufferGeometry | undefined
 function shell(k: Craft, f: Floor, Wd: number, Ld: number, H: number) {
+  k.put((plate ??= portPlate(Ld, H)), steel, [Wd + 0.086, 0, 0], [1, 1, 1], [0, -half, 0])
   k.box(steel, 0, H + 0.039, 0, 2 * Wd, 0.08, 2 * Ld)
   for (const s of sides) {
-    k.box(steel, s * (Wd + 0.043), H / 2, 0, 0.086, H, Ld * 2)
+    if (s < 0) k.box(steel, s * (Wd + 0.043), H / 2, 0, 0.086, H, Ld * 2)
     if (s > 0) {
       k.box(cream, 0, H / 2, Ld + 0.05, 2 * Wd, H, 0.104)
       k.box(teak, 0, 0.084, Ld - 0.043, Wd * 2, 0.164, 0.086)
@@ -468,17 +484,28 @@ function shell(k: Craft, f: Floor, Wd: number, Ld: number, H: number) {
       for (const s of sides) k.put(rivet, grey, [s * (0.144 + 0.3 * j), H - 0.219, z], [0.011, 0.008, 0.011])
     }
   }
-  for (let i = -3; i <= 3; i++) {
-    const z = (i - 0.25) * 1.82,
-      x = Wd - 0.029,
+  for (const z of ports) {
+    const x = Wd - 0.029,
       y = 1.549
-    k.tube(iron, x, y, z, 0.298, 0.061, 1, 36, 0, 0, half)
+    k.put(flange, iron, [x - 0.031, y, z], [1, 1, 1], [0, -half, 0])
     k.tube(dayglass, x - 0.043, y, z, 0.232, 0.057, 1, 48, 0, 0, half)
     k.ring(brass, x - 0.062, y, z, 0.252, 0.022, 0, half)
     k.ring(nickel, x - 0.076, y, z, 0.226, 0.009, 0, half)
     for (let j = 0; j < 12; j++) {
       const a = (j * pi) / 6
-      k.tube(brass, x - 0.046, y + 0.279 * Math.sin(a), z + 0.279 * Math.cos(a), 0.011, 0.036, 1, 6, 0, 0, half)
+      k.tube(
+        brass,
+        x - 0.046,
+        y + 0.279 * Math.sin(a),
+        z + 0.279 * Math.cos(a),
+        0.011,
+        0.036,
+        1,
+        6,
+        0,
+        0,
+        half,
+      )
     }
     for (const s of sides) {
       k.box(brass, x - 0.076, y, z + s * 0.257, 0.063, 0.081, 0.044)

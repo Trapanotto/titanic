@@ -1,3 +1,4 @@
+import * as T from 'three'
 import { Craft, brass, cream, dark, half, pi, sides } from './craft.ts'
 import { outdoor } from './catalog.ts'
 import type { Room } from './manifest.ts'
@@ -7,22 +8,73 @@ export function gateStyle(c: Room): GateStyle {
   return outdoor.has(c.target) ? 'deck' : c.deck === 9 ? 'iron' : c.deck >= 7 ? 'utility' : 'salon'
 }
 export const hingeDepth = 0.143
+const glazing = new T.MeshStandardMaterial({
+  color: 0x98bdca,
+  roughness: 0.105,
+  metalness: 0.38,
+  transparent: true,
+  opacity: 0.14,
+  side: T.DoubleSide,
+  depthWrite: false,
+  envMapIntensity: 2.6,
+})
+glazing.forceSinglePass = true
+const pane = new T.CircleGeometry(1, 64)
+// Shared by the batched doors in the passage and the moving leaf at the
+// threshold. The bore continues through the wood and the metal facings.
+function bored(width: number, height: number, y: number, radius: number) {
+  const w = width / 2,
+    h = height / 2
+  const panel = new T.Shape()
+  panel.moveTo(-w, -h).lineTo(w, -h).lineTo(w, h).lineTo(-w, h).closePath()
+  const hole = new T.Path()
+  hole.absarc(0, y, radius, 0, 2 * pi, true)
+  panel.holes.push(hole)
+  const geo = new T.ExtrudeGeometry(panel, { depth: 1, bevelEnabled: false, curveSegments: 32 })
+  geo.translate(0, 0, -0.5)
+  const uv = geo.getAttribute('uv')
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / width + 0.5, uv.getY(i) / height + 0.5)
+  return geo
+}
+const timber = bored(1.102, 2.047, 1.498 - 1.017, 0.256)
+const metal = bored(1.102, 2.047, 1.609 - 1.017, 0.168)
+const facing = bored(1.053, 1.985, 1.609 - 1.016, 0.168)
+const sleeve = new T.CylinderGeometry(1, 1, 1, 64, 1, true)
+const lining = new T.MeshStandardMaterial({
+  color: 0x473424,
+  metalness: 0.52,
+  roughness: 0.32,
+  side: T.DoubleSide,
+})
 export function gateLeaf(k: Craft, c: Room) {
   const style = gateStyle(c)
   k.merge(leafModel(style), 0.55, 0, 0.245 - hingeDepth, pi)
   // Rebate and stops continue to the actual plane of the passage.
   const trim = style === 'iron' ? 0x343531 : style === 'utility' ? cream : '20'
-  for (const s of sides) k.box(trim, s * 0.579, 1.02, 0.156, 0.059, 2.048, 0.177)
-  k.box(trim, 0, 2.059, 0.156, 1.218, 0.044, 0.177)
+  for (const s of sides) k.box(trim, s * 0.579, 1.02, 0.156, 0.076, 2.048, 0.19)
+  k.box(trim, 0, 2.052, 0.156, 1.234, 0.067, 0.194)
   k.box(brass, 0, 0.009, 0.166, 1.115, 0.017, 0.154)
 }
 
 export function leafModel(type: GateStyle) {
   const k = new Craft()
-  k.box(type === 'iron' ? '24' : type === 'utility' ? cream : '20', 0.548, 1.017, 0, 1.102, 2.047, 0.043)
+  if (type === 'salon') k.box('20', 0.548, 1.017, 0, 1.102, 2.047, 0.043)
+  else {
+    const iron = type === 'iron'
+    const r = iron ? 0.168 : 0.256
+    const y = iron ? 1.609 : 1.498
+    k.put(
+      iron ? metal : timber,
+      iron ? '24' : type === 'utility' ? cream : '20',
+      [0.548, 1.017, 0],
+      [1, 1, 0.043],
+    )
+    k.put(pane, glazing, [0.548, y, 0], [r, r, 1])
+    k.put(sleeve, lining, [0.548, y, 0], [r - 0.001, iron ? 0.14 : 0.18, r - 0.001], [half, 0, 0])
+  }
   for (const s of sides) {
     if (type === 'iron') {
-      k.box(0x404c4a, 0.548, 1.016, s * 0.022, 1.053, 1.985, 0.025)
+      k.put(facing, 0x404c4a, [0.548, 1.016, s * 0.022], [1, 1, 0.025])
       for (const a of sides) {
         const x = 0.548 + a * 0.486
         k.box(0x282d30, x, 1.016, s * 0.045, 0.052, 1.963, 0.041)
@@ -33,7 +85,6 @@ export function leafModel(type: GateStyle) {
         k.box(0x77796e, 0.548, y + 0.014, s * 0.072, 0.91, 0.009, 0.01)
         k.tube(brass, 0.039, y, s * 0.067, 0.033, 0.149)
       }
-      k.tube(0x18272b, 0.548, 1.609, s * 0.044, 0.183, 0.035, 1, 32, 0, half)
       k.ring(brass, 0.548, 1.609, s * 0.068, 0.183, 0.019)
       k.rod(brass, [0.943, 1.046, s * 0.098], [0.806, 1.046, s * 0.098], 0.015)
     } else if (type !== 'salon') {
@@ -45,8 +96,7 @@ export function leafModel(type: GateStyle) {
         k.box(type === 'deck' ? '1' : cream, 0.548 + 0.456 * r, 1.048, 0.044 * s, 0.042, 1.85, 0.024)
         k.box(rim, 0.548 + 0.43 * r, 0.59, 0.048 * s, 0.009, 0.805, 0.01)
       }
-      k.tube(dark, 0.548, 1.498, s * 0.047, 0.302, 0.074, 1, 28, 0, half)
-      k.tube(0x314353, 0.548, 1.498, s * 0.089, 0.259, 0.014, 1, 28, 0, half)
+      k.ring(dark, 0.548, 1.498, s * 0.047, 0.284, 0.032)
       k.ring(rim, 0.548, 1.498, s * 0.088, 0.283, 0.034)
       for (let i = 0; i < 12; i++) {
         const a = (i * Math.PI) / 6

@@ -701,6 +701,95 @@ dialog.plan {
   color: var(--gold);
   padding: 2px 7px;
 }
+#hud.captured {
+  background: none;
+}
+#hud.captured .top button,
+#hud.captured .bottom,
+body:has(dialog.camera-panel[open]) #hud,
+#hud:has(#speech:not([hidden]), #meet:not([hidden])) #tip,
+#hud:has(#speech:not([hidden])) ~ #status {
+  display: none;
+}
+#hud.captured .where {
+  opacity: 0.78;
+}
+#hud.captured #minimap {
+  top: 4.4vh;
+  opacity: 0.76;
+}
+#speech {
+  position: absolute;
+  bottom: max(86px, 14vh);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 680px);
+  padding: 14px 24px 10px;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #071424eb, #071424d9);
+  border: 1px solid #ebd3a84a;
+  box-shadow: 0 8px 36px #0005;
+  text-align: center;
+  text-wrap: balance;
+  color: #fff8e9;
+  font-size: clamp(15px, 1.45vw, 20px);
+  line-height: 1.45;
+}
+#speech span {
+  display: block;
+  margin: 4px auto;
+}
+#hud #follow {
+  background: transparent;
+  height: 24px;
+  font-size: 12px;
+  color: var(--gold);
+  border: none;
+}
+#hud.captured #speech {
+  bottom: 5vh;
+}
+#hud:has(#speech:not([hidden])) #meet {
+  bottom: 41vh;
+}
+dialog.camera-panel {
+  width: min(410px, 94vw);
+  margin: auto 3vw auto auto;
+  padding: 26px;
+  background: #071321f2;
+}
+dialog.camera-panel::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+dialog.camera-panel h2 {
+  margin: 8px 0 16px;
+  font-size: 36px;
+}
+dialog.camera-panel label {
+  padding: 8px 0;
+  gap: 8px;
+}
+dialog.camera-panel .inline {
+  width: calc(50% - 5px);
+  height: 44px;
+}
+dialog.camera-panel [data-action='full'] {
+  margin-right: 6px;
+  border: 1px solid #ebd3a878;
+  background: transparent;
+  color: var(--ivory);
+}
+dialog.camera-panel output {
+  font-size: 12px;
+  color: var(--gold);
+}
+label input[type='range'] {
+  accent-color: var(--gold);
+}
+label:has(input:disabled) {
+  opacity: 0.55;
+}
 @media (max-height: 640px), (max-width: 650px) {
   .section {
     display: none;

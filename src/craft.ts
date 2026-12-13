@@ -30,6 +30,7 @@ export const ports = new T.MeshStandardMaterial({ color: 0x2b404b, roughness: 0.
 export const dayglass = new T.ShaderMaterial({
   uniforms: {
     marine: { value: null as T.Texture | null },
+    solar: { value: new V(84, 34, 48).normalize() },
     night: { value: 0 },
     t: { value: 0 },
     haze: { value: 0 },
@@ -135,7 +136,12 @@ export function finish(f: Finish) {
   mats.set(key, mat)
   return mat
 }
-const shadow = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0x170b03, opacity: 0.58 })
+const shadow = new T.MeshBasicMaterial({
+  transparent: true,
+  depthWrite: false,
+  color: 0x170b03,
+  opacity: 0.58,
+})
 function contact() {
   if (!shadow.map) {
     const c = document.createElement('canvas')
@@ -290,7 +296,12 @@ export class Craft {
     for (const { geometry, material, transforms } of this.bins.values()) {
       const m = new T.InstancedMesh(geometry, material, transforms.length)
       transforms.forEach((tr, i) => m.setMatrixAt(i, tr))
-      m.castShadow = !material.transparent && material !== light && material !== ports && material !== dayglass
+      m.castShadow =
+        !material.transparent &&
+        material !== light &&
+        material !== ports &&
+        material !== dayglass &&
+        !material.userData.skylight
       m.receiveShadow = !material.transparent
       parent.add(m)
     }

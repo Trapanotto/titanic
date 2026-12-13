@@ -29,12 +29,20 @@ export function oceanY(x: number, z: number, t: number) {
 }
 export const functions = `
 uniform float night,haze,twilight;
+uniform vec3 solar;
 uniform sampler2D marine;
 const vec3 eveningSun=vec3(-.71377,.06808,-.69708);
 vec3 skyColor(vec3 d, float t){
  float h=clamp(d.y,0.,1.);
  float lon=atan(d.z,d.x)*.159154943+.4582;
  vec2 uv=vec2(lon+sin(.0025*t)*.011*h,.506+.493*asin(h)*.63662);
+ // The brightest patch in horizon.hdr is at UV (.595, .766). Keep the
+ // horizon fixed as the sun moves between the ship and local room axes.
+ if(twilight<.5 && night<.5){
+   float skyAngle=atan(h*1.094*length(solar.xz)/max(solar.y,.08),sqrt(max(0.,1.-h*h)));
+   uv=vec2(.595+(atan(d.z,d.x)-atan(solar.z,solar.x))*.159154943,
+           .506+.493*skyAngle*.63662);
+ }
  // Use the short derivative across atan's wrap to avoid a blurred sky seam.
  vec2 dx=dFdx(uv),dy=dFdy(uv);
  dx.x-=floor(dx.x+.5);
@@ -54,7 +62,12 @@ vec3 skyColor(vec3 d, float t){
    vec3 amber=vec3(1.,.48,.175);
    result=blue+ember*horizon*(1.-.56*cloud)+reflectedLight+amber*(.893*corona+.047*glow);
  }else{
-   vec3 day=min(vec3(28.),image*vec3(1.19,1.18,1.15));
+   float radius=length(d-solar);
+   float halo=exp(-radius*6.4);
+   vec3 day=image*vec3(.99,1.04,1.09);
+   day/=1.+.37*max(day-vec3(.34),vec3(0.));
+   day*=mix(vec3(1.),vec3(1.24,.91,.53),sqrt(halo));
+   day+=vec3(1.,.61,.22)*(halo*.62+2.8*exp(-radius*47.)+44.*(1.-smoothstep(.008,.011,radius)));
    float fog=exp(-h*14.);
    day=mix(day,vec3(.57,.702,.826),.51*fog);
    vec3 dusk=mix(vec3(.023,.046,.079),vec3(.0014,.003,.012),pow(h,.42));
@@ -217,8 +230,8 @@ uniform float heightOffset;
 #define time t
 vec2 slope;
 const float wake=1.;
-const vec3 sunDirection=vec3(.441,.742,.507);
-const vec3 sunColor=vec3(1.);
+#define sunDirection solar
+const vec3 sunColor=vec3(1.,.8,.54);
 ` +
   surface +
   `
@@ -235,7 +248,7 @@ void main(){
   `
    c=outgoingLight;
  }
- gl_FragColor=vec4(c,1.);
+ gl_FragColor=vec4(c*mix(1.92,1.,night),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`

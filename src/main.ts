@@ -1,4 +1,5 @@
 import { minimap } from './minimap.ts'
+import { mouseLook } from './mouseLook.ts'
 import { mountFloorChart } from './floorChart.ts'
 import { suiteInfo, suiteView } from './parlours.ts'
 import { localBathTitle } from './bathStops.ts'
@@ -34,7 +35,18 @@ const canvas = $<HTMLCanvasElement>('world'),
   dialog = document.querySelector('dialog')!,
   scrub = $<HTMLInputElement>('scrub')
 const drawMap = minimap($<HTMLButtonElement>('minimap'))
-const controls = { high: true, night: false, haze: 0, sensitivity: 1 }
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const controls = {
+  high: true,
+  night: false,
+  haze: 0,
+  sensitivity: 1,
+  exposure: 0,
+  lens: 1,
+  movement: reducedMotion.matches ? 0 : 1,
+  sharpness: 0.64,
+  shafts: true,
+}
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
 let world: Awaited<ReturnType<typeof init>> | undefined
 let route: Navigator | undefined
@@ -47,6 +59,44 @@ let active = '',
   tip = 0,
   filmButtons = 0
 const onTour = () => active !== '' && active !== 'film'
+const walking = () => onTour() && active !== 'orbit' && !dialog.open
+const mouse = mouseLook(
+  canvas,
+  $('hud'),
+  walking,
+  (dx, dy, touch) => {
+    if (!world || !onTour() || dialog.open) return
+    const p = world.state.view
+    const scale = controls.sensitivity * (touch ? 0.006 : mouse.locked() ? 0.0023 : 0.004)
+    p.yaw -= dx * scale
+    p.pitch = Math.max(-1.4, Math.min(1.4, p.pitch - dy * scale * (active === 'orbit' ? -1 : 1)))
+  },
+  () => {
+    world?.state.keys.clear()
+    if (document.hasFocus()) notice('Maus frei · Ins Bild klicken zum Umsehen')
+  },
+)
+let restoreMouse = false
+let speechTimer = 0,
+  suggested = ''
+function silence() {
+  clearTimeout(speechTimer)
+  suggested = ''
+  $('speech').hidden = true
+}
+function speak(role: string) {
+  const talk = encounter(active, role, controls.night)
+  clearTimeout(speechTimer)
+  $('tip').classList.remove('show')
+  $('status').classList.remove('show')
+  $('speaker').textContent = talk.name
+  $('words').textContent = talk.opening
+  $('follow').textContent = 'T · ' + talk.answer
+  suggested = talk.target
+  $('speech').hidden = false
+  $('meet').hidden = true
+  speechTimer = window.setTimeout(silence, Math.max(5800, 1100 + talk.opening.length * 61))
+}
 const query = new URLSearchParams(location.search)
 const token = (s: string) =>
   s
@@ -117,8 +167,9 @@ const actionButtons = (action: string, symbol: string, label: string) => {
 function apply() {
   if (world) {
     redraw = true
+    const resize = world.state.high !== controls.high
     Object.assign(world.state, controls)
-    world.resize()
+    if (resize) world.resize()
   }
   actionButtons('day', controls.night ? 'sun' : 'moon', controls.night ? 'Zum Tag (N)' : 'Zur Nacht (N)')
   actionButtons(
@@ -134,6 +185,8 @@ function notice(msg: string) {
   toast = window.setTimeout(() => $('status').classList.remove('show'), 3100)
 }
 function visibility() {
+  silence()
+  if (!walking()) mouse.release()
   $('home').classList.remove('sailing')
   $('home').hidden = !!active
   $('hud').hidden = !onTour()
@@ -167,6 +220,12 @@ function back(end = false) {
   }
 }
 function showPanel(key: string, html: string) {
+  if (!dialog.open) {
+    restoreMouse = mouse.locked()
+    mouse.release()
+    silence()
+  }
+  dialog.classList.toggle('camera-panel', key === 'settings' && onTour())
   dialog.classList.toggle('plan', key === 'map')
   $('inner').innerHTML = html
   if (!dialog.open) dialog.showModal()
@@ -178,6 +237,8 @@ function showPanel(key: string, html: string) {
 dialog.addEventListener('close', () => {
   if (!dialog.open) {
     if (world && active !== 'film') world.state.paused = false
+    if (restoreMouse) mouse.capture()
+    restoreMouse = false
   }
 })
 dialog.addEventListener('click', (e) => {
@@ -258,7 +319,9 @@ function map() {
     '">' +
     title +
     '</button>' +
-    (canWalk && current?.key !== c.key && (c.target !== active || (active === 'stairs' && c.deck !== stairDeck))
+    (canWalk &&
+    current?.key !== c.key &&
+    (c.target !== active || (active === 'stairs' && c.deck !== stairDeck))
       ? '<button data-walk="' +
         c.key +
         '" aria-label="Zu Fuß zu ' +
@@ -428,9 +491,30 @@ function jumpTo(key: string) {
   void go(c.target === 'stairs' ? 'stairs' : hallId(c.deck), key)
 }
 function settings() {
+  const slider = (id: 'lens' | 'movement' | 'exposure' | 'sharpness', name: string, min = 0, max = 1) =>
+    '<label>' +
+    name +
+    '<input type="range" min="' +
+    min +
+    '" max="' +
+    max +
+    '" step="' +
+    (id === 'exposure' ? '.1' : '.02') +
+    '" id="' +
+    id +
+    '" value="' +
+    controls[id] +
+    '"></label>'
   showPanel(
     'settings',
-    heading('R.M.S. Titanic', 'Einstellungen') +
+    heading('R.M.S. Titanic', 'Kamera & Licht') +
+      slider('exposure', 'Belichtung <output id="ev"></output>', -1.5, 1.5) +
+      slider('lens', 'Weitwinkelobjektiv') +
+      slider('movement', 'Körperbewegung') +
+      slider('sharpness', 'Schärfe') +
+      '<label>Lichtstrahlen<input type="checkbox" id="shafts" ' +
+      (controls.shafts ? 'checked' : '') +
+      '></label>' +
       '<label>Ton<input type="checkbox" id="volume" ' +
       (audio.enabled ? 'checked' : '') +
       '></label>' +
@@ -442,8 +526,25 @@ function settings() {
       '" step=".1" id="sense"></label>' +
       '<button class="inline" data-action="full">' +
       icon('expand') +
-      'Vollbild</button>',
+      'Vollbild</button>' +
+      (onTour() ? '<button class="inline" data-action="resume">Weiter</button>' : ''),
   )
+  const options = () => {
+    $('ev').textContent = controls.exposure.toFixed(1).replace('.', ',') + ' EV'
+    for (const id of ['shafts', 'sharpness', 'lens']) $<HTMLInputElement>(id).disabled = !controls.high
+  }
+  options()
+  for (const id of ['exposure', 'lens', 'movement', 'sharpness'] as const) {
+    $(id).oninput = () => {
+      controls[id] = $<HTMLInputElement>(id).valueAsNumber
+      options()
+      apply()
+    }
+  }
+  $('shafts').onchange = () => {
+    controls.shafts = $<HTMLInputElement>('shafts').checked
+    apply()
+  }
   $<HTMLSelectElement>('quality').value = String(+controls.high)
   $<HTMLSelectElement>('light').selectedIndex = +controls.night
   $<HTMLSelectElement>('mist').selectedIndex = controls.haze
@@ -453,6 +554,7 @@ function settings() {
   }
   $('quality').onchange = () => {
     controls.high = $<HTMLSelectElement>('quality').value === '1'
+    options()
     apply()
   }
   $('light').onchange = () => {
@@ -504,7 +606,6 @@ async function loadShip() {
     starting = undefined
   }
 }
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let motion = true
 let menuTime = 0,
   previousFrame = 0,
@@ -571,6 +672,7 @@ async function go(id: string, key?: string, stop?: TourStop) {
     }
     active = world.state.id
     visibility()
+    if (walking()) mouse.capture()
     if (id === 'film') {
       scrub.value = '0'
       $('fade').style.opacity = '1'
@@ -589,7 +691,9 @@ async function go(id: string, key?: string, stop?: TourStop) {
       if (first || orbit) {
         $('tip').textContent = orbit
           ? 'Ziehen zum Drehen · Mausrad zum Zoomen'
-          : 'WASD · Shift rennen · Leertaste hüpfen · C kriechen · R Aktion'
+          : mouse.available()
+            ? 'WASD gehen · R Aktion · L Kamera & Licht · Esc Maus frei'
+            : 'Ziehen zum Umsehen · R Aktion'
         $('tip').classList.add('show')
         clearTimeout(tip)
         tip = window.setTimeout(() => $('tip').classList.remove('show'), 5500)
@@ -710,6 +814,13 @@ function act(action: string) {
     case 'close':
       dialog.close()
       break
+    case 'resume':
+      dialog.close()
+      mouse.capture()
+      break
+    case 'follow':
+      if (suggested) void go(suggested)
+      break
     case 'reload':
       location.reload()
       break
@@ -748,7 +859,10 @@ function act(action: string) {
             ['Gehen · Rennen', 'W A S D · Shift'],
             ['Hüpfen', 'Leertaste'],
             ['Kriechen', 'C halten'],
-            ['Umsehen', 'Ziehen · ← →'],
+            ['Umsehen', 'Maus · Ziehen · ← →'],
+            ['Maus freigeben · einfangen', 'Esc · Klick ins Bild'],
+            ['Kamera & Licht', 'L'],
+            ['Reisetipp folgen', 'T'],
             ['Deckplan öffnen', 'M'],
             ['Punkt im Grundriss auswählen', 'M · Freies Ziel wählen'],
             ['Position für den Rückweg merken', 'M · Standort merken'],
@@ -824,21 +938,7 @@ function act(action: string) {
               '<input id="telegram" aria-label="Nachricht" value="MGY" maxlength="48"><button class="inline" data-action="send">Morsezeichen abspielen</button>',
           )
         } else world!.use()
-      } else if (s.nearby) {
-        const talk = encounter(active, s.nearby, controls.night)
-        showPanel(
-          'talk',
-          heading(hallDeck(active) >= 0 ? hallTitle(hallDeck(active)) : place(active).title, talk.name) +
-            '<p>„' +
-            talk.opening +
-            '“</p><button class="inline" data-place="' +
-            talk.target +
-            '">' +
-            talk.answer +
-            icon('right') +
-            '</button>',
-        )
-      }
+      } else if (s.nearby) speak(s.nearby)
       break
     }
     case 'send': {
@@ -955,6 +1055,8 @@ document.addEventListener('click', (e) => {
   b.blur()
 })
 const shortcuts: Record<string, string> = {
+  KeyL: 'settings',
+  KeyT: 'follow',
   KeyR: 'meet',
   KeyM: 'map',
   KeyE: 'read',
@@ -979,13 +1081,20 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat) world?.jump()
     return
   }
+  if (e.code === 'Escape' && mouse.locked()) {
+    mouse.release()
+    return
+  }
   if (shortcuts[e.code]) {
     e.preventDefault()
     if (!e.repeat) act(shortcuts[e.code])
   } else world?.state.keys.add(e.code)
 })
 window.addEventListener('keyup', (e) => world?.state.keys.delete(e.code))
-window.addEventListener('blur', () => world?.state.keys.clear())
+window.addEventListener('blur', () => {
+  world?.state.keys.clear()
+  mouse.release()
+})
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) audio.update('', 0, false, true)
 })
@@ -996,27 +1105,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((b) => {
   }
   b.onlostpointercapture = () => world?.state.keys.delete(b.dataset.key!)
 })
-let drag = -1,
-  px = 0,
-  py = 0
-canvas.onpointerdown = (e) => {
-  drag = e.pointerId
-  px = e.clientX
-  py = e.clientY
-  canvas.setPointerCapture(drag)
-  reveal()
-}
-canvas.onlostpointercapture = () => (drag = -1)
-canvas.onpointermove = (e) => {
-  reveal()
-  if (!world || e.pointerId !== drag || !onTour()) return
-  const p = world.state.view,
-    scale = controls.sensitivity * (matchMedia('(pointer:coarse)').matches ? 0.006 : 0.004)
-  p.yaw -= (e.clientX - px) * scale
-  p.pitch -= (e.clientY - py) * scale * (active === 'orbit' ? -1 : 1)
-  px = e.clientX
-  py = e.clientY
-}
+canvas.onpointerdown = canvas.onpointermove = reveal
 canvas.onwheel = (e) => {
   if (world && active === 'orbit') world.state.orbitDistance += e.deltaY * 0.115
 }
@@ -1042,10 +1131,12 @@ function loop(now: number) {
   try {
     if (!active) menuFrame(now)
     else if (world) {
-      world.render(now)
+      world.render(now, redraw && onTour() && dialog.open)
+      redraw = false
       if (onTour()) {
         const s = world.state
         if (active !== s.id) {
+          silence()
           active = s.id
           previous = active
           menuDeck = hallDeck(active) >= 0 ? hallDeck(active) : place(active).deck
@@ -1122,12 +1213,13 @@ function loop(now: number) {
           if ($('range').textContent !== text) $('range').textContent = text
         }
         const label =
-          s.action?.label ?? (s.nearby ? encounter(active, s.nearby, controls.night).name + ' ansprechen' : '')
+          s.action?.label ??
+          (s.nearby ? encounter(active, s.nearby, controls.night).name + ' ansprechen' : '')
         if ($('meet').dataset.label !== label) {
-          $('meet').hidden = !label
           $('meet').dataset.label = label
           $('meet').innerHTML = '<kbd>R</kbd>' + label
-        } else $('meet').hidden = !label
+        }
+        $('meet').hidden = !label || (!!suggested && !s.action)
       }
       if (active === 'film') {
         $('fade').style.opacity = String(world.state.fade)

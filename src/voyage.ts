@@ -6,7 +6,8 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { climb, ladderAt } from './catwalk.ts'
 import { splash } from './spray.ts'
-import { atmosphere, effects } from './atlantic.ts'
+import { atmosphere, effects, daylight } from './atlantic.ts'
+import { windowSun } from './daylight.ts'
 import { group, V, half, clamp, dayglass, ports, release, materials, pi, type Tick } from './craft.ts'
 import { makeVessel, weatherDeck, B } from './hull.ts'
 import { liftAt, type lifts } from './lifts.ts'
@@ -42,6 +43,7 @@ import { scotchAction, scotchUse } from './scotch.ts'
 import { rooms, hallDeck, hallId, roomByKey, type Room } from './manifest.ts'
 import { approach, exposed, type Action } from './pilot.ts'
 import { Stride } from './stride.ts'
+import { Handheld } from './handheld.ts'
 import { Swim } from './swim.ts'
 import { approachAtSea } from './arrival.ts'
 export const audio = new Sound()
@@ -132,6 +134,7 @@ export async function init(
   let climbing: ReturnType<typeof climb> | undefined
   let pool = false
   const stride = new Stride()
+  const handheld = new Handheld()
   const state = {
     stride,
     current: undefined as Room | undefined,
@@ -146,6 +149,11 @@ export async function init(
     night: false,
     haze: 0,
     high: true,
+    exposure: 0,
+    movement: 1,
+    sharpness: 0.64,
+    lens: 1,
+    shafts: true,
     paused: false,
     filmTime: 0,
     time: 0,
@@ -244,9 +252,9 @@ export async function init(
     other.floor = f.well?.get(gate.deck - 1) ?? f
     return other
   }
-  function entrance() {
+  function entrance(sight = false) {
     if (seat || swim || climbing || state.current) return
-    return nearGate(state.id, state.floor, state.view, lastGate, lastSide)
+    return nearGate(state.id, state.floor, state.view, lastGate, lastSide, sight)
   }
   function transit(link: Gateway) {
     const to = destination(link)
@@ -264,6 +272,7 @@ export async function init(
   function start(id: string, gate?: Room) {
     windows.clear()
     stride.reset()
+    handheld.reset()
     camera.clearViewOffset()
     state.keys.clear()
     lastGate = undefined
@@ -310,7 +319,7 @@ export async function init(
     board.position.set(0, 0, 0)
     s.ship.position.y = 0
     s.ship.rotation.set(0, 0, 0)
-    camera.fov = inside ? 68 : 64
+    camera.fov = field(inside)
     camera.near = inside ? 0.044 : 0.108
     camera.updateProjectionMatrix()
     for (const part of [s.fore, s.aft]) {
@@ -511,7 +520,15 @@ export async function init(
   function ladderView(p: { x: number; z: number }, enter: boolean) {
     const score = (i: number) => Math.hypot(p.x - bathLadders[i].x, p.z - bathLadders[i].sign * 4.572)
     const { x, sign } = bathLadders[score(0) <= score(1) ? 0 : 1]
-    return { x, z: sign * (enter ? 3.69 : 5.206), yaw: sign > 0 === enter ? 0 : pi, pitch: enter ? 0 : -0.102 }
+    return {
+      x,
+      z: sign * (enter ? 3.69 : 5.206),
+      yaw: sign > 0 === enter ? 0 : pi,
+      pitch: enter ? 0 : -0.102,
+    }
+  }
+  function field(inside: boolean) {
+    return (inside ? 68 : 64) + (state.high ? 8 * state.lens : 0)
   }
   function move(dt: number) {
     const { keys: k, view: p, id, floor: f } = state
@@ -628,7 +645,16 @@ export async function init(
         state.floor = network.floor(next)
       }
     }
-    const walking = Math.hypot(p.x - u, p.z - v) > 0.0001
+    const distance = Math.hypot(p.x - u, p.z - v)
+    const walking = distance > 0.0001
+    handheld.update(
+      dt,
+      state.time,
+      !pool && !seat && !stride.airborne ? distance : 0,
+      x,
+      stride.crouch,
+      pool || seat ? 0 : state.movement,
+    )
     if (doorway && dt > 0) {
       if (Math.hypot(doorway.x - p.x, doorway.z - p.z) < 0.001) doorway = doorway.next
       else if (!walking) doorway = undefined
@@ -666,13 +692,16 @@ export async function init(
           : seat
             ? 1.162
             : stride.eye(!state.floor.tier ? (active.tank?.headroom(p) ?? 0) : 0)) +
-        (walking && !stride.airborne
-          ? (pool ? 0.014 : 0.022) *
-            Math.sin(state.time * (pool ? 13.07 : stride.crouch > 0.4 ? 8 : run ? 21 : 15))
-          : 0),
+        handheld.height +
+        (pool && walking ? 0.014 * state.movement * Math.sin(state.time * 13.07) : 0),
       p.z,
     )
-    camera.rotation.set(p.pitch, p.yaw, pool && walking ? 0.022 * Math.sin(state.time * 6.535) : 0, 'YXZ')
+    camera.rotation.set(
+      p.pitch + handheld.pitch,
+      p.yaw + handheld.yaw,
+      pool && walking ? 0.022 * state.movement * Math.sin(state.time * 6.535) : handheld.roll,
+      'YXZ',
+    )
     if (id === 'gym') room.userData.gymRide?.(seat ? state.view : undefined, camera, audio)
     return walking
   }
@@ -697,6 +726,7 @@ export async function init(
     return frame
   }
   function arrival(t: number, reducedMotion = false) {
+    renderer.toneMappingExposure = 1.08
     if (state.id !== 'orbit') start('orbit')
     approachAtSea(camera, reducedMotion ? 0 : t)
     for (const tick of shipTicks) tick(t, 0.0333)
@@ -722,11 +752,11 @@ export async function init(
     else renderer.render(scene, camera)
   }
   let last = performance.now()
-  function render(now: number) {
-    const dt = clamp((now - last) * 0.001, 0, 0.166)
+  function render(now: number, preview = false) {
+    const dt = preview ? 0 : clamp((now - last) * 0.001, 0, 0.166)
     last = now
     let { id, paused } = state
-    if (!id || document.hidden || paused) {
+    if (!id || document.hidden || (paused && !preview)) {
       audio.update(id, state.time, false, true)
       return
     }
@@ -745,10 +775,10 @@ export async function init(
     const inside = !film && !outdoor.has(id),
       mist = film || inside ? 0 : state.haze
     if (!film && id !== 'orbit' && !swim) {
-      const fov = inside ? 68 : 64
+      const fov = field(inside)
       const near = inside ? 0.044 : 0.108
       if (camera.fov !== fov || camera.near !== near) {
-        camera.fov += clamp(fov - camera.fov, -dt * 6, dt * 6)
+        camera.fov = preview ? fov : camera.fov + clamp(fov - camera.fov, -dt * 6, dt * 6)
         camera.near = near
         camera.updateProjectionMatrix()
       }
@@ -865,19 +895,39 @@ export async function init(
     dayglass.uniforms.haze.value = state.haze / 2
     dayglass.uniforms.heightOffset.value = network ? 0 : connected(id) ? levels[6] : levels[place(id).deck]
     const suite = state.current?.area ? state.current : undefined
-    fill.color.set(inside ? 0xffedcf : night ? 0x99bbee : 0x9dc2ef)
+    const tour = !film && id !== 'orbit'
+    const interiorLight = inside && state.high && !network && !active.tank
+    fill.color.set(inside ? (interiorLight ? 0xb8d5ff : 0xffedcf) : night ? 0x99bbee : 0x9dc2ef)
     fill.groundColor.set(inside ? 0x97705a : night ? 0x374967 : 0x978982)
     fill.intensity = network
       ? state.current && off.has(state.current.key)
         ? 0.15
-        : 1.12
+        : state.high
+          ? 0.69
+          : 1.12
       : inside
-        ? 0.84
+        ? interiorLight
+          ? 0.41
+          : 0.84
         : night
           ? 0.52
-          : 0.93
+          : tour
+            ? 0.68
+            : 0.93
     scene.environmentIntensity =
-      network && state.current && off.has(state.current.key) ? 0.06 : inside ? 0.36 : night ? 0.083 : 0.28
+      network && state.current && off.has(state.current.key)
+        ? 0.06
+        : inside
+          ? state.high
+            ? network
+              ? 0.21
+              : 0.136
+            : 0.36
+          : night
+            ? 0.083
+            : tour
+              ? 0.165
+              : 0.28
     if (active.tank) {
       fill.color.set(0xe2efff)
       fill.groundColor.set(0x885437)
@@ -891,30 +941,36 @@ export async function init(
       fill.intensity = night ? (lit ? 0.451 : 0.134) : lit ? 0.94 : 0.623
       scene.environmentIntensity = night ? (lit ? 0.156 : 0.038) : lit ? 0.28 : 0.173
     }
-    sun.color.set(night ? 0x94bafe : 0xffe6c2)
-    sun.intensity = inside ? 0.0 : night ? 0.52 : 4.39 - mist * 1.26
+    sun.color.set(night ? 0x94bafe : 0xffd399)
+    sun.intensity = inside ? 0 : night ? 0.52 : 5.85 - mist * 1.96
     sun.castShadow = !inside && !film && id !== 'orbit' && state.high
     aim.copy(camera.position)
     aim.y = 10
     sun.target.position.copy(aim)
-    sun.position.copy(aim).add(new V(44, 74, 51))
+    sun.position.copy(aim).addScaledVector(daylight, 100)
     // Keep the shadow grid fixed to the apartment. Only the solid sash and
     // the joinery cast shadows, leaving the glazed openings clear for daylight.
-    const sunlight = !!suite && state.high && !night
-    const radius = sunlight ? 10 : 32
+    const sunlight = !!suite && state.high && !night && state.haze < 2
+    const roomRadius = interiorLight && !night ? windowSun(id, room, sun, state.haze) : 0
+    const radius = sunlight ? 10 : roomRadius || 32
+    const shaftLight = !!roomRadius || sunlight
+    renderer.toneMappingExposure = tour
+      ? 1.08 * 2 ** state.exposure * (interiorLight ? (shaftLight ? 0.68 : 0.86) : 1)
+      : 1.08
     if (sun.shadow.camera.right !== radius) {
       Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius })
       sun.shadow.camera.updateProjectionMatrix()
-      sun.shadow.normalBias = sunlight ? 0.005 : 0.022
-      sun.shadow.bias = sunlight ? -0.000025 : -0.00017
+      sun.shadow.normalBias = radius < 32 ? 0.005 : 0.022
+      sun.shadow.bias = radius < 32 ? -0.000025 : -0.00017
     }
     if (sunlight) {
       sun.color.set(0xffeed3)
       sun.castShadow = true
-      sun.intensity = 3.9 - 2.84 * state.haze
+      sun.intensity = 11.6 - 8.2 * state.haze
       sun.target.position.set(15.38, 13.1, suite.side * 9.43)
       sun.position.copy(sun.target.position).add(new V(-27, 12, suite.side * 57))
     }
+    dayglass.uniforms.solar.value.subVectors(sun.position, sun.target.position).normalize()
     active.floor = state.floor
     door.hide()
     windows.hide()
@@ -937,7 +993,7 @@ export async function init(
     if (id === 'pool') room.userData.poolMotion?.(pool ? state.view : undefined, state.view)
     if (id === 'smoking') hearthSound(audio, state.view)
     if (!film) {
-      const link = entrance()
+      const link = entrance(true)
       if (
         link &&
         door.aperture(link, state.view, dt) &&
@@ -952,7 +1008,7 @@ export async function init(
         const remote = door.camera
         remote.copy(camera, false)
         remote.position.set(mapped.x, h + eyeHeight, mapped.z)
-        remote.rotation.set(mapped.pitch, mapped.yaw, 0, 'YXZ')
+        remote.rotation.set(mapped.pitch + handheld.pitch, mapped.yaw + handheld.yaw, handheld.roll, 'YXZ')
         const sea = outdoor.has(to)
         const oldHeight = dayglass.uniforms.heightOffset.value,
           oldFill = fill.intensity
@@ -971,10 +1027,10 @@ export async function init(
               : levels[place(to).deck]
           water.sea.visible = s.ship.visible = sea
           fill.intensity = next.network ? 1.12 : sea ? (night ? 0.52 : 0.93) : 0.84
-          if (sea || !inside) {
+          if (sea || !inside || shaftLight) {
             fill.color.set(sea ? (night ? 0x99bbee : 0x9dc2ef) : 0xffedcf)
             fill.groundColor.set(sea ? (night ? 0x374967 : 0x978982) : 0x97705a)
-            scene.environmentIntensity = sea ? (night ? 0.083 : 0.28) : 0.36
+            scene.environmentIntensity = sea ? (night ? 0.083 : 0.28) : 0.21
             sun.intensity = sea ? (night ? 0.52 : 4.39 - state.haze * 1.26) : 0
             sun.castShadow = false
             water.update(t, night, sea ? state.haze : 0)
@@ -986,7 +1042,7 @@ export async function init(
           door.paint(link, room, state.floor.height(link.here.x, link.here.z), node, h)
         } finally {
           water.sea.visible = s.ship.visible = !inside
-          if (sea || !inside) {
+          if (sea || !inside || shaftLight) {
             water.update(t, night, mist)
             fill.color.setHex(sky)
             fill.groundColor.setHex(ground)
@@ -1004,8 +1060,9 @@ export async function init(
     windows.draw(id, camera, t, dt, state.high, network?.furnished, () => {
       for (const tick of shipTicks) tick(t, dt)
     })
-    if (state.high) grade(scene, camera, night)
+    if (state.high) grade(scene, camera, night, tour ? state : undefined, sun, shaftLight)
     else renderer.render(scene, camera)
+    if (preview) return
     audio.update(id, t, walking && !pool && !stride.airborne, false, {
       ...state.view,
       wet: !!swim,

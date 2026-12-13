@@ -58,10 +58,12 @@ function ripples() {
   t.generateMipmaps = t.needsUpdate = true
   return t
 }
+export const daylight = new V(84, 34, 48).normalize()
 export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   const shared = {
     twilight: { value: 0 },
     marine: { value: panorama },
+    solar: { value: daylight },
     night: { value: 0 },
     haze: { value: 0 },
   }
@@ -84,7 +86,7 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
     textureHeight: 768,
     waterNormals: ripples(),
     fog: true,
-    sunDirection: new V(0.441, 0.742, 0.507).normalize(),
+    sunDirection: daylight,
   })
   const v = sea.geometry.getAttribute('position')
   for (let i = 0; i < v.count; i++) {

@@ -56,8 +56,12 @@ try {
   })
   await page.waitForSelector('#meet:visible')
   await page.keyboard.press('r')
-  await page.waitForSelector('dialog[open] .inline')
-  await page.keyboard.press('Escape')
+  await page.waitForSelector('#speech:visible')
+  assert.equal(
+    await page.evaluate(() => qa.world.state.paused || document.querySelector('dialog').open),
+    false,
+  )
+  assert.ok(await page.textContent('#words'))
   await page.keyboard.press('n')
   await wait(150)
   await shot('night')
@@ -124,6 +128,10 @@ try {
   await page.click('#end [data-action=tour]')
   await wait(250)
   await shot('return')
+  if (await page.evaluate(() => !!document.pointerLockElement)) {
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.pointerLockElement)
+  }
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 390, height: 844 })
   await wait(100)

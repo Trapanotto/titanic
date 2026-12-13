@@ -54,19 +54,26 @@ npm run dev
 | Eingabe | Wirkung |
 | --- | --- |
 | W, A, S, D oder Pfeiltasten | Gehen und drehen |
-| Ziehen mit der Maus oder einem Finger | Umsehen |
+| Maus bewegen oder mit einem Finger ziehen | Umsehen |
+| Esc · Klick ins Bild | Maus freigeben · wieder einfangen |
+| L | Kamera und Licht mit Live-Vorschau einstellen |
 | Umschalt halten | Rennen |
 | Leertaste | Hüpfen |
 | C halten | Kriechen |
 | M | Grundriss, Raumsuche und Stationen |
 | E | Informationen zum aktuellen Ort |
 | R | Ansprechen, Tür, Leiter, Aufzug, Speisekarte, Schiebefenster, Licht, Wasserhahn, Koje, Sitzplatz, Steuerrad, Telegraf, Funk oder Schwimmbad |
+| T während eines Gesprächs | Direkt zum empfohlenen Ort wechseln |
 | F | Außenansicht und Rückkehr |
 | Mausrad oder W und S | Entfernung in der Außenansicht |
 | N und V | Tageszeit und Sicht auf See |
-| H und Escape | Hilfe und zurück |
+| H · Esc bei freier Maus | Hilfe · zurück |
 | Leertaste an der offenen Reling | Über Bord springen |
 | Leertaste im Film | Pause und Wiedergabe |
+
+Beim Start des Rundgangs fängt der Browser die Maus ein. **Esc** gibt sie für die Schaltflächen frei. In Browsern ohne Mausfang lässt sich der Blick durch Ziehen bewegen. Bei Gesprächen erscheint der Text für einige Sekunden am unteren Bildrand. Du kannst dabei weitergehen.
+
+Mit **L** lässt sich die Belichtung anpassen und die Körperbewegung bis zum Stillstand reduzieren. Bei hoher Bildqualität stehen zusätzlich Weitwinkel, Schärfe und Lichtstrahlen zur Verfügung. Die Strahlen folgen der Schattenkarte der Fenster und der Glaskuppel. Bei reduzierter Bewegung im Betriebssystem steht die Körperbewegung anfangs auf null.
 
 ### Zu Fuß an Bord
 

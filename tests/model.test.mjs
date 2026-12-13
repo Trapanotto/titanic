@@ -19,11 +19,13 @@ import {
   Matrix4,
   Box3,
   PerspectiveCamera,
+  Raycaster,
   HemisphereLight,
   DirectionalLight,
   Vector3,
 } from 'three'
 import { doorView } from '../src/doorView.ts'
+import { leafModel } from '../src/gateLeaf.ts'
 
 // Texture sources are immaterial to geometry tests. Real WebGL and image decoding run in journey.mjs.
 globalThis.Image = class {
@@ -40,6 +42,29 @@ globalThis.document = {
   },
 }
 await materials()
+
+test('portholes are glazed through the entire leaf on both sides, with a solid surround', () => {
+  for (const style of ['deck', 'utility', 'iron']) {
+    const leaf = new Group()
+    leafModel(style).bake(leaf)
+    leaf.updateMatrixWorld()
+    const y = style === 'iron' ? 1.609 : 1.498
+    for (const side of [-1, 1]) {
+      const shoot = (x) =>
+        new Raycaster(new Vector3(x, y, side), new Vector3(0, 0, -side)).intersectObject(leaf)
+      const pane = shoot(0.57)
+      assert.ok(
+        pane.length &&
+          pane.every((hit) => hit.object.material.transparent && !hit.object.material.depthWrite),
+        style,
+      )
+      assert.ok(
+        shoot(0.155).some((hit) => !hit.object.material.transparent),
+        style,
+      )
+    }
+  }
+})
 
 test('the complete tour cycles in both directions, every level is represented', () => {
   assert.equal(new Set(places.map((p) => p.id)).size, places.length)

@@ -62,12 +62,17 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   const jamb = new T.Group()
   // The hinge must tie into the jamb even at a shallow viewing angle.
   const face = new T.MeshStandardMaterial({ color: 0x58362a, roughness: 0.43 })
-  const upright = new T.BoxGeometry(0.066, 2.04, 0.185)
+  const upright = new T.BoxGeometry(0.073, 2.04, 0.195)
   for (const side of [-1, 1]) {
     const member = new T.Mesh(upright, face)
     member.position.set(0.55 + side * 0.58, 1.02, -0.055)
     jamb.add(member)
   }
+  // Close the top of the rebate all the way up to the clipping plane.
+  // With a closed glazed leaf this strip is especially visible from below.
+  const lintel = new T.Mesh(new T.BoxGeometry(1.156, 0.06, 0.195), face)
+  lintel.position.set(0.55, 2.057, -0.055)
+  jamb.add(lintel)
   jamb.visible = false
   scene.add(jamb)
   const leaves = new Map<GateStyle, T.Group>()
