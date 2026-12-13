@@ -28,6 +28,7 @@
         <div class="modes">
           <button class="primary" data-action="tour" data-icon="compass">Rundgang starten</button>
           <button data-action="movie" data-icon="play">Untergang ansehen</button>
+          <button data-action="continue" id="continue" hidden>Fortsetzen</button>
         </div>
       </section>
       <footer>
@@ -57,7 +58,7 @@
       <button id="minimap" data-action="mini" aria-label="Minikarte · Grundriss öffnen" title="Grundriss öffnen" hidden><canvas width="384" height="384"></canvas></button>
       <div id="tip"></div>
       <div id="spray"></div>
-      <div id="guide" hidden><span id="bearing">↑</span><span id="range"></span></div>
+      <div id="guide" hidden><span id="bearing">↑</span><div id="range"><strong id="routeName" hidden></strong> <span id="stage"></span></div></div>
       <button id="meet" data-action="meet" hidden></button>
       <div id="speech" role="status" aria-atomic="true" hidden>
         <small id="speaker"></small>

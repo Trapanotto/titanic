@@ -159,7 +159,7 @@ export function expression(face: T.Mesh, id: number) {
   let lookX = 0,
     lookY = 0,
     interest = 0
-  return (t: number, x = 0, y = 0, focus = 0, dt = 1 / 60, speaking = 0) => {
+  return (t: number, x = 0, y = 0, focus = 0, dt = 1 / 60, speaking = 0, smile = 0) => {
     const interval = 3.86 + Math.cos(id * 2.53) * 0.847
     const cycle = Math.floor((t + 1.54) / interval)
     const gap = ((t + 1.54) % interval) - 0.612 * Math.sin(cycle * 5.121) - 1.21
@@ -174,8 +174,10 @@ export function expression(face: T.Mesh, id: number) {
     lookX += (clamp(x, -0.87, 0.87) + (0.326 - 0.271 * focus) * Math.sin(step * 13.86) - lookX) * fix
     lookY += (clamp(y, -0.65, 0.65) + (0.211 - 0.17 * focus) * Math.cos(step * 7.7) - lookY) * fix
     interest += (focus - interest) * (1 - Math.exp(-dt * 4.7))
-    m[1] = (id === 4 ? 0.087 : 0.127) + (0.38 + 0.305 * Math.sin(2.13 * t + 0.46 * id)) * interest
-    m[2] = (0.33 + 0.22 * Math.sin(t * 2.733)) * interest + 0.115 * Math.sin(1.16 * t)
+    m[1] = clamp(
+      (id === 4 ? 0.087 : 0.127) + (0.38 + 0.305 * Math.sin(2.13 * t + 0.46 * id)) * interest + 0.54 * smile,
+    )
+    m[2] = (0.33 + 0.22 * Math.sin(t * 2.733)) * interest + 0.115 * Math.sin(1.16 * t) + 0.25 * smile
     m[3] = lookX
     m[4] = lookY
     // Short syllable clusters with breathing pauses. This is visual

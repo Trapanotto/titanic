@@ -1,6 +1,46 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boilerRooms, layouts } from '../src/manifest.ts'
+import { readFileSync } from 'node:fs'
+import { chart, drawing } from './stationsDrawing.mjs'
+import { divisions, boilerDivisions, engineDivision, funnelAxes, overCasing } from '../src/shipSection.ts'
+import { funnels } from '../src/hull.ts'
+
+test('the section reproduces the 850 foot table, and the plant doors lie inside the correct compartments', () => {
+  assert.equal(
+    divisions.reduce((n, q) => n + q.feet, 0),
+    850,
+  )
+  assert.deepEqual(
+    boilerDivisions.map((q) => q.from),
+    [...'JHGFED'],
+  )
+  for (const [i, door] of [...boilerRooms, find(9, 'Maschinenraum')].entries()) {
+    const q = boilerDivisions[i] ?? engineDivision
+    assert.ok(door.x > q.aft && door.x < q.forward, door.title)
+  }
+  assert.equal(readFileSync(chart, 'utf8').replaceAll('\r\n', '\n'), drawing())
+})
+
+test('funnel axes remain clear down to D and access to stacked rooms lines up', () => {
+  assert.deepEqual(funnelAxes, funnels)
+  for (const deck of layouts.slice(0, 5))
+    for (const c of deck)
+      if (c.kind && c.dir !== c.side && overCasing(c.x, c.w)) assert.equal(c.kind, 'casing', c.key)
+  for (const [target, n] of [
+    ['stairs', 7],
+    ['third', 2],
+    ['mail', 2],
+    ['squash', 2],
+  ]) {
+    const doors = layouts.flat().filter((c) => c.target === target)
+    assert.equal(doors.length, n)
+    for (const c of doors) {
+      assert.equal(c.z, doors[0].z)
+      assert.ok(Math.abs(c.x - doors[0].x) < (target === 'mail' ? 0.06 : 1e-6))
+    }
+  }
+})
 
 function find(deck, title) {
   const matches = layouts[deck].filter((room) => room.title === title)

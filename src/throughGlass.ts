@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { cutAtDoor } from './doorView.ts'
+import { cutAtDoor, cropView } from './doorView.ts'
 import { deckSun, saveSun, shadowSpan } from './stableShadow.ts'
 import { sashZ } from './insidePane.ts'
 import { hallDeck, type Room } from './manifest.ts'
@@ -67,6 +67,40 @@ function buildView(bay: Bay, state: Fixtures, env: T.Texture | null) {
   return { root, scene, updates, stamp: -1, lastVisible: 0 }
 }
 const innerPane = new T.PlaneGeometry(1.059, 1.124)
+const point = new T.Vector4()
+function cropWindows(
+  bays: Bay[],
+  z: number,
+  projection: T.Matrix4,
+  camera: T.PerspectiveCamera,
+  target: T.WebGLRenderTarget,
+) {
+  const { width, height } = target
+  let l = width,
+    r = 0,
+    b = height,
+    t = 0
+  for (const bay of bays)
+    for (const dx of [-0.53, 0.53])
+      for (const dy of [-0.563, 0.563]) {
+        point.set(bay.x + dx, bay.y + dy, z, 1).applyMatrix4(projection)
+        if (point.w <= 0.001) return cropView(camera, target, 0, 0, width, height)
+        const x = ((point.x / point.w + 1) * width) / 2,
+          y = ((point.y / point.w + 1) * height) / 2
+        l = Math.min(l, x)
+        r = Math.max(r, x)
+        b = Math.min(b, y)
+        t = Math.max(t, y)
+      }
+  return cropView(
+    camera,
+    target,
+    Math.max(0, Math.floor(l) - 3),
+    Math.max(0, Math.floor(b) - 3),
+    Math.min(width, Math.ceil(r) + 3),
+    Math.min(height, Math.ceil(t) + 3),
+  )
+}
 // The virtual camera is translated from the interior wall to the ship's
 // exterior. Its screen coordinates match the player's, including oblique views.
 function outlook(scene: T.Scene) {
@@ -138,7 +172,15 @@ function screen(parent: T.Scene) {
   const mesh = new T.Mesh(opening, surface)
   mesh.visible = false
   parent.add(mesh)
-  return { mesh, target, surface }
+  return {
+    mesh,
+    target,
+    surface,
+    eye: new T.Vector3(),
+    bay: undefined as Bay | undefined,
+    night: -1,
+    stamp: -1,
+  }
 }
 export function windowViews(
   renderer: T.WebGLRenderer,
@@ -154,9 +196,19 @@ export function windowViews(
     matrix = new T.Matrix4()
   const probe = new T.Sphere(new T.Vector3(), 0.809)
   const slots: ReturnType<typeof screen>[] = []
+  function primePassage(deck: number) {
+    const bay = deckBays.find((b) => b.id === 'hall' + deck)
+    if (!bay || cache.has(bay.id)) return
+    const hall = buildView(bay, fixtures, scene.environment)
+    cache.set(bay.id, hall)
+    void renderer.compileAsync(hall.scene, remote)
+  }
   function clear() {
     for (const s of outside) s.hide()
-    for (const s of slots) s.mesh.visible = false
+    for (const s of slots) {
+      s.mesh.visible = false
+      s.bay = undefined
+    }
     for (const entry of cache.values()) release(entry.root)
     cache.clear()
   }
@@ -229,6 +281,7 @@ export function windowViews(
         if (!cutAtDoor(remote, normal.set(0, 0, side), origin.set(first.x, first.y, face))) continue
         const slot = outside[index]
         slot.target.setSize(width, height)
+        if (!cropWindows(bays, z, matrix, remote, slot.target)) continue
         renderer.setRenderTarget(slot.target)
         renderer.render(scene, remote)
         slot.frame(bays, z)
@@ -309,9 +362,27 @@ export function windowViews(
           : pixels > 300
             ? 384
             : 144
-        target.setSize(size, size)
-        renderer.setRenderTarget(target)
-        renderer.render(entry.scene, remote)
+        // The off-axis projection depends only on eye position, never
+        // on head rotation. Retain the last image of a still interior.
+        const night = dayglass.uniforms.night.value
+        const quiet = bay.room || bay.id.startsWith('hall')
+        const moved = slot.eye.distanceToSquared(p) > (d * 0.002) ** 2
+        if (
+          !quiet ||
+          moved ||
+          slot.bay !== bay ||
+          slot.night !== night ||
+          target.width !== size ||
+          t - slot.stamp > 1
+        ) {
+          target.setSize(size, size)
+          renderer.setRenderTarget(target)
+          renderer.render(entry.scene, remote)
+          slot.eye.copy(p)
+          slot.bay = bay
+          slot.night = night
+          slot.stamp = t
+        }
         mesh.name = 'Fenster · ' + (bay.room?.title ?? place(bay.id).title)
         mesh.position.set(bay.x, bay.y, bay.z + bay.side * reveal)
         mesh.rotation.y = bay.side > 0 ? 0 : Math.PI
@@ -330,6 +401,7 @@ export function windowViews(
   }
   return {
     draw,
+    primePassage,
     clear,
     hide() {
       for (const s of slots) s.mesh.visible = false

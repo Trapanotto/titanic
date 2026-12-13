@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { morsePulses } from './morse.ts'
+export { morsePulses } from './morse.ts'
 import { Craft, brass, cream, dark, group, half, light, pi, sides, type Tick } from './craft.ts'
 import type { Floor } from './walk.ts'
 import { enamel } from './yard.ts'
@@ -20,27 +22,6 @@ import {
 
 const copper = 0xa1552f,
   insulating = 0x402828
-const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-const code =
-  '.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----.'.split(
-    ' ',
-  )
-
-// Same 68 ms dot and inter-character spacing as Sound.morse. Sample the key
-// against elapsed time, even when the browser missed a frame during a dit.
-export function morsePulses(text: string) {
-  const spans: [number, number][] = []
-  let t = 0
-  for (const letter of text.toUpperCase()) {
-    for (const p of code[alphabet.indexOf(letter)] ?? '') {
-      const end = t + (p === '.' ? 0.068 : 0.204)
-      spans.push([t, end])
-      t = end + 0.068
-    }
-    t += letter === ' ' ? 0.272 : 0.136
-  }
-  return spans
-}
 function key(k: Craft, x: number, y: number, z: number) {
   k.box(rail, x, y + 0.013, z, 0.161, 0.026, 0.226)
   k.box(bakelite, x, y + 0.031, z, 0.138, 0.012, 0.207)
@@ -115,7 +96,16 @@ function detector(k: Craft, x: number, y: number, z: number) {
   k.box(bakelite, x, y + 0.179, z, 0.207, 0.074, 0.152)
   k.box(enamel('MARCONI'), x, y + 0.127, z + 0.061, 0.137, 0.038, 0.007)
   for (let j = 0; j < 17; j++)
-    k.ring(j % 3 === 1 ? copper : insulating, x - 0.081 + j * 0.01, y + 0.186, z + 0.058, 0.039, 0.006, 0, half)
+    k.ring(
+      j % 3 === 1 ? copper : insulating,
+      x - 0.081 + j * 0.01,
+      y + 0.186,
+      z + 0.058,
+      0.039,
+      0.006,
+      0,
+      half,
+    )
 }
 function tuner(k: Craft, x: number, y: number, z: number) {
   k.box(walnut, x, y + 0.037, z, 0.538, 0.074, 0.291)
@@ -177,12 +167,14 @@ export function operating(k: Craft, f: Floor, root: T.Group, ticks: Tick[], L: n
   handles(k, x, 0.704, z + 0.402, 0.21)
   for (const h of [1.801, 1.844, 1.886]) {
     k.rod(dark, [-0.997, h, -L + 0.135], [1.418, h, -L + 0.135], 0.007)
-    for (const a of [-0.923, -0.18, 0.712, 1.26]) k.tube(ivory, a, h, -L + 0.118, 0.016, 0.064, 1, 12, 0, half)
+    for (const a of [-0.923, -0.18, 0.712, 1.26])
+      k.tube(ivory, a, h, -L + 0.118, 0.016, 0.064, 1, 12, 0, half)
   }
   for (let j = 0; j < 4; j++) {
     const u = -0.817 + j * 0.092
     k.tube(cream, u, 1.397, -L + 0.223, 0.027, 0.442)
-    for (let t = 0; t < 14; t++) k.tube(j < 2 ? brass : copper, u, 1.224 + t * 0.028, -L + 0.223, 0.037, 0.016)
+    for (let t = 0; t < 14; t++)
+      k.tube(j < 2 ? brass : copper, u, 1.224 + t * 0.028, -L + 0.223, 0.037, 0.016)
     wire(k, dark, [u, 1.61, -L + 0.224], [u + 0.118, 1.845, -L + 0.137], 0.028)
   }
   k.box(walnut, -0.633, 1.444, -L + 0.116, 0.665, 0.689, 0.074)
@@ -234,6 +226,8 @@ export function operating(k: Craft, f: Floor, root: T.Group, ticks: Tick[], L: n
     start = 0
   root.userData.morse = (text = 'MGY') => {
     queued = morsePulses(text)
+    lever.rotation.x = 0
+    flashes.visible = false
     start = performance.now()
   }
   ticks.push(() => {
@@ -300,7 +294,15 @@ export function silent(k: Craft, f: Floor, L: number) {
     for (const s of sides)
       for (const t of sides) k.ball(brass, a + s * 0.202, 1.723 + t * 0.558, -L + 0.257, 0.011)
     dials(k, a, 2.054, -L + 0.282, 0.14)
-    k.box(enamel(['VOLTS', 'AMPERES', 'MARCONI', 'VOLTS'][i], true), a, 1.846, -L + 0.267, 0.263, 0.057, 0.016)
+    k.box(
+      enamel(['VOLTS', 'AMPERES', 'MARCONI', 'VOLTS'][i], true),
+      a,
+      1.846,
+      -L + 0.267,
+      0.263,
+      0.057,
+      0.016,
+    )
     for (const s of sides) {
       const b = a + s * 0.075
       k.tube(ivory, b, 1.662, -L + 0.285, 0.052, 0.067, 1, 14, 0, half)

@@ -183,6 +183,7 @@ export const shading = `
  float fresnel=.021+.926*pow(1.-facing,4.9);
  vec3 reflected=skyColor(vec3(r.x,abs(r.y),r.z),time);
  #ifndef CABIN
+ if(hullReflection>.5){
  vec2 uv=mirrorCoord.xy/mirrorCoord.w;
  vec2 bend=n.xz*(.117+min(.132,1.34/max(.5,dist)));
  vec2 warped=uv+bend;
@@ -193,6 +194,7 @@ export const shading = `
  ship*=1.-smoothstep(125.,190.,abs(p.x));
  float under=clamp((.038-r.y)*3.,0.,.75);
  reflected=mix(reflected,min(vec3(8.),planar),valid*ship*(.863-.45*under));
+ }
  #endif
  float scatter=clamp(.42+worldPosition.y*.947+gradient.y*.821+longWave.y*.871,0.,1.);
  vec3 deep=mix(vec3(.0016,.017,.039),vec3(.012,.112,.154),scatter);

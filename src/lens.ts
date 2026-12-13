@@ -3,7 +3,37 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { scattering, screenVertex } from './scattering.ts'
 
-type Profile = { lens: number; sharpness: number; shafts: boolean }
+type Profile = { lens: number; sharpness: number; shafts: boolean; vignette: number }
+
+// Keep the same linear scene shaders on both quality settings. Drawing
+// directly to the canvas otherwise recompiles every material on entry.
+export function simpleOutput(renderer: T.WebGLRenderer) {
+  const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType })
+  const size = new T.Vector2()
+  const pass = new FullScreenQuad(
+    new T.ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms: { picture: { value: target.texture } },
+      vertexShader: screenVertex,
+      fragmentShader: `varying vec2 coord;
+    uniform sampler2D picture;
+    void main(){
+      gl_FragColor=texture2D(picture,coord);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+    }),
+  )
+  return (scene: T.Scene, camera: T.PerspectiveCamera) => {
+    renderer.getDrawingBufferSize(size)
+    target.setSize(size.x, size.y)
+    renderer.setRenderTarget(target)
+    renderer.render(scene, camera)
+    renderer.setRenderTarget(null)
+    pass.render(renderer)
+  }
+}
 
 // Use the existing depth buffer for contact shading. A second geometry pass would
 // double the cost of drawing the ocean reflection and the people aboard.
@@ -22,6 +52,7 @@ export function optics(renderer: T.WebGLRenderer) {
     nearClip: { value: 0.1 },
     focal: { value: 500 },
     lens: { value: 0 },
+    vignette: { value: 0 },
     sharpness: { value: 0 },
     tour: { value: false },
     shafts: { value: false },
@@ -41,7 +72,7 @@ export function optics(renderer: T.WebGLRenderer) {
    uniform float nearClip;
    uniform float focal;
    uniform vec2 pixel;
-   uniform float lens,sharpness;
+   uniform float lens,sharpness,vignette;
    uniform bool tour,shafts;
    uniform sampler2D scatter;
    uniform vec2 sunPoint;
@@ -109,16 +140,13 @@ export function optics(renderer: T.WebGLRenderer) {
       float lum=dot(max(col,vec3(0.)),vec3(.2126,.7152,.0722));
       col*=mix(vec3(.75,.84,1.05),vec3(1.10,1.03,.96),smoothstep(.01,.64,lum));
       col+=vec3(.002,.004,.009)*(1.-smoothstep(.0,.13,lum));
-      col*=1.-(.28+.55*lens)*radius2;
+      col*=1.-vignette*smoothstep(.08,1.,radius2);
     }else col*=1.-.68*dot(q,q);
     col=pow(max(col,vec3(.0)),vec3(1.035,1.015,.983));
     gl_FragColor=vec4(col,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     gl_FragColor.rgb+=(grain-.5)*(.012+.011*lens);
-    vec2 corner=(abs(q)-.5)/pixel*pixel.y+vec2(.068);
-    float iris=length(max(corner,vec2(0.)))+min(max(corner.x,corner.y),0.);
-    gl_FragColor.rgb*=1.-lens*smoothstep(.047,.069,iris);
    }`,
     }),
   )
@@ -143,6 +171,7 @@ export function optics(renderer: T.WebGLRenderer) {
     renderer.setRenderTarget(target)
     renderer.render(scene, camera)
     u.lens.value = profile?.lens ?? 0
+    u.vignette.value = profile?.vignette ?? 0
     u.sharpness.value = profile?.sharpness ?? 0
     u.tour.value = !!profile
     u.shafts.value = false

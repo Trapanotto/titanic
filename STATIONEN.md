@@ -8,6 +8,20 @@ In den Gangplänen nimmt die Längskoordinate zum Bug hin zu. Backbord hat das V
 
 Früher endeten die Seitenausgänge direkt am Längsgang. Bei 22 von 32 Türen auf Bootsdeck und A lagen die getrennt bestimmten Innen- und Außenpositionen längs des Schiffs um mehr als einen halben Meter auseinander. Der größte Versatz betrug 4,13 m. Die Türen verwenden jetzt auf beiden Seiten dieselbe Kennung und Längskoordinate. Die Quergänge überbrücken die Tiefe der angrenzenden Räume. Die Breite, Ausstattung und genaue Lage dieser Verbindungen sind im Modell rekonstruiert.
 
+![Steuerbord am dritten Schornstein und gemeinsamer Längsschnitt](STATIONEN.svg)
+
+Der obere Ausschnitt zeigt die Abstände im spielbaren Innenraum. Der 2,40 m breite Längsgang verbindet das Rauchzimmer bei −10,46 m und den Quergang bei −6,97 m. Der Tankraum schließt bei −13,95 m direkt an. Ein Schritt durch die Außentür überträgt die Position in die lokale Geometrie des Bootsdecks. Die Darstellung endet an dieser Schwelle. Die Schiffsbreite des Außenmodells und die Breiten der beiden Innenraumreihen sind noch getrennt modelliert.
+
+## Schotten und durchgehende Achsen
+
+Der untere Schnitt ordnet alle zehn Gangpläne auf derselben Meterachse an. Die 16 Längen aus der [Abteilungstabelle der britischen Untersuchung](https://titanicinquiry.org/BOTInq/BOTReport/botRepWC.php) ergeben zusammen 850 Fuß. [Die Untersuchung zur Stabilität, Seite 10](https://www.titanicology.com/Titanica/Stability%26Trim.pdf#page=10) erläutert den Abstand der beiden Lote. Das Spiel setzt das vordere Lot an den senkrechten Modellbug bei 134,53 m und rechnet jede Länge mit 0,3048 m je Fuß um. Der Überhang am Heck bleibt außerhalb der Abteilungstabelle.
+
+Die [gemeinsame Längsachse](src/shipSection.ts) legt im Spiel die Zugänge der sechs Kesselräume und der Kolbenmaschinen in die jeweiligen Schottbereiche. Die vier Schornsteinachsen bleiben bis D im Innenraster für Schächte frei. Diese Reservierung erfasst die Achsen. Der vollständige Querschnitt der Zu- und Abluftleitungen ist noch offen.
+
+Die sieben Zugänge zur vorderen Freitreppe lagen zuvor zwischen 20,95 und 45,50 m. Sie treffen jetzt auf allen Ebenen von Bootsdeck bis F bei 36,50 m auf den Steuerbordgang. Die [britische Beschreibung der Treppen und Räume](https://titanicinquiry.org/BOTInq/BOTReport/botRepAccomo.php) liefert die Deckfolge. Die genaue Anschlussposition ergibt sich aus der Gangbreite und dem Treppenschacht des Modells. Auch die Eingänge zum Squashplatz und seiner Galerie auf G und F sowie zum Speisesaal der dritten Klasse auf E und F liegen jeweils übereinander. Beim Postlager auf Orlop beträgt der Versatz zur Schiffspost auf G noch 5,5 cm.
+
+Die Zeichnung lässt sich mit `node tests/stationsDrawing.mjs --write` aus dem Grundriss neu erzeugen. Der Stationentest vergleicht die Datei mit den aktuellen Koordinaten.
+
 ## Abgleich der Decks
 
 Der [britische Untersuchungsbericht von 1912](https://titanicinquiry.org/BOTInq/BOTReport/botRepAccomo.php) dient als Grundlage für die Schiffseiten und die Nachbarschaft der Räume. Auf dem Bootsdeck liegen Navigationszimmer und Kapitänskajüte an Steuerbord. Die Funkerkabine schließt innen auf Höhe der Funkstation an. Auf D liegen Krankenstation und Behandlung an Steuerbord und die Anrichte der zweiten Klasse an Backbord. Auf E liegen die Kabinen der ersten und zweiten Klasse und ihr Treppenzugang an Steuerbord, Matrosen und Ingenieursmesse an Backbord.
@@ -25,13 +39,13 @@ Die beiden rechten Spalten zeigen je Längsgang das größte Intervall zwischen 
 | Bootsdeck | 49 | 0 | 20 | 13,9 | 17,4 |
 | A | 72 | 34 | 21 | 14,1 | 12,9 |
 | B | 131 | 97 | 5 | 7,2 | 10,5 |
-| C | 188 | 148 | 4 | 12,3 | 12,0 |
+| C | 188 | 148 | 4 | 9,2 | 12,0 |
 | D | 148 | 100 | 4 | 13,9 | 13,9 |
 | E | 219 | 180 | 3 | 9,3 | 10,5 |
-| F | 225 | 188 | 5 | 8,8 | 14,9 |
-| G | 128 | 93 | 3 | 13,9 | 17,4 |
+| F | 225 | 188 | 5 | 8,5 | 11,7 |
+| G | 128 | 93 | 3 | 13,9 | 16,8 |
 | Orlop | 45 | 0 | 2 | 20,9 | 23,5 |
-| Tankdecke | 36 | 0 | 7 | 21,7 | 21,0 |
+| Tankdecke | 36 | 0 | 7 | 21,0 | 21,0 |
 
 Ein nummerierter Eintrag kann zugleich der Zugang zu einer eigenen Szene sein. Die längste Strecke auf dem Orlop liegt an Steuerbord. Für die historische Prüfung ist dort zuerst der Verlauf der Ladungs- und Vorratsbereiche mit einem maßstäblichen Plan zu vergleichen.
 

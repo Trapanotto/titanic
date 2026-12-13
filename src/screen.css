@@ -274,6 +274,27 @@ h1 {
   background: #fff0d4;
   transform: translateY(-2px);
 }
+.modes #continue {
+  background: #091729a8;
+  font-size: clamp(13px, 0.94vw, 17px);
+  padding: 5px 12px;
+  height: auto;
+  min-height: 41px;
+  text-wrap: balance;
+  color: var(--gold);
+}
+#access summary {
+  padding: 12px 0;
+  color: var(--gold);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+}
+#textSample,
+#logbook p {
+  line-height: 1.5;
+  margin: 6px 0 20px;
+}
 .links {
   gap: clamp(20px, 3vw, 70px);
 }
@@ -732,7 +753,7 @@ body:has(dialog.camera-panel[open]) #hud,
   text-align: center;
   text-wrap: balance;
   color: #fff8e9;
-  font-size: clamp(15px, 1.45vw, 20px);
+  font-size: calc(clamp(15px, 1.45vw, 20px) * var(--reading-size, 1));
   line-height: 1.45;
 }
 #speech span {
@@ -1056,6 +1077,17 @@ label:has(input:disabled) {
   font-size: 21px;
   color: var(--gold);
   line-height: 1.2;
+}
+#range {
+  text-align: center;
+  max-width: min(32vw, 350px);
+  text-wrap: balance;
+}
+#routeName:not([hidden]) {
+  display: block;
+  color: var(--gold);
+  font-size: 0.92em;
+  margin-bottom: 2px;
 }
 #spray {
   position: absolute;

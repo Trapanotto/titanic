@@ -144,11 +144,14 @@ test('the promenade stays in the sash from the open doorway through the return t
   ship.visible = false
   scene.add(ship, gang, sun, fill)
   let draws = 0
+  let viewport
   const outsideEye = new PerspectiveCamera()
   const renderer = {
     getDrawingBufferSize: (v) => v.set(1024, 720),
     getRenderTarget: () => null,
-    setRenderTarget: () => {},
+    setRenderTarget: (target) => {
+      if (target) viewport = target.viewport.clone()
+    },
     getClearAlpha: () => 1,
     setClearAlpha: () => {},
     render: (scene, cam) => {
@@ -183,6 +186,10 @@ test('the promenade stays in the sash from the open doorway through the return t
       const pane = scene.children.find((o) => o.visible && o.name === 'Deckblick · ' + c.key)
       assert.ok(pane)
       const point = new Vector3(c.x, bay.y, bay.z + bay.side * 0.19).project(outsideEye)
+      // The narrow remote frustum fills just the window's sub-viewport.
+      // Compare its physical pixel position in the complete texture.
+      point.x = (viewport.x * 2 + (1 + point.x) * viewport.z) / 1024 - 1
+      point.y = (viewport.y * 2 + (1 + point.y) * viewport.w) / 720 - 1
       const center = pane.position.clone().project(eye)
       assert.ok(Math.abs(point.x - center.x) < 0.00001)
       assert.ok(Math.abs(point.y - center.y) < 0.00001)

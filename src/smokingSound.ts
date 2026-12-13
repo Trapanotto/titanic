@@ -35,7 +35,7 @@ function hearth(ctx: AudioContext) {
 const byContext = new WeakMap<AudioContext, ReturnType<typeof hearth>>()
 export function hearthSound(audio: Sound, view: { x: number; z: number; yaw: number }) {
   const c = audio.ctx,
-    mix = audio.mix
+    mix = audio.ambientBus
   if (!audio.enabled || !c || !mix || c.state === 'closed') return
   const dx = -view.x,
     dz = -7.863 - view.z,

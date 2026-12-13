@@ -1,4 +1,3 @@
-import { deckBays } from './deckBays.ts'
 import { windowViews } from './throughGlass.ts'
 import { illuminateWindows } from './deckWindows.ts'
 import * as T from 'three'
@@ -21,6 +20,7 @@ import { letterAt } from './writingLetter.ts'
 import { menuAt } from './menuCard.ts'
 import { crossWell } from './landings.ts'
 import { company, moveAmong } from './company.ts'
+import { deckReaders } from './readers.ts'
 import { connected, connection } from './saloonDoors.ts'
 import { buildSalons } from './dDeck.ts'
 import { bathLadders } from './swimmingWater.ts'
@@ -30,7 +30,7 @@ import { levels, place, outdoor } from './catalog.ts'
 import { filmFrame, fadeAt, duration } from './sequence.ts'
 import { Floor } from './walk.ts'
 import { lookingGlass } from './glass.ts'
-import { optics } from './lens.ts'
+import { optics, simpleOutput } from './lens.ts'
 import { Sound } from './sound.ts'
 
 import { fittings } from './lodging.ts'
@@ -47,6 +47,7 @@ import { Stride } from './stride.ts'
 import { Handheld } from './handheld.ts'
 import { Swim } from './swim.ts'
 import { approachAtSea } from './arrival.ts'
+import { speakerScore } from './attention.ts'
 export const audio = new Sound()
 export async function init(
   canvas: HTMLCanvasElement,
@@ -75,6 +76,7 @@ export async function init(
   renderer.shadowMap.type = T.PCFShadowMap
   stablePCF()
   const grade = optics(renderer)
+  const simple = simpleOutput(renderer)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(64, 1, 0.055, 5400)
   const pmrem = new T.PMREMGenerator(renderer),
@@ -121,6 +123,7 @@ export async function init(
     who(21, a * 12.86, 'officer', a > 0 ? 0.453 : pi - 0.53, 0, B)
     who(-16, a * 11.97, 'steward', half, 7, B)
   }
+  deckReaders(board, shipTicks, camera.position)
   let room = group(scene),
     ticks: Tick[] = []
   let building = room,
@@ -155,6 +158,7 @@ export async function init(
     movement: 1,
     sharpness: 0.64,
     lens: 1,
+    vignette: 0.26,
     shafts: true,
     paused: false,
     filmTime: 0,
@@ -220,6 +224,19 @@ export async function init(
   }
   type Area = ReturnType<typeof prepare>
   let active: Area, other: Area | undefined, lastSide: Frame | undefined
+  let speaker: T.Object3D | undefined
+  function showDeck(id: string, x: number, z: number) {
+    const deck = id === 'boat' || id === 'hall0' ? 0 : id === 'promenade' || id === 'hall1' ? 1 : -1
+    const side = deck < 0 || x < -69 || x > 64 ? 0 : Math.sign(z)
+    s.visibleDeck(deck, side)
+    for (const person of board.children) {
+      if (!person.userData.role) continue
+      const pos = person.position
+      person.visible =
+        !(state.id === 'film' && person.userData.reader) &&
+        (deck < 0 || (Math.abs(pos.y - levels[deck]) < 1 && (!side || pos.z * side >= 0)))
+    }
+  }
   function activate(area: Area, id: string, floor: Floor) {
     building.visible = false
     active = area
@@ -271,7 +288,8 @@ export async function init(
     audio.samples?.play('door-01', 0.29)
   }
   function start(id: string, gate?: Room) {
-    windows.clear()
+    showDeck('', 0, 0)
+    if (state.id && state.id !== 'orbit') windows.clear()
     stride.reset()
     handheld.reset()
     camera.clearViewOffset()
@@ -750,7 +768,7 @@ export async function init(
     sun.position.set(-79, 28, 23)
     door.hide()
     if (state.high) grade(scene, camera, true)
-    else renderer.render(scene, camera)
+    else simple(scene, camera)
   }
   let last = performance.now()
   function render(now: number, preview = false) {
@@ -786,27 +804,37 @@ export async function init(
       }
     }
     if (!inside) for (const tick of shipTicks) tick(t, dt)
+    showDeck(swim ? '' : id, state.view.x, state.view.z)
     for (const tick of ticks) tick(t, dt)
     state.nearby = ''
     if (!film && id !== 'orbit') {
-      let distance = 2.82
+      let best = Infinity
+      let next: T.Object3D | undefined
       const hidden = !!(network && localRoom(hallDeck(state.id), state.view))
       for (const person of (inside ? room : board).children) {
         const role = person.userData.role
-        if (!role) continue
+        if (!role || !person.visible) continue
         const pos = person.position
         const dx = pos.x - camera.position.x,
           dz = pos.z - camera.position.z
-        const d = Math.hypot(dx, dz)
         const dy = pos.y + 1.641 * person.scale.y - camera.position.y
         person.userData.watch(dx, hidden ? 10 : dy, dz, dt)
         if (hidden) continue
-        const forward = -Math.sin(state.view.yaw) * dx - Math.cos(state.view.yaw) * dz
-        if (d < distance && forward > 0.28 * d && Math.abs(pos.y + 1.64 - camera.position.y) < 1.4) {
-          distance = d
-          state.nearby = role
+        const score = speakerScore(
+          state.view,
+          dx,
+          dy - (person.userData.reader ? 0.43 : 0),
+          dz,
+          state.floor.blocks,
+          person === speaker,
+        )
+        if (score < best) {
+          best = score
+          next = person
+          state.nearby = person.userData.reader ? 'reader' : role
         }
       }
+      speaker = next
     }
     if (!film && id !== 'orbit') {
       const p = state.view
@@ -1052,7 +1080,7 @@ export async function init(
       for (const tick of shipTicks) tick(t, dt)
     })
     if (state.high) grade(scene, camera, night, tour ? state : undefined, sun, shaftLight)
-    else renderer.render(scene, camera)
+    else simple(scene, camera)
     if (preview) return
     audio.update(id, t, walking && !pool && !stride.airborne, false, {
       ...state.view,
@@ -1070,7 +1098,7 @@ export async function init(
       fire: room.userData.fireboxes?.selected,
       listenerY: camera.position.y,
       section: active.tank?.current.plan.n,
-      breeze: network?.breeze ?? 0,
+      breeze: Math.max(network?.breeze ?? 0, door.draught(id)),
       pool,
     })
   }
@@ -1102,69 +1130,57 @@ export async function init(
     if (node === halls.root || node === publicRooms.root) node.visible = false
     else release(node)
   }
-  async function warmViews() {
-    const cabin = deckBays.find((b) => b.deck === 1 && b.room?.kind === 'class1')!.room!
-    const view = { x: cabin.x, z: cabin.z, yaw: cabin.dir === 1 ? pi : 0, pitch: 0 }
-    const eye = camera.clone()
-    eye.position.set(view.x, levels[1] + 1.63, view.z)
-    eye.rotation.set(0, view.yaw, 0)
-    const scratch = new T.WebGLRenderTarget(96, 64, { type: T.HalfFloatType })
-    upper.floor(0)
-    upper.update(1, view, 0.4)
-    const sea = water.sea.visible,
-      shadows = sun.castShadow
-    // Actually draw each material once. Some drivers defer the final link
-    // until the first draw even if compileAsync has already resolved.
-    const actors: T.Object3D[] = []
-    for (const parent of [board, halls.root]) {
-      for (const child of parent.children)
-        if (child.userData.role)
-          child.traverseVisible((piece) => {
-            if (piece instanceof T.Mesh && piece.frustumCulled) {
-              piece.frustumCulled = false
-              actors.push(piece)
-            }
-          })
-    }
+  // Request the two sunlight variants together. Use the same linear target
+  // as the tour and never block the first menu frame on an unused salon.
+  function preparePassages() {
+    const scratch = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType })
+    const previous = renderer.getRenderTarget()
+    const shadows = sun.castShadow
     try {
-      water.sea.visible = s.ship.visible = sun.castShadow = false
-      report?.(89, 'Fenster und Kabinen')
-      if (report) await new Promise(requestAnimationFrame)
       renderer.setRenderTarget(scratch)
+      const opening = weatherDeck('boat').spawn
+      upper.floor(0)
+      upper.update(0, { ...opening, z: 6 }, 0)
+      const submit = (root: T.Object3D) => {
+        // Compile visible meshes against the scene's current lights once.
+        // Do not reparent the originals or include lights a second time.
+        const batch = new T.Group()
+        const seen = new Set<string>()
+        root.traverseVisible((node) => {
+          if (!(node instanceof T.Mesh) || Array.isArray(node.material)) return
+          const key = node.material.uuid + node.type + (node instanceof T.InstancedMesh ? 'I' : '')
+          if (seen.has(key)) return
+          seen.add(key)
+          batch.children.push(node)
+        })
+        const oldShadow = renderer.shadowMap.enabled
+        try {
+          void renderer.compileAsync(batch, camera, scene)
+          // The low setting drops the directional shadow, while the same
+          // cabin spotlight is still present in the scene's light list.
+          sun.castShadow = false
+          renderer.shadowMap.enabled = false
+          void renderer.compileAsync(batch, camera, scene)
+        } finally {
+          sun.castShadow = true
+          renderer.shadowMap.enabled = oldShadow
+        }
+      }
+      sun.castShadow = true
+      submit(s.ship)
+      windows.primePassage(0)
       halls.root.visible = true
-      eye.position.z -= cabin.side * 1.46
-      reflect(halls.root, eye, view.yaw, 0, 0, true, false, false)
-      windows.draw(hallId(1), eye, 0, 0, true, upper.furnished, () => {})
-      renderer.render(scene, eye)
-      windows.hide()
-      report?.(92, 'Deckzugänge')
-      if (report) await new Promise(requestAnimationFrame)
-      // Upload both sets of passage fixtures and their sign atlases while
-      // the progress bar is still on screen. Reset the sample door as well.
-      upper.update(1, { ...view, z: cabin.side * 6, yaw: half }, 1)
-      upper.update(0, { x: 0, z: 6, yaw: half, pitch: 0 }, 0)
-      eye.position.set(0, B + 1.63, 6)
-      eye.rotation.set(0, half, 0)
-      renderer.render(scene, eye)
-      halls.root.visible = false
-      publicRooms.root.visible = true
-      eye.position.set(0, 1.63, place('stairs').length / 2 - 0.52)
-      eye.rotation.set(0, 0, 0)
-      publicRooms.salons!.present('stairs', eye, 0)
-      renderer.render(scene, eye)
-      door.prime(eye)
+      submit(halls.root)
+      door.prime(camera)
     } finally {
-      windows.hide()
-      renderer.setRenderTarget(null)
-      scratch.dispose()
-      for (const piece of actors) piece.frustumCulled = true
-      halls.root.visible = publicRooms.root.visible = false
-      water.sea.visible = sea
-      s.ship.visible = true
+      halls.root.visible = false
+      renderer.setRenderTarget(previous)
       sun.castShadow = shadows
+      scratch.dispose()
     }
   }
-  await warmViews()
+  report?.(90, 'Deckzugänge')
+  preparePassages()
   last = performance.now()
   return {
     state,

@@ -5,6 +5,7 @@ import type { Room } from './manifest.ts'
 import { enamel } from './yard.ts'
 import { border } from './joinery.ts'
 import { metal, zinc, slate, painted, soft } from './storeFittings.ts'
+import { ashtray, chairBack, libraryShelf, seatLeather, whist } from './wardroom.ts'
 
 type Block = (x: number, z: number, w: number, d: number) => void
 const beech = '0',
@@ -255,8 +256,6 @@ function deckStore(a: Craft, working: boolean) {
     for (let j = 0; j < 3; j++) a.ring(0xa48a62, x, 1.818, 0.084, 0.031 + j * 0.041, 0.003)
   }
 }
-const leather = new T.MeshStandardMaterial({ color: 0x204436, roughness: 0.462 })
-const redHide = new T.MeshStandardMaterial({ color: 0x623427, roughness: 0.448 })
 const upholstery = new RoundedBoxGeometry(1, 1, 1, 2, 0.174)
 const drink = new T.MeshStandardMaterial({
   color: 0xcac7ba,
@@ -385,23 +384,6 @@ function painting() {
     true,
   )
 }
-function cards(a: Craft, x: number, y: number, z: number) {
-  for (let j = 0; j < 4; j++) {
-    const face = painted('whist card' + j, 144, 205, (g) => {
-      g.fillStyle = '#f7eaca'
-      g.fillRect(0, 0, 144, 205)
-      g.fillStyle = j % 2 ? '#901c1a' : '#161717'
-      g.font = 'bold 38px Georgia'
-      g.fillText(['A', 'K', 'Q', 'J'][j], 9, 41)
-      g.font = '76px Georgia'
-      g.fillText(['♠', '♥', '♣', '♦'][j], 45, 132)
-    })
-    const angle = j * 0.184 - 0.17,
-      dx = x + j * 0.039
-    a.box(cream, dx, y + 0.001 + j * 0.002, z, 0.066, 0.002, 0.093, angle)
-    a.put(square, face, [dx, y + 0.0024 + j * 0.002, z], [0.065, 0.092, 1], [-half, angle, 0])
-  }
-}
 function couch(a: Craft, x: number, z: number, count: number, color: Finish) {
   const w = 0.679 * count
   a.shade(x, z, w + 0.738, 1.149, 0.024)
@@ -420,12 +402,12 @@ function couch(a: Craft, x: number, z: number, count: number, color: Finish) {
   for (let j = 0; j < count; j++) {
     const u = x + (j + 0.5 - count / 2) * 0.652
     a.put(upholstery, color, [u, 0.43, z + 0.051], [0.612, 0.145, 0.532])
-    a.put(upholstery, color, [u, 0.746, z - 0.151], [0.664, 0.54, 0.143], [-0.121, 0, 0])
+    a.put(chairBack(), color, [u, 0.746, z - 0.151], [0.664, 0.54, 0.143], [-0.121, 0, 0])
     for (let i = 0; i < 3; i++)
       for (let q = 0; q < 4 - (i % 2); q++) {
         const dx = (q - (3 - (i % 2)) / 2) * 0.148,
           y = 0.589 + i * 0.149
-        a.put(soft, ebony, [u + dx, y, z - 0.075 - (y - 0.746) * 0.121], [0.012, 0.012, 0.008])
+        a.put(soft, ebony, [u + dx, y, z - 0.098 - (y - 0.746) * 0.121], [0.013, 0.013, 0.014])
       }
     a.seats.push({ x: u, z: z + 0.062, yaw: pi, pitch: -0.293 })
   }
@@ -443,33 +425,24 @@ function engineers(a: Craft, main: boolean) {
     border(a, 0, 1.769, -0.364, 1.779, 0.888, brass, 0.021)
     a.put(square, painting(), [0, 1.769, -0.361], [1.776, 0.879, 1])
   } else {
-    const spines = [0x7d3227, 0x234935, 0x5c3922, 0x4b342e, 0x1d354b]
     a.box(walnut, 0, 1.535, -0.292, 2.491, 0.057, 0.332)
     a.rod(brass, [-1.222, 1.67, -0.139], [1.222, 1.67, -0.139], 0.013)
     for (const s of sides) a.box(beech, s * 1.205, 1.732, -0.29, 0.047, 0.445, 0.311)
-    for (let j = 0; j < 34; j++) {
-      const x = (j - 16.5) * 0.067,
-        h = 0.23 + 0.098 * Math.cos(j * 1.263) ** 2
-      a.box(spines[j % 5], x, 1.566 + h / 2, -0.287, 0.062, h, 0.217)
-      a.tube(spines[j % 5], x, 1.566 + h / 2, -0.182, 0.032, h, 1, 8)
-      for (const y of [1.601, 1.611, 1.742]) a.tube(brass, x, y, -0.182, 0.033, 0.006, 1, 8)
-    }
+    libraryShelf(a)
   }
-  for (const s of sides) couch(a, s * 1.109, -0.041, 1, main ? leather : redHide)
+  for (const s of sides) couch(a, s * 1.109, -0.041, 1, seatLeather(main))
   a.tube(beech, 0, 0.084, 0.117, 0.205, 0.124, 0.762)
   a.tube(walnut, 0, 0.319, 0.117, 0.082, 0.447)
   a.tube(brass, 0, 0.412, 0.117, 0.091, 0.031, 1, 12)
   a.tube(beech, 0, 0.581, 0.117, 0.393, 0.091, 1, 32)
   a.ring(brass, 0, 0.62, 0.117, 0.392, 0.008, half)
   a.shade(0, 0.117, 1.181, 1.014, 0.024)
-  if (main) cards(a, -0.182, 0.627, 0.268)
+  if (main) whist(a, -0.182, 0.627, 0.268)
   else cupOfTea(a, -0.132, 0.627, 0.244)
   a.put(glass, drink, [0.184, 0.627, 0.182])
   a.tube(0x8d5122, 0.184, 0.652, 0.182, 0.033, 0.048)
   a.ring(steel, 0.184, 0.737, 0.182, 0.033, 0.0016, half)
-  a.tube(brass, 0, 0.641, -0.032, 0.083, 0.027, 0.974)
-  a.tube(ebony, 0, 0.656, -0.032, 0.071, 0.009)
-  a.rod(0x70381e, [-0.103, 0.685, 0.034], [0.052, 0.671, -0.028], 0.008)
+  ashtray(a, main)
 }
 function pantry(a: Craft, service: boolean) {
   if (service) {

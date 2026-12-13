@@ -627,5 +627,7 @@ export function writingRoom(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p:
   const who = company(root, ticks, undefined, f)
   who(-4.312, 2.605, 'guest', -1.216)
   who(-5.126, 3.012, 'lady', 2.049)
-  who(0.263, 1.024, 'steward', 0, 1.913)
+  // Keep the centre aisle clear between the armchair and the writing tables
+  // even when the steward stops to inspect the far end of the table.
+  who(-0.46, 1.024, 'steward', 0, 1.913)
 }

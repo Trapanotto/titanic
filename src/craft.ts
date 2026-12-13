@@ -265,7 +265,7 @@ export class Craft {
   // A single batch spanning the ship survives even a narrow window frustum.
   // Split only the expensive, stationary batches. Door rigs rely on insertion
   // order and moving parts keep their own transforms.
-  bakeSections(parent: T.Object3D) {
+  bakeSections(parent: T.Object3D, decks = false) {
     for (const [key, bin] of [...this.bins]) {
       const { geometry, material, transforms } = bin
       const vertices = geometry.index?.count ?? geometry.attributes.position.count
@@ -273,7 +273,8 @@ export class Craft {
       this.bins.delete(key)
       for (const tr of transforms) {
         const m = tr.elements
-        const cell = key + '@' + Math.floor(m[12] / 24) + '/' + Math.sign(m[14])
+        const tier = decks ? (m[13] < 15.35 ? -1 : m[13] < 18.44 ? 0 : 1) : 0
+        const cell = key + '@' + Math.floor(m[12] / 24) + '/' + Math.sign(m[14]) + '/' + tier
         let batch = this.bins.get(cell)
         if (!batch) this.bins.set(cell, (batch = { geometry, material, transforms: [] }))
         batch.transforms.push(tr)

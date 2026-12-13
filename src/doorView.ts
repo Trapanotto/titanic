@@ -3,6 +3,35 @@ import { gateStyle, leafModel, type GateStyle } from './gateLeaf.ts'
 import { GateSwing, pin } from './gateSwing.ts'
 import type { Gateway } from './gateways.ts'
 
+// Restrict both the frustum and rasterization to the opening. The viewport
+// maps projected vertices back to their original full-frame pixel positions.
+export function cropView(
+  camera: T.PerspectiveCamera,
+  target: T.WebGLRenderTarget,
+  x: number,
+  y: number,
+  right: number,
+  top: number,
+) {
+  const w = right - x,
+    h = top - y
+  if (w < 1 || h < 1) return false
+  const sx = target.width / w,
+    sy = target.height / h
+  const tx = (target.width - x - right) / w,
+    ty = (target.height - y - top) / h
+  const e = camera.projectionMatrix.elements
+  for (let i = 0; i < 16; i += 4) {
+    e[i] = e[i] * sx + tx * e[i + 3]
+    e[i + 1] = e[i + 1] * sy + ty * e[i + 3]
+  }
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+  target.viewport.set(x, y, w, h)
+  target.scissor.copy(target.viewport)
+  target.scissorTest = true
+  return true
+}
+
 // Transform the near clipping plane into the destination door's plane.
 // Only the third row changes. Projected x and y stay aligned with the
 // main camera, including if the viewer approaches from the side.
@@ -86,6 +115,7 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   }
   scene.add(screen)
   const swing = new GateSwing()
+  let deckDoor = false
   const size = new T.Vector2()
   const crop = new T.Vector4()
   const toClip = new T.Matrix4(),
@@ -168,8 +198,7 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
     const bottom = Math.max(0, Math.floor(crop.y * target.height) - 2)
     const right = Math.min(target.width, Math.ceil((crop.x + crop.z) * target.width) + 2)
     const top = Math.min(target.height, Math.ceil((crop.y + crop.w) * target.height) + 2)
-    target.scissorTest = true
-    target.scissor.set(x, bottom, right - x, top - bottom)
+    if (!cropView(camera, target, x, bottom, right, top)) return
     const previous = renderer.getRenderTarget()
     try {
       jamb.visible = hinge.visible = fromHall
@@ -193,10 +222,17 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
       renderer.compile(screen, eye, scene)
     },
     visible,
-    aperture: swing.aperture.bind(swing),
+    aperture(link: Gateway, p: Parameters<GateSwing['aperture']>[1], dt: number) {
+      deckDoor = link.fromHall && (link.to === 'boat' || link.to === 'promenade')
+      return swing.aperture(link, p, dt)
+    },
+    draught(id: string) {
+      return deckDoor && (id === 'hall0' || id === 'hall1') ? swing.turn : 0
+    },
     constrain: swing.constrain.bind(swing),
     paint,
     hide() {
+      deckDoor = false
       jamb.visible = false
       for (const leaf of leaves.values()) leaf.visible = false
       screen.visible = false

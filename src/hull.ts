@@ -2,6 +2,7 @@ import { beam, section } from './beam.ts'
 export { beam }
 import { deckBays, deckExits, exitStations } from './deckBays.ts'
 import { halfLength } from './manifest.ts'
+import { readingChair } from './dailyLife.ts'
 import { deckWindow } from './deckWindows.ts'
 import * as T from 'three'
 import { evacuation, passengers, canvasBoat, boatId, type Collapsible } from './evacuation.ts'
@@ -308,6 +309,7 @@ function mast(k: Craft, x: number) {
   }
 }
 export function makeVessel(scene: T.Scene) {
+  const fittings: { mesh: T.InstancedMesh; box: T.Box3 }[] = []
   const ship = group(scene),
     fore = group(ship, split, 0),
     aft = group(ship, split, 0)
@@ -499,7 +501,17 @@ export function makeVessel(scene: T.Scene) {
             k.tube(dark, x + dx, B + 5.09, s * 4, 0.85, 0.07)
           }
       }
-    k.bakeSections(r)
+    const first = r.children.length
+    k.bakeSections(r, true)
+    // Only static fittings in vessel coordinates. Keep the moving parts,
+    // deck slabs and anything outside the covered section in all views.
+    for (const mesh of r.children.slice(first)) {
+      if (!(mesh instanceof T.InstancedMesh)) continue
+      mesh.computeBoundingBox()
+      const box = mesh.boundingBox!
+      if (box.min.x >= -77.99 && box.max.x <= 74.05 && box.min.z >= -13.8 && box.max.z <= 13.8)
+        fittings.push({ mesh, box })
+    }
   }
   const wires = group(ship),
     cables = new Craft()
@@ -534,7 +546,19 @@ export function makeVessel(scene: T.Scene) {
     ship.updateMatrixWorld(true)
     moveBoats(t)
   }
-  return { ship, fore, aft, stacks, boats, wires, animate, collapsibles }
+  let last = ''
+  function visibleDeck(deck: number, side: number) {
+    const key = deck + '/' + side
+    if (key === last) return
+    last = key
+    for (const { mesh, box } of fittings) {
+      const other = side > 0 ? box.max.z < -6.9 : side < 0 && box.min.z > 6.9
+      const behind = other && box.min.x > -70 && box.max.x < 65 && box.max.y < B + 2.62
+      mesh.visible = deck < 0 || (!behind && box.max.y >= levels[deck] - 0.012)
+    }
+    for (const { g, s } of boats) g.visible = deck < 0 || !side || side === s
+  }
+  return { ship, fore, aft, stacks, boats, wires, animate, collapsibles, visibleDeck }
 }
 export function weatherDeck(id: string) {
   const f = new Floor(150, 27)
@@ -577,7 +601,8 @@ export function weatherDeck(id: string) {
     ])
       for (const x of chairStations(l, r, isBoat ? 0 : 1)) {
         f.add(x, s * (isBoat ? 8.74 : 10.42), 0.68, 1.95)
-        f.seats.push({ x, z: s * (isBoat ? 8.5 : 10.18), yaw: s < 0 ? 0 : pi, pitch: -0.083 })
+        if (!readingChair(isBoat, x, s))
+          f.seats.push({ x, z: s * (isBoat ? 8.5 : 10.18), yaw: s < 0 ? 0 : pi, pitch: -0.083 })
       }
   }
   return f

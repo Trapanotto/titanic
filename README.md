@@ -2,7 +2,11 @@
 
 Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 nummerierten Kabineneinträgen. Ein eigener 74-sekündiger Kurzfilm zeigt den Untergang. Das Modell läuft mit TypeScript, Three.js und WebGL 2. Für einen Spielstart sind keine Dienste oder Schlüssel erforderlich. Bilder, Schriften, 24 Tondateien und Audioerzeugung sind lokal.
 
-[Rundgang auf GitHub Pages starten](https://trapanotto.github.io/titanic/)
+[Rundgang auf GitHub Pages starten](https://trapanotto.github.io/titanic/) · [Ein Telegramm schreiben](https://trapanotto.github.io/titanic/?raum=schreibzimmer&blick=sekretaer) · [Zu Fuß vom Bootsdeck zum Schreibzimmer](https://trapanotto.github.io/titanic/?ziel=telegramm)
+
+### Ein Gruß über den Atlantik
+
+Am Sekretär im Schreibzimmer auf A mit **R** einen kurzen Text schreiben. Die Vorschau zeigt die genaue Schreibweise für den Funker. Das Telegramm mitnehmen und dem Pfeil zum Zahlmeister auf C folgen. Am Schalter mit **R** abstempeln lassen. In der Funkstation auf dem Bootsdeck zur Morsetaste schauen und mit **R** die eigene Nachricht hören. Der Funker quittiert sie nach dem letzten Zeichen. **G** zeigt den Weg, den Beleg und die Möglichkeit, direkt zur nächsten Station zu wechseln. Die kleine Geschichte ist für den Rundgang erfunden. Der Text bleibt in dieser Spielsitzung im Browser.
 
 [Bestandsaufnahme mit Leistungsmessungen und Spieltest](BESTAND.md) · [Raumfolge und Abstände auf allen zehn Decks](STATIONEN.md)
 
@@ -58,7 +62,9 @@ npm run dev
 | W, A, S, D oder Pfeiltasten | Gehen und drehen |
 | Maus bewegen oder mit einem Finger ziehen | Umsehen |
 | Esc · Klick ins Bild | Maus freigeben · wieder einfangen |
-| L | Kamera und Licht mit Live-Vorschau einstellen |
+| L | Kamera, Licht, Ton und Lesbarkeit einstellen |
+| G | Telegramm, Weg und Durchschlag |
+| J | Die letzten 30 Gesprächseinträge nachlesen |
 | Umschalt halten | Rennen |
 | Leertaste | Hüpfen |
 | C halten | Kriechen |
@@ -75,7 +81,11 @@ npm run dev
 
 Beim Start des Rundgangs fängt der Browser die Maus ein. **Esc** gibt sie für die Schaltflächen frei. In Browsern ohne Mausfang lässt sich der Blick durch Ziehen bewegen. Bei Gesprächen erscheint der Text für einige Sekunden am unteren Bildrand. Du kannst dabei weitergehen.
 
-Mit **L** lässt sich die Belichtung anpassen und die Körperbewegung bis zum Stillstand reduzieren. Bei hoher Bildqualität stehen zusätzlich Weitwinkel, Schärfe und Lichtstrahlen zur Verfügung. Die Strahlen folgen der Schattenkarte der Fenster und der Glaskuppel. Bei reduzierter Bewegung im Betriebssystem steht die Körperbewegung anfangs auf null.
+Mit **L** lässt sich die Belichtung anpassen und die Körperbewegung bis zum Stillstand reduzieren. Bei hoher Bildqualität stehen zusätzlich Weitwinkel, Randabdunklung, Schärfe und Lichtstrahlen zur Verfügung. Die Strahlen folgen der Schattenkarte der Fenster und der Glaskuppel. Bei reduzierter Bewegung im Betriebssystem steht die Körperbewegung anfangs auf null.
+
+Im selben Menü lassen sich die Lautstärke von Umgebung und Geräuschen sowie die Schriftgröße und Lesedauer der Gesprächstexte getrennt regeln. Wenn der Browser lokalen Speicher erlaubt, merkt sich das Spiel die Einstellungen und den letzten begehbaren Standort. **Fortsetzen** im Startmenü führt dorthin zurück. Der Gesprächsverlauf, das Telegramm und der Zustand einzelner Gegenstände gehören nur zur laufenden Sitzung.
+
+Auf den Außendecks und in den Gängen zeigt die Minikarte zum Bug und nennt die aktuelle Schiffsseite. Bei aktivem Wegpfeil steht das Ziel über der nächsten Etappe. Die gestrichelte Linie auf der Karte weist zum nächsten Abzweig.
 
 ### Zu Fuß an Bord
 
@@ -87,7 +97,7 @@ Die Gänge, Treppen, vier großen Suiten und die meisten Kabinen liegen in zusam
 
 Von der Promenade aus sieht man in der Nähe von [A29](http://127.0.0.1:4188/?kabine=A29) den Schreibtisch, den Schrank und die Tür. Beim seitlichen Gehen verschieben sie sich hinter dem Fensterrahmen. Aus der Kabine sieht man die geschützte Promenade und dahinter das Meer.
 
-Auf Bootsdeck und A sind 129 Fenster zugeordnet. 45 zeigen einzelne Räume, 45 die Gänge und 39 größere Bereiche wie den Gymnastikraum und das Treppenhaus. Der Blick verwendet die Raumgeometrie des Rundgangs. In den Einzelräumen und Gängen wird auch der Gegenblick aufs Deck berechnet. Bei großer Entfernung und an den übrigen Fenstern bleibt die Darstellung vereinfacht. Die Anordnung folgt dem spielbaren Grundriss.
+Auf Bootsdeck und A sind 129 Fenster zugeordnet. 47 zeigen einzelne Räume, 42 die Gänge und 40 größere Bereiche wie den Gymnastikraum und das Treppenhaus. Der Blick verwendet die Raumgeometrie des Rundgangs. In den Einzelräumen und Gängen wird auch der Gegenblick aufs Deck berechnet. Bei großer Entfernung und an den übrigen Fenstern bleibt die Darstellung vereinfacht. Die Anordnung folgt dem spielbaren Grundriss.
 
 Der [Weg zum Rauchzimmer der Ingenieure](http://127.0.0.1:4188/?ziel=rauchzimmer-der-ingenieure) führt über einen der 32 seitlichen Zugänge zum Längsgang. Die [Prüfung der Raumfolge](STATIONEN.md) beschreibt den Abgleich mit den Deckplänen und die Grenzen des Modells.
 
@@ -106,6 +116,10 @@ Die vordere Freitreppe mit sieben Geschossen und fünf Zwischenabsätzen, der Em
 * `npm test` prüft die Hin- und Rückwege aller 1.241 Einträge zum jeweiligen Treppenabsatz, 1.406 gerichtete Verbindungen innerhalb der gemeinsamen Szene, 42 gerichtete Laufwege in der Maschinenanlage, die Bedienung von 159 Feuerungen, die Erreichbarkeit aller 88 Grundrisse untereinander, 2.262 Prüfungen eingerichteter Räume, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
 * `npm run test:browser` benötigt die Entwicklungsfassung und einen installierten Edge-Browser. `BROWSER=chrome` als Umgebungsvariable wählt Chrome. Mit `ALL=1` werden alle Stationen fotografiert. Ausgaben landen unter `qa-runs/`.
 * `npm run test:tour` prüft im Entwicklungsbuild unter anderem Audio, Sprung, Schwimmen, Deckwechsel, Wasserhahn, Spiegel, Beleuchtung, Kojen und Sitzplätze.
+* `node tests/telegram.mjs --walk` prüft den gerenderten Weg vom Sekretär bis zum Funker mit dem sichtbaren Wegpfeil. Ohne `--walk` prüft das Skript die Schnellreise. Beide Tests starten einen eigenen Server.
+* `node tests/return.mjs` prüft auf dem laufenden Entwicklungsserver Gespräche, Einstellungen und die Rückkehr ins Rauchzimmer nach dem Neuladen.
+* `node tests/sightlines.mjs` folgt auf dem Entwicklungsserver dem Pfeil vom Bootsdeck ins Rauchzimmer. Der Test vergleicht die Helligkeit von vier Ansichten bei Tag und Nacht und legt die acht Bilder für die Sichtprüfung unter `qa-runs/` ab.
+* `node tests/startup.mjs` misst nach `npm run build` den Einstieg im Produktionsbuild. Für die Vergleichsmessungen der einzelnen Räume siehe [Bestandsaufnahme](BESTAND.md).
 * `npm run test:all-tours` startet für die Dauer der Prüfung eine lokale Instanz ohne automatisches Neuladen. Die Tests prüfen die Stationen, beide Suitenpaare, den Kompass, das Bedienen der Fenster, die Tonänderung am Fenster, die Leitern und den durchgehenden Fußweg.
 * `node tests/isolated.mjs floorChart bathWalk dDeck startWalk` prüft die freie Zielwahl auf zwei Decks, die Suche nach den Baderäumen und die offenen Durchgänge.
 * `node tests/isolated.mjs doorways deckA stokeholds` prüft die 74 Gangtüren in beiden Richtungen sowie die Wege über die beiden Verandacafés bis zum Salon und zwischen den Kesselräumen. Mit `lounge writing smoking library bridge gym` lassen sich die neuen Raumprüfungen einzeln aufrufen.

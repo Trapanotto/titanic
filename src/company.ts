@@ -1,8 +1,9 @@
 import { cast, casting } from './cast.ts'
 import { planted } from './gait.ts'
 import { dress } from './tailoring.ts'
+import { exchangeAt, pulse } from './dailyLife.ts'
 import * as T from 'three'
-import { Craft, group, pi, clamp, type Tick } from './craft.ts'
+import { Craft, dayglass, group, pi, clamp, type Tick } from './craft.ts'
 import { traffic, type Site } from './errands.ts'
 export { moveAmong } from './errands.ts'
 export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?: Site) {
@@ -112,20 +113,30 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
             (traveler.state.hold === Infinity ? clamp(0.4 + 0.91 * Math.cos(beat * 0.598)) : 1)
           : 0
       const lookout = duty === 'lookout' ? cue : 0
-      const exchange = (duty === 'talk' || duty === 'listen') && traveler.chatting()
-      const voice = clamp((Math.sin(t * 0.963 + (id % 2) * pi) - 0.14) * 3.75)
-      const speaking = exchange ? cue * voice : 0
-      const listen = exchange ? cue * (1 - voice) : 0
+      const mate = duty === 'talk' || duty === 'listen' ? traveler.partner() : undefined
+      const exchange = mate && exchangeAt(t, id, mate.id, body.x + mate.start.x)
+      const speaking = exchange ? cue * exchange.voice : 0
+      const listen = exchange ? cue * (1 - exchange.voice) : 0
+      const response = (exchange?.nod ?? 0) * cue
+      const emphasis = (exchange?.emphasis ?? 0) * cue
+      const rapport = (exchange?.smile ?? 0) * cue
+      const gaze = mate ? Math.atan2(mate.start.x - body.x, mate.start.z - body.z) - body.yaw : 0
+      const toward = clamp(Math.atan2(Math.sin(gaze), Math.cos(gaze)), -0.78, 0.78) * cue
+      const horizon =
+        role === 'officer'
+          ? lookout * pulse((started + id * 3.2) % 15, 2.3, 6.4, 0.89) * (1 - dayglass.uniforms.night.value)
+          : 0
       const answer = Math.sin(beat * 1.79) ** 6
       const aside =
-        (site === 'weather' && exchange ? -0.157 * Math.sign(z) * cue : 0) +
+        toward +
         look * 0.83 +
-        lookout * 0.48 * Math.sin(started * 0.86 - 0.94) -
+        (lookout * 0.48 - 0.26 * horizon) * Math.sin(started * 0.86 - 0.94) -
         check * 0.28
       const down =
         check * 0.47 +
         inspect * 0.347 +
-        listen * 0.083 * answer +
+        listen * 0.046 * answer +
+        response * 0.136 +
         speaking * 0.042 * Math.sin(3.31 * beat) -
         lookout * 0.091
 
@@ -137,6 +148,7 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
         Math.max(attention, Math.abs(aside), down),
         dt,
         speaking,
+        rapport,
       )
       // Shoulders oppose the pelvis. Hands trail the shoulders, while
       // the neck steadies the head against the movement of the trunk.
@@ -153,7 +165,8 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
         0.212 * Math.sin(beat * 0.57) + 0.167 * Math.cos(beat * 0.949) + 0.047 * Math.sin(beat * 1.63)
       head.rotation.y = (scan * (1 - 0.8 * gesture) + aside) * free + 0.732 * turn - 0.8 * shoulders
       head.rotation.x = 0.039 * breathe * free + 0.822 * nod + 0.079 * greeting - 0.76 * pitch + down
-      head.rotation.z = 0.029 * Math.cos(1.39 * beat) - 0.021 * attention * shift - 0.82 * sway
+      head.rotation.z =
+        0.029 * Math.cos(1.39 * beat) - 0.021 * attention * shift - 0.82 * sway + 0.062 * response
       for (const { s, arm, elbow, leg, knee, wrist, ankle } of joints) {
         const step = steps[s < 0 ? 0 : 1]
         leg.position.set(step.hipX, step.height, step.hipZ)
@@ -163,7 +176,10 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
         ankle.quaternion.copy(leg.quaternion).multiply(knee.quaternion).invert().multiply(orientation)
         const signal =
           s === (id % 2 ? 1 : -1)
-            ? speaking * (0.32 + 0.53 * answer) + (1 - gait) * greeting * 0.47 + inspect * 0.26
+            ? speaking * (0.32 + 0.53 * answer) +
+              (1 - gait) * greeting * 0.47 +
+              inspect * 0.26 +
+              emphasis * 0.51
             : 0
         const formal = model === 2 || model === 3 ? gesture : 0
         const working = model === 4 ? 1 - gait : 0
@@ -188,6 +204,20 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
         wrist.rotation.z = -s * (0.093 + 0.064 * Math.sin(beat * 0.87 + s) + signal * 0.204)
         wrist.rotation.y =
           -s * (0.158 + 0.42 * signal + 0.076 * Math.cos(beat * 0.744 + s)) + 0.31 * s * carrying
+        if (s === (id % 2 ? 1 : -1)) {
+          arm.rotation.x -= 0.28 * emphasis
+          elbow.rotation.y -= s * 0.24 * emphasis
+          wrist.rotation.y += s * 0.67 * emphasis
+        }
+        // Raise a hand to shade the eyes, scan the horizon, lower it.
+        if (s < 0 && horizon) {
+          arm.rotation.x += (-1.82 - arm.rotation.x) * horizon
+          arm.rotation.z += (0.16 - arm.rotation.z) * horizon
+          elbow.rotation.x += (-1.568 - elbow.rotation.x) * horizon
+          elbow.rotation.y += (0.225 - elbow.rotation.y) * horizon
+          wrist.rotation.z += (1.34 - wrist.rotation.z) * horizon
+          wrist.rotation.y += (0.225 - wrist.rotation.y) * horizon
+        }
         const fingers = wrist.morphTargetInfluences
         if (fingers) {
           const relax = 0.31 + 0.092 * Math.sin(beat * 1.37 + s) + 0.082 * gait

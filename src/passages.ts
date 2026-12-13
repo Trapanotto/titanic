@@ -451,7 +451,9 @@ export function passage(
     last: Room | undefined
 
   let upper: ReturnType<typeof bunk> | undefined
-  const illuminate = cabinLight(root, exterior)
+  // A separate exterior passage only shows the fixed lights in the corridor.
+  // Cabin lights are part of the individual room behind its own window.
+  const illuminate = exterior ? undefined : cabinLight(root)
   function load(d: number) {
     if (!floors.has(d)) {
       const g = group(root, 0, levels[d])
@@ -549,7 +551,7 @@ export function passage(
     }
     breeze = motion?.(p, dt) ?? 0
     upper?.(extra.has(open), dt)
-    illuminate(near, !!near && !off.has(open))
+    illuminate?.(near, !!near && !off.has(open))
     return { current, front }
   }
   return {

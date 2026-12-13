@@ -4,7 +4,12 @@ import { deckDoors } from './hull.ts'
 import type { Floor } from './walk.ts'
 
 type Point = { x: number; z: number }
-type Location = { id: string; view: Point & { yaw: number }; floor: Floor; swimming: boolean }
+type Location = {
+  id: string
+  view: Point & { yaw: number }
+  floor: Floor
+  swimming: boolean
+}
 
 // Use the active collision map, including the correct landing or machinery gallery.
 // Keep ship coordinates parallel to the full plan when turning in place.
@@ -158,6 +163,34 @@ export function minimap(button: HTMLButtonElement) {
       g.fillStyle = i % 8 ? '#f6e4c89e' : gold
       g.fillRect(-1.6, -r + 3, 3.2, i % 8 ? 5 : 12)
       g.rotate(Math.PI / 16)
+    }
+    // Only the continuous plans share ship axes. A salon may have a
+    // different local rotation, so don't give it a false compass heading.
+    if (d >= 0 || id === 'boat' || id === 'promenade') {
+      const caption = (word: string, edge: number) => {
+        g.save()
+        g.font = 'bold 26px Manrope, sans-serif'
+        g.textAlign = 'center'
+        g.textBaseline = 'middle'
+        g.lineJoin = 'round'
+        g.lineWidth = 7
+        g.strokeStyle = '#081c2b'
+        g.fillStyle = white
+        const radius = r - 30
+        const widths = Array.from(word, (letter) => g.measureText(letter).width + 2)
+        let at = -widths.reduce((a, b) => a + b, 0) / 2
+        for (const [i, width] of widths.entries()) {
+          g.save()
+          g.rotate((-edge * (at + width / 2)) / radius)
+          g.strokeText(word[i], 0, edge * radius)
+          g.fillText(word[i], 0, edge * radius)
+          g.restore()
+          at += width
+        }
+        g.restore()
+      }
+      caption('Bug →', -1)
+      caption(Math.abs(p.z) < 0.9 ? 'Mitte' : p.z > 0 ? 'Steuerbord' : 'Backbord', 1)
     }
   }
 }

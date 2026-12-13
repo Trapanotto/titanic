@@ -1,6 +1,16 @@
 import { lowerRooms } from './lowerRooms.ts'
 import { breadthAt } from './beam.ts'
 import { reserveStations } from './stations.ts'
+import {
+  engineDivision,
+  forwardLanding,
+  mailDoor,
+  overCasing,
+  squashDoor,
+  stairDoor,
+  stairTrunks,
+  trunkHalfLength,
+} from './shipSection.ts'
 import { apartments, turnAft, turnFore, type Space } from './parlours.ts'
 import { aftC, foreC, cRooms } from './cSuitePlan.ts'
 import { firstClass } from './lodging.ts'
@@ -10,7 +20,7 @@ const additionalExits = [
   [-45.6, -5.6],
   [-51.5, -10.3],
 ]
-export const trunks = [-53, 30]
+export const trunks = stairTrunks
 // Walk out from a longitudinal passage to the outer wall, alongside the full
 // depth of a neighbouring cabin. Threshold and glass offsets include the trim.
 export const aisleWall = 7.2
@@ -41,7 +51,7 @@ const gates: Record<string, [number, number]> = {
   bridge: [65, 1],
   wireless: [40, -1],
   gym: [23, 1],
-  stairs: [36, 1],
+  stairs: [stairDoor, 1],
   writing: [19, -1],
   lounge: [4, 1],
   smoking: [-34, -1],
@@ -60,12 +70,11 @@ const gates: Record<string, [number, number]> = {
   pool: [41, 1],
   bath: [24, 1],
   third: [4, -1],
-  mail: [57, 1],
-  squash: [48, -1],
+  mail: [mailDoor, 1],
+  squash: [squashDoor, -1],
   steerage: [83, 1],
   store: [-75, -1],
-  boilers: [37, -1],
-  engine: [-35, 1],
+  engine: [engineDivision.centre, 1],
 }
 // Order points are longitudinal metres. Keep factual counts separate from generative placement.
 const sections: string[][] = [
@@ -73,8 +82,6 @@ const sections: string[][] = [
     '62|office|Kartenraum',
     '50|officers|Erster Offizier|Leitender Offizier|Zweiter Offizier|Dritter Offizier|Vierter Offizier|Fünfter Offizier|Sechster Offizier',
     '43|wash|Offiziersbad|Waschraum',
-    '39|electric|Akkumulatoren',
-    '30|linen|Garderobe|Rettungsgürtel',
     '-55|office|Eingang der zweiten Klasse',
     '45|mess|Offiziersmesse',
   ],
@@ -112,7 +119,7 @@ const sections: string[][] = [
   [
     '103|crew|Heizerwache I|Heizerwache II|Heizerunterkunft|Heizerunterkunft',
     '95|wash|Brausebad|Waschraum|Toiletten',
-    '-16|pantry|Anrichte erster Klasse|Porzellanlager|Silberputzraum|Tafelsilber|Kaffeeküche|Spülraum',
+    '-16|pantry|Anrichte erster Klasse|Porzellanlager|Silberputzraum|Tafelsilber|Kaffeeküche',
     '-34|galley|Hauptküche|Bratenküche|Gemüseküche|Fischküche|Bäckerei|Konditorei|Suppenküche|Metzgerei|Speiseeis',
     '-42|electric|Notdynamos',
     '-51|hospital|Krankenstation|Isolierzimmer|Behandlungszimmer|Apotheke',
@@ -193,14 +200,23 @@ export function deckPlan(deck: number) {
                   [foreC, end],
                 ]
               : [[-end, end]]
-          : [[-end, -58], ...(deck === 2 ? [[-48, turnAft]] : [[-48, 25]]), [35, end]]
+          : [
+              [-end, trunks[0] - trunkHalfLength],
+              [trunks[0] + trunkHalfLength, deck === 2 ? turnAft : trunks[1] - trunkHalfLength],
+              [forwardLanding, end],
+            ]
       for (const [a, b] of spans) {
         const n = Math.floor(
           (b - a) / (deck === 3 ? 2.98 : deck === 5 || deck === 6 ? 3.08 : deck >= 8 ? 5.2 : 3.45),
         )
-        const w = (b - a) / n
+        // Match door centres on consecutive floors before fitting the
+        // remaining bays into the different deck lengths.
+        const aligned =
+          a !== forwardLanding ? 0 : side < 0 && (deck === 6 || deck === 7) ? 5 : deck <= 6 ? 1 : 0
+        const tail = a + 3 * aligned
         for (let i = 0; i < n; i++) {
-          const x = a + w * (i + 0.5)
+          const w = i < aligned ? 3 : (b - tail) / (n - aligned)
+          const x = i < aligned ? a + w * (i + 0.5) : tail + w * (i - aligned + 0.5)
           cells.push({
             deck,
             side,
@@ -231,10 +247,22 @@ export function deckPlan(deck: number) {
     c.depth = span - aisleWall - 0.15
     return true
   })
-  function assign(x: number, kind: string, title: string, side = 0, target = '', outer = false) {
+  // Boiler and ventilation casings occupy both sides of the centreline.
+  // Reserve their cells before ordinary rooms, even on unnumbered decks.
+  const space = available.filter((c) => deck > 4 || c.dir === c.side || !overCasing(c.x, c.w))
+  function assign(
+    x: number,
+    kind: string,
+    title: string,
+    side = 0,
+    target = '',
+    outer: boolean | 'inner' = false,
+  ) {
     const score = (c: Room) =>
-      Math.abs(c.x - x) + (side && side !== c.side ? 1000 : 0) + (outer && c.dir !== side ? 1000 : 0)
-    const c = available.filter((c) => !c.kind).sort((a, b) => score(a) - score(b))[0]
+      Math.abs(c.x - x) +
+      (side && side !== c.side ? 1000 : 0) +
+      (outer && (c.dir === c.side) !== (outer === true) ? 1000 : 0)
+    const c = space.filter((c) => !c.kind).sort((a, b) => score(a) - score(b))[0]
     if (!c) throw Error('Kein Platz auf ' + decks[deck])
     Object.assign(c, { kind, title, target })
     return c
@@ -242,11 +270,14 @@ export function deckPlan(deck: number) {
   let serial = 0
   for (const p of places.filter((p) => p.deck === deck && gates[p.id])) {
     const [x, side] = gates[p.id]
-    const c = assign(x, 'gate', p.id === 'boilers' ? 'Kesselraum 6' : p.title, side, p.id, p.id === 'cabin')
+    const c = assign(x, 'gate', p.title, side, p.id, p.id === 'cabin')
     if (['cabin', 'steerage'].includes(p.id)) c.number = ++serial
   }
-  if (deck === 6) assign(48, 'gate', 'Squashgalerie', -1, 'squash')
-  if (deck === 9) for (let i = 1; i < 6; i++) assign(-20 + i * 10, 'gate', 'Kesselraum ' + i, 1, 'boilers')
+  if (deck <= 6 && deck !== 1)
+    assign(stairDoor, 'gate', 'Große Freitreppe · ' + decks[deck], 1, 'stairs', 'inner')
+  if (deck === 6) assign(squashDoor, 'gate', 'Squashgalerie', -1, 'squash')
+  if (deck === 5) assign(4, 'gate', 'Treppe zum Speisesaal der dritten Klasse', -1, 'third')
+  if (deck === 8) assign(mailDoor, 'gate', 'Postlager auf Orlop', 1, 'mail')
   if (deck <= 1)
     for (const side of [-1, 1])
       for (const x of [-64, -26, 0, 13, 37, 57]) {
@@ -257,10 +288,14 @@ export function deckPlan(deck: number) {
     assign(62, 'office', 'Navigationszimmer', 1, '', true)
     assign(59, 'suite', 'Kapitänskajüte', 1, '', true)
     assign(40, 'officers', 'Funkerkabine', 1)
-    assign(37, 'electric', 'Funkmaschinenraum', 1)
+    assign(37, 'electric', 'Funkmaschinenraum', -1, '', 'inner')
+    // Keep the glazed return around the stair head clear. Place the
+    // cloakroom off the port entrance, opposite the exercise room.
+    assign(41.8, 'electric', 'Akkumulatoren', -1, '', true)
+    assign(24, 'linen', 'Garderobe', -1)
+    assign(23, 'linen', 'Rettungsgürtel', -1)
   }
   if (deck === 5) {
-    assign(35, 'gate', 'Große Freitreppe · ' + decks[deck], 1, 'stairs')
     for (const x of [95, 92]) assign(x, 'crew', 'Matrosen', -1)
   }
   reserveStations(deck, assign)
@@ -293,7 +328,7 @@ export function deckPlan(deck: number) {
     assign(-10.46, 'crewmess', 'Anrichte am Bootsdeck', -1, '', true)
   }
   if (deck > 0 && deck <= 5) {
-    firstClass(available, deck, deck === 5 ? 12 : deck === 4 ? 50 : berths[deck])
+    firstClass(space, deck, deck === 5 ? 12 : deck === 4 ? 50 : berths[deck])
     serial = cells.filter((c) => c.number).length
   }
   const cabins = (n: number, category: number, x: number, side = 0) => {
@@ -330,10 +365,6 @@ export function deckPlan(deck: number) {
       n += 2
     }
   }
-  if (deck <= 6 && deck !== 1 && deck !== 5)
-    assign(35, 'gate', 'Große Freitreppe · ' + decks[deck], 0, 'stairs')
-  if (deck === 5) assign(4, 'gate', 'Treppe zum Speisesaal der dritten Klasse', -1, 'third')
-  if (deck === 8) assign(57, 'gate', 'Postlager auf Orlop', 1, 'mail')
   if (deck <= 1) {
     const kind = deck ? 'promenade' : 'boat'
     for (const side of [-1, 1])

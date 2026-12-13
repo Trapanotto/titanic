@@ -1,11 +1,23 @@
 import { Foley, type Listener } from './foley.ts'
 import { rng, clamp } from './craft.ts'
 import { fadeAt } from './sequence.ts'
+import { morsePulses } from './morse.ts'
 export class Sound {
   enabled = true
   samples?: Foley
   ctx?: AudioContext
   mix?: GainNode
+  ambientBus?: GainNode
+  effectBus?: GainNode
+  private ambience = 1
+  private effects = 1
+  volume(ambience: number, effects: number) {
+    this.ambience = ambience
+    this.effects = effects
+    if (!this.ctx) return
+    this.ambientBus?.gain.setTargetAtTime(ambience, this.ctx.currentTime, 0.045)
+    this.effectBus?.gain.setTargetAtTime(effects, this.ctx.currentTime, 0.045)
+  }
   tap?: GainNode
   sea?: GainNode
   motor?: GainNode
@@ -29,12 +41,18 @@ export class Sound {
     compressor.threshold.value = -12
     compressor.ratio.value = 3
     mix.connect(compressor).connect(c.destination)
-    this.samples = new Foley(c, mix)
+    const environment = (this.ambientBus = c.createGain())
+    const events = (this.effectBus = c.createGain())
+    environment.gain.value = this.ambience
+    events.gain.value = this.effects
+    environment.connect(mix)
+    events.connect(mix)
+    this.samples = new Foley(c, events, environment)
     this.buffer = c.createBuffer(1, c.sampleRate * 6, c.sampleRate)
     const rand = rng(27),
       data = this.buffer.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = 2 * rand() - 1
-    const loop = (hz: number) => {
+    const loop = (hz: number, bus = environment) => {
       const src = c.createBufferSource(),
         filter = c.createBiquadFilter(),
         vol = c.createGain()
@@ -43,20 +61,20 @@ export class Sound {
       filter.type = 'lowpass'
       filter.frequency.value = hz
       vol.gain.value = 0
-      src.connect(filter).connect(vol).connect(mix)
+      src.connect(filter).connect(vol).connect(bus)
       src.start()
       return vol
     }
     const combustion = (this.draught = loop(1580))
     combustion.disconnect()
     this.flue = c.createStereoPanner()
-    combustion.connect(this.flue).connect(mix)
-    this.tap = loop(4720)
+    combustion.connect(this.flue).connect(environment)
+    this.tap = loop(4720, events)
     this.sea = loop(620)
     this.wind = loop(2300)
     const motor = (this.motor = c.createGain())
     motor.gain.value = 0
-    motor.connect(mix)
+    motor.connect(environment)
     for (const f of [36, 37.4, 54, 73.3]) {
       const o = c.createOscillator()
       o.frequency.value = f
@@ -86,7 +104,7 @@ export class Sound {
     vol.gain.setValueAtTime(0.0001, c.currentTime)
     vol.gain.linearRampToValueAtTime(v, c.currentTime + 0.018)
     vol.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + length)
-    src.connect(filter).connect(vol).connect(this.mix!)
+    src.connect(filter).connect(vol).connect(this.effectBus!)
     src.start()
     src.stop(c.currentTime + length + 0.01)
   }
@@ -96,32 +114,33 @@ export class Sound {
     this.tone(open ? 3250 : 2267, 171, open ? 0.138 : 0.218, open ? 0.49 : 0.214, true)
     if (open) this.tone(529, 91, 0.185, 1.319, true)
   }
+  private carrier?: OscillatorNode
+  stopMorse() {
+    this.carrier?.stop()
+    this.carrier = undefined
+  }
   morse(message: string) {
+    this.stopMorse()
     const c = this.ctx
     if (!c || !this.enabled) return
-    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-    const code =
-      '.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----.'.split(
-        ' ',
-      )
-    let t = c.currentTime
-    for (const ch of message.toUpperCase()) {
-      for (const pulse of code[alphabet.indexOf(ch)] ?? '') {
-        const length = pulse === '.' ? 0.068 : 0.204
-        const osc = c.createOscillator(),
-          v = c.createGain()
-        osc.frequency.value = 731
-        osc.connect(v).connect(this.mix!)
-        v.gain.setValueAtTime(0, t)
-        v.gain.linearRampToValueAtTime(0.18, t + 0.006)
-        v.gain.setValueAtTime(0.18, t + length - 0.006)
-        v.gain.linearRampToValueAtTime(0, t + length)
-        osc.start(t)
-        osc.stop(t + length)
-        t += length + 0.068
-      }
-      t += ch === ' ' ? 0.272 : 0.136
+    const pulses = morsePulses(message)
+    if (!pulses.length) return
+    const osc = (this.carrier = c.createOscillator())
+    const volume = c.createGain()
+    osc.frequency.value = 731
+    osc.connect(volume).connect(this.effectBus!)
+    const t = c.currentTime
+    for (const [start, end] of pulses) {
+      volume.gain.setValueAtTime(0, t + start)
+      volume.gain.linearRampToValueAtTime(0.18, t + start + 0.006)
+      volume.gain.setValueAtTime(0.18, t + end - 0.006)
+      volume.gain.linearRampToValueAtTime(0, t + end)
     }
+    osc.onended = () => {
+      if (this.carrier === osc) this.carrier = undefined
+    }
+    osc.start(t)
+    osc.stop(t + pulses.at(-1)![1])
   }
   update(id: string, t: number, moving: boolean, paused: boolean, listener?: Listener) {
     const c = this.ctx

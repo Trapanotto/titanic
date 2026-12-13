@@ -1,5 +1,39 @@
 # Titanic im Browser · Bestandsaufnahme vom 13. Dezember 2026
 
+## Umsetzung und Nachmessung
+
+Der [Weg des Telegramms](https://trapanotto.github.io/titanic/?raum=schreibzimmer&blick=sekretaer) führt vom Schreibzimmer auf A zum Zahlmeister auf C und weiter zum Funker auf dem Bootsdeck. Beim ersten gerenderten Test versperrte der Steward den Weg zwischen Sessel und Tisch. Nach dem Versetzen seiner Laufstrecke erreichte der Test beide Stationen zu Fuß. Er folgte dem sichtbaren Pfeil, richtete am Ziel die Kamera auf den Schalter bzw. die Taste und prüfte die Quittung für „GRUESSE“. Mit **G** kann man die Etappe erneut ansehen oder direkt zum Ziel wechseln.
+
+Auf dem Bootsdeck lesen zwei Reisende Zeitung und reagieren auf den Besucher. Andere Passagiere gestikulieren beim Gespräch. Das Rauchzimmer hat einzelne Buchrücken, Spielkarten, Aschenbecher und Gebrauchsspuren an den Sesseln bekommen. Die [gemeinsame Zeichnung](STATIONEN.svg) zeigt die Türfolge auf Steuerbord und den Längsschnitt aller zehn Ebenen. Die sieben Zugänge der Freitreppe liegen nun auf einer Achse. Große Räume haben weiterhin eigene lokale Grundrisse. Die [Dokumentation der Raumlage](STATIONEN.md) beschreibt die Grenzen der Zuordnung.
+
+Die Kamera berechnet die Gegenseite jeder sichtbaren Öffnung für den benötigten Bildausschnitt. Der Rundgang beschränkt die Rumpfgeometrie auf die sichtbaren Bereiche. Auf den oberen Decks wird die verdeckte Spiegelung des Rumpfs im Wasser eingespart. Für die Türen werden Shader beider Grafikstufen vorbereitet. Das Bedienmenü **L** bietet getrennte Einstellungen für Randabdunklung, Ton und Gesprächstexte. **J** öffnet den Gesprächsverlauf. Einstellungen und letzter begehbarer Standort bleiben lokal erhalten.
+
+| Messung unter Windows mit Edge und RTX 3080 | Vorher | Nachher |
+| --- | ---: | ---: |
+| Produktionsbuild, lokaler Start bis zur Menüanimation | 17,9 s | 5,2–5,5 s |
+| Klick bis zum ersten erfassten Bild | 4,0 s | 1,36–1,37 s |
+| Erste vier Sekunden mit Wegpfeil, 1080p | 28,4 Bilder/s | 49,4–64,0 Bilder/s |
+| Bootsdeck, Zeichenaufrufe pro Bild auf Hoch, Median | rund 2.800 | rund 1.600 |
+| Bootsdeck, Dreiecke pro Bild auf Hoch, Median | 7,2–7,4 Mio. | 3,68 Mio. |
+| Erster Türdurchgang, längster Bildabstand je Lauf auf Hoch | 28–340 ms | 49–132 ms |
+| Erster Türdurchgang, längster Bildabstand je Lauf auf Sparsam | 2.576–4.646 ms | 21–111 ms |
+
+Die beiden neuen Startmessungen erfolgten mit frischen Browserprofilen, die zweite mit der ergänzten Beschriftung der Minikarte. Der lokale Start benötigte weiterhin rund 39,4 MB an Ressourcen. Die [Startmessung](tests/startup.mjs) läuft nach `npm run build` mit `node tests/startup.mjs`. Die übrigen Werte stammen aus zwei Läufen auf dem Entwicklungsserver in umgekehrter Reihenfolge der Grafikstufen. Die folgenden Werte sind die jeweiligen Durchschnittswerte pro Blickpunkt.
+
+| Blickpunkt | Hoch · Bilder/s | Sparsam · Bilder/s |
+| --- | ---: | ---: |
+| Bootsdeck | 28–44 | 89–90 |
+| A-Promenade | 67–88 | 125–133 |
+| Rauchzimmer der Ingenieure | 41–46 | 45–115 |
+| Längsgang am Rauchzimmer | 40–41 | 59 |
+| Große Freitreppe | 96–141 | 142 |
+
+Die Bildrate schwankt. Im langsameren Decktest auf Hoch lagen 95 Prozent der Bildabstände bei höchstens 62,5 ms, im schnelleren bei 34,8 ms. Der wiederholte Türdurchgang auf Sparsam erreichte einmal 208 ms. Durchgehend 60 Bilder/s, ein Einstieg unter einer Sekunde nach dem Klick und Türdurchgänge durchweg unter 100 ms bleiben offen. Für die Beurteilung des Spielspaßes fehlen weiterhin Tests mit neuen Besuchern.
+
+## Ausgangsbefund vor diesen Änderungen
+
+Die folgenden Messungen und Empfehlungen beziehen sich auf [528ae86](https://github.com/Trapanotto/titanic/commit/528ae86e2a0d563e43f7fdb071edf166d207f06d).
+
 Der Rundgang funktioniert am besten, wenn ein konkretes Ziel zum Erkunden anregt. Der [Weg ins Rauchzimmer der Ingenieure](https://trapanotto.github.io/titanic/?ziel=rauchzimmer-der-ingenieure) ist dafür ein guter Prüfweg. Man sieht die Sessel schon vom Bootsdeck aus, geht durch die Außentür, biegt am Teppich ab und erkennt im Zimmer dasselbe Fenster wieder. Die größten verbleibenden Schwächen auf dieser kurzen Strecke sind die Wartezeit, die schwankende Bildrate und die Frage, was es nach der Ankunft zu tun gibt.
 
 ## Leistung am Gaming-PC

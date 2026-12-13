@@ -51,6 +51,7 @@ export function moveAmong(f: Floor, p: Point, dx: number, dz: number, room?: T.O
 type Posture = Point & { yaw: number }
 type Reservation = { start: Point; end: Point }
 type Walker = Reservation & {
+  id: number
   y: number
   duty: Duty
   index: number
@@ -135,6 +136,7 @@ export function traffic(site?: Site, camera?: Eye) {
     p.x = start.x
     p.z = start.z
     const state: Walker = {
+      id,
       start: p,
       end: p,
       y: p.y,
@@ -379,14 +381,14 @@ export function traffic(site?: Site, camera?: Eye) {
       const gesture = stopping ? ease(clamp(Math.min(state.started, state.hold - state.started) * 1.66)) : 0
       return { body, feet, gait, counter, cycle, cushion, look, gesture }
     }
-    const chatting = () =>
-      actors.some(
+    const partner = () =>
+      actors.find(
         (other) =>
           other !== state &&
           Math.abs(other.y - state.y) < 0.6 &&
           (other.duty === 'talk' || other.duty === 'listen') &&
           dist(other.start, p) < 1.8,
       )
-    return { state, advance, chatting }
+    return { state, advance, partner }
   }
 }

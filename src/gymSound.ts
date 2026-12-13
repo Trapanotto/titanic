@@ -38,7 +38,7 @@ const buffers = new WeakMap<AudioContext, Map<Mechanism, AudioBuffer>>()
 // rowing slide reverses twice a stroke. The bicycle has a chain tick train.
 export function trainingBeat(audio: Sound, kind: Mechanism, before: number, phase: number, weight: number) {
   const c = audio.ctx,
-    mix = audio.mix
+    mix = audio.effectBus
   if (!audio.enabled || !c || !mix || c.state === 'closed' || weight < 0.11) return
   const count = kind === 'chain' ? 9 : 1
   const index = (p: number) => Math.floor((p * count) / Math.PI + 0.5)

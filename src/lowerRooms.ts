@@ -1,4 +1,5 @@
 import type { Room } from './manifest.ts'
+import { funnelAxes, overCasing } from './shipSection.ts'
 
 // Longitudinal coordinates are approximate stations in the compressed
 // passage model. Access from a passage can be displaced from a room's
@@ -8,13 +9,13 @@ const additions: Partial<Record<number, Entry[]>> = {
   0: [
     [-1, -35.8, 'casing', 'Maschinenschacht · Backbord'],
     [1, -35.8, 'casing', 'Maschinenschacht · Steuerbord'],
-    [-1, 19.8, 'casing', 'Kesselschacht · Backbord'],
-    [1, 19.8, 'casing', 'Kesselschacht · Steuerbord'],
+    [-1, funnelAxes[1], 'casing', 'Kesselschacht · Backbord'],
+    [1, funnelAxes[1], 'casing', 'Kesselschacht · Steuerbord'],
   ],
   1: [
     [-1, -39.3, 'casing', 'Turbinenschacht · Backbord'],
     [1, -39.3, 'casing', 'Turbinenschacht · Steuerbord'],
-    [1, 19.8, 'casing', 'Kesselschacht · Steuerbord'],
+    [1, funnelAxes[1], 'casing', 'Kesselschacht · Steuerbord'],
   ],
   3: [
     [-1, -75, 'barber', 'Friseursalon der ersten Klasse'],
@@ -23,12 +24,12 @@ const additions: Partial<Record<number, Entry[]>> = {
     [1, 90, 'work', 'Verholwinde im Vorschiff'],
   ],
   4: [
-    [1, 9.4, 'casing', 'Schacht des zweiten Schornsteins'],
+    [1, funnelAxes[1], 'casing', 'Schacht des zweiten Schornsteins'],
     [-1, 84, 'wash', 'Waschraum für Heizer an Backbord'],
     [1, 87, 'wash', 'Toiletten für Heizer an Steuerbord'],
     [-1, -25, 'galley', 'Spülküche für Kochgeschirr'],
     [1, -25, 'galley', 'Brotbackstube der Passagierküche'],
-    [1, -5, 'pantry', 'Anrichte für Tafelgeschirr'],
+    [1, 5.9, 'pantry', 'Anrichte für Tafelgeschirr'],
     [-1, -5, 'pantry', 'Gläserausgabe am Speisesaal'],
   ],
   5: [
@@ -85,7 +86,15 @@ const additions: Partial<Record<number, Entry[]>> = {
 
 export function lowerRooms(deck: number, cells: Room[]) {
   for (const [side, x, kind, title, outer = false] of additions[deck] ?? []) {
-    const candidates = cells.filter((c) => c.side === side && !c.kind && !c.target && !c.number && !c.area)
+    const candidates = cells.filter(
+      (c) =>
+        c.side === side &&
+        !c.kind &&
+        !c.target &&
+        !c.number &&
+        !c.area &&
+        (deck > 4 || kind === 'casing' || c.dir === c.side || !overCasing(c.x, c.w)),
+    )
     const score = (c: Room) => Math.abs(c.x - x) + ((c.dir === c.side) === outer ? 0 : 3)
     const room = candidates.sort((a, b) => score(a) - score(b))[0]
     if (!room || Math.abs(room.x - x) > 4) throw Error('Kein freier Platz für ' + title)

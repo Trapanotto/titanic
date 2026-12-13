@@ -1,4 +1,5 @@
 import type { Room } from './manifest.ts'
+import { boilerDivisions } from './shipSection.ts'
 
 type Assign = (
   x: number,
@@ -6,7 +7,7 @@ type Assign = (
   title: string,
   side?: number,
   target?: string,
-  outer?: boolean,
+  outer?: boolean | 'inner',
 ) => Room
 
 // Longitudinal positions in the passage model, increasing towards the bow.
@@ -16,6 +17,7 @@ export function reserveStations(deck: number, assign: Assign) {
     // Port, at the aft end of the forecastle, next to the forward well.
     assign(96, 'electric', 'Lampenraum', -1)
   }
+  if (deck === 4) assign(-8, 'pantry', 'Spülraum', 1)
   if (deck === 8) {
     assign(99, 'cargo', 'Vorpiek', -1)
     // Six forward cargo spaces including the tween decks. Only the forepeak
@@ -29,7 +31,10 @@ export function reserveStations(deck: number, assign: Assign) {
   if (deck === 9) {
     // Each bunker gets its own station opposite its boiler room entrance.
     // No. 6 is the only port-side entrance in the machinery passage.
-    const bunkers = [-9, 1.5, 12, 18.4, 29, 37.7]
-    bunkers.forEach((x, i) => assign(x, 'coal', 'Bunker ' + (i + 1), i === 5 ? 1 : -1))
+    boilerDivisions.forEach(({ centre }, i) => {
+      const side = i === 5 ? -1 : 1
+      const door = assign(centre, 'gate', 'Kesselraum ' + (i + 1), side, 'boilers', i === 5 ? 'inner' : false)
+      assign(door.x, 'coal', 'Bunker ' + (i + 1), -side)
+    })
   }
 }

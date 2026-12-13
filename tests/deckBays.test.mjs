@@ -9,8 +9,9 @@ import { throughPane } from '../src/throughGlass.ts'
 test('each glazed bay faces a furnished space or passage and clears the deck doors', () => {
   assert.equal(deckBays.length, 129)
   assert.equal(new Set(deckBays.map((b) => [b.deck, b.side, b.x].join('/'))).size, deckBays.length)
-  assert.equal(deckBays.filter((b) => b.room).length, 45)
-  assert.equal(deckBays.filter((b) => b.id.startsWith('hall')).length, 45)
+  assert.equal(deckBays.filter((b) => b.room).length, 47)
+  assert.equal(deckBays.filter((b) => b.id.startsWith('hall')).length, 42)
+  assert.equal(deckBays.filter((b) => b.id === 'stairs').length, 7)
   assert.equal(deckBays.filter((b) => b.id === 'gym').length, 8)
   for (const b of deckBays) {
     if (b.room) assert.equal(b.room, roomByKey.get(b.id))

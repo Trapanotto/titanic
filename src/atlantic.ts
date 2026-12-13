@@ -81,7 +81,7 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   )
   sky.frustumCulled = false
   sky.renderOrder = -10
-  const sea = new Water(new T.PlaneGeometry(8200, 8200, 540, 420), {
+  const sea = new Water(new T.PlaneGeometry(8200, 8200, 386, 282), {
     textureWidth: 1280,
     textureHeight: 768,
     waterNormals: ripples(),
@@ -97,6 +97,7 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   const mat = sea.material,
     u = mat.uniforms
   Object.assign(u, shared, {
+    hullReflection: { value: 1 },
     wake: { value: 1 },
     flood: { value: 0 },
     bowPose: { value: new T.Vector4() },
@@ -109,11 +110,21 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   mat.fragmentShader =
     functions +
     floodFunctions +
-    '\nuniform float wake; varying vec2 slope;\n' +
+    '\nuniform float wake,hullReflection; varying vec2 slope;\n' +
     mat.fragmentShader.replace(
       /vec4 noise = getNoise[\s\S]*?vec3 outgoingLight = albedo;/,
       shading + floodShader,
     )
+  // From above the deck the water visible beyond the rail reflects open
+  // sky. Keep the full planar hull pass at sea level and in exterior shots.
+  const reflect = sea.onBeforeRender
+  sea.onBeforeRender = function (...args) {
+    const eye = u.eye.value as T.Vector3
+    eye.setFromMatrixPosition(args[2].matrixWorld)
+    const onDeck = eye.y > 10 && Math.abs(eye.z) < 15 && Math.abs(eye.x) < 136 && !u.flood.value
+    u.hullReflection.value = onDeck ? 0 : 1
+    if (!onDeck) reflect.apply(this, args)
+  }
   sea.rotation.x = -half
   sea.add(bowSpray(u))
   scene.add(sky, sea)

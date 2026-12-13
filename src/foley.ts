@@ -32,7 +32,7 @@ export class Foley {
   next = 0
   count = 0
   random = rng(73802)
-  constructor(c: AudioContext, mix: GainNode) {
+  constructor(c: AudioContext, mix: GainNode, ambience = mix) {
     this.ctx = c
     this.mix = mix
     this.wind = c.createGain()
@@ -42,8 +42,8 @@ export class Foley {
     this.bass = c.createBiquadFilter()
     this.wind.connect(this.filter)
     this.waves.connect(this.filter)
-    this.filter.connect(mix)
-    this.motor.connect(this.bass).connect(mix)
+    this.filter.connect(ambience)
+    this.motor.connect(this.bass).connect(ambience)
     this.wind.gain.value = this.motor.gain.value = this.waves.gain.value = 0
     const names = ['wind', 'engine', 'splash', 'dip', 'wood', 'door-01', 'door-02']
     for (let i = 1; i <= 4; i++) names.push('step' + i, 'wave' + i, 'ocean' + i)
@@ -127,7 +127,7 @@ export class Foley {
     )
     this.bass.frequency.setTargetAtTime(hot ? 7400 * transmission : 135 + machinery * 1070, now, 0.25)
     this.filter.frequency.setTargetAtTime(
-      open ? 14000 - 13790 * sub : quiet ? (s?.gallery ? 691 : 210) + air * 9180 : 522,
+      open ? 14000 - 13790 * sub : quiet ? (s?.gallery ? 691 : 210) + air * 9180 : 522 + air * 8800,
       now,
       0.09,
     )
@@ -142,7 +142,7 @@ export class Foley {
               ? 0.83
               : quiet
                 ? (s?.gallery ? 0.234 : 0.079) + 0.722 * air
-                : 0.162,
+                : 0.162 + 0.69 * air,
       now,
       0.19,
     )

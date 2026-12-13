@@ -7,6 +7,9 @@ import { tourStops, type TourStop } from './tourStops.ts'
 import { Navigator, markHere, type Mark } from './navigator.ts'
 import { deckOnStairs, isFlight } from './landings.ts'
 import { bindLetter, letterHTML } from './writingLetter.ts'
+import { atCounter, Telegram } from './telegram.ts'
+import { telegramPanel } from './telegramPanel.ts'
+import './telegram.css'
 import { menuHTML } from './menuCard.ts'
 import { apartmentChart } from './deckChart.ts'
 import { roomSide } from './fitout.ts'
@@ -30,6 +33,7 @@ import { initIcons, icon } from './icons.ts'
 import { decks, places, place, adjacent } from './catalog.ts'
 import { duration } from './sequence.ts'
 import { audio, init } from './voyage.ts'
+import { preferences, readLocal, saveLocal, checkpoint, savedView, type SavedView } from './preferences.ts'
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as E
 const canvas = $<HTMLCanvasElement>('world'),
@@ -37,20 +41,13 @@ const canvas = $<HTMLCanvasElement>('world'),
   scrub = $<HTMLInputElement>('scrub')
 const drawMap = minimap($<HTMLButtonElement>('minimap'))
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
-const controls = {
-  high: true,
-  night: false,
-  haze: 0,
-  sensitivity: 1,
-  exposure: 0,
-  lens: 1,
-  movement: reducedMotion.matches ? 0 : 1,
-  sharpness: 0.64,
-  shafts: true,
-}
+const controls = preferences(readLocal('settings'), reducedMotion.matches)
+audio.enabled = controls.sound
+const transcript: { name: string; opening: string }[] = []
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
 let world: Awaited<ReturnType<typeof init>> | undefined
 let route: Navigator | undefined
+const telegram = new Telegram()
 const marks: Mark[] = []
 let active = '',
   previous = 'boat',
@@ -87,16 +84,22 @@ function silence() {
 }
 function speak(role: string) {
   const talk = encounter(active, role, controls.night)
+  announce(talk.name, talk.opening, talk.answer, talk.target)
+}
+function announce(name: string, opening: string, answer = '', target = '') {
   clearTimeout(speechTimer)
+  if (transcript[0]?.opening !== opening) transcript.unshift({ name, opening })
+  if (transcript.length > 30) transcript.pop()
   $('tip').classList.remove('show')
   $('status').classList.remove('show')
-  $('speaker').textContent = talk.name
-  $('words').textContent = talk.opening
-  $('follow').textContent = 'T · ' + talk.answer
-  suggested = talk.target
+  $('speaker').textContent = name
+  $('words').textContent = opening
+  $('follow').hidden = !target
+  $('follow').textContent = target ? 'T · ' + answer : ''
+  suggested = target
   $('speech').hidden = false
   $('meet').hidden = true
-  speechTimer = window.setTimeout(silence, Math.max(5800, 1100 + talk.opening.length * 61))
+  speechTimer = window.setTimeout(silence, controls.readingTime * Math.max(5800, 1100 + opening.length * 61))
 }
 const query = new URLSearchParams(location.search)
 const token = (s: string) =>
@@ -166,6 +169,10 @@ const actionButtons = (action: string, symbol: string, label: string) => {
   })
 }
 function apply() {
+  controls.sound = audio.enabled
+  saveLocal('settings', controls)
+  audio.volume(controls.ambience, controls.effects)
+  $('speech').style.setProperty('--reading-size', String(controls.textSize))
   if (world) {
     redraw = true
     const resize = world.state.high !== controls.high
@@ -204,7 +211,46 @@ function visibility() {
   $('status').classList.remove('show')
   if (active !== 'film') canvas.style.cursor = ''
 }
+let lastPosition = savedView(readLocal('view'))
+let savedAt = 0
+function updateContinue() {
+  const button = $('continue')
+  button.hidden = !lastPosition
+  if (lastPosition) button.textContent = 'Fortsetzen · ' + lastPosition.label
+}
+updateContinue()
+function storePosition() {
+  if (!world || !onTour() || active === 'orbit') return
+  const s = world.state,
+    p = s.view
+  if (
+    s.id !== active ||
+    s.swimming ||
+    s.climbing ||
+    s.stride.airborne ||
+    s.floor.threshold ||
+    !s.floor.clear(p.x, p.z)
+  )
+    return
+  const mark = markHere(active, p, s.current, s.floor.tier, s.compartment)
+  if (!mark) return
+  if (
+    lastPosition?.id === active &&
+    lastPosition.tier === mark.tier &&
+    lastPosition.x === p.x &&
+    lastPosition.z === p.z &&
+    lastPosition.yaw === p.yaw &&
+    lastPosition.pitch === p.pitch
+  )
+    return
+  lastPosition = checkpoint(mark, p)
+  saveLocal('view', lastPosition)
+}
+window.addEventListener('pagehide', storePosition)
 function back(end = false) {
+  storePosition()
+  updateContinue()
+  if (active === 'wireless') leaveRadio()
   dialog.close()
   active = ''
   route = undefined
@@ -331,7 +377,10 @@ function map() {
       icon('map') +
       ' Freies Ziel wählen</button><button data-action="pin">' +
       icon('compass') +
-      ' Standort merken</button>' +
+      ' Standort merken</button><button data-action="wire">' +
+      icon('book') +
+      (telegram.text ? ' Mein Telegramm' : ' Funktelegramm aufgeben') +
+      '</button>' +
       marks
         .map(
           (m, i) =>
@@ -479,7 +528,18 @@ function jumpTo(key: string) {
   void go(c.target === 'stairs' ? 'stairs' : hallId(c.deck), key)
 }
 function settings() {
-  const slider = (id: 'lens' | 'movement' | 'exposure' | 'sharpness', name: string, min = 0, max = 1) =>
+  const sliders = [
+    'lens',
+    'movement',
+    'exposure',
+    'sharpness',
+    'vignette',
+    'ambience',
+    'effects',
+    'textSize',
+    'readingTime',
+  ] as const
+  const slider = (id: (typeof sliders)[number], name: string, min = 0, max = 1) =>
     '<label>' +
     name +
     '<input type="range" min="' +
@@ -498,6 +558,7 @@ function settings() {
     heading('R.M.S. Titanic', 'Kamera & Licht') +
       slider('exposure', 'Belichtung <output id="ev"></output>', -1.5, 1.5) +
       slider('lens', 'Weitwinkelobjektiv') +
+      slider('vignette', 'Randabdunklung') +
       slider('movement', 'Körperbewegung') +
       slider('sharpness', 'Schärfe') +
       '<label>Lichtstrahlen<input type="checkbox" id="shafts" ' +
@@ -512,6 +573,14 @@ function settings() {
       '<label>Blickempfindlichkeit<input type="range" min=".3" max="2" value="' +
       controls.sensitivity +
       '" step=".1" id="sense"></label>' +
+      '<details id="access"><summary>Ton &amp; Untertitel</summary>' +
+      slider('ambience', 'Meer, Wind & Maschinen') +
+      slider('effects', 'Schritte & Aktionen') +
+      slider('textSize', 'Schriftgröße', 0.8, 1.6) +
+      slider('readingTime', 'Lesedauer', 0.8, 2) +
+      '<p id="textSample">Willkommen an Bord der Titanic.</p>' +
+      (onTour() ? '<button class="inline" data-action="history">Gespräche nachlesen · J</button>' : '') +
+      '</details>' +
       '<button class="inline" data-action="full">' +
       icon('expand') +
       'Vollbild</button>' +
@@ -519,10 +588,12 @@ function settings() {
   )
   const options = () => {
     $('ev').textContent = controls.exposure.toFixed(1).replace('.', ',') + ' EV'
-    for (const id of ['shafts', 'sharpness', 'lens']) $<HTMLInputElement>(id).disabled = !controls.high
+    $('textSample').style.fontSize = controls.textSize + 'em'
+    for (const id of ['shafts', 'sharpness', 'lens', 'vignette'])
+      $<HTMLInputElement>(id).disabled = !controls.high
   }
   options()
-  for (const id of ['exposure', 'lens', 'movement', 'sharpness'] as const) {
+  for (const id of sliders) {
     $(id).oninput = () => {
       controls[id] = $<HTMLInputElement>(id).valueAsNumber
       options()
@@ -638,8 +709,9 @@ function menuFrame(now: number) {
     $('home').classList.add('sailing')
   }
 }
-async function go(id: string, key?: string, stop?: TourStop) {
+async function go(id: string, key?: string, stop?: TourStop | SavedView) {
   if (loading) return
+  if (active === 'wireless') leaveRadio()
   dialog.close()
   loading = true
   audio.wake()
@@ -654,7 +726,12 @@ async function go(id: string, key?: string, stop?: TourStop) {
     if (qa) Object.assign(window, { qa: { world, go, places, audio } })
     route = undefined
     world.start(id, key ? roomByKey.get(key) : undefined)
-    if (stop && stop.id === id && world.state.floor.clear(stop.x, stop.z)) {
+    if (
+      stop &&
+      stop.id === id &&
+      (!('key' in stop) || stop.tier === world.state.floor.tier) &&
+      world.state.floor.clear(stop.x, stop.z)
+    ) {
       const { x, z, yaw } = stop
       Object.assign(world.state.view, { x, z, yaw, pitch: stop.pitch ?? -0.09 })
     }
@@ -769,6 +846,10 @@ async function beginTour() {
   }
   const target = token(query.get('ziel') ?? '')
   if (!target || !world || !onTour()) return
+  if (target === 'telegramm' || target === 'funktelegramm') {
+    walkTelegram()
+    return
+  }
   const point = tourStops.find((q) => token(q.name) === target)
   const goal =
     point?.goal ??
@@ -783,6 +864,58 @@ async function beginTour() {
     notice('Fußweg zu ' + (point?.name ?? nameOf(goal)))
   }
 }
+function wirePanel() {
+  showPanel('wire', telegramPanel(telegram))
+  if (telegram.text) $('wire-body').textContent = telegram.text
+}
+function walkTelegram() {
+  const target = telegram.next
+  if (!target) return
+  route = new Navigator(target.goal, target)
+  dialog.close()
+  notice('Telegramm · ' + target.label + ' · G für Details')
+}
+function takeTelegram(note: string) {
+  if (!telegram.take(note)) return
+  audio.tone(2850, 490, 0.13, 0.21, true)
+  walkTelegram()
+}
+function wireAction() {
+  const s = world?.state
+  if (!s) return
+  if (active === 'purser' && telegram.stage === 'purser' && atCounter(s.view) && !s.action)
+    return 'Telegramm abstempeln lassen'
+  if (active === 'wireless' && telegram.stage === 'wireless' && s.action?.kind === 'morse')
+    return 'Eigenes Telegramm morsen'
+}
+function leaveRadio() {
+  audio.stopMorse()
+  if (world?.state.id === 'wireless') world.morse('')
+  if (telegram.stage === 'sending') {
+    telegram.interrupt()
+    notice('Unterbrochen · Der Beleg bleibt bei dir')
+  }
+}
+function transmit() {
+  silence()
+  if (route?.mark === telegram.next) route = undefined
+  if (!telegram.start(performance.now())) return
+  audio.wake()
+  audio.morse(telegram.text)
+  world!.morse(telegram.text)
+}
+function listenRadio(now: number) {
+  if (dialog.open || telegram.stage !== 'sending') return
+  if (telegram.acknowledge(now)) {
+    announce(
+      'Funker · MGY',
+      'Ihr Gruß ist über den Atlantik unterwegs. Den abgestempelten Durchschlag können Sie behalten.',
+    )
+    return
+  }
+  const progress = 'MGY · Funker sendet · ' + telegram.remaining(now) + ' s'
+  if ($('status').textContent !== progress) notice(progress)
+}
 function act(action: string) {
   if (loading) return
   switch (action) {
@@ -796,6 +929,24 @@ function act(action: string) {
     case 'tour':
       void beginTour().catch(screenError)
       break
+    case 'continue':
+      if (lastPosition) void go(lastPosition.id, lastPosition.key, lastPosition)
+      break
+    case 'history': {
+      showPanel('history', heading('Reisetagebuch', 'Gespräche') + '<div id="logbook"></div>')
+      const book = $('logbook')
+      if (!transcript.length)
+        book.textContent =
+          'Sprich mit R einen Reisenden an. Hier kannst du die Gespräche dieser Sitzung nachlesen.'
+      for (const line of transcript) {
+        const name = document.createElement('small'),
+          text = document.createElement('p')
+        name.textContent = line.name
+        text.textContent = line.opening
+        book.append(name, text)
+      }
+      break
+    }
     case 'movie':
       void go('film')
       break
@@ -836,6 +987,17 @@ function act(action: string) {
       route = undefined
       dialog.close()
       break
+    case 'wire':
+      if (onTour() && active !== 'orbit') wirePanel()
+      break
+    case 'wire-route':
+      walkTelegram()
+      break
+    case 'wire-reset':
+      if (route?.mark === telegram.next) route = undefined
+      telegram.clear()
+      wirePanel()
+      break
     case 'settings':
       settings()
       break
@@ -850,7 +1012,9 @@ function act(action: string) {
             ['Umsehen', 'Maus · Ziehen · ← →'],
             ['Maus freigeben · einfangen', 'Esc · Klick ins Bild'],
             ['Kamera & Licht', 'L'],
+            ['Gespräche nachlesen', 'J'],
             ['Reisetipp folgen', 'T'],
+            ['Funktelegramm · Weg und Beleg', 'G'],
             ['Deckplan öffnen', 'M'],
             ['Punkt im Grundriss auswählen', 'M · Freies Ziel wählen'],
             ['Position für den Rückweg merken', 'M · Standort merken'],
@@ -883,11 +1047,22 @@ function act(action: string) {
       break
     case 'meet': {
       const s = world!.state
+      if (wireAction()) {
+        if (telegram.stamp()) {
+          audio.tone(525, 88, 0.41, 0.15, true)
+          walkTelegram()
+          announce(
+            'Zahlmeisterbüro',
+            'Hier ist Ihr Beleg. Bringen Sie ihn bitte dem Funker auf dem Bootsdeck.',
+          )
+        } else transmit()
+        break
+      }
       if (s.action) {
         if (s.action.kind === 'menu') showPanel('menu', menuHTML)
         else if (s.action.kind === 'letter') {
           showPanel('letter', letterHTML)
-          bindLetter(dialog)
+          bindLetter(dialog, telegram.stage === 'writing' ? takeTelegram : undefined)
         } else if (s.action.kind === 'lift') {
           const d = deckOnStairs(s.floor.tier)
           showPanel(
@@ -920,6 +1095,7 @@ function act(action: string) {
               '</div>',
           )
         } else if (s.action.kind === 'morse') {
+          if (telegram.stage === 'sending') break
           showPanel(
             'morse',
             heading('Marconi-Station', 'Telegramm') +
@@ -1043,7 +1219,9 @@ document.addEventListener('click', (e) => {
   b.blur()
 })
 const shortcuts: Record<string, string> = {
+  KeyG: 'wire',
   KeyL: 'settings',
+  KeyJ: 'history',
   KeyT: 'follow',
   KeyR: 'meet',
   KeyM: 'map',
@@ -1124,6 +1302,7 @@ function loop(now: number) {
       if (onTour()) {
         const s = world.state
         if (active !== s.id) {
+          if (active === 'wireless') leaveRadio()
           silence()
           active = s.id
           previous = active
@@ -1183,14 +1362,20 @@ function loop(now: number) {
         const guidance =
           route && !s.swimming && !s.climbing ? route.next(active, s.floor, s.view, s.compartment) : undefined
         if (!dialog.open) drawMap(s, performance.now(), guidance?.toward)
+        if (now - savedAt > 3500) {
+          savedAt = now
+          storePosition()
+        }
+        $('routeName').hidden = !guidance
         $('guide').hidden = !guidance && (d < 0 || !!s.current)
         if (guidance && route) {
           const { x, z } = guidance.toward
           $('bearing').style.transform =
             'rotate(' + (s.view.yaw + Math.atan2(x - s.view.x, s.view.z - z)) + 'rad)'
           const goal = route.mark?.label ?? (route.goal.number ? code(route.goal) : route.goal.title)
-          const text = goal + ' · ' + guidance.label + ' · ' + Math.ceil(guidance.distance) + ' m'
-          if ($('range').textContent !== text) $('range').textContent = text
+          if ($('routeName').textContent !== goal) $('routeName').textContent = goal
+          const text = guidance.label + ' · ' + Math.ceil(guidance.distance) + ' m'
+          if ($('stage').textContent !== text) $('stage').textContent = text
         } else if (d >= 0) {
           const p = s.view
           const stair = Math.abs(p.x - 30) < Math.abs(p.x + 53) ? 30 : -53
@@ -1198,16 +1383,22 @@ function loop(now: number) {
             distance = Math.hypot(offset, p.z)
           $('bearing').style.transform = 'rotate(' + (p.yaw + Math.atan2(offset, p.z)) + 'rad)'
           const text = 'Treppe · ' + Math.round(distance) + ' m'
-          if ($('range').textContent !== text) $('range').textContent = text
+          if ($('stage').textContent !== text) $('stage').textContent = text
         }
+        if (active === 'wireless') listenRadio(now)
         const label =
+          wireAction() ??
           s.action?.label ??
           (s.nearby ? encounter(active, s.nearby, controls.night).name + ' ansprechen' : '')
         if ($('meet').dataset.label !== label) {
           $('meet').dataset.label = label
           $('meet').innerHTML = '<kbd>R</kbd>' + label
         }
-        $('meet').hidden = !label || (!!suggested && !s.action)
+        $('meet').hidden =
+          !label ||
+          (!$('speech').hidden && !s.action && !wireAction()) ||
+          (s.action?.kind === 'morse' &&
+            (telegram.stage === 'sending' || (telegram.stage === 'receipt' && !$('speech').hidden)))
       }
       if (active === 'film') {
         $('fade').style.opacity = String(world.state.fade)

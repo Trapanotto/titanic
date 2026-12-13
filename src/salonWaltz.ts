@@ -61,7 +61,7 @@ export function salonWaltz(variation: number) {
 function play(sound: Sound, buffers: AudioBuffer[], notes: Note[], start: number) {
   const ctx = sound.ctx!,
     mix = ctx.createGain()
-  mix.connect(sound.mix!)
+  mix.connect(sound.effectBus!)
   const sources = notes.map((note) => {
     const src = ctx.createBufferSource(),
       fader = ctx.createGain()

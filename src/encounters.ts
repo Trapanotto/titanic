@@ -21,7 +21,8 @@ const meetings: Record<string, Encounter> = {
   },
   steward: {
     name: 'Steward',
-    opening: 'Die Gäste treffen sich vor dem Abendessen unten im Empfangssalon. Darf ich Ihnen den Weg zeigen?',
+    opening:
+      'Die Gäste treffen sich vor dem Abendessen unten im Empfangssalon. Darf ich Ihnen den Weg zeigen?',
     answer: 'Zum Empfangssalon',
     target: 'reception',
   },
@@ -34,6 +35,39 @@ const meetings: Record<string, Encounter> = {
   },
 }
 export function encounter(id: string, role: string, night: boolean) {
+  if (role === 'reader')
+    return id === 'promenade'
+      ? {
+          name: 'Zeitungsleser',
+          opening:
+            'Die Zeitung ist von vorn bis hinten durchgelesen. Ob ich in der Bibliothek noch einen Reisebericht über New York finde?',
+          answer: 'Zur Bibliothek',
+          target: 'library',
+        }
+      : {
+          name: 'Zeitungsleser',
+          opening: night
+            ? 'Bei dem Licht kann ich kaum noch die kleinen Buchstaben erkennen. Im Schreibzimmer brennt sicher noch eine Lampe.'
+            : 'Meine Tochter wartet schon auf eine Nachricht von Bord. Ich will ihr ein Telegramm schicken. Im Schreibzimmer liegt Papier bereit.',
+          answer: 'Zum Schreibzimmer',
+          target: 'writing',
+        }
+  if (id === 'writing' && role === 'steward')
+    return {
+      name: 'Steward',
+      opening:
+        'Sie möchten nach Hause telegrafieren? Am Sekretär am Fenster können Sie Ihren Gruß aufschreiben. Den Zettel nimmt der Zahlmeister auf C entgegen.',
+      answer: 'Zum Zahlmeister',
+      target: 'purser',
+    }
+  if (id === 'purser')
+    return {
+      name: 'Angestellter des Zahlmeisters',
+      opening:
+        'Legen Sie Ihren Zettel bitte hier am Schalter ab. Der Funker oben kann Ihnen zeigen, wie die Zeichen über den Atlantik gehen.',
+      answer: 'Zur Funkstation',
+      target: 'wireless',
+    }
   if (id === 'engine')
     return {
       name: 'Maschinist',
@@ -61,14 +95,16 @@ export function encounter(id: string, role: string, night: boolean) {
   if (night && id !== 'promenade' && ['lady', 'guest'].includes(role))
     return {
       name: meetings[role].name,
-      opening: 'Es wird kalt auf dem Atlantik. Wollen wir noch eine Runde auf der geschützten Promenade gehen?',
+      opening:
+        'Es wird kalt auf dem Atlantik. Wollen wir noch eine Runde auf der geschützten Promenade gehen?',
       answer: 'Zur Promenade',
       target: 'promenade',
     }
   if (meetings[role]?.target === id)
     return {
       name: meetings[role].name,
-      opening: 'Haben Sie schon die Uhr unter der Kuppel gesehen? Die beiden Figuren stehen für Ehre und Ruhm.',
+      opening:
+        'Haben Sie schon die Uhr unter der Kuppel gesehen? Die beiden Figuren stehen für Ehre und Ruhm.',
       answer: 'Zur großen Freitreppe',
       target: 'stairs',
     }
