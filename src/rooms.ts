@@ -213,7 +213,7 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
   }
   switch (id) {
     case 'stairs':
-      grand(k, f, W, L, H)
+      grand(k, f, W, L, H, root)
       root.userData.lifts = lifts(root, k)
       carving(k, root, ticks)
       who(-3.33, 3.51, 'lady', 1.38)

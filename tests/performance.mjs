@@ -71,10 +71,12 @@ try {
           info.reset()
           if (walk) s.keys.add('KeyW')
           const begin = last,
-            programs = info.programs.length
+            programs = new Set(info.programs),
+            initial = programs.size
           let motion = 0
           do {
             const now = await frame()
+            for (const program of info.programs) programs.add(program)
             ms.push(now - last)
             levels.push(s.loadLevel)
             motion += Math.min(166, now - last)
@@ -100,7 +102,7 @@ try {
             p95: round(percentile(ms, 0.95)),
             max: round(Math.max(...ms)),
             over50: ms.filter((n) => n > 50.5).length,
-            newPrograms: info.programs.length - programs,
+            newPrograms: programs.size - initial,
             calls: percentile(draws, 0.5),
             triangles: percentile(triangles, 0.5),
             ms: ms.map(round),

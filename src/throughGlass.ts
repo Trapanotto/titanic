@@ -9,9 +9,11 @@ import { opening } from './deckWindows.ts'
 import { dayglass, group, release, type Tick } from './craft.ts'
 import { cabinLight } from './cabinLight.ts'
 import { interior } from './rooms.ts'
+import { visibleRails } from './foyer.ts'
 import { place, levels } from './catalog.ts'
 import { fit } from './fitout.ts'
 import { roomWalls, cabinLeaf, passage } from './passages.ts'
+import { captainLink } from './captainDoors.ts'
 
 const reveal = 0.013,
   w = 0.553,
@@ -48,8 +50,9 @@ function buildView(bay: Bay, state: Fixtures, env: T.Texture | null) {
   scene.add(fill)
   scene.environmentIntensity = on ? 0.31 : 0.066
   if (c) {
-    const room = roomWalls(c)
-    room.merge(cabinLeaf(c.deck), -0.56)
+    const leaf = cabinLeaf(c.deck)
+    const room = roomWalls(c, leaf)
+    room.merge(leaf, -0.56)
     fit(c, room, on, () => {}, state.taps.has(c.key), state.extra.has(c.key))
     room.bake(root)
     const illuminate = cabinLight(root, true)
@@ -64,6 +67,7 @@ function buildView(bay: Bay, state: Fixtures, env: T.Texture | null) {
     hall.update(bay.deck, { x: 0, z: bay.side * 6, yaw: Math.PI / 2, pitch: 0 }, 0)
   } else {
     interior(root, place(bay.id), updates)
+    if (bay.id === 'stairs') visibleRails(root, bay.inside.y)
   }
   return { root, scene, updates, stamp: -1, lastVisible: 0 }
 }
@@ -196,17 +200,34 @@ export function windowViews(
   fill: T.HemisphereLight,
 ) {
   const cache = new Map<string, ReturnType<typeof buildView>>()
+  // The stair spans seven decks and multiple windows. Keep this one
+  // immutable layout across visits. Cabins still refresh on exit to pick
+  // up changes to lamps, bunks and taps.
+  let landing: ReturnType<typeof buildView> | undefined
   const remote = new T.PerspectiveCamera(),
     frustum = new T.Frustum(),
     matrix = new T.Matrix4()
   const probe = new T.Sphere(new T.Vector3(), 0.809)
   const slots: ReturnType<typeof screen>[] = []
   function primePassage(deck: number) {
-    const bay = deckBays.find((b) => b.id === 'hall' + deck)
-    if (!bay || cache.has(bay.id)) return
-    const hall = buildView(bay, fixtures, scene.environment)
-    cache.set(bay.id, hall)
-    void renderer.compileAsync(hall.scene, remote)
+    const slot = (slots[0] ??= screen(scene))
+    renderer.compile(slot.mesh, remote, scene)
+    // The cabin lights also include reading lamps and a ceiling spot.
+    // Compile that variant before someone first looks through the glass.
+    for (const bay of [
+      deckBays.find((b) => b.id === 'hall' + deck),
+      deckBays.find((b) => b.deck === deck && b.id === 'stairs'),
+      deckBays.find((b) => b.deck === deck && b.room?.kind === 'officers'),
+      deckBays.find((b) => b.deck === deck && b.room?.kind === 'mess'),
+    ]) {
+      if (!bay || cache.has(bay.id)) continue
+      const view = buildView(bay, fixtures, scene.environment)
+      if (bay.id === 'stairs') landing = view
+      else cache.set(bay.id, view)
+      void renderer.compileAsync(view.scene, remote)
+      const facing = new T.Vector3(bay.x, bay.y, bay.z + bay.side * 0.55)
+      if (throughPane(remote, facing, bay)) renderer.render(view.scene, remote)
+    }
   }
   function clear() {
     for (const s of outside) s.hide()
@@ -242,12 +263,16 @@ export function windowViews(
     eye.updateMatrixWorld()
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse))
     const groups: Bay[][] = [[], []]
+    const pair = captainLink(room)
     for (const b of deckBays) {
       if (b.deck !== deck || b.side !== side) continue
-      if (b.room ? b.room !== room : b.id !== 'hall' + deck) continue
+      // A clear view through an internal door can reach the second sash.
+      // Both rooms face the same side and use the same exterior projection.
+      const adjoining = b.room && pair?.rooms.includes(b.room) && b.room !== room
+      if (b.room ? b.room !== room && !adjoining : b.id !== 'hall' + deck) continue
       const z = sashZ(side, b.room)
       if (side * (z - p.z) < 0.045) continue
-      if (!visibleSash(b, p, z)) continue
+      if (!adjoining && !visibleSash(b, p, z)) continue
       bounds.setFromCenterAndSize(origin.set(b.x, b.y, z), extent)
       if (frustum.intersectsBox(bounds)) groups[b.room ? 1 : 0].push(b)
     }
@@ -350,7 +375,7 @@ export function windowViews(
     try {
       for (const [i, { bay, d, alpha }] of visible.slice(0, high ? 6 : 3).entries()) {
         if (!throughPane(remote, p, bay)) continue
-        let entry = cache.get(bay.id)
+        let entry = (bay.id === 'stairs' && landing) || cache.get(bay.id)
         if (!entry) {
           entry = buildView(bay, fixtures, scene.environment)
           cache.set(bay.id, entry)

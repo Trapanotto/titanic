@@ -1,7 +1,8 @@
 import { gangway, stairOpening, bathAxis, bathSpan, lowerLobbyWidth } from './saloonDoors.ts'
 import { torch } from './torch.ts'
+import { tracery } from './stairCarving.ts'
 import * as T from 'three'
-import { Craft, brass, dark, light, half, pi, sides, type Finish } from './craft.ts'
+import { Craft, brass, dark, light, pi, sides, type Finish } from './craft.ts'
 import { enamel } from './yard.ts'
 import { wellY, midway, startZ, endZ, lastEnd } from './landings.ts'
 
@@ -39,17 +40,12 @@ function rail(k: Craft, x: number, z1: number, z2: number, y1: number, y2: numbe
     const u = j / n,
       z = z1 + u * (z2 - z1),
       y = y1 + u * (y2 - y1)
-    k.rod(dark, [x, y + 0.014, z], [x, y + 0.995, z], 0.024)
-    for (const h of [0.22, 0.817]) k.ball(brass, x, y + h, z, 0.038)
+    k.rod(dark, [x, y + 0.014, z], [x, y + 0.995, z], 0.017)
+    for (const h of [0.192, 0.817]) k.tube(brass, x, y + h, z, 0.032, 0.04, 1, 10)
     if (j === n) continue
     const midY = y + 0.5 + (y2 - y1) / (2 * n)
     const midZ = z + (z2 - z1) / (2 * n)
-    k.ring(dark, x, midY, midZ, 0.122, 0.015, 0, half)
-    k.ring(brass, x, midY, midZ, 0.074, 0.012, 0, half)
-    for (const s of sides) {
-      k.rod(dark, [x, midY + s * 0.136, midZ], [x, midY + s * 0.341, midZ + s * 0.102], 0.013)
-      k.ball(brass, x, midY + s * 0.261, midZ + s * 0.065, 0.021, 0.052, 0.025)
-    }
+    tracery(k, x, midY, midZ, (z1 - z2) / n, y2 < y1)
   }
   for (const h of [0.09, 0.924, 1.011]) {
     k.rod(h === 0.924 ? brass : mahogany, [x, y1 + h, z1], [x, y2 + h, z2], h === 0.924 ? 0.021 : 0.067, 14)
@@ -81,16 +77,17 @@ function run(k: Craft, x: number, w: number, y: number, top: number, last = endZ
     Math.atan2(h, startZ - last),
   )
 }
-export function flights(k: Craft, d: number) {
+function flights(k: Craft, d: number, root: T.Group) {
   const y = wellY(d),
     top = wellY(d - 1),
     mid = midway(d)
   run(k, 0, 4.876, y, mid)
+  const guards = new Craft()
   for (const s of sides) {
     run(k, 3.575 * s, 2.22, top, mid)
     if (d !== 1) {
-      rail(k, s * 2.45, startZ, endZ, y, mid)
-      rail(k, s * 4.72, startZ, endZ, top, mid)
+      rail(guards, s * 2.45, startZ, endZ, y, mid)
+      rail(guards, s * 4.72, startZ, endZ, top, mid)
       // Supported stringer guards the outside edge of the descending flight.
       k.box('2', s * 4.764, mid + 0.034, -0.305, 0.13, top - mid + 0.26, 3.28)
     }
@@ -98,6 +95,13 @@ export function flights(k: Craft, d: number) {
   k.box('14/5/3', 0, mid - 0.117, -3.566, 9.53, 0.213, 3.322)
   k.box('11/10/4', 0, mid, -3.566, 9.45, 0.024, 3.308)
   if (d === 1) return
+  // Keep each flight's ironwork in its own batch. When looking down the
+  // stairs the landings occlude the runs further below, but their bounds
+  // would otherwise still intersect the camera and the sun frustum.
+  const rails = new T.Group()
+  rails.userData.guardHeight = mid + 0.5
+  guards.bake(rails)
+  root.add(rails)
   const h = midway(d - 1) - mid
   k.box('2/6/3', 0, mid + h / 2, -5.28, 9.55, h, 0.18)
   for (const s of sides) {
@@ -171,14 +175,20 @@ export function portal(k: Craft, x: number, y: number, z: number, title: string,
   k.box(mahogany, x, y + 2.346, z - 0.05, 2.31, 0.26, 0.264)
   k.box(enamel(title), x, y + 2.361, z - 0.193, 1.369, 0.222, 0.026)
 }
-export function foyers(k: Craft, W: number, L: number, H: number) {
+export function visibleRails(root: T.Group, localY: number) {
+  for (const node of root.children) {
+    const centre = node.userData.guardHeight
+    if (centre !== undefined) node.visible = Math.abs(centre - localY) < 7.4
+  }
+}
+export function foyers(k: Craft, W: number, L: number, H: number, root: T.Group) {
   for (let d = 0; d <= 6; d++) {
     const y = wellY(d)
     const height = (d === 0 ? H - 1.7 : wellY(d - 1)) - y
     const wall = d === 4 ? '3' : '2'
     const width = d === 6 ? lowerLobbyWidth : W
     const deck = d === 0 ? 'BOAT DECK' : String.fromCharCode(64 + d) + ' DECK'
-    if (d > 0 && d <= 5) flights(k, d)
+    if (d > 0 && d <= 5) flights(k, d, root)
     // Each level is built around an open well instead of a solid floor.
     if (d > 0) {
       k.box('11/14/6', 0, y - 0.092, (L + startZ) / 2, width * 2, 0.184, L - startZ)

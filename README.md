@@ -4,6 +4,14 @@ Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 
 
 [Rundgang auf GitHub Pages starten](https://trapanotto.github.io/titanic/) · [Ein Telegramm schreiben](https://trapanotto.github.io/titanic/?raum=schreibzimmer&blick=sekretaer) · [Zu Fuß vom Bootsdeck zum Schreibzimmer](https://trapanotto.github.io/titanic/?ziel=telegramm)
 
+### [Vom Steuerrad zur Freitreppe](https://trapanotto.github.io/titanic/?weg=bruecke)
+
+**Brückenrundgang starten** bringt dich ans Steuerrad. Schaue ein Instrument an und drücke **R**, um es zu bedienen. Der Pfeil zeigt den Weg zum Navigationszimmer. Die weiteren Ziele schalten beim Gehen automatisch um. Von der Kajüte geht es über den Gang zum Schlafzimmer, direkt ins Privatbad, weiter zu den Offizieren und hinaus auf das Bootsdeck. Der Rundgang endet unter der Glaskuppel auf A.
+
+Du kannst den Weg auch von deinem aktuellen Standort aus beginnen. Öffne mit **M** den Deckplan und wähle **Brückenrundgang**. Im selben Menü kannst du die Führung beenden.
+
+Der Browserlauf `node tests/isolated.mjs watchWalk` folgt dem angezeigten Pfeil und hält die Vorwärtstaste über alle Schwellen hinweg. Er prüft die beiden direkten Innentüren sowie die Ankunft auf A und schreibt Bildintervalle und Ausreißer in `qa-runs/watchWalk-auto.json`. Für den Vergleich mit fester hoher Qualität auf dem Entwicklungsserver dient `node tests/watchWalk.mjs --max`. Während der Messung sollten keine weiteren Grafiktests laufen.
+
 ### Ein Gruß über den Atlantik
 
 Am Sekretär im Schreibzimmer auf A mit **R** einen kurzen Text schreiben. Die Vorschau zeigt die genaue Schreibweise für den Funker. Das Telegramm mitnehmen und dem Pfeil zum Zahlmeister auf C folgen. Am Schalter mit **R** abstempeln lassen. In der Funkstation auf dem Bootsdeck zur Morsetaste schauen und mit **R** die eigene Nachricht hören. Der Funker quittiert sie nach dem letzten Zeichen. **G** zeigt den Weg, den Beleg und die Möglichkeit, direkt zur nächsten Station zu wechseln. Die kleine Geschichte ist für den Rundgang erfunden. Der Text bleibt in dieser Spielsitzung im Browser.

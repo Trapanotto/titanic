@@ -40,6 +40,7 @@ const suites = [
   'deckA',
   'gym',
   'bridge',
+  'watchWalk',
   'library',
   'motion',
   'mail',

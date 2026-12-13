@@ -1,6 +1,6 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Vector3 } from 'three'
+import { Group, Vector3, PerspectiveCamera } from 'three'
 import { materials, release } from '../src/craft.ts'
 import { bathStops } from '../src/bathStops.ts'
 import { buildSalons, dPoint } from '../src/dDeck.ts'
@@ -25,10 +25,24 @@ globalThis.document = {
 }
 await materials()
 const root = new Group()
-const { rooms, cross } = buildSalons(root, [])
+const { rooms, cross, present } = buildSalons(root, [])
 after(() => release(root))
 const floor = (id, tier) => (id === 'stairs' ? rooms.stairs.floor.well.get(tier) : rooms[id].floor)
 const point = (id, f, p) => dPoint(id, { x: p.x, z: p.z, y: f.height(p.x, p.z) + 1.633 })
+test('Lower stair railings return before reaching their landings from either direction', () => {
+  const camera = new PerspectiveCamera()
+  const rails = rooms.stairs.node.children.filter((o) => Number.isFinite(o.userData.guardHeight))
+  assert.equal(rails.length, 4)
+  for (const tier of [-1, 0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0, -1]) {
+    const height = floor('stairs', tier).height(0, 5.84) + 1.633
+    camera.position.set(0, height, 5.84)
+    present('stairs', camera, 0)
+    for (const rail of rails) {
+      if (Math.abs(rail.userData.guardHeight - height) <= 6.4) assert.ok(rail.visible)
+    }
+    if (tier === -1) assert.equal(rails.at(-1).visible, false)
+  }
+})
 test('all five open thresholds agree on eye and gaze in both directions, including diagonal steps', () => {
   root.updateMatrixWorld()
   let count = 0

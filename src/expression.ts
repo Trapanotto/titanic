@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { cast } from './cast.ts'
+import { faceDetails } from './faceDetails.ts'
 import { costumes, clamp } from './craft.ts'
 
 // Atlas coordinates in pixels. These are measured separately for both eyes
@@ -58,12 +59,22 @@ const lips = [
   [415, 324],
 ]
 const skins = new Map<number, T.MeshStandardMaterial>()
+// Portrait swatches behind the cheekbones, registered separately on the
+// two sides to avoid dragging a few pixels of sideburn across the nape.
+const sideSkin = [
+  [145, 376, 275],
+  [670, 888, 279],
+  [1175, 1404, 277],
+  [158, 390, 781],
+  [663, 889, 772],
+  [1178, 1407, 773],
+]
 export function complexion(identity: number) {
   if (skins.has(identity)) return skins.get(identity)!
   const m = cast[identity]
   const surface = new T.MeshStandardMaterial({
     map: costumes[2],
-    roughness: 0.625,
+    roughness: 0.676,
     side: T.DoubleSide,
   })
   surface.onBeforeCompile = (shader) => {
@@ -73,6 +84,10 @@ export function complexion(identity: number) {
     shader.uniforms.irisTone = {
       value: m.iris ? new T.Color(m.iris) : new T.Color(0),
     }
+    shader.uniforms.browTone = {
+      value: new T.Color(m.hair).lerp(new T.Color(0x372421), m.face === 5 ? 0.43 : 0.48),
+    }
+    shader.uniforms.sideSkin = { value: new T.Vector3(...sideSkin[m.face]) }
     shader.uniforms.colourAtCheek = {
       value: new T.Vector3(
         m.face === 1 ? 0.072 + 0.076 * Math.sin(identity * 9.53) : 0.04,
@@ -92,13 +107,23 @@ export function complexion(identity: number) {
    gaze=vec4(morphTargetInfluences[3],morphTargetInfluences[4],morphTargetInfluences[0],morphTargetInfluences[5]);`,
       )
     shader.fragmentShader =
-      'uniform mat3 normalMatrix; uniform vec3 irisTone,undertone,colourAtCheek; varying vec3 patchUV; varying vec4 vSocket; varying vec4 gaze; varying vec3 anatomy;\n' +
+      'uniform mat3 normalMatrix; uniform vec3 irisTone,undertone,colourAtCheek,browTone,sideSkin; varying vec3 patchUV; varying vec4 vSocket; varying vec4 gaze; varying vec3 anatomy;\n' +
       shader.fragmentShader
         .replace(
           '#include <map_fragment>',
           `
   vec3 skin=texture2D(map,vMapUv,-.38).rgb;
   if(patchUV.z>.002)skin=mix(skin,texture2D(map,patchUV.xy).rgb,patchUV.z);
+  float side=(1.-smoothstep(34.,61.,anatomy.z))*smoothstep(24.,57.,abs(anatomy.x))*smoothstep(35.,76.,anatomy.y);
+  if(side>.002) {
+    float x=anatomy.x<0. ? sideSkin.x : sideSkin.y;
+    vec2 swatch=vec2(32.*sin(.049*anatomy.z),35.*sin(.053*(anatomy.y-100.)));
+    vec2 lookup=vec2(x,1024.-sideSkin.z)+swatch;
+    vec3 tissue=texture2D(map,lookup/vec2(1536.,1024.)).rgb;
+    float ear=length((anatomy.zy-vec2(9.,99.))/vec2(23.,38.));
+    float shadow=.49+.51*smoothstep(.69,1.34,ear);
+    skin=mix(skin,tissue*shadow,.975*side);
+  }
   skin*=undertone;
   float tissue=smoothstep(.033,.18,skin.r);
   skin+=vec3(.027,.011,.008)*tissue;
@@ -119,31 +144,41 @@ export function complexion(identity: number) {
   }
   // Contact shadow beneath the jaw and at the hairline. Keep warmth
   // in areas which receive mainly skylight.
-  float temple=face.y+.0034*face.x*face.x+2.4*cos(.172*anatomy.x+.51)+1.7*sin(.78*anatomy.x-.2);
-  float roots=smoothstep(153.,177.,temple)*smoothstep(80.,118.,face.y);
-  skin*=1.-.64*roots;
+  float temple=face.y+.0052*face.x*face.x+1.86*cos(.172*anatomy.x+.51)+.62*sin(.78*anatomy.x-.2);
+  float roots=smoothstep(153.,175.,temple)*smoothstep(82.,119.,face.y);
+  skin*=mix(vec3(1.),vec3(.45,.364,.299),roots);
   skin*=.79+.21*smoothstep(12.,34.,face.y);
   float texel=max(length(dFdx(anatomy.xy)),length(dFdy(anatomy.xy)))*2.43;
-  if(vSocket.z>.998){
+  if(vSocket.z>1.5){
+    skin=browTone*vSocket.w;
+  }else if(vSocket.z>.998){
     vec2 size=vec2(1536.,1024.);
     // Work in object space so the eye stays circular as the lids close.
     vec2 xy=(anatomy.xy-vec2(vSocket.w,128.3))*2.43;
     vec2 pupil=xy-gaze.xy*vec2(10.2,7.8);
     float r=length(pupil);
-    vec3 globe=mix(vec3(.392,.355,.321),vec3(.227,.105,.084),smoothstep(14.,35.,abs(xy.x)));
+    vec2 rim=patchUV.z<-.5 ? patchUV.xy : vec2(.5,.5-xy.y/25.);
+    vec3 globe=mix(vec3(.382,.348,.331),vec3(.199,.085,.078),smoothstep(13.,36.,abs(xy.x)));
+    globe=mix(globe,vec3(.302,.094,.075),smoothstep(.75,.961,rim.x));
     vec3 iris=textureLod(map,vSocket.xy+pupil/size,clamp(log2(max(.1,texel)),0.,2.)).rgb;
     if(irisTone.g>.001)iris=mix(iris,irisTone*dot(iris,vec3(.91,1.35,.86)),.78);
     float detail=1.-smoothstep(2.,7.,texel);
     iris*=1.+detail*.17*cos(atan(pupil.y,pupil.x+.0001)*43.+.21*r);
-    vec3 shade=mix(vec3(.003,.002,.002),iris*1.13,smoothstep(4.3,6.,r));
-    shade*=1.-.64*smoothstep(9.,14.,r);
-    shade=mix(shade,globe,smoothstep(13.3,15.5,r));
+    vec3 shade=mix(vec3(.004,.003,.003),iris*1.08,smoothstep(4.9,6.3,r));
+    shade*=1.-.71*smoothstep(9.7,13.6,r);
+    shade=mix(shade,globe,smoothstep(13.3,15.3,r));
     lensNormal=(xy-gaze.xy*vec2(4.,3.))/37.;
-    float light=length(pupil-vec2(-4.2,3.1));
-    float catchlight=1.-smoothstep(.68,2.25,light);
-    shade+=vec3(.045,.061,.079)*(1.-smoothstep(2.,9.,length(pupil-vec2(.4,6.))));
-    shade*=.42+.54*smoothstep(-8.,6.,-xy.y);
-    shade+=vec3(.92,1.04,1.13)*catchlight+.083*(1.-smoothstep(.3,1.7,length(pupil-vec2(5.,-3.))));
+    // The catchlight moves with the observer, independently of the iris.
+    vec2 view=normalize(transpose(normalMatrix)*(isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition))).xy;
+    vec2 reflected=pupil-view*10.+gaze.xy*vec2(3.7,2.1);
+    float light=length(reflected-vec2(-4.2,3.1));
+    float catchlight=1.-smoothstep(.8,2.43,light);
+    shade+=vec3(.045,.061,.079)*(1.-smoothstep(2.,9.,length(reflected-vec2(.4,6.))));
+    shade*=.39+.57*smoothstep(-.04,.68,rim.y);
+    shade*=1.-.28*smoothstep(.76,.98,rim.y);
+    float moisture=1.-smoothstep(.016,.095,abs(rim.y-.929));
+    shade+=vec3(.92,1.04,1.13)*catchlight+.083*(1.-smoothstep(.3,1.7,length(reflected-vec2(5.,-3.))));
+    shade+=moisture*vec3(.077,.067,.061)*detail;
     cornea=(1.-smoothstep(28.,34.,abs(xy.x)))*(1.-smoothstep(.77,1.,gaze.z));
     skin=mix(skin,shade,cornea);
   }else if(vSocket.z<-.998){
@@ -151,7 +186,7 @@ export function complexion(identity: number) {
     float teeth=(1.-smoothstep(.22,.36,vSocket.w))*smoothstep(.43,.91,gaze.w);
     teeth*=1.-smoothstep(11.,16.,face.x);
     teeth*=.63+.37*smoothstep(0.,.09,abs(fract(face.x/8.+.5)-.5));
-    skin=mix(vec3(.042,.008,.007),vec3(.271,.221,.162),teeth);
+    skin=mix(vec3(.033,.007,.006),vec3(.271,.221,.162),teeth);
   }
   diffuseColor.rgb*=skin;`,
         )
@@ -159,7 +194,9 @@ export function complexion(identity: number) {
           '#include <roughnessmap_fragment>',
           `
       #include <roughnessmap_fragment>
-      roughnessFactor-=.094*vermilion+.09*cheek+.165*cornea;
+      float noseOil=(1.-smoothstep(7.,22.,face.x))*smoothstep(81.,106.,anatomy.z);
+      roughnessFactor-=.094*vermilion+.079*cheek+.243*cornea+.111*noseOil;
+      if(vSocket.z<-.98)roughnessFactor=.98;
       `,
         )
         .replace(
@@ -176,6 +213,9 @@ export function complexion(identity: number) {
           '#include <opaque_fragment>',
           `
       vec3 fill=reflectedLight.indirectDiffuse*(.16+.34*cheek)*vec3(.29,.114,.071);
+      // A soft, warm edge to soften grazing angles over thin skin.
+      float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
+      fill+=reflectedLight.indirectDiffuse*edge*vec3(.355,.194,.124);
       outgoingLight+=fill*(1.-cornea);
       #include <opaque_fragment>`,
         )
@@ -184,7 +224,16 @@ export function complexion(identity: number) {
   return surface
 }
 
-export function features(g: T.BufferGeometry, pos: number[], id: number) {
+export function features(
+  g: T.BufferGeometry,
+  pos: number[],
+  uv: number[],
+  secondary: number[],
+  indices: number[],
+  identity: number,
+  distant: boolean,
+) {
+  const id = cast[identity].face
   const socket = new Float32Array((pos.length / 3) * 4)
   function rim(i: number) {
     const [u, v] = pupils[id][pos[i * 3] > 0 ? 1 : 0]
@@ -204,16 +253,14 @@ export function features(g: T.BufferGeometry, pos: number[], id: number) {
   for (const [hi, lo] of lips) {
     const y = (pos[hi * 3 + 1] + pos[lo * 3 + 1]) * 0.5
     const z = (pos[hi * 3 + 2] + pos[lo * 3 + 2]) * 0.5 + 0.0036
-    pos[hi * 3 + 1] = y + 0.00023
-    pos[lo * 3 + 1] = y - 0.00023
+    pos[hi * 3 + 1] = y + 0.00018
+    pos[lo * 3 + 1] = y - 0.00018
     pos[hi * 3 + 2] = z + 0.00015
     pos[lo * 3 + 2] = z
     socket.set([0, 0, -1, 0], hi * 4)
     socket.set([0, 0, -1, 1], lo * 4)
   }
   for (const corner of [78, 308]) socket.set([0, 0, -1, 0.5], corner * 4)
-  g.setAttribute('socket', new T.BufferAttribute(socket, 4))
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   const closed = pos.slice(),
     smile = pos.slice(),
     raise = pos.slice(),
@@ -243,11 +290,13 @@ export function features(g: T.BufferGeometry, pos: number[], id: number) {
     speak[i] -= pos[i] * lip * 0.095
     const corners = Math.exp(-(((x - 0.024) / 0.012) ** 2 + ((y - 0.057) / 0.012) ** 2))
     const cheek = Math.exp(-(((x - 0.041) / 0.023) ** 2 + ((y - 0.089) / 0.022) ** 2))
-    smile[i] += Math.sign(pos[i]) * 0.0027 * corners
-    smile[i + 1] += 0.0042 * corners + 0.0016 * cheek
-    smile[i + 2] += 0.0018 * cheek
+    const asymmetry = 1 + Math.sign(pos[i]) * 0.145 * Math.sin(identity * 4.192 + 0.81)
+    const orbit = Math.exp(-(((x - 0.039) / 0.017) ** 2 + ((y - 0.117) / 0.01) ** 2))
+    smile[i] += Math.sign(pos[i]) * 0.0031 * corners
+    smile[i + 1] += asymmetry * (0.0053 * corners + 0.0027 * cheek + 0.00136 * orbit)
+    smile[i + 2] += 0.0021 * cheek - 0.00142 * corners
     const brow = Math.exp(-(((x - 0.03) / 0.023) ** 2 + ((y - 0.144) / 0.009) ** 2))
-    raise[i + 1] += (pos[i] > 0 ? 0.0031 : 0.0022) * brow
+    raise[i + 1] += 0.00385 * asymmetry * brow
     const lid = Math.exp(-(((x - 0.032) / 0.012) ** 2 + ((y - 0.129) / 0.007) ** 2))
     side[i] += 0.00043 * lid
     up[i + 1] += 0.00166 * lid
@@ -265,9 +314,14 @@ export function features(g: T.BufferGeometry, pos: number[], id: number) {
       }
     }
   }
-  g.morphAttributes.position = [closed, smile, raise, side, up, speak].map(
-    (v) => new T.Float32BufferAttribute(v, 3),
-  )
+  const morphs = [closed, smile, raise, side, up, speak]
+  const sockets = Array.from(socket)
+  if (!distant) faceDetails(identity, [pos, ...morphs], uv, secondary, sockets, indices)
+  g.setAttribute('socket', new T.Float32BufferAttribute(sockets, 4))
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setAttribute('secondary', new T.Float32BufferAttribute(secondary, 3))
+  g.morphAttributes.position = morphs.map((v) => new T.Float32BufferAttribute(v, 3))
 }
 
 export function expression(face: T.Mesh, id: number, identity = id) {
@@ -278,7 +332,7 @@ export function expression(face: T.Mesh, id: number, identity = id) {
     lookY = 0,
     interest = 0
   return (t: number, x = 0, y = 0, focus = 0, dt = 1 / 60, speaking = 0, smile = 0) => {
-    const interval = 3.86 + Math.cos(id * 2.53) * 0.847
+    const interval = 3.86 + Math.cos(identity * 2.53) * 0.847
     const cycle = Math.floor((t + 1.54) / interval)
     const gap = ((t + 1.54) % interval) - 0.612 * Math.sin(cycle * 5.121) - 1.21
     const blink = (q: number) => (q < 0 ? clamp(1 + q / 0.067) : clamp(1 - q / 0.124))
@@ -301,12 +355,15 @@ export function expression(face: T.Mesh, id: number, identity = id) {
     const fix = 1 - Math.exp(-dt * 34)
     lookX += (clamp(x + horizontal * motion, -0.89, 0.89) - lookX) * fix
     lookY += (clamp(y + vertical * motion, -0.68, 0.68) - lookY) * fix
-    m[0] = clamp(m[0] + 0.14 * Math.max(0, -lookY))
     interest += (focus - interest) * (1 - Math.exp(-dt * 4.7))
     m[1] = clamp(
-      (id === 4 ? 0.087 : 0.127) + (0.38 + 0.305 * Math.sin(2.13 * t + 0.46 * id)) * interest + 0.54 * smile,
+      (id === 4 ? 0.087 : 0.127) + (0.38 + 0.305 * Math.sin(2.13 * t + phase)) * interest + 0.54 * smile,
     )
-    m[2] = (0.33 + 0.22 * Math.sin(t * 2.733)) * interest + 0.115 * Math.sin(1.16 * t) + 0.25 * smile
+    m[0] = clamp(m[0] + 0.14 * Math.max(0, -lookY) + 0.108 * m[1] * m[1])
+    m[2] =
+      (0.33 + 0.22 * Math.sin(t * 2.733 + phase)) * interest +
+      0.115 * Math.sin(1.16 * t + phase) +
+      0.25 * smile
     m[3] = lookX
     m[4] = lookY
     // Short syllable clusters with breathing pauses. This is visual

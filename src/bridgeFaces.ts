@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { pi, rng, sides } from './craft.ts'
+import { pi, sides } from './craft.ts'
 
 type G = CanvasRenderingContext2D
 const cache = new Map<string, T.MeshStandardMaterial>()
@@ -208,84 +208,122 @@ export const wtd = () =>
     title(g, 'CLOSED', 384, 695, 43)
   })
 
-function coast(g: G, x: number, y: number, size: number, bearing: number, id: number) {
-  const r = rng(8791 + id)
-  g.save()
-  g.translate(x, y)
-  g.rotate(bearing)
-  let dx = 0,
-    dy = 0
-  g.beginPath()
-  g.moveTo(0, 0)
-  for (let j = 0; j < 143; j++) {
-    dx += 5.7 * r() * size
-    dy += (r() - 0.5) * 27 * size
-    g.lineTo(dx, dy)
-  }
-  g.lineTo(474, 480 * size)
-  g.lineTo(-264, 460 * size)
-  g.closePath()
-  for (const [w, c] of [
-    [38, '#adc0ac'],
-    [23, '#8ba399'],
-    [8, '#749687'],
-    [3, ink],
-  ] as const) {
-    g.strokeStyle = c
-    g.lineWidth = w
-    g.stroke()
-  }
-  g.fillStyle = '#d5bb87'
-  g.fill()
-  g.restore()
+// Estimated noon fixes for the 12th–14th, with the three recorded runs.
+// Longitude is west-positive here. Keep minutes distinct from decimal degrees.
+export const fixes = [
+  { day: 12, run: 484, west: 20 + 43 / 60, north: 50 + 6 / 60 },
+  { day: 13, run: 519, west: 33 + 10 / 60, north: 47 + 22 / 60 },
+  { day: 14, run: 546, west: 44 + 31 / 60, north: 43 + 2 / 60 },
+]
+function latitude(north: number) {
+  return (Math.log(Math.tan(pi / 4 + (north * pi) / 360)) * 180) / pi
 }
-export function chart(idx: number) {
+export function plot(west: number, north: number) {
+  return { x: 56 + (56 - west) * 28.48, y: 44 + (latitude(55) - latitude(north)) * 28.48 }
+}
+
+export function chart() {
   return canvasPanel(
-    'chart' + idx,
+    'crossing',
     (g) => {
-      fill(g, '#e1d6b5', 1536, 960)
+      fill(g, '#ede1bf', 1536, 960)
       g.save()
       g.beginPath()
-      g.rect(57, 43, 1422, 871)
+      g.rect(56, 44, 1424, 872)
       g.clip()
-      coast(g, 421, 311, 1.4, pi * 0.913, idx + 1)
-      coast(g, 384, 651, 1.73, 0.67, idx + 2)
-      coast(g, 1236, 216, 1.24, -0.953, idx + 3)
-      coast(g, 1409, 462, 1.13, -0.641, idx + 4)
-      g.strokeStyle = '#57403288'
-      g.lineWidth = 1
-      for (let x = 64; x < 1490; x += 101) g.strokeRect(x, 44, 101, 870)
-      for (let y = 44; y < 936; y += 115) g.strokeRect(55, y, 1424, 115)
-      const r = rng(608)
-      for (let j = 0; j < 345; j++)
-        title(g, Math.floor(12 + 97 * r()) + '', 78 + r() * 1380, 63 + r() * 823, 13, '#514630')
-      g.save()
-      g.translate(862, 623)
-      rose(g, 127)
+      for (let w = 7; w < 56; w++) {
+        const { x } = plot(w, 55)
+        g.fillStyle = w % 5 ? '#84755938' : '#594f3c88'
+        g.fillRect(x, 44, w % 5 ? 1 : 2, 872)
+      }
+      for (let n = 32; n < 55; n++) {
+        g.fillStyle = n % 5 ? '#84755938' : '#594f3c88'
+        g.fillRect(56, plot(56, n).y, 1424, n % 5 ? 1 : 2)
+      }
+      const line = (pts: number[][], land = false) => {
+        g.beginPath()
+        for (const [w, n] of pts) {
+          const { x, y } = plot(w, n)
+          g.lineTo(x, y)
+        }
+        if (land) {
+          g.strokeStyle = '#7cafa1'
+          g.lineWidth = 11
+          g.stroke()
+          g.fillStyle = '#c6b885'
+          g.fill()
+        }
+        g.strokeStyle = land ? ink : red
+        g.lineWidth = land ? 1.5 : 3.5
+        g.stroke()
+      }
+      line(
+        [
+          [5, 56],
+          [9, 55.3],
+          [8.6, 54.6],
+          [10, 54.3],
+          [10.1, 53.7],
+          [9.5, 53.2],
+          [9.9, 52.6],
+          [10.4, 52.2],
+          [9.9, 52],
+          [10.3, 51.8],
+          [9.5, 51.5],
+          [8.4, 51.8],
+          [7, 52.1],
+          [5, 52.2],
+        ],
+        true,
+      )
+      line(
+        [
+          [57, 51],
+          [55.4, 49.9],
+          [55.1, 49.2],
+          [54, 49.4],
+          [53.4, 48.8],
+          [54.3, 48.5],
+          [53.2, 48.3],
+          [53.4, 47.5],
+          [53, 47.8],
+          [52.7, 47.6],
+          [53.1, 46.65],
+          [53.6, 46.8],
+          [54, 47.8],
+          [55.7, 46.9],
+          [55.2, 47.8],
+          [57, 47.4],
+        ],
+        true,
+      )
+      line([[8.25, 51.72], [9.6, 51.39], ...fixes.map((p) => [p.west, p.north]), [47, 42]])
+      for (const p of fixes) {
+        const { x, y } = plot(p.west, p.north)
+        g.save()
+        g.translate(x, y)
+        circle(g, 9, red, 3)
+        title(g, 'APR. ' + p.day, 0, -33, 21)
+        title(g, p.run + ' M.', 0, 35, 19)
+        g.restore()
+      }
+      g.translate(1163, 630)
+      rose(g, 148)
       g.restore()
-      title(g, 'CAPE  RACE', 233, 166, 25)
-      title(g, 'CORK', 1368, 116, 23)
-      title(g, 'N O R T H    A T L A N T I C    O C E A N', 772, 121, 27)
-      g.beginPath()
-      g.moveTo(1248, 207)
-      g.lineTo(903, 307)
-      g.lineTo(442, 444)
-      g.lineTo(113, 459)
-      g.lineWidth = 3
-      g.strokeStyle = red
-      g.stroke()
-      g.restore()
-      g.fillStyle = '#ead9ae'
-      g.fillRect(86, 685, 375, 198)
-      title(g, 'NORTH ATLANTIC', 274, 723, 29)
-      title(g, 'WESTERN APPROACHES', 274, 775, 19)
-      title(g, 'LONDON   ·   ADMIRALTY', 274, 823, 16)
+      title(g, 'CAPE RACE', 165, 464, 20)
+      title(g, 'FASTNET', 1376, 270, 20)
+      title(g, 'N O R T H    A T L A N T I C    O C E A N', 778, 116, 25)
+      g.fillStyle = '#ecdebb'
+      g.fillRect(95, 720, 482, 155)
+      title(g, 'WHITE STAR LINE', 336, 751, 29)
+      title(g, 'WESTBOUND   ·   APRIL 1912', 336, 800, 21)
+      title(g, 'POSITIONS  AT  NOON', 336, 843, 18)
       g.strokeStyle = ink
-      g.lineWidth = 4
-      g.strokeRect(86, 685, 375, 198)
-      g.strokeRect(56, 44, 1423, 872)
-      g.lineWidth = 2
-      g.strokeRect(47, 38, 1442, 887)
+      g.lineWidth = 3
+      g.strokeRect(95, 720, 482, 155)
+      g.strokeRect(56, 44, 1424, 872)
+      for (let w = 10; w <= 55; w += 5) title(g, w + '° W', plot(w, 50).x, 935, 19)
+      for (let n = 35; n < 55; n += 5) title(g, n + '°', 29, plot(56, n).y, 18)
     },
     1536,
     960,
@@ -301,18 +339,22 @@ export function log() {
       g.strokeStyle = '#6c736b'
       g.lineWidth = 1.6
       for (let j = 0; j < 20; j++) g.strokeRect(48, 167 + j * 41, 671, 41)
-      for (const x of [152, 266, 390, 537]) g.strokeRect(x, 167, 1, 820)
+      for (const x of [198, 375, 548]) g.strokeRect(x, 167, 1, 820)
       g.font = 'italic 19px Georgia'
       g.fillStyle = '#243542'
-      for (let j = 0; j < 11; j++)
-        for (const [i, value] of [
-          j + 1 + ' h',
-          'W. by S.',
-          String(21 + (j % 2)),
-          'SW  ' + (3 + (j % 2)),
-          j < 5 ? 'Overcast' : 'Clear',
-        ].entries())
-          g.fillText(value, [103, 211, 332, 452, 621][i], 188 + j * 41)
+      const angle = (n: number) =>
+        Math.floor(n) + '° ' + String(Math.round((n % 1) * 60)).padStart(2, '0') + '′'
+      const rows = [
+        ['April 1912', 'Latitude', 'Longitude', 'Run'],
+        ...fixes.map((p) => [
+          p.day + 'th, Noon',
+          angle(p.north) + ' N',
+          angle(p.west) + ' W',
+          p.run + ' miles',
+        ]),
+      ]
+      for (const [j, row] of rows.entries())
+        for (const [i, value] of row.entries()) g.fillText(value, [123, 286, 462, 633][i], 188 + j * 41)
     },
     768,
     1024,

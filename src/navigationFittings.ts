@@ -291,12 +291,13 @@ function navigation(k: Craft, block: Block, W: number, chart: boolean, lit: bool
     }
   }
   sidecase(k, block, W, -1, -1.76, 2.374, !chart)
-  sidecase(k, block, W, 1, -1.32, 1.48, true)
+  // Only the chart room has uninterrupted shelving on the right.
+  if (chart) sidecase(k, block, W, 1, -1.32, 1.48, true)
   const a = new Craft()
   a.box(oak, 0, 1.579, 0, 0.981, 0.633, 0.085)
   instrument(a, -0.211, 1.588, 0.069, 0.203)
   instrument(a, 0.221, 1.588, 0.069, 0.134, false)
-  k.merge(a, W - 0.058, 0, -2.694, -half)
+  k.merge(a, W - 0.058, 0, -2.708, -half)
   if (chart) {
     k.box(wood, 0, 1.633, -4.416, 1.751, 1.025, 0.072)
     k.put(page, plottingSheet(), [0, 1.633, -4.376], [1.67, 0.955, 1])
@@ -314,7 +315,7 @@ function captain(k: Craft, block: Block, W: number, lit: boolean) {
   desk(k, 0, -4, lit)
   block(0, -4, 1.763, 0.805)
   block(0, -3.228, 0.538, 0.616)
-  sidecase(k, block, W, -1, -1.87, 2.318, true)
+  sidecase(k, block, W, -1, -3.292, 2.107, true)
   const a = new Craft()
   a.box(wood, 0, 0.259, 0, 1.889, 0.411, 0.705)
   for (const s of sides) {
@@ -378,8 +379,8 @@ function bedroom(k: Craft, block: Block, W: number, lit: boolean) {
   block(W - 0.367, -2.884, 0.743, 1.685)
   chair(k, W - 0.457, -1.469, -half, leather)
   block(W - 0.457, -1.469, 0.591, 0.561)
-  luggage(k, x, -1.155, 0.033, true)
-  block(x, -1.155, 0.968, 0.586)
+  luggage(k, W - 0.486, -0.689, 0.033, true)
+  block(W - 0.486, -0.689, 0.968, 0.586)
 }
 let bathShape: T.LatheGeometry | undefined
 function privateBath(k: Craft, block: Block, W: number, running: boolean) {
@@ -438,8 +439,8 @@ function privateBath(k: Craft, block: Block, W: number, running: boolean) {
     a.box('0', s * 0.272, 0.455, 0.254, 0.5, 0.689, 0.027)
     a.ball(brass, s * 0.066, 0.659, 0.299, 0.023)
   }
-  k.merge(a, W - 0.306, 0, -1.57, -half)
-  block(W - 0.34, -1.57, 0.697, 1.23)
+  k.merge(a, W - 0.306, 0, -2.85, -half)
+  block(W - 0.34, -2.85, 0.697, 1.23)
   const seatX = W - 0.603
   k.box(cream, seatX, 1.752, -4.292, 0.609, 0.491, 0.272)
   k.tube(zinc, seatX, 1.006, -4.331, 0.037, 1.135)

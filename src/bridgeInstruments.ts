@@ -1,8 +1,11 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Craft, group, pi, half, sides, dayglass, type Tick, type Finish } from './craft.ts'
 import { enamel } from './yard.ts'
 import type { Floor } from './walk.ts'
 import { compass, telegraphFace, tellTale, steeringFace, wtd, stepAngle } from './bridgeFaces.ts'
+import { selection, type Station } from './bridgeWatch.ts'
+import type { Sound } from './sound.ts'
 
 export const golden = new T.MeshStandardMaterial({
   color: 0xd6a151,
@@ -75,6 +78,27 @@ const stations = [
   [4.139, -0.879],
 ] as const
 type Action = { lever: T.Group; pointer: T.Group; side: number; target: number; delay: number }
+// Reuse each moving assembly across all ten dial faces. The surrounding
+// brasswork belongs to the static bridge, not to each moving spindle.
+const shared = new Map<string, T.Mesh[]>()
+function assembly(k: Craft, parent: T.Group, key: string) {
+  let parts = shared.get(key)
+  if (!parts) {
+    const byFinish = new Map<T.Material, T.BufferGeometry[]>()
+    for (const { geometry, material, transforms } of k.bins.values()) {
+      const finish = material === polished || material === honey ? golden : material
+      if (!byFinish.has(finish)) byFinish.set(finish, [])
+      for (const m of transforms) byFinish.get(finish)!.push(geometry.clone().applyMatrix4(m))
+    }
+    parts = [...byFinish].map(([mat, pieces]) => {
+      const mesh = new T.Mesh(mergeGeometries(pieces), mat)
+      mesh.castShadow = mesh.receiveShadow = true
+      return mesh
+    })
+    shared.set(key, parts)
+  }
+  for (const mesh of parts) parent.add(mesh.clone())
+}
 function telegraph(k: Craft, f: Floor, root: T.Group, x: number, z: number, id: number) {
   const y = 1.172
   const linked = id === 1 || id === 5
@@ -101,13 +125,13 @@ function telegraph(k: Craft, f: Floor, root: T.Group, x: number, z: number, id: 
     face.tube(golden, 0, 0, 0.047, 0.059, 0.083, 1, 24, 0, half)
     face.tube(honey, 0, 0, 0.103, 0.037, 0.061, 1, 12, 0, half)
     face.tube(polished, 0, 0, 0.142, 0.029, 0.023, 1, 8, 0, half)
-    face.bake(station)
+    k.merge(face, station.position.x, y, z, s * half)
     const pointer = group(station),
       lever = group(station)
     const response = new Craft()
     response.box(ivory, 0, 0.132, 0.021, 0.012, 0.202, 0.009)
     response.tube(ivory, 0, 0.224, 0.023, 0.023, 0.079, 0.062, 3)
-    response.bake(pointer)
+    assembly(response, pointer, 'pointer')
     const a = new Craft()
     a.box(golden, 0, 0.176, 0.104, 0.022, 0.334, 0.029)
     a.box(polished, 0, 0.189, 0.121, 0.009, 0.281, 0.005)
@@ -115,7 +139,7 @@ function telegraph(k: Craft, f: Floor, root: T.Group, x: number, z: number, id: 
     a.tube(ebony, 0, 0.402, 0.104, 0.02, 0.146, 1.297, 20)
     a.ball(ebony, 0, 0.474, 0.104, 0.026, 0.027, 0.026)
     for (const h of [0.34, 0.352, 0.451]) a.tube(golden, 0, h, 0.104, 0.028, 0.011, 1, 20)
-    a.bake(lever)
+    assembly(a, lever, 'handle')
     const target = linked ? s * stepAngle * 4 : 0
     lever.rotation.z = pointer.rotation.z = target
     handles.push({ lever, pointer, target, side: s, delay: 0 })
@@ -134,44 +158,77 @@ function telegraph(k: Craft, f: Floor, root: T.Group, x: number, z: number, id: 
       const arrow = new Craft()
       arrow.tube(polished, 0, 0.028, 0, 0.008, 0.071, 0.09, 6)
       arrow.ball(polished, 0, 0, 0, 0.008)
-      arrow.bake(indicator)
+      assembly(arrow, indicator, 'tell')
       tell.push(indicator)
     }
   }
   f.add(x, z, 0.787, 0.614)
   return { x, z, id, linked, handles, tell, order: linked ? 4 : 0, position: linked ? 0 : 4 }
 }
-export function instruments(k: Craft, f: Floor, root: T.Group, ticks: Tick[]) {
+export function instruments(k: Craft, f: Floor, root: T.Group, ticks: Tick[], controls: Station[]) {
   const set = stations.map(([x, z], i) => telegraph(k, f, root, x, z, i + 1))
   // The two outboard instruments are mechanically coupled. Acknowledgement
   // needles follow the handles with their own short delay.
-  root.userData.order = (x: number, z: number, yaw: number) => {
-    let best = Infinity,
-      chosen = set[0]
-    for (const station of set) {
-      const dx = x - station.x,
-        dz = z - station.z
-      const score = Math.hypot(dx, dz) * 1.237 - (dx * Math.sin(yaw) + dz * Math.cos(yaw)) * 0.549
-      if (score < best) {
-        best = score
-        chosen = station
-      }
-    }
-    const sequence = [4, 3, 2, 1, 0, -2, 0, 1, 3]
+  const sequence = [4, 3, 2, 1, 0, -2, 0, 1, 3]
+  const engine = ['Stopp', 'Äußerst langsam', 'Langsam', 'Halbe Kraft', 'Volle Kraft']
+  const docking = ['Stopp', 'Langsam', 'Hieven', 'Halten', 'Festmachen']
+  const text = (id: number, n: number) => {
+    if (!n) return 'Stopp'
+    if (id === 2) return docking[Math.abs(n)] + ' ' + (n < 0 ? 'achtern' : 'vorn')
+    return engine[Math.abs(n)] + ' ' + (n < 0 ? 'zurück' : 'voraus')
+  }
+  const meanwhile = set.map(() => ({ remaining: 0, sound: undefined as Sound | undefined }))
+  function command(chosen: (typeof set)[number], audio?: Sound) {
     const position = (chosen.position + 1) % sequence.length,
       next = sequence[position]
     for (const station of set) {
       if (station !== chosen && (!chosen.linked || !station.linked)) continue
       station.order = next
       station.position = position
+      const reply = meanwhile[station.id - 1]
+      reply.remaining = 1.084
+      reply.sound = station === chosen ? audio : undefined
       for (const h of station.handles) {
         h.target = h.side * stepAngle * next
         h.delay = h.side > 0 ? 0.842 : 0.718
       }
     }
+    audio?.tone(903, 894, 0.49, 1.84)
+    audio?.tone(1409, 1405, 0.22, 1.29)
+  }
+  const bells = set.map((a, i): Station => ({
+    kind: 'bell',
+    x: a.x,
+    z: a.z,
+    reach: 2.24,
+    prompt() {
+      const response = meanwhile[i].remaining
+      if (response > 0) return 'Gesendet · ' + text(a.id, a.order)
+      if (response > -1.35 && response < 0) return 'Bestätigt · ' + text(a.id, a.order)
+      const label = a.linked ? 'Maschine' : a.id === 2 ? 'Anlegen' : a.id === 3 ? 'Reserve' : 'Achterbrücke'
+      return label + ' · ' + text(a.id, sequence[(a.position + 1) % sequence.length])
+    },
+    engage(audio) {
+      command(a, audio)
+    },
+  }))
+  controls.push(...bells)
+  root.userData.order = (x: number, z: number, yaw: number) => {
+    const i = selection(bells, { x, z, yaw })
+    if (i >= 0) command(set[i])
   }
   ticks.push((_, dt) => {
     for (const station of set) {
+      const reply = meanwhile[station.id - 1]
+      if (reply.remaining !== 0 && reply.remaining > -1.35) {
+        reply.remaining -= dt
+        if (reply.remaining === 0) reply.remaining = -0.001
+        if (reply.remaining < 0 && reply.sound) {
+          reply.sound.tone(1172, 1161, 0.23, 1.13)
+          reply.sound.tone(1826, 1819, 0.095, 0.83)
+          reply.sound = undefined
+        }
+      }
       for (const [j, h] of station.handles.entries()) {
         h.lever.rotation.z += (h.target - h.lever.rotation.z) * (1 - Math.exp(-dt * 9.33))
         h.delay -= dt
@@ -180,7 +237,8 @@ export function instruments(k: Craft, f: Floor, root: T.Group, ticks: Tick[]) {
         const t = station.tell[j]
         if (t)
           t.rotation.z +=
-            ((station.order < 0 ? pi : station.order === 0 ? half : 0) - t.rotation.z) * (1 - Math.exp(-dt * 7))
+            ((station.order < 0 ? pi : station.order === 0 ? half : 0) - t.rotation.z) *
+            (1 - Math.exp(-dt * 7))
       }
     }
   })
@@ -238,9 +296,47 @@ function binnacle(k: Craft, f: Floor, root: T.Group, ticks: Tick[]) {
   const needle = new Craft()
   disk(needle, compass(), 0, 0, 0.044, 0.113)
   needle.bake(rose)
-  ticks.push((t) => (rose.rotation.z = 1.241 + 0.021 * Math.sin(t * 0.453) + 0.004 * Math.cos(t * 1.037)))
+  ticks.push(
+    (t) => (rose.rotation.z = (-71 * pi) / 180 + 0.021 * Math.sin(t * 0.453) + 0.004 * Math.cos(t * 1.037)),
+  )
   f.add(0, z, 0.78, 0.625)
 }
+// A single turned profile keeps the grain continuous through the shoulders
+// of each spoke rather than exposing the butt joints of intersecting parts.
+const spoke = new T.LatheGeometry(
+  [
+    [0.021, 0.09],
+    [0.027, 0.117],
+    [0.027, 0.128],
+    [0.035, 0.141],
+    [0.036, 0.159],
+    [0.027, 0.181],
+    [0.023, 0.201],
+    [0.018, 0.218],
+    [0.022, 0.237],
+    [0.027, 0.257],
+    [0.026, 0.278],
+    [0.017, 0.33],
+    [0.02, 0.369],
+    [0.027, 0.404],
+    [0.029, 0.431],
+    [0.028, 0.458],
+    [0.024, 0.513],
+    [0.028, 0.524],
+    [0.018, 0.546],
+    [0.023, 0.559],
+    [0.029, 0.589],
+    [0.028, 0.61],
+    [0.021, 0.63],
+    [0.024, 0.642],
+    [0.019, 0.654],
+    [0.008, 0.659],
+    [0, 0.66],
+  ].map(([r, h]) => new T.Vector2(r, h)),
+  16,
+)
+const rim = new T.TorusGeometry(0.469, 0.041, 14, 112)
+const moulding = new T.TorusGeometry(1, 0.014, 8, 112)
 export function navigatingHelm(k: Craft, f: Floor, root: T.Group, ticks: Tick[]) {
   const y = 1.024,
     z = -0.141
@@ -257,30 +353,28 @@ export function navigatingHelm(k: Craft, f: Floor, root: T.Group, ticks: Tick[])
   }
   const hub = group(root, 0, y, z),
     wheel = new Craft()
-  wheel.ring(timber, 0, 0, 0, 0.469, 0.041)
+  wheel.put(rim, timber, [0, 0, 0])
   for (const s of sides) {
-    wheel.ring(golden, 0, 0, 0.03 * s, 0.487, 0.008)
-    wheel.ring(honey, 0, 0, 0.03 * s, 0.449, 0.006)
+    wheel.put(moulding, golden, [0, 0, 0.034 * s], [0.487, 0.487, 0.487])
+    wheel.put(moulding, honey, [0, 0, 0.033 * s], [0.449, 0.449, 0.449])
   }
   wheel.tube(golden, 0, 0, 0, 0.11, 0.117, 1, 40, 0, half)
   wheel.tube(honey, 0, 0, 0.063, 0.071, 0.055, 1, 24, 0, half)
   wheel.ball(polished, 0, 0, 0.093, 0.049, 0.049, 0.027)
+  wheel.ring(polished, 0, 0, 0.058, 0.103, 0.004)
+  wheel.ring(golden, 0, 0, 0.093, 0.064, 0.005)
+  wheel.tube(honey, 0, 0, 0.117, 0.028, 0.018, 1, 6, 0, half)
+  wheel.tube(polished, 0, 0, 0.128, 0.017, 0.012, 1, 24, 0, half)
   studs(wheel, 0, 0, 0.062, 0.085, 8, 0.008)
   for (let i = 0; i < 8; i++) {
     const a = new Craft()
-    a.tube(timber, 0, 0.327, 0, 0.018, 0.478, 1, 16)
-    for (const [h, r, l] of [
-      [0.157, 0.029, 0.068],
-      [0.267, 0.024, 0.084],
-      [0.373, 0.021, 0.087],
-      [0.584, 0.027, 0.061],
-    ])
-      a.ball(timber, 0, h, 0, r, l, r)
+    a.put(spoke, timber, [0, 0, 0])
     for (const h of [0.118, 0.201, 0.233, 0.332, 0.411, 0.524, 0.543]) {
       a.tube(h === 0.118 || h === 0.524 ? golden : '1', 0, h, 0, 0.025, 0.014, 1, 16)
     }
-    a.ball(i ? timber : golden, 0, 0.631, 0, 0.026, 0.023, 0.026)
+    if (!i) for (let n = 0; n < 5; n++) a.tube(golden, 0, 0.572 + n * 0.009, 0, 0.03, 0.007, 1, 24)
     a.tube(polished, 0, 0.469, 0.041, 0.017, 0.011, 1, 16, 0, half)
+    a.box(ebony, 0, 0.469, 0.047, 0.021, 0.0028, 0.0015)
     // A spoke is turned about the horizontal spindle.
     const tr = new T.Matrix4().makeRotationZ((pi * i) / 4)
     for (const bin of a.bins.values()) for (const m of bin.transforms) m.premultiply(tr)
@@ -310,14 +404,10 @@ export function navigatingHelm(k: Craft, f: Floor, root: T.Group, ticks: Tick[])
   k.box(enamel('W. T. D.'), 1.045, 1.191, -1.911, 0.226, 0.055, 0.016)
   k.rod(golden, [1.045, 0.977, -1.93], [1.166, 0.977, -1.827], 0.017)
   k.ball(ebony, 1.166, 0.977, -1.827, 0.032)
-  for (const h of [1.213, 0.926]) {
-    k.tube(golden, -0.512, h, -1.974, 0.105, 0.104, 1, 32, 0, half)
-    k.tube(ebony, -0.512, h, -1.917, 0.083, 0.015, 1, 32, 0, half)
-    k.box(golden, -0.512, h + 0.054, -1.875, 0.019, 0.156, 0.033)
-  }
   ticks.push((t, dt) => {
     hub.rotation.z += ((root.userData.angle ?? 0) - hub.rotation.z) * (1 - Math.exp(-dt * 4.2))
-    arrow.rotation.z = 0.933 * Math.sin(hub.rotation.z * 0.387)
+    // Evershed dial marks one degree per PI/79 radians.
+    arrow.rotation.z = (hub.rotation.z * 18) / 79
     const night = dayglass.uniforms.night.value
     golden.envMapIntensity = night ? 0.516 : 1.584
     compass().emissiveIntensity = night ? 1.7 : 0.883

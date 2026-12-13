@@ -134,9 +134,7 @@ function face(identity: number, distant: boolean) {
     }
     last = next
   }
-  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  g.setAttribute('secondary', new T.Float32BufferAttribute(secondary, 3))
-  features(g, pos, id)
+  features(g, pos, uv, secondary, indices, identity, distant)
   g.setIndex(indices)
   g.computeVertexNormals()
   faces.set(key, g)
@@ -182,8 +180,8 @@ export function portrait(head: T.Group, identity: number, distant = false) {
     const colour = [0x211d1c, 0xc1a477, 0x1a1514, 0x121b2a, 0x4b3e32, 0xd5b384][id]
     if (lady) {
       for (const s of sides) {
-        k.ball(0xeee4c4, s * 0.071, 0.074, 0.017, 0.0048)
-        k.ball(brass, s * 0.071, 0.08, 0.017, 0.0022)
+        k.ball(0xeee4c4, s * 0.073, 0.0665, 0.021, 0.0048)
+        k.ball(brass, s * 0.073, 0.0725, 0.021, 0.0022)
       }
     }
     if (member.glasses) spectacles(k, member)

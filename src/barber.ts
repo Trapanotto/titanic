@@ -12,15 +12,15 @@ const combed = new T.MeshStandardMaterial({
 })
 combed.onBeforeCompile = (shader) => {
   shader.vertexShader =
-    'varying vec2 flow;\n' +
+    'attribute float hairline; varying float roots; varying vec2 flow;\n' +
     shader.vertexShader.replace(
       '#include <begin_vertex>',
       `
     #include <begin_vertex>
-    flow=uv;`,
+    flow=uv; roots=hairline;`,
     )
   shader.fragmentShader =
-    'varying vec2 flow;\n' +
+    'varying float roots; varying vec2 flow;\n' +
     shader.fragmentShader
       .replace(
         '#include <color_fragment>',
@@ -34,8 +34,12 @@ combed.onBeforeCompile = (shader) => {
     float fiber=(.42*sin(a)+.29*sin(1.67*a+.246)+.21*cos(a*2.32+1.677))*fade;
     float locks=.96+.196*sin(.236*a+flow.y*2.2)+.079*sin(a*.73+sin(2.7*flow.y));
     float curl=.5+.5*cos(flow.y*11.6+sin(.29*a+flow.y*8.2));
+    // Break the scalp edge up along the comb direction. Fade the fine
+    // strand mask to its mean well before it becomes subpixel.
+    float taper=.41+.071*sin(a*.518)+.031*cos(a*.78)+.195*fiber;
+    if(roots<taper)discard;
     diffuseColor.rgb*=max(.24,1.+fiber)*mix(.93,locks,1.-smoothstep(1.6,10.,fwidth(a)));
-    diffuseColor.rgb*=.87+.29*curl;
+    diffuseColor.rgb*=(.86+.27*curl)*(.79+.21*smoothstep(.12,.94,roots));
     `,
       )
       .replace(
@@ -59,10 +63,12 @@ export function coiffure(identity: number) {
   const pos: number[] = [],
     uv: number[] = [],
     rgb: number[] = [],
+    roots: number[] = [],
     idx: number[] = []
-  function point(x: number, y: number, z: number, u: number, v: number, value: number) {
+  function point(x: number, y: number, z: number, u: number, v: number, value: number, coverage = 1) {
     pos.push(x * 0.001, y * 0.001, z * 0.001)
     uv.push(u, v)
+    roots.push(coverage)
     rgb.push(tone.r * value, tone.g * value, tone.b * value)
   }
   function join(n: number, i: number, j: number) {
@@ -79,29 +85,31 @@ export function coiffure(identity: number) {
         c = Math.cos(a)
       const ripple =
         0.54 * Math.cos(10 * a - 4 * v) + 0.37 * Math.sin(13 * a + 6 * v) + 0.17 * Math.sin(24 * a + 4 * v)
-      const temple = Math.max(0, 1 - Math.abs(c - 0.357) * 6.1)
+      const temple = Math.exp(-(((c - 0.36) * 7.1) ** 2))
       const low =
-        112 +
-        (lady ? 55 : 57) * c -
+        104 +
+        (lady ? 60 : 63) * c -
         3 * (1 - c) -
-        17 * temple +
-        3.35 * ripple +
-        1.32 * Math.sin(a * 37.85) +
-        0.78 * Math.sin(63 * a) +
+        11 * temple +
+        2.85 * ripple +
+        0.76 * Math.sin(a * 37.85) +
         2.7 * Math.sin(3 * a + 0.385) * c * c +
         5 * Math.max(0, -c) ** 2
       const start = Math.asin((low - 116) / (top - 116))
       const b = start + (pi * 0.5 - start) * v
       const neckline = Math.max(0, -c) ** 2 * (1 - clamp(v * 4.5))
-      const r = Math.max(0, Math.cos(b)) * (1 - 0.26 * neckline) * (0.968 + 0.032 * clamp(v * 8))
-      const swell = (lady ? 6 : wave) * ripple
+      const ear = Math.exp(-(((c - 0.11) * 5.86) ** 2)) * (1 - clamp(v * 5))
+      const r =
+        Math.max(0, Math.cos(b)) * (1 - 0.215 * neckline - 0.104 * ear) * (0.968 + 0.032 * clamp(v * 8))
+      const swell = (lady ? 6 : wave) * ripple * (0.42 + 0.58 * clamp(v * 6))
       point(
         r * (radius + swell + 2.4) * s - 5 * side * v,
-        116 + Math.sin(b) * (top - 116) + swell * r - 6 * neckline,
-        -13 + c * r * ((c > 0 ? 142 : 111) + swell) + 16 * neckline,
-        j * 25 + side * v * 156 + 22 * Math.sin(a * 4 + v),
+        116 + Math.sin(b) * (top - 116) + swell * r + 11 * neckline + 16 * ear,
+        -13 + c * r * ((c > 0 ? 142 : 111) + swell) + 34 * neckline * neckline,
+        j * 32 + side * v * 275 + 22 * Math.sin(a * 4 + v),
         v,
         (0.66 + 0.17 * ripple) * (0.76 + 0.24 * clamp(v * 9)),
+        clamp(v * 9.4),
       )
       join(n, i, j)
     }
@@ -285,49 +293,12 @@ export function coiffure(identity: number) {
         )
       }
     }
-    if (member.whiskers) {
-      const white = member.face === 5
-      const curled = member.face === 0
-      for (let j = 0; j < 31; j++) {
-        const q = j / 30,
-          t = random()
-        const y = 69.8 - 7 * q
-        lock(
-          [
-            [s * 0.09, y + 0.5, 101],
-            [s * (8 + 3 * t), y + 1.4, 101 + 2 * t],
-            [s * (19 + t), y - 2, 95 + 2 * t],
-            [s * 28, y - 7.8, 87 + t],
-            [s * (curled ? 43 : 35), y - (curled ? 8 : 17) + t * 3, curled ? 81 : 80],
-          ],
-          j % 3 === 0 ? 1.96 : 0.44,
-          1.05,
-          0.5 + random() * 0.76,
-          9,
-        )
-      }
-      if (white)
-        for (let i = 0; i < 46; i++) {
-          const u = i / 45
-          lock(
-            [
-              [s * 58 * u, 44 + 23 * u, 89 - 51 * u * u],
-              [s * (55 * u + random() * 1.4), 34 + 24 * u, 88 + random() * 2 - 46 * u * u],
-              [s * (45 * u + random() * 2.5), 17 + 17 * u, 81 + random() * 3 - 33 * u * u],
-              [s * (34 * u + random() * 3), 9 + 13 * u + random() * 5, 70 - 24 * u * u],
-            ],
-            1.25,
-            1.23,
-            0.57 + random() * 0.74,
-            8,
-          )
-        }
-    }
   }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+  g.setAttribute('hairline', new T.Float32BufferAttribute(roots, 1))
   g.setIndex(idx)
   g.computeVertexNormals()
   const hair = new T.Mesh(g, combed)

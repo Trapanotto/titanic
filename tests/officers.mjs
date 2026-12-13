@@ -59,7 +59,7 @@ try {
   }
   await p.evaluate(() => {
     const { current: c, view } = qa.world.state
-    Object.assign(view, { x: c.x, z: c.z + 1.57 * c.dir, yaw: (Math.PI / 2) * c.dir, pitch: -0.4 })
+    Object.assign(view, { x: c.x, z: c.z + 2.85 * c.dir, yaw: (Math.PI / 2) * c.dir, pitch: -0.4 })
   })
   for (const [step, state] of ['aufdrehen', 'zudrehen', 'aufdrehen'].entries()) {
     await p.waitForFunction((text) => qa.world.state.action?.label === 'Wasserhahn ' + text, state, {

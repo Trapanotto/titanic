@@ -70,3 +70,46 @@ test('Eyelines diverge for variants of one original portrait and steadiness incr
   assert.ok(Math.max(...first) > 0.18)
   assert.ok(watching.every((x) => Math.abs(x) < 0.051))
 })
+
+test('The two curved eye patches close with the lids and all facial fibres move with their anchors', () => {
+  for (const [id, member] of cast.entries()) {
+    const root = new Group()
+    portrait(root, id)
+    const skin = root.children[0]
+    const { position, socket, secondary } = skin.geometry.attributes
+    const [closed, smile, raised] = skin.geometry.morphAttributes.position
+    for (const shape of skin.geometry.morphAttributes.position) {
+      assert.equal(shape.count, position.count)
+      assert.ok(shape.array.every(Number.isFinite))
+    }
+    let lashes = 0,
+      brow = 0,
+      whiskers = 0
+    const domes = new Set()
+    for (let i = 0; i < position.count; i++) {
+      if (secondary.getZ(i) !== -1) continue
+      if (socket.getZ(i) === 1) {
+        if (secondary.getX(i) !== 0.5) continue
+        const a = position.getX(i) < 0 ? 159 : 386
+        const b = a === 159 ? 145 : 374
+        const v = secondary.getY(i)
+        const chord = position.getZ(a) * (1 - v) + position.getZ(b) * v
+        if (position.getZ(i) - chord > 0.001) domes.add(a)
+        assert.ok(Math.abs(closed.getZ(i) - closed.getZ(a)) < 1e-6)
+        assert.ok(Math.abs(closed.getY(i) - closed.getY(a)) < 1e-6)
+      } else {
+        if (closed.getY(i) - position.getY(i) < -0.003) lashes++
+        if (raised.getY(i) - position.getY(i) > 0.001) brow++
+        if (position.getY(i) < 0.09 && smile.getY(i) - position.getY(i) > 0.002) whiskers++
+      }
+    }
+    assert.equal(domes.size, 2)
+    assert.ok(lashes > 50 && brow > 50)
+    assert.equal(whiskers > 0, Boolean(member.whiskers))
+    const distant = new Group()
+    portrait(distant, id, true)
+    const low = distant.children[0].geometry
+    assert.ok(low.attributes.position.count < 750)
+    assert.ok(low.attributes.socket.array.every(Number.isFinite))
+  }
+})

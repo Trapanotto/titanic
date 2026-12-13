@@ -1,5 +1,6 @@
 import { makeWell } from './landings.ts'
 import { foyers } from './foyer.ts'
+import { domeTrim, tracery } from './stairCarving.ts'
 import * as T from 'three'
 import { finish, Craft, brass, dark, half, pi, sides, light } from './craft.ts'
 import { chandelier, palm } from './furniture.ts'
@@ -16,12 +17,12 @@ cut.absarc(0, -0.67, 4.828, 0, 2 * pi, true)
 rim.holes.push(cut)
 const coffer = new T.ShapeGeometry(rim, 64)
 const glass = new T.SphereGeometry(1, 64, 24, 0, 2 * pi, 0, half)
-export function grand(k: Craft, f: Floor, W: number, L: number, H: number) {
+export function grand(k: Craft, f: Floor, W: number, L: number, H: number, root: T.Group) {
   const oak = '0',
     panel = '2',
     rail = '1'
   makeWell(f)
-  foyers(k, W, L, H)
+  foyers(k, W, L, H, root)
   k.box('2/7/3', 0, 3.27, -5.28, 9.55, 6.55, 0.18)
   k.box('4', 0, 3.36, -5.125, 2.63, 2.63, 0.19)
   for (const s of sides) {
@@ -36,14 +37,21 @@ export function grand(k: Craft, f: Floor, W: number, L: number, H: number) {
       for (let i = 0; i <= 12; i++) {
         const z = 1.32 - i * 0.267,
           h = y1 + ((y2 - y1) * i) / 12 + 0.06
-        k.rod(dark, [x, h, z], [x, h + 0.925, z], 0.024)
-        k.ring(dark, x, h + 0.44, z, 0.121, 0.017, 0, half)
-        k.ball(brass, x, h + 0.44, z, 0.041)
-        k.ball(brass, x, h + 0.81, z, 0.037)
+        k.rod(dark, [x, h, z], [x, h + 0.925, z], 0.017)
+        if (i < 12) tracery(k, x, h + 0.45 + (y2 - y1) / 24, z - 0.1335, 0.267, side)
+        for (const dh of [0.115, 0.795]) k.tube(brass, x, h + dh, z, 0.032, 0.04, 1, 10)
       }
       for (const dy of [0.073, 0.955])
         k.rod(dy > 0.1 ? rail : oak, [x, y1 + dy, 1.37], [x, y2 + dy, -1.96], 0.073, 14)
       k.box(panel, x, y1 + 0.567, 1.37, 0.338, 1.15, 0.338)
+      for (const dh of [0.09, 0.256, 0.958, 1.077]) {
+        k.box(oak, x, y1 + dh, 1.37, 0.387, 0.048, 0.387)
+        k.box(brass, x, y1 + dh + 0.028, 1.37, 0.381, 0.012, 0.381)
+      }
+      for (const edge of sides) {
+        k.box('22', x + edge * 0.172, y1 + 0.61, 1.37, 0.02, 0.625, 0.264)
+        k.box('22', x, y1 + 0.61, 1.37 + edge * 0.172, 0.264, 0.625, 0.02)
+      }
       k.box(oak, x, y1 + 1.156, 1.37, 0.43, 0.114, 0.43)
       k.ball(brass, x, y1 + 1.31, 1.37, 0.135)
     }
@@ -62,8 +70,8 @@ export function grand(k: Craft, f: Floor, W: number, L: number, H: number) {
     k.box('11/4/6', 4.36 * s, 3.19, 4.246, 3.89, 0.23, 5.8)
     k.box('2/5/1', 2.455 * s, 3.03, 4.246, 0.19, 0.48, 5.8)
     for (let i = 0; i <= 11; i++) {
-      k.tube(dark, 2.455 * s, 3.77, 1.45 + i * 0.3, 0.026, 0.94)
-      k.ring(brass, 2.455 * s, 3.81, 1.45 + i * 0.3, 0.119, 0.022, 0, half)
+      k.tube(dark, 2.455 * s, 3.77, 1.45 + i * 0.3, 0.017, 0.94)
+      if (i < 11) tracery(k, 2.455 * s, 3.774, 1.6 + i * 0.3, 0.3)
     }
     k.box(oak, 2.455 * s, 4.236, 3.132, 0.127, 0.107, 3.56)
   }
@@ -87,7 +95,7 @@ export function grand(k: Craft, f: Floor, W: number, L: number, H: number) {
   dome.side = T.DoubleSide
   dome.userData.skylight = true
   k.put(glass, dome, [0, H - 1.7, -0.67], [4.89, 2, 4.89])
-  k.ring('0', 0, H - 1.7, -0.67, 4.9, 0.129, half)
+  domeTrim(k, H - 1.7)
   for (let j = 0; j < 24; j++)
     for (let i = 0; i < 9; i++) {
       const u = Math.sin((j * pi) / 12),
@@ -99,10 +107,6 @@ export function grand(k: Craft, f: Floor, W: number, L: number, H: number) {
       ]
       k.rod(brass, path((i * pi) / 18), path(((i + 1) * pi) / 18), 0.032)
     }
-  for (let i = 0; i <= 8; i++) {
-    const a = (i * pi) / 18
-    k.ring(brass, 0, H - 1.7 + 1.958 * Math.sin(a), -0.67, 4.81 * Math.cos(a), 0.041, half)
-  }
   k.tube(brass, 0, H - 0.45, -0.67, 0.04, 1.42)
   chandelier(k, 0, H - 1, -0.67, 1.95)
   for (const s of sides)

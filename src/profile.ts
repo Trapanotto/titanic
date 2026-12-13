@@ -7,28 +7,28 @@ import { costumes, pi, sides } from './craft.ts'
 // texture follows the projected helix rather than extending along the jaw.
 const reference = [
   [
-    [74, 284, 25, 65],
-    [447, 283, 21, 65],
+    [75, 282, 19, 54],
+    [445, 282, 16, 54],
   ],
   [
-    [604, 295, 17, 45],
-    [958, 296, 14, 45],
+    [612, 306, 12, 31],
+    [952, 304, 11, 32],
   ],
   [
-    [1102, 285, 21, 62],
-    [1480, 284, 18, 60],
+    [1106, 286, 17, 53],
+    [1473, 286, 15, 53],
   ],
   [
-    [76, 780, 21, 68],
-    [452, 779, 19, 63],
+    [75, 777, 16, 54],
+    [460, 777, 14, 54],
   ],
   [
-    [574, 778, 22, 66],
-    [986, 774, 16, 66],
+    [576, 777, 19, 56],
+    [977, 774, 15, 53],
   ],
   [
-    [1084, 781, 12, 53],
-    [1488, 779, 11, 53],
+    [1083, 774, 9, 48],
+    [1492, 774, 9, 48],
   ],
 ]
 const skin = new T.MeshStandardMaterial({
@@ -75,19 +75,19 @@ function ears(identity: number) {
   const n = 24
   // Concha, antihelix, triangular fossa, rounded outer helix and back.
   const shape = [
-    [0, -0.001],
-    [0.21, 0.001],
-    [0.42, 0.0048],
-    [0.51, 0.0064],
+    [0, 0.0028],
+    [0.21, 0.0036],
+    [0.38, 0.0048],
+    [0.5, 0.0068],
     [0.69, 0.0034],
-    [0.8, 0.0055],
-    [0.9, 0.0063],
-    [0.98, 0.0049],
-    [1, 0.001],
-    [0.92, -0.002],
-    [0.72, -0.005],
-    [0.4, -0.005],
-    [0, -0.003],
+    [0.8, 0.0061],
+    [0.9, 0.0071],
+    [0.98, 0.0057],
+    [1, 0.0033],
+    [0.97, 0],
+    [0.83, -0.003],
+    [0.64, -0.0056],
+    [0, -0.008],
   ]
   const scale = id === 1 ? 0.917 : id === 5 ? 1.06 : 1
   for (const s of sides) {
@@ -98,10 +98,15 @@ function ears(identity: number) {
           u = r * Math.sin(a),
           v = r * Math.cos(a)
         const p = pos.length / 3
-        const ridge = relief * (0.85 + 0.18 * v) + 0.002 * Math.exp(-19 * ((u + 0.43) ** 2 + (v + 0.2) ** 2))
-        const y = 0.101 + scale * 0.0305 * v
-        const z = 0.012 - scale * (0.016 * u * (1 + v * 0.217) + 0.006 * v) + ridge * 0.423
-        const x = 0.0755 * scale + 0.0018 * v + 0.0073 * u + ridge - 0.0018 * Math.max(0, -v)
+        const tragus = Math.exp(-15 * ((u + 0.47) ** 2 + (v + 0.17) ** 2))
+        const lobe = Math.exp(-8 * ((u + 0.09) ** 2 + (v + 0.82) ** 2))
+        const ridge = relief * (0.84 + 0.19 * v) + 0.00346 * tragus + 0.00143 * lobe
+        const y = 0.1 + scale * (0.0305 * v - 0.00246 * lobe + 0.00104 * u)
+        const z = 0.012 - scale * (0.0164 * u * (1 + v * 0.217) + 0.006 * v) + ridge * 0.423 + 0.002 * lobe
+        // Recess the inner attachment into the temple, leaving the
+        // helix and tragus clear of the surrounding skin.
+        const root = T.MathUtils.smoothstep(-u, 0.46, 0.99) * 0.0046
+        const x = 0.077 * scale + 0.0032 * v + 0.006 * u + ridge - 0.0018 * Math.max(0, -v) - root
         pos.push(s * x, y, z)
         uv.push((cx + s * rx * (u + 0.13 * v)) / 1536, 1 - (cy - ry * v) / 1024)
         if (i && j) {

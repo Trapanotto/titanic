@@ -1,5 +1,18 @@
 # Titanic im Browser · Bestandsaufnahme vom 13. Dezember 2026
 
+## Vom Steuerrad zur Freitreppe
+
+Der [Brückenrundgang](https://trapanotto.github.io/titanic/?weg=bruecke) führt über neun Stationen bis auf das A-Deck. Beim letzten Messpaar lief je ein frischer Edge-Browser mit WebGL 2 auf der GeForce RTX 3080 bei 1920 × 1080. Der Lauf beginnt am Steuerrad nach dem Laden. Der Test hält die Vorwärtstaste, richtet die Blickrichtung anhand des sichtbaren Pfeils aus und erfasst die Abstände zwischen den Animationsbildern des Browsers. Die acht Teilstrecken dauern zusammen rund 37 Sekunden. Alle Türen werden im normalen Rundgang durchquert.
+
+| Modus | Bilder | Ø Bilder/s | P95 | P99 | Bis 16,67 ms | Über 50,5 ms | Längster Abstand |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Maximal | 5051 | 135,3 | 13,8 ms | 14,0 ms | 99,7 % | 3 | 62,5 ms |
+| Auto | 5149 | 137,8 | 7,1 ms | 13,9 ms | 99,8 % | 2 | 62,5 ms |
+
+Die Automatik blieb in diesem Durchgang auf der höchsten Stufe. Auch bei diesem Ergebnis stockten einzelne Bilder beim Verlassen der Brücke, auf dem Bootsdeck und vor dem Treppenhaus. Die Werte schwankten zwischen den Entwicklungsläufen. Durchgehend 60 Bilder/s auf dem ganzen Schiff sind damit weiterhin offen. Der Test erfasst weder den Seitenaufbau noch die exakte Ausgabe am Monitor. Er lässt sich mit den [Befehlen im README](README.md) wiederholen.
+
+Die Grafik bereitet zusätzliche Materialien, Kabinen, Fenster und Spiegel schon in der Ladephase vor. Der Blick durch eine Tür übernimmt die Tageslichtquelle des jeweiligen Zielraums. Für die Treppengeländer kann die Grafik die Eisenarbeiten einzelner Läufe hinter mehreren Absätzen auslassen. Der neue Materialaufbau für Holz, Teak und Stoffe sowie die Anpassungen der 19 Figurenvarianten werden im gesamten Rundgang verwendet. Die [Figuren](FIGUREN.md) haben weiterhin sechs Porträtvorlagen. Die [Raumfolge](STATIONEN.md) enthält noch Lücken, insbesondere beim historischen direkten Weg zum Ruderhaus.
+
 ## Zweite Messung mit dem erweiterten Bootsdeck
 
 Mit **L** wählt man die Bildqualität. Die Automatik reagiert auf die tatsächlichen Bildabstände im Browser. Sie behält auch unter Last die Personen und die Umgebung bei. Bei Bedarf spart sie Rechenzeit bei der Kantenglättung, der Umgebungsverdeckung, dem Lichtschein und der Auflösung. Auf Deck darf sie ein Schattenbild für etwa 31 Millisekunden weiterverwenden. Bei einer schwingenden Tür zeichnet sie es sofort neu. In der Einstellung **Maximal** bleibt die Automatik ausgeschaltet.

@@ -110,7 +110,8 @@ class Field {
     if (steps === 0) return true
     let started = false
     for (let i = 0; i <= steps; i++) {
-      if (this.narrow && !this.narrow.clear(from.x + (dx * i) / steps, from.z + (dz * i) / steps)) return false
+      if (this.narrow && !this.narrow.clear(from.x + (dx * i) / steps, from.z + (dz * i) / steps))
+        return false
       const x = Math.round((from.x - this.origin.x + (dx * i) / steps) / spacing)
       const z = Math.round((from.z - this.origin.z + (dz * i) / steps) / spacing)
       if (this.distance[z * this.width + x] < 0) {
@@ -149,10 +150,15 @@ class Field {
       const dx = exit.extend.x - exit.x,
         dz = exit.extend.z - exit.z
       const t = Math.max(0, Math.min(1, ((p.x - exit.x) * dx + (p.z - exit.z) * dz) / (dx * dx + dz * dz)))
-      if (Math.hypot(p.x - exit.x - t * dx, p.z - exit.z - t * dz) < (exit.align ?? 0.45)) toward = exit.extend
+      if (Math.hypot(p.x - exit.x - t * dx, p.z - exit.z - t * dz) < (exit.align ?? 0.45))
+        toward = exit.extend
       else if (exit.align && length(p, exit) < 0.49) toward = exit
     } else if (length(p, exit) < 0.45) toward = exit.extend ?? exit
-    return { toward, label: exit.label, distance: Math.max(length(p, exit), (path.length - 1) * this.spacing) }
+    return {
+      toward,
+      label: exit.label,
+      distance: Math.max(length(p, exit), (path.length - 1) * this.spacing),
+    }
   }
 }
 const length = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -160,7 +166,13 @@ function exits(id: string, deck: number, p: Position, room: Room, compartment?: 
   if (deck < 0) {
     const label = 'Zum Gang'
     if (outdoor.has(id)) {
-      return deckDoors(id).map((door) => ({ ...threshold(door, 0.72), label, extend: threshold(door, -0.52) }))
+      return deckDoors(id).map((door) => ({
+        ...threshold(door, 1.92),
+        label,
+        through: true,
+        align: 0.24,
+        extend: threshold(door, -0.52),
+      }))
     }
     if (id === 'mail') {
       if (room.target === 'mail')
@@ -348,7 +360,9 @@ export class Navigator {
                         z: rung.z,
                         extend: { x: rung.x - 0.827 * rung.side, z: rung.z },
                         label:
-                          Math.abs(rung.destination.tier) > Math.abs(f.tier) ? 'Leiter hinauf' : 'Leiter hinab',
+                          Math.abs(rung.destination.tier) > Math.abs(f.tier)
+                            ? 'Leiter hinauf'
+                            : 'Leiter hinab',
                       },
                     ]
                   : local
@@ -360,7 +374,17 @@ export class Navigator {
                         },
                       ]
                     : exits(id, d, p, this.goal, compartment)
-      this.field = new Field(f, stops, d >= 0)
+      // The two flights are equidistant at the boat landing door. Commit
+      // to the unobstructed side before turning. Recalculating the choice
+      // on the centreline can send a visitor back across the moving leaf.
+      const enteringLanding =
+        id === 'stairs' &&
+        f.tier === -1 &&
+        wanted !== -1 &&
+        Math.abs(p.x) < 0.7 &&
+        p.z > 5 &&
+        stops.length === 2
+      this.field = new Field(f, enteringLanding ? stops.filter((e) => e.x < 0) : stops, d >= 0)
       this.floor = f
       this.last = undefined
     }
@@ -370,14 +394,27 @@ export class Navigator {
     const door = f.threshold
     if (door) {
       const { depth, side } = doorOffset(door, p)
+      // The deck door swings into the room. Finish clearing the open leaf
+      // before turning towards the descending flight or along the promenade.
+      const outward = this.field.exits.find(
+        (e) =>
+          e.extend &&
+          length(e, door) < (outdoor.has(id) ? 1.7 : 0.77) &&
+          doorOffset(door, e.extend).depth < 0 &&
+          Math.abs(doorOffset(door, e.extend).side) < 0.1,
+      )
+      if (!outward && outdoor.has(id) && depth >= 0 && depth < 1.448 && Math.abs(side) < 0.37) {
+        const clear = insideDoor(door, 1.48)
+        if (f.clear(clear.x, clear.z) && !this.field.exits.some((e) => length(e, p) < 0.52)) {
+          this.last = undefined
+          return {
+            toward: clear,
+            label: 'Durch die Tür',
+            distance: length(p, clear) + (this.field.next(clear)?.distance ?? 0),
+          }
+        }
+      }
       if (depth < 0.419 && Math.abs(side) < 0.302) {
-        const outward = this.field.exits.find(
-          (e) =>
-            e.extend &&
-            doorOffset(door, e.extend).depth < 0 &&
-            Math.abs(doorOffset(door, e.extend).side) < 0.1 &&
-            length(e, door) < 0.77,
-        )
         const toward = insideDoor(door, outward ? -0.321 : 0.608)
         const next = this.field.next(insideDoor(door, 0.525))
         this.last = undefined

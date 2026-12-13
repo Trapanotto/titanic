@@ -250,7 +250,7 @@ void main(){
   `
    c=outgoingLight;
  }
- gl_FragColor=vec4(c*mix(1.92,1.,night),1.);
+ gl_FragColor=vec4(c*mix(1.26,1.,night),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`

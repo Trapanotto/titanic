@@ -57,7 +57,7 @@ const points: [string, string, number, number, number, number][] = [
   ['third', 'Stühle am Quergang', -3.84, 8.43, 1.29, -0.19],
   ['third', 'Treppe zur Scotland Road', 0, -6.56, 3.141592653589793, -0.426],
   ['third', 'Achterer Speisesaal', 3.84, 13.94, -0.52, -0.13],
-  ['bridge', 'Steuerrad', 0, 1.392, 0, -0.235],
+  ['bridge', 'Steuerrad', 0, 1.017, 0, -0.27],
   ['bridge', 'Maschinentelegraf', -3.473, -0.474, 0.932, -0.569],
   ['bridge', 'Kartentisch', -2.496, 0.41, pi, -0.569],
   ['bridge', 'Brückennock', -9.58, 0.752, 1.008, -0.145],

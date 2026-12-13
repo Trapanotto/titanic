@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { windowShader } from './waterView.ts'
 import { boiserie } from './boiserie.ts'
+import { surface } from './surface.ts'
 
 export const V = T.Vector3,
   pi = Math.PI,
@@ -117,7 +118,6 @@ export function finish(f: Finish) {
       map,
       roughness: [0, 1, 2, 7, 11].includes(i) ? 0.42 : 0.73,
       bumpMap: map,
-      bumpScale: i === 10 ? 0.012 : 0.021,
     })
     if (i === 19) {
       mat.roughness = 0.28
@@ -132,6 +132,7 @@ export function finish(f: Finish) {
       mat.emissiveMap = map
       mat.emissive.setScalar(i === 6 ? 1.5 : 0.55)
     }
+    surface(mat,i)
   }
   mats.set(key, mat)
   return mat

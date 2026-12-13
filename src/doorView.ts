@@ -263,10 +263,12 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   return {
     camera,
     moving: () => swing.turn > 0 && swing.turn < 1,
-    prime(eye: T.PerspectiveCamera) {
+    prime(eye: T.PerspectiveCamera, style: GateStyle = 'deck') {
       allocate()
       renderer.initRenderTarget(target)
       renderer.compile(screen, eye, scene)
+      renderer.compile(jamb, eye, scene)
+      renderer.compile(leaves.get(style)!, eye, scene)
     },
     visible,
     aperture(link: Gateway, p: Parameters<GateSwing['aperture']>[1], dt: number) {

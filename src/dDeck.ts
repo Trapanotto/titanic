@@ -3,6 +3,7 @@ import { Craft, group, brass, cream, clamp, pi, sides, type Tick } from './craft
 import { place } from './catalog.ts'
 import { interior } from './rooms.ts'
 import { wellY } from './landings.ts'
+import { visibleRails } from './foyer.ts'
 import { diningAxis, diningSpan, stairOpening, bathAxis, bathSpan } from './saloonDoors.ts'
 import type { Floor } from './walk.ts'
 import type { Walker } from './passages.ts'
@@ -154,6 +155,7 @@ export function buildSalons(root: T.Group, ticks: Tick[]) {
     rooms.dining.node.visible = atLanding
     rooms.reception.node.visible = atLanding
     rooms.stairs.node.visible = true
+    visibleRails(rooms.stairs.node, eye.y - axes.stairs.y)
     let opening = false
     for (const update of doors) if (update(inLobby, dt)) opening = true
     return opening

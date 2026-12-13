@@ -50,6 +50,16 @@ export class GateSwing {
     // Ease towards the open limit, then hold through the return path.
     // Minimum clearance also covers sprinting and a frame after loading.
     const facing = Math.cos(p.yaw - link.here.yaw)
+    // Someone at the helm has their back to the chart-room door. Keep a
+    // closed leaf at rest until they turn or actually back into the opening.
+    if (
+      !link.fromHall &&
+      link.gate.target === 'bridge' &&
+      this.position === 0 &&
+      facing < -0.38 &&
+      distance > 0.53
+    )
+      return false
     const approaching = near < 0.91 && distance < 2.427 && facing > 0.28
     const inPassage = near < 0.727 && distance < 1.523
     const pastShoulder = this.position > 0.43 && near < 0.932 && distance < 1.734
@@ -58,7 +68,10 @@ export class GateSwing {
     const forward = this.hold > 0
     const guard = smooth((1.076 - near) / 0.373) * smooth((2.039 - distance) / 0.642)
     const fade = Math.min(1, (2.91 - distance) / 0.35, (1.443 - near) / 0.421)
-    this.position = Math.max(guard, Math.min(Math.max(0, fade), this.position + dt * (forward ? 2.19 : -1.89)))
+    this.position = Math.max(
+      guard,
+      Math.min(Math.max(0, fade), this.position + dt * (forward ? 2.19 : -1.89)),
+    )
     // A closed porthole still needs the camera in the adjacent room.
     return this.turn > 0.0001 || gateStyle(link.gate) !== 'salon'
   }

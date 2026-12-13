@@ -5,7 +5,9 @@ import { company } from './company.ts'
 import type { Place } from './catalog.ts'
 import type { Floor } from './walk.ts'
 import { enamel, cover, windlass, winch } from './yard.ts'
-import { chart, log, compass, canvasPanel } from './bridgeFaces.ts'
+import { chart, log, canvasPanel, fixes, plot } from './bridgeFaces.ts'
+import { watch, type Station } from './bridgeWatch.ts'
+import { bridgeFlank, whistles } from './bridgeSignals.ts'
 import { ebony, golden, honey, glazing, instruments, navigatingHelm } from './bridgeInstruments.ts'
 
 const timber = '20',
@@ -72,7 +74,7 @@ function lookout(k: Craft) {
   k.tube(rail, 0, 12.357, -16.611, 1.181, 0.125, 1, 28)
   for (let i = 0; i < 8; i++) k.tube(ebony, 0, -5.3 + i * 3.665, -18.676 + i * 0.429, 0.328, 0.082, 1, 20)
 }
-function casement(k: Craft, x: number, z: number, w: number, H: number, index: number) {
+function casement(k: Craft, x: number, z: number, w: number, H: number, index?: number) {
   const sash = w * 0.766
   k.box(wall, x, 0.617, z, w, 1.234, 0.127)
   k.box(wall, x, H - 0.337, z, w, 0.674, 0.127)
@@ -84,17 +86,56 @@ function casement(k: Craft, x: number, z: number, w: number, H: number, index: n
       k.ball(honey, x + s * (sash / 2 + 0.064), y, z + 0.073, 0.012, 0.012, 0.008)
     k.box(timber, x, 1.729 + s * 0.493, z + 0.05, sash, 0.042, 0.068)
   }
-  if (index !== 0 && Math.abs(index) !== 3) k.box(glazing, x, 1.728, z + 0.033, sash, 0.975, 0.014)
+  if (index !== 0 && Math.abs(index ?? 1) !== 3) k.box(glazing, x, 1.728, z + 0.033, sash, 0.975, 0.014)
   k.box(timber, x, 1.207, z + 0.058, w, 0.061, 0.168)
   k.box(golden, x, 1.238, z + 0.106, w, 0.008, 0.019)
   k.box(rail, x, 2.28, z + 0.066, w, 0.066, 0.088)
+  k.box(timber, x, 0.059, z + 0.072, w, 0.116, 0.093)
+  if (index === undefined) {
+    // Painted tongue-and-groove boards in the wing cabs. Only the central
+    // enclosure stows the large storm panels under its forward lights.
+    for (let j = 0; j < 7; j++) k.box(0xcac0ae, x + ((j - 3) * w) / 7, 0.64, z + 0.063, 0.004, 1.06, 0.006)
+    return
+  }
+  // Slide channels, turned stops and keepers on the opening lights.
+  for (const q of sides) {
+    const a = x + (q * sash) / 2
+    k.box(honey, a, 1.73, z + 0.101, 0.017, 0.959, 0.006)
+    k.box(golden, a, 1.349, z + 0.11, 0.044, 0.097, 0.018)
+    k.rod(honey, [a, 1.344, z + 0.117], [a - q * 0.053, 1.306, z + 0.137], 0.009)
+    k.tube(ebony, a - q * 0.054, 1.306, z + 0.142, 0.012, 0.026, 1, 8, 0, half)
+    for (const j of sides) {
+      k.tube(ebony, a, 1.35 + j * 0.035, z + 0.121, 0.004, 0.005, 1, 8, 0, half)
+      k.box('1', x + q * 0.353, 0.59 + j * 0.247, z + 0.131, 0.028, 0.502, 0.021)
+      k.box(honey, x + q * 0.218, 0.59 + j * 0.447, z + 0.137, 0.018, 0.043, 0.015)
+    }
+  }
+  k.box(rail, x, 1.124, z + 0.103, w, 0.047, 0.051)
+  k.shade(x, z + 0.171, 2.419, 0.732)
   // Lower shutters have lifting handles and round inspection lights.
   k.box(casework, x, 0.593, z + 0.083, 0.788, 1.014, 0.045)
-  k.box('0', x, 0.59, z + 0.114, 0.702, 0.923, 0.024)
+  k.box('1', x, 0.59, z + 0.114, 0.702, 0.923, 0.024)
   if (index !== 1) {
     k.tube(golden, x, 0.588, z + 0.133, 0.157, 0.031, 1, 32, 0, half)
-    k.tube(cream, x, 0.588, z + 0.151, 0.132, 0.011, 1, 32, 0, half)
+    k.tube(ebony, x, 0.588, z + 0.151, 0.137, 0.011, 1, 32, 0, half)
+    k.tube(cream, x, 0.588, z + 0.158, 0.124, 0.004, 1, 32, 0, half)
+    k.put(newDial, glazing, [x, 0.588, z + 0.163], [0.124, 0.124, 1])
     k.ring(honey, x, 0.588, z + 0.17, 0.148, 0.009)
+    for (let i = 0; i < 12; i++) {
+      const a = (i * pi) / 6
+      k.tube(
+        honey,
+        x + 0.143 * Math.sin(a),
+        0.588 + 0.143 * Math.cos(a),
+        z + 0.157,
+        0.006,
+        0.008,
+        1,
+        6,
+        0,
+        half,
+      )
+    }
   }
   for (const s of sides) {
     const X = x + s * 0.397
@@ -102,7 +143,6 @@ function casement(k: Craft, x: number, z: number, w: number, H: number, index: n
     for (const h of [0.548, 0.69]) k.rod(golden, [X, h, z + 0.097], [X, h, z + 0.198], 0.016)
     for (const y of [0.169, 0.992]) k.box(honey, x + s * 0.327, y, z + 0.136, 0.108, 0.049, 0.021)
   }
-  k.box(timber, x, 0.059, z + 0.072, w, 0.116, 0.093)
 }
 function railings(k: Craft, w: number, h: number) {
   for (const s of sides) {
@@ -119,42 +159,14 @@ function railings(k: Craft, w: number, h: number) {
     k.merge(local, 0, 0, s * h, s > 0 ? pi : 0)
   }
 }
-function signal(k: Craft, x: number, z: number) {
-  k.tube(timber, x, 0.388, z, 0.122, 0.769, 1, 24)
-  k.tube(ebony, x, 0.074, z, 0.212, 0.148, 1, 24)
-  k.tube(golden, x, 0.916, z, 0.139, 0.317, 1, 24)
-  k.tube(honey, x, 1.092, z, 0.192, 0.066, 1, 28)
-  k.tube(golden, x, 1.116, z, 0.173, 0.082, 1, 28)
-  k.ring(golden, x, 1.167, z, 0.152, 0.012, half)
-  k.tube(cream, x, 1.168, z, 0.141, 0.006, 1, 32)
-  k.put(newDial, compass(), [x, 1.175, z], [0.135, 0.135, 1], [-half, 0, 0])
-  for (let i = 0; i < 32; i++)
-    k.box(
-      ebony,
-      x + 0.124 * Math.sin((i * pi) / 16),
-      1.174,
-      z + 0.124 * Math.cos((i * pi) / 16),
-      0.006,
-      0.004,
-      i % 4 ? 0.017 : 0.034,
-      (i * pi) / 16,
-    )
-  k.rod(ebony, [x - 0.148, 1.204, z - 0.112], [x + 0.148, 1.204, z + 0.112], 0.013)
-  for (const s of sides) k.box(honey, x + s * 0.136, 1.236, z + s * 0.098, 0.028, 0.117, 0.011, 0.673)
-  k.shade(x, z, 0.84)
-}
 function wings(k: Craft, f: Floor, W: number, L: number, H: number) {
   for (const s of sides) {
     const a = new Craft(),
       front = 6.191
     railings(a, front, L)
-    for (let i = 0; i < 7; i++) {
-      const x = ((i - 3) * front) / 7
-      a.box(glazing, x, 1.729, -L, front / 7, 1.204, 0.021)
-      a.tube(cream, x - front / 14, 1.716, -L, 0.029, 1.356, 1, 12)
-      a.tube(honey, x - front / 14, 1.113, -L, 0.043, 0.102, 1, 12)
-    }
-    a.box(timber, 0, 2.353, -L, front, 0.086, 0.105)
+    for (let j = 1; j < 49; j++)
+      for (const t of sides)
+        a.box(0xcac0ae, (j / 49 - 0.5) * front, 0.485, t * (L - 0.047), 0.006, 0.767, 0.003)
     k.merge(a, s * 7.769, 0, 0)
     // Open air between the shelter and corner cabs. Unobstructed side views.
     const mid = 10.864,
@@ -162,12 +174,12 @@ function wings(k: Craft, f: Floor, W: number, L: number, H: number) {
     for (const t of sides)
       for (let j = 0; j < 3; j++) {
         const b = new Craft()
-        casement(b, 0, 0, span / 3, H, 0)
+        casement(b, 0, 0, span / 3, H)
         k.merge(b, s * (mid + ((j + 0.5) * span) / 3), 0, t * L, t < 0 ? 0 : pi)
       }
     for (let i = -2; i <= 2; i++) {
       const b = new Craft()
-      casement(b, 0, 0, L * 0.4, H, 0)
+      casement(b, 0, 0, L * 0.4, H)
       k.merge(b, s * W, 0, i * L * 0.4, -s * half)
     }
     k.box(cream, s * (mid + span * 0.5), H + 0.042, 0, span + 0.34, 0.125, 2 * L + 0.224)
@@ -177,15 +189,18 @@ function wings(k: Craft, f: Floor, W: number, L: number, H: number) {
       f.add(s * mid, t * 1.734, 0.161, 0.784)
     }
     k.box(wall, s * mid, H - 0.267, 0, 0.141, 0.564, 2 * L)
-    signal(k, s * 12.442, -0.891)
-    f.add(s * 12.442, -0.891, 0.414, 0.428)
     for (const t of sides) {
-      k.rod(ebony, [s * (mid - 0.073), H - 0.334, t * 1.813], [s * (mid - 0.073), H - 0.334, t * 0.623], 0.021)
+      k.rod(
+        ebony,
+        [s * (mid - 0.073), H - 0.334, t * 1.813],
+        [s * (mid - 0.073), H - 0.334, t * 0.623],
+        0.021,
+      )
       k.shade(s * mid, t * 1.734, 0.642)
     }
   }
 }
-function chartDesk(k: Craft, f: Floor, x: number, z: number, i: number) {
+function chartDesk(k: Craft, f: Floor, x: number, z: number) {
   const a = new Craft()
   a.box(timber, 0, 0.501, -0.053, 1.965, 0.974, 0.686)
   for (const s of sides) {
@@ -202,15 +217,15 @@ function chartDesk(k: Craft, f: Floor, x: number, z: number, i: number) {
   a.box(timber, 0, 1.008, 0, 2.094, 0.081, 0.884)
   for (const s of sides) a.box(rail, s * 1.018, 1.074, 0, 0.057, 0.052, 0.871)
   a.box(rail, 0, 1.071, -0.406, 2.094, 0.058, 0.058)
-  a.put(sheet, chart(i), [-0.159, 1.051, 0.009], [1.162, 0.738, 1], [-half, 0.024, 0])
+  a.put(sheet, chart(), [-0.159, 1.051, 0.009], [1.162, 0.738, 1], [-half, 0.024, 0])
   a.put(sheet, log(), [0.714, 1.052, 0.117], [0.275, 0.36, 1], [-half, -0.116, 0])
   a.box(ebony, 0.743, 1.061, 0.153, 0.017, 0.018, 0.176, 0.373)
-  for (const x of [-0.561, -0.501]) {
-    a.box('0', x, 1.063, 0.061, 0.052, 0.016, 0.422, -0.64)
-    for (const d of sides) a.tube(golden, x + d * 0.077, 1.078, 0.061 - d * 0.103, 0.008, 0.015, 1, 8)
+  for (const x of [-0.661, -0.588]) {
+    a.box('0', x, 1.063, 0.061, 0.052, 0.016, 0.422, -0.32)
+    for (const d of sides) a.tube(golden, x + d * 0.04, 1.078, 0.061 - d * 0.122, 0.008, 0.015, 1, 8)
   }
-  for (const s of sides) a.rod(golden, [0.214, 1.066, -0.19], [0.18 + s * 0.063, 1.066, 0.018], 0.006)
-  a.tube(golden, 0.21, 1.069, -0.189, 0.018, 0.018)
+  for (const s of sides) a.rod(golden, [0.344, 1.058, -0.19], [0.31 + s * 0.063, 1.058, 0.018], 0.006)
+  a.tube(golden, 0.34, 1.061, -0.189, 0.018, 0.018)
   a.tube(ebony, 0.929, 1.088, -0.242, 0.051, 0.074)
   a.rod(golden, [0.929, 1.087, -0.248], [0.872, 1.288, -0.296], 0.007)
   // Shaded chart light and a row of rolled charts.
@@ -227,6 +242,44 @@ function chartDesk(k: Craft, f: Floor, x: number, z: number, i: number) {
   a.shade(0, 0, 2.935, 1.562)
   k.merge(a, x, 0, z, pi)
   f.add(x, z, 2.057, 0.852)
+}
+function chartReader(root: T.Group, ticks: Tick[], stations: Station[], x: number, z: number) {
+  const chartFrame = new T.Group()
+  chartFrame.position.set(x + 0.159, 1.051, z - 0.009)
+  chartFrame.rotation.y = pi + 0.024
+  root.add(chartFrame)
+  const marker = new T.Group(),
+    ring = new Craft()
+  marker.name = 'Mittagsposition'
+  chartFrame.add(marker)
+  ring.ring(golden, 0, 0.005, 0, 0.044, 0.005, half)
+  ring.put(newDial, glazing, [0, 0.006, 0], [0.043, 0.043, 1], [-half, 0, 0])
+  ring.rod(honey, [0, 0.006, 0.044], [0.034, 0.006, 0.093], 0.006)
+  ring.rod(timber, [0.034, 0.009, 0.093], [0.075, 0.009, 0.152], 0.009)
+  ring.bake(marker)
+  const points = fixes.map(({ west, north }) => {
+    const p = plot(west, north)
+    return new T.Vector3((p.x / 1536 - 0.5) * 1.162, 0, (p.y / 960 - 0.5) * 0.738)
+  })
+  let selected = -1
+  marker.position.set(-0.027, 0, 0.129)
+  stations.push({
+    kind: 'plot',
+    x,
+    z,
+    reach: 1.855,
+    prompt: () =>
+      selected < 0
+        ? 'Mittagspositionen verfolgen'
+        : fixes[selected].day + '. April · ' + fixes[selected].run + ' Seemeilen',
+    engage(audio) {
+      selected = (selected + 1) % fixes.length
+      audio.tone(715, 177, 0.067, 0.37, true)
+    },
+  })
+  ticks.push((_, dt) => {
+    if (selected >= 0) marker.position.lerp(points[selected], 1 - Math.exp(-dt * 7))
+  })
 }
 function lining(k: Craft, f: Floor, H: number, L: number) {
   // Rear windows look into the wheelhouse. The telemotor and dedicated
@@ -310,7 +363,7 @@ function lining(k: Craft, f: Floor, H: number, L: number) {
     }
     k.box(honey, s * 0.113, 1.014, L - 0.165, 0.052, 0.159, 0.026)
     k.ball(golden, s * 0.113, 1.026, L - 0.206, 0.032)
-    chartDesk(k, f, s * 2.579, L - 0.566, s)
+    chartDesk(k, f, s * 2.579, L - 0.566)
     for (const t of sides) {
       k.box(cream, s * 4.692, H / 2, t * (L - 0.207), 0.143, H, 0.414)
       k.box(timber, s * 4.692, 1.211, t * (L - 0.437), 0.141, 2.422, 0.044)
@@ -329,7 +382,8 @@ export function bridge(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Plac
   const W = p.width / 2,
     L = p.length / 2,
     H = p.height
-  f.spawn = { x: 0, z: 1.392, yaw: 0, pitch: -0.235 }
+  // Leave the swing arc of the passage door behind the observer.
+  f.spawn = { x: 0, z: 1.017, yaw: 0, pitch: -0.27 }
   k.box('10/14/2', 0, -0.103, 0, 2 * W, 0.206, 2 * L)
   k.box('16/6/3', 0, H + 0.072, 0, 9.565, 0.145, 2 * L + 0.242)
   for (let j = -4; j <= 4; j++) {
@@ -345,8 +399,15 @@ export function bridge(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Plac
   lookout(k)
   wings(k, f, W, L, H)
   lining(k, f, H, L)
-  instruments(k, f, root, ticks)
+  const controls: Station[] = []
+  instruments(k, f, root, ticks, controls)
   navigatingHelm(k, f, root, ticks)
+  whistles(k, root, ticks, controls, -0.512, -L + 0.209)
+  for (const s of sides) {
+    bridgeFlank(k, f, root, ticks, controls, s, L, H)
+    chartReader(root, ticks, controls, s * 2.579, L - 0.566)
+  }
+  watch(root, controls)
   const lightWell: T.PointLight[] = []
   for (const s of sides) {
     for (const x of [2.693, 7.714, 12.071]) {

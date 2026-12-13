@@ -4,10 +4,11 @@ import { lit, dayglass } from './craft.ts'
 import { deskOffset, roomSide } from './fitout.ts'
 import { lightSource } from './insidePane.ts'
 import { depthScale, type Room } from './manifest.ts'
+import { captainLink } from './captainDoors.ts'
 
 // The same luminaires are used in the full-size corridor and in the local
 // room viewed through a window. No light depends on the observer's distance.
-export function cabinLight(root: T.Group, remote = false) {
+export function cabinLight(root: T.Group, remote = false, off?: ReadonlySet<string>) {
   const sky = lit(root, 0, 0, 0, 0)
   const reading = lit(root, 0, 0, 0, 0)
   const sideLamp = lit(root, 0, 0, 0, 0, 1.74, 0xffc17d)
@@ -24,6 +25,13 @@ export function cabinLight(root: T.Group, remote = false) {
   let previous: Room | undefined
   let powered = false
   return (c: Room | undefined, on: boolean, moving = false) => {
+    // Anchor the shadow camera to the same fixture throughout both rooms.
+    // Reuse the two reading lights for the other room's bulb and skylight.
+    const adjoining = remote ? undefined : captainLink(c)
+    if (adjoining) {
+      c = adjoining.rooms[1]
+      on = !off?.has(c.key)
+    }
     // Allocate one spot map for the entire network, even across door swings.
     // Only draw the extra shadow pass while a furnished cabin is lit.
     bulb.shadow.autoUpdate = false
@@ -77,7 +85,20 @@ export function cabinLight(root: T.Group, remote = false) {
       reading.position.set(x + (0.63 - (first ? deskOffset(c) : 0)) * dir, y + 1.132, z + dir * 3.97)
       reading.distance = 2.15
       reading.intensity = on && (first || c.kind === 'office') ? 0.245 : 0
-      if (first && on) {
+      if (adjoining) {
+        const second = adjoining.rooms[0]
+        reading.position.set(second.x, y + 2.087, lampZ)
+        reading.distance = 3.68
+        reading.color.set(0xffd3a1)
+        reading.intensity = off?.has(second.key) ? 0 : 6.85
+        sideLamp.position.set(second.x, y + 1.67, z + dir * 4.03)
+        sideLamp.color.copy(sky.color)
+        sideLamp.distance = 3.88
+        const source = lightSource(second)
+        sideLamp.intensity = !source ? 0 : (source === 'window' ? 2.93 : 1.42) * (day ? 1 : 0.085)
+      } else if (first && on) {
+        sideLamp.color.set(0xffc17d)
+        sideLamp.distance = 1.74
         sideLamp.position.set(x + dir * roomSide(c) * (c.w / 2 - 0.335), y + 1.584, z + dir * 2.19)
         sideLamp.intensity = 0.36
       }

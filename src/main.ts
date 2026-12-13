@@ -5,6 +5,7 @@ import { suiteInfo, suiteView } from './parlours.ts'
 import { localBathTitle } from './bathStops.ts'
 import { tourStops, type TourStop } from './tourStops.ts'
 import { Navigator, markHere, type Mark } from './navigator.ts'
+import { WatchRoute, wheel } from './watch.ts'
 import { deckOnStairs, isFlight } from './landings.ts'
 import { bindLetter, letterHTML } from './writingLetter.ts'
 import { atCounter, Telegram } from './telegram.ts'
@@ -145,10 +146,12 @@ const roomsByLink = new Map([
   ['mannschaft', 'berths'],
   ['mehrbettkabinen', 'steerage'],
 ])
-const roomQuery = token(query.get('raum') ?? '')
+const watchTour = token(query.get('weg') ?? '') === 'bruecke'
+const roomQuery = watchTour ? 'bruecke' : token(query.get('raum') ?? '')
 const boilerEntry = boilerRooms.find((c) => token(c.title) === roomQuery)
 const direct = boilerEntry?.target ?? roomsByLink.get(roomQuery)
-if (direct)
+if (watchTour) document.querySelector('#home [data-action=tour]')!.textContent = 'Brückenrundgang starten'
+else if (direct)
   document.querySelector('#home [data-action=tour]')!.textContent =
     (boilerEntry?.title ?? (direct === 'dining' ? 'Speisesaal' : place(direct).title)) + ' betreten'
 const entry = query.get('treppe')?.toUpperCase()
@@ -383,7 +386,9 @@ function map() {
       ' Standort merken</button><button data-action="wire">' +
       icon('book') +
       (telegram.text ? ' Mein Telegramm' : ' Funktelegramm aufgeben') +
-      '</button>' +
+      '</button><button data-action="watch">' +
+      icon('compass') +
+      ' Brückenrundgang</button>' +
       marks
         .map(
           (m, i) =>
@@ -828,6 +833,11 @@ function floorChart() {
   })
 }
 async function beginTour() {
+  if (watchTour) {
+    await go('bridge', undefined, wheel)
+    if (world && onTour()) route = new WatchRoute()
+    return
+  }
   const aim = token(query.get('blick') ?? '')
   if (destination) {
     const c = destination
@@ -1001,6 +1011,13 @@ function act(action: string) {
     case 'cancelroute':
       route = undefined
       dialog.close()
+      break
+    case 'watch':
+      if (onTour() && active !== 'orbit') {
+        route = new WatchRoute()
+        dialog.close()
+        notice('Brückenrundgang · Folge dem Pfeil zum Steuerrad')
+      }
       break
     case 'wire':
       if (onTour() && active !== 'orbit') wirePanel()
@@ -1371,8 +1388,14 @@ function loop(now: number) {
         if ($('deck').textContent !== deck) $('deck').textContent = deck
         $('spray').style.opacity = String(s.splash)
         if (!s.climbing && route?.reached(active, s.current, s.view, s.floor.tier, s.compartment)) {
-          notice('Angekommen · ' + (route.mark?.label ?? nameOf(route.goal)))
-          route = undefined
+          const arrival = route.mark?.label ?? nameOf(route.goal)
+          if (route instanceof WatchRoute) {
+            route = route.following()
+            notice(route ? arrival : 'Brückenrundgang beendet · Freitreppe auf dem A-Deck')
+          } else {
+            notice('Angekommen · ' + arrival)
+            route = undefined
+          }
         }
         const guidance =
           route && !s.swimming && !s.climbing ? route.next(active, s.floor, s.view, s.compartment) : undefined

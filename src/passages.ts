@@ -13,6 +13,7 @@ import { lightSource, partition, sashPanel } from './insidePane.ts'
 import { aperture } from './lightOpenings.ts'
 import { indexLights, lightPassage } from './passageLight.ts'
 import { cabinLight } from './cabinLight.ts'
+import { captainDoors, captainLink, linkFloor, linkWall } from './captainDoors.ts'
 import { gateLeaf } from './gateLeaf.ts'
 import { frame, handle, rose } from './joinery.ts'
 import { bunk } from './pullman.ts'
@@ -88,8 +89,8 @@ function floorPlan(d: number) {
     if (c.kind && c.kind !== 'gate') {
       for (const s of sides) f.add(x + (s * (w + 1.12)) / 4, z, (w - 1.12) / 2, 0.185)
       if (c.area) continue
-      f.add(x - w / 2, z + c.dir * 2.32, 0.104, 4.65)
-      f.add(x + w / 2, z + c.dir * 2.32, 0.104, 4.65)
+      for (const side of sides)
+        if (!linkFloor(c, f, side)) f.add(x + (side * w) / 2, z + c.dir * 2.32, 0.104, 4.65)
       const voidDepth = roomDepth - (c.depth ?? roomDepth)
       f.add(x, z + c.dir * (roomDepth - voidDepth / 2), w, 0.118 + voidDepth)
     } else {
@@ -246,7 +247,7 @@ export function cabinDoors(base: T.Group, d: number) {
     },
   }
 }
-export function roomWalls(c: Room) {
+export function roomWalls(c: Room, closedLeaf?: Craft) {
   const { w, kind } = c,
     rich = c.deck < 5,
     trim = rich ? '0' : dark,
@@ -283,16 +284,11 @@ export function roomWalls(c: Room) {
       const hole = source === 'window' ? sashPanel(w, 2.55, 1.269) : aperture(w, 2.55, 1.64 - 1.269, 0.27)
       a.put(hole, back, [0, 1.269, -4.574], [1, 1, 0.11])
     } else a.box(back, 0, 1.269, -4.574 * scale, w, 2.55, 0.11)
-    for (const side of sides)
-      a.box(
-        lining ?? (rich ? '3/4/1' : panel),
-        side * (w / 2 - 0.027),
-        1.27,
-        -2.276 * scale,
-        0.055,
-        2.54,
-        4.59 * scale,
-      )
+    for (const side of sides) {
+      const fabric = lining ?? (rich ? '3/4/1' : panel)
+      if (!linkWall(c, a, side, fabric, closedLeaf))
+        a.box(fabric, side * (w / 2 - 0.027), 1.27, -2.276 * scale, 0.055, 2.54, 4.59 * scale)
+    }
     a.box('10/2/3', 0, -0.052, -2.305 * scale, w, 0.106, 4.615 * scale)
     const overhead = lining ? '16/2/2' : rich ? '14/2/3' : cream
     if (source === 'skylight')
@@ -450,7 +446,15 @@ export function passage(
 ) {
   let motion: ReturnType<typeof suiteMotion> | undefined,
     breeze = 0
-  const floors = new Map<number, { group: T.Group; floor: Floor; leaves: ReturnType<typeof cabinDoors> }>()
+  const floors = new Map<
+    number,
+    {
+      group: T.Group
+      floor: Floor
+      leaves: ReturnType<typeof cabinDoors>
+      inner?: ReturnType<typeof captainDoors>
+    }
+  >()
   let live = '',
     fittings: T.Group | undefined,
     last: Room | undefined
@@ -458,21 +462,23 @@ export function passage(
   let upper: ReturnType<typeof bunk> | undefined
   // A separate exterior passage only shows the fixed lights in the corridor.
   // Cabin lights are part of the individual room behind its own window.
-  const illuminate = exterior ? undefined : cabinLight(root)
+  const illuminate = exterior ? undefined : cabinLight(root, false, off)
   function load(d: number) {
     if (!floors.has(d)) {
       const g = group(root, 0, levels[d])
       shell(g, d)
+      const floor = floorPlan(d)
       floors.set(d, {
         group: g,
-        floor: floorPlan(d),
+        floor,
         leaves: cabinDoors(g, d),
+        inner: d === 0 ? captainDoors(g, floor, cabinLeaf(d)) : undefined,
       })
     }
     return floors.get(d)!
   }
   function update(d: number, p: Walker, dt: number) {
-    const { floor: f, group: base, leaves } = load(d)
+    const { floor: f, group: base, leaves, inner } = load(d)
     const stairwell = !exterior && trunks.some((x) => Math.abs(p.x - x) < 12)
     if (stairwell) {
       if (d > 0) load(d - 1)
@@ -508,12 +514,16 @@ export function passage(
     last = near
     const open = near?.key || ''
     const features = near ? furnitureOptions(near) : undefined
-    const identifier = near?.area
-      ? 'parlour' + near.deck + '-' + near.side + '-' + [...off, ...taps].join('|')
-      : open +
-        (features?.sofa && extra.has(open) ? 'made' : '') +
-        (off.has(open) ? 'off' : '') +
-        (taps.has(open) ? 'tap' : '')
+    const pair = captainLink(near)
+    const linking = inner?.(pair, p, dt)
+    const identifier = pair
+      ? pair.rooms.map((c) => c.key + Number(off.has(c.key)) + Number(taps.has(c.key))).join('/')
+      : near?.area
+        ? 'parlour' + near.deck + '-' + near.side + '-' + [...off, ...taps].join('|')
+        : open +
+          (features?.sofa && extra.has(open) ? 'made' : '') +
+          (off.has(open) ? 'off' : '') +
+          (taps.has(open) ? 'tap' : '')
     const replaced = live !== identifier
     if (replaced) {
       live = identifier
@@ -521,7 +531,29 @@ export function passage(
       upper = undefined
       motion = undefined
       f.seats = []
-      if (near?.area) {
+      if (pair) {
+        // Keep the entire connected space, its mirror and each tap/light
+        // alive while crossing the threshold in either direction.
+        fittings = group(base)
+        const both = new Craft()
+        for (const c of pair.rooms) {
+          const k = new Craft()
+          const add = !base.userData[c.key]
+          fit(
+            c,
+            k,
+            !off.has(c.key),
+            (x, z, w, h) => {
+              if (add) f.add(c.x - x * c.dir, c.z - z * c.dir, w, h)
+            },
+            taps.has(c.key),
+          )
+          both.merge(k, c.x, 0, c.z, c.dir === 1 ? pi : 0)
+          base.userData[c.key] = true
+        }
+        f.seats = both.seats
+        both.bake(fittings)
+      } else if (near?.area) {
         fittings = group(base)
         const k = new Craft()
         const tag = 'parlour' + near.deck + '-' + near.side
@@ -561,7 +593,7 @@ export function passage(
     }
     breeze = motion?.(p, dt) ?? 0
     upper?.(extra.has(open), dt)
-    illuminate?.(near, !!near && !off.has(open), swinging || replaced || !!motion || !!upper)
+    illuminate?.(near, !!near && !off.has(open), swinging || !!linking || replaced || !!motion || !!upper)
     return { current, front }
   }
   return {

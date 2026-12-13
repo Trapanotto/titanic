@@ -1,4 +1,5 @@
 import { windowViews } from './throughGlass.ts'
+import { watchStops } from './watch.ts'
 import { illuminateWindows } from './deckWindows.ts'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
@@ -462,6 +463,10 @@ export async function init(
       state.action = undefined
       return
     }
+    if (state.id === 'bridge' && room.userData.bridgeUse?.(a, audio)) {
+      state.action = undefined
+      return
+    }
     switch (a.kind) {
       case 'enter': {
         const c = roomByKey.get(a.target!)!
@@ -912,6 +917,8 @@ export async function init(
         (!state.floor.tier || state.floor.well
           ? approach(state.id, p, state.current, context?.front, off, lastGate?.key ?? '', state.floor.tier)
           : undefined)
+      if (id === 'bridge' && room.userData.bridgeAction && (!a || a.kind === 'helm' || a.kind === 'bell'))
+        a = room.userData.bridgeAction(p)
       if (network && state.current && ['class1', 'officers'].includes(state.current.kind)) {
         const c = state.current
         const depth = (p.z - c.z) * c.dir
@@ -968,7 +975,7 @@ export async function init(
         (state.current.kind === 'wash' || state.current.title === 'Privatbad des Kapitäns')
       ) {
         const c = state.current
-        const sink = c.kind === 'wash' ? 1.44 : 1.57
+        const sink = c.kind === 'wash' ? 1.44 : 2.85
         if (Math.abs((p.z - c.z) * c.dir - sink) < 0.91 && Math.sin(p.yaw) * c.dir > 0.467)
           a = {
             kind: 'tap',
@@ -1144,6 +1151,10 @@ export async function init(
                   sun,
                   passageSun(sun, link.gate.deck, mapped, next.network.furnished, state.haze) || 32,
                 )
+            } else if (state.high && !night && !next.network && !next.tank) {
+              // The view through an open door needs the same daylight and
+              // the same shader variants as the room beyond the threshold.
+              shadowSpan(sun, windowSun(to, node, sun, state.haze) || 32)
             }
             water.update(t, night, sea ? state.haze : 0)
             if (sea) for (const tick of shipTicks) tick(t, dt)
@@ -1210,7 +1221,12 @@ export async function init(
   // The stair, reception, dining hall and baths are a single connected model.
   // Keep one copy behind all of their entrances, including the return journey.
   const publicRooms = prepare('stairs')
+  const bridge = prepare('bridge')
   function acquire(id: string, gate?: Room) {
+    if (id === 'bridge') {
+      bridge.floor.threshold = undefined
+      return bridge
+    }
     if (connected(id)) {
       publicRooms.id = id
       publicRooms.floor = publicRooms.salons!.rooms[id].floor
@@ -1225,23 +1241,28 @@ export async function init(
     return halls
   }
   function retire(node: T.Group) {
-    if (node === halls.root || node === publicRooms.root) node.visible = false
+    if (node === halls.root || node === publicRooms.root || node === bridge.root) node.visible = false
     else release(node)
   }
-  // Request the two sunlight variants together. Use the same linear target
-  // as the tour and never block the first menu frame on an unused salon.
+  // Real first draws complement asynchronous compilation on drivers that
+  // defer pipeline creation. Only use offscreen targets during the load.
   function preparePassages() {
     const scratch = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType })
     const previous = renderer.getRenderTarget()
     const restore = saveSun(sun)
     const vessel = s.ship.visible
     const ocean = water.sea.visible
+    const eye = camera.clone()
+    const originalEye = camera.position.clone()
+    eye.aspect = 2.65
+    eye.fov = 94
+    eye.updateProjectionMatrix()
     try {
       renderer.setRenderTarget(scratch)
       const opening = weatherDeck('boat').spawn
       upper.floor(0)
       upper.update(0, { ...opening, z: 6 }, 0)
-      const submit = (root: T.Object3D) => {
+      const submit = (root: T.Object3D, low = true) => {
         // Both character detail levels need the light configuration of
         // each side of the door. The far group is hidden until its first
         // animation tick, so a visible-only traversal misses its shaders.
@@ -1249,7 +1270,12 @@ export async function init(
         const seen = new Set<string>()
         root.traverse((node) => {
           if (!(node instanceof T.Mesh) || Array.isArray(node.material)) return
-          const key = node.material.uuid + node.type + (node instanceof T.InstancedMesh ? 'I' : '')
+          const key =
+            node.material.uuid +
+            node.type +
+            (node instanceof T.InstancedMesh ? 'I' : '') +
+            (node.geometry.attributes.color ? 'C' + node.geometry.attributes.color.itemSize : '') +
+            (node.geometry.morphAttributes.position?.length ?? 0)
           if (seen.has(key)) return
           seen.add(key)
           batch.children.push(node)
@@ -1257,6 +1283,7 @@ export async function init(
         const oldShadow = renderer.shadowMap.enabled
         try {
           void renderer.compileAsync(batch, camera, scene)
+          if (!low) return
           // The low setting drops the directional shadow, while the same
           // cabin spotlight is still present in the scene's light list.
           sun.castShadow = false
@@ -1269,7 +1296,22 @@ export async function init(
       }
       sun.castShadow = true
       submit(s.ship)
+      door.prime(eye)
       windows.primePassage(0)
+      // Drivers may defer native pipeline creation until a real draw. A
+      // small render at eye height also uploads the deck and the close crew.
+      for (const x of [53, 33]) {
+        eye.position.set(x, B + 1.61, 8.91)
+        eye.lookAt(x - 16, B + 1.25, 9)
+        deckSun(sun, eye.position, false, 0, true)
+        // Company selects detail from the tour eye, independently of
+        // which portal camera is currently rendering.
+        camera.position.copy(eye.position)
+        for (const tick of shipTicks) tick(0, 0)
+        windows.draw('boat', eye, 0, 0, true, undefined, () => {})
+        renderer.render(scene, eye)
+      }
+      windows.hide()
       water.sea.visible = s.ship.visible = false
       halls.root.visible = true
       submit(halls.root)
@@ -1277,21 +1319,55 @@ export async function init(
       // compileAsync cannot upload the first corridor's vertex buffers or
       // prime shadow depth programs. Draw it into the tiny scratch target with
       // exactly the lights active in a door view, before boarding.
-      const eye = camera.clone()
+      eye.position.set(58, levels[0] + 1.61, 6)
+      eye.lookAt(46, levels[0] + 1.1, 5.32)
+      camera.position.copy(eye.position)
       for (const tick of halls.updates) tick(0, 0)
-      eye.position.set(opening.x, levels[0] + 1.61, 10.88)
-      eye.lookAt(opening.x - 14, levels[0] + 1.1, -5.32)
       shadowSpan(sun, passageSun(sun, 0, eye.position, undefined, 0))
       const reset = doorShadow('prepare', 0)
       try {
         grade.preparePassage(scene, eye, sun)
+        // Cabin materials and mirrors are installed on demand. Start with
+        // the actual joinery, then restore the doors to their closed state.
+        for (const { goal: c, id } of watchStops) {
+          if (id !== 'hall0') continue
+          const view = { x: c.x, z: c.z + c.dir * 0.81, yaw: c.dir > 0 ? pi : 0, pitch: 0 }
+          upper.update(0, view, 0)
+          eye.position.set(c.x, B + 1.61, view.z)
+          eye.lookAt(c.x, B + 1.2, c.z + c.dir * 2)
+          reflect(halls.root, eye, view.yaw, 0, 0, true, false, false)
+          renderer.render(scene, eye)
+        }
+        upper.update(0, { ...opening, z: 6 }, 0.6)
       } finally {
         reset()
       }
+      // Looking back from the wheel brings all the officers and the rear
+      // fittings into view together. Compile the whole rig, including
+      // off-camera faces, with precisely this room's active lights.
+      halls.root.visible = false
+      bridge.root.visible = true
+      submit(bridge.root, false)
+      door.prime(eye, 'salon')
+      eye.position.set(0, 1.61, -1.6)
+      eye.lookAt(0, 1.24, 1.8)
+      for (const tick of bridge.updates) tick(0, 0)
+      renderer.render(scene, eye)
+      bridge.root.visible = false
+      publicRooms.root.visible = true
+      eye.position.set(0, 4.9, 5.83)
+      publicRooms.salons!.present('stairs', eye, 0)
+      const stairs = publicRooms.salons!.rooms.stairs.node
+      submit(stairs, false)
+      door.prime(eye, 'salon')
+      eye.lookAt(stairs.position)
+      renderer.render(scene, eye)
     } finally {
+      camera.position.copy(originalEye)
       water.sea.visible = ocean
       s.ship.visible = vessel
       halls.root.visible = false
+      bridge.root.visible = publicRooms.root.visible = false
       renderer.setRenderTarget(previous)
       restore()
       scratch.dispose()
