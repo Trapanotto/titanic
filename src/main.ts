@@ -1367,6 +1367,7 @@ function loop(now: number) {
           storePosition()
         }
         $('routeName').hidden = !guidance
+        if (!guidance && $('routeName').textContent) $('routeName').textContent = ''
         $('guide').hidden = !guidance && (d < 0 || !!s.current)
         if (guidance && route) {
           const { x, z } = guidance.toward

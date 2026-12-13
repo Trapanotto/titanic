@@ -707,10 +707,16 @@ dialog.plan {
   height: min(16vh, 152px);
   margin: 0 0 17px;
 }
+:root {
+  --action-bottom: 16vh;
+}
+#hud:has(#meet:not([hidden])) ~ #status {
+  bottom: calc(var(--action-bottom) + 56px);
+}
 #hud #meet {
   position: absolute;
   left: 50%;
-  bottom: 16vh;
+  bottom: var(--action-bottom);
   transform: translateX(-50%);
   width: max-content;
   height: 46px;
@@ -818,8 +824,8 @@ label:has(input:disabled) {
   .chart {
     margin-top: 16px;
   }
-  #hud #meet {
-    bottom: 29vh;
+  :root {
+    --action-bottom: 29vh;
   }
 }
 .chart {

@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
 import { walkBearing } from './follow.mjs'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
+await mkdir('qa-runs', { recursive: true })
+const walking = process.argv.includes('--walk')
 const server = await createServer({
   logLevel: 'silent',
   server: { host: '127.0.0.1', port: 5193, strictPort: true, watch: null, hmr: false },
@@ -25,10 +28,18 @@ try {
   const shot = (name) => page.screenshot({ path: 'qa-runs/wire-' + name + '.jpg', quality: 92 })
   const expectAction = async (label) => {
     await page.locator('#meet:visible').filter({ hasText: label }).waitFor()
+    if (walking) {
+      const status = await page.locator('#status.show').boundingBox({ timeout: 2400 })
+      const prompt = await page.locator('#meet').boundingBox()
+      assert.ok(
+        status && prompt && status.y + status.height < prompt.y,
+        'Arrival must clear the action prompt',
+      )
+    }
     await page.keyboard.press('r')
   }
   const visit = async (stamp) => {
-    if (process.argv.includes('--walk')) {
+    if (walking) {
       const result = await walkBearing(page, stamp)
       assert.ok(result.path.some((id) => id.startsWith('hall')))
       // Look at the counter and the key on arrival.
@@ -45,11 +56,17 @@ try {
     await page.click('dialog [data-point]')
     await page.locator('dialog[open]').waitFor({ state: 'hidden' })
   }
-  await page.goto('http://127.0.0.1:5193/?test&raum=schreibzimmer&blick=sekretaer', {
+  const query = walking ? 'ziel=telegramm' : 'raum=schreibzimmer&blick=sekretaer'
+  await page.goto('http://127.0.0.1:5193/?test&' + query, {
     waitUntil: 'domcontentloaded',
   })
   await page.waitForSelector('#home.sailing')
   await page.click('#home [data-action=tour]')
+  if (walking) {
+    const result = await walkBearing(page, 'Schreibtisch')
+    assert.ok(result.path.includes('boat') && result.path.includes('writing'))
+    await shot('arrival')
+  }
   await expectAction('Brief oder Telegramm')
   const draft = page.locator('#writing-letter')
   await draft.fill('A'.repeat(49))
