@@ -65,7 +65,7 @@ try {
   await move(3.406, 5.836, Math.PI, -0.292)
   await p.waitForFunction(() => qa.audio.tap.gain.value > 0.02, undefined, { timeout: 4600 })
   await shot('shower')
-  await move(2.91, 0.264, -Math.PI / 2, -0.227)
+  await move(2.91, 2.574, -Math.PI / 2, -0.227)
   await p.waitForFunction(() => qa.audio.tap.gain.value < 0.005, undefined, { timeout: 4600 })
   await action('sit')
   await p.keyboard.press('r')

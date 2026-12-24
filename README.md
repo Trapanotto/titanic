@@ -1,6 +1,6 @@
 # Titanic · 1912
 
-Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 nummerierten Kabineneinträgen. Ein eigener 74-sekündiger Kurzfilm zeigt den Untergang. Das Modell läuft mit TypeScript, Three.js und WebGL 2. Für einen Spielstart sind keine Dienste oder Schlüssel erforderlich. Bilder, Schriften, 24 Tondateien und Audioerzeugung sind lokal.
+Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 nummerierten Kabineneinträgen. Ein eigener 80-sekündiger Kurzfilm zeigt den Untergang. Das Modell läuft mit TypeScript, Three.js und WebGL 2. Für einen Spielstart sind keine Dienste oder Schlüssel erforderlich. Bilder, Schriften, 24 Tondateien und Audioerzeugung sind lokal.
 
 [Rundgang auf GitHub Pages starten](https://trapanotto.github.io/titanic/) · [Ein Telegramm schreiben](https://trapanotto.github.io/titanic/?raum=schreibzimmer&blick=sekretaer) · [Zu Fuß vom Bootsdeck zum Schreibzimmer](https://trapanotto.github.io/titanic/?ziel=telegramm)
 
@@ -72,30 +72,41 @@ npm run dev
 | Esc · Klick ins Bild | Maus freigeben · wieder einfangen |
 | L | Kamera, Licht, Ton und Lesbarkeit einstellen |
 | G | Telegramm, Weg und Durchschlag |
-| J | Die letzten 30 Gesprächseinträge nachlesen |
+| J | Reisetagebuch mit 22 Erlebnissen und die letzten 30 Gesprächseinträge |
 | Umschalt halten | Rennen |
 | Leertaste | Hüpfen |
 | C halten | Kriechen |
 | M | Grundriss, Raumsuche und Stationen |
 | E | Informationen zum aktuellen Ort |
-| R | Ansprechen, Tür, Leiter, Aufzug, Speisekarte, Schiebefenster, Licht, Wasserhahn, Koje, Sitzplatz, Steuerrad, Telegraf, Funk oder Schwimmbad |
-| T während eines Gesprächs | Direkt zum empfohlenen Ort wechseln |
-| F | Außenansicht und Rückkehr |
+| R | Ansprechen, Tür, Leiter, Aufzug, Speisekarte, Schiebefenster, Licht, Wasserhahn, Koje, Sitzplatz, Steuerrad, Telegraf, Funk oder Schwimmbad, Hund, Katze oder Kreisel |
+| T während eines Gesprächs | Weg zum empfohlenen Ort anzeigen |
+| F | Außenansicht und Rückkehr an dieselbe Stelle |
 | Mausrad oder W und S | Entfernung in der Außenansicht |
-| N und V | Tageszeit und Sicht auf See |
+| N und V | Tag, Abend und Nacht · Sicht auf See |
 | H · Esc bei freier Maus | Hilfe · zurück |
 | Leertaste an der offenen Reling | Über Bord springen |
 | Leertaste im Film | Pause und Wiedergabe |
+| ← und → im Film | Fünf Sekunden zurück oder vor |
+
+Der erste Rundgang beginnt mit einem Wegpfeil zur Großen Freitreppe. Im Deckplan lässt er sich beenden oder durch ein anderes Ziel ersetzen. Dieselbe Taste, die ein Fenster öffnet, schließt es auch wieder.
 
 Beim Start des Rundgangs fängt der Browser die Maus ein. **Esc** gibt sie für die Schaltflächen frei. In Browsern ohne Mausfang lässt sich der Blick durch Ziehen bewegen. Bei Gesprächen erscheint der Text für einige Sekunden am unteren Bildrand. Du kannst dabei weitergehen.
 
 Mit **L** wählt man die Bildqualität. **Auto · 60 FPS** zielt auf 60 Bilder pro Sekunde. Unter Last reduziert die Automatik zuerst Kantenglättung und Lichteffekte. Auf der nächsten Stufe zeichnet sie die Szene mit 80 Prozent der Breite und Höhe. Menüs und Schriften bleiben in voller Auflösung. **Maximal** behält die höchste Stufe bei. **Sparsam** verzichtet auf dynamische Schatten und Kameraeffekte.
+
+Auf dem Handy startet das Spiel in **Sparsam**. Links unten liegt ein Daumenstick zum Gehen. Zieht man den Finger über seinen Rand hinaus, rennt man. Der zweite Finger dreht den Blick. Türen, Gespräche und Gegenstände in Reichweite zeigen einen goldenen Knopf, alles Weitere liegt im Menü oben rechts. In der Außenansicht dreht ein Finger das Schiff, zwei Finger ändern die Entfernung, und **An Bord** führt zurück.
 
 Mit **L** lässt sich die Belichtung anpassen und die Körperbewegung bis zum Stillstand reduzieren. Bei hoher Bildqualität stehen zusätzlich Weitwinkel, Randabdunklung, Schärfe und Lichtstrahlen zur Verfügung. Die Strahlen folgen der Schattenkarte der Fenster und der Glaskuppel. Bei reduzierter Bewegung im Betriebssystem steht die Körperbewegung anfangs auf null.
 
 Im selben Menü lassen sich die Lautstärke von Umgebung und Geräuschen sowie die Schriftgröße und Lesedauer der Gesprächstexte getrennt regeln. Wenn der Browser lokalen Speicher erlaubt, merkt sich das Spiel die Einstellungen und den letzten begehbaren Standort. **Fortsetzen** im Startmenü führt dorthin zurück. Der Gesprächsverlauf, das Telegramm und der Zustand einzelner Gegenstände gehören nur zur laufenden Sitzung.
 
 Auf den Außendecks und in den Gängen zeigt die Minikarte zum Bug und nennt die aktuelle Schiffsseite. Bei aktivem Wegpfeil steht das Ziel über der nächsten Etappe. Die gestrichelte Linie auf der Karte weist zum nächsten Abzweig.
+
+### Erlebnisse an Bord
+
+Das Reisetagebuch (**J**) schlägt 22 Dinge vor, die sich an Bord ausprobieren lassen, und hält sie mit einem kurzen Eintrag fest, sobald sie erlebt sind (`src/journal.ts`). Dazu gehören die Glocke im Krähennest am Fockmast, ein Funkgruß, der Airedale an Backbord auf der Promenade, die Katze auf dem Sortiertisch der Schiffspost und der Kreisel eines Jungen an Steuerbord. Der Fotomodus steht in den Einstellungen unter **L**.
+
+Auf dem Squashplatz spielen zwei Herren und unterbrechen, wenn jemand ins Feld läuft. Ein Trio musiziert, und nachts arbeitet der Funker unter der Lampe. **N** wechselt vom Tag über den Sonnenuntergang zur Nacht. Hund, Katze, Kinder und Tagebuchtexte sind frei erfunden.
 
 ### Zu Fuß an Bord
 
@@ -123,14 +134,33 @@ Die Kabinen, Waschräume, Friseursalons und Suiten enthalten 539 Spiegelflächen
 
 Die vordere Freitreppe mit sieben Geschossen und fünf Zwischenabsätzen, der Empfang und der Speisesaal auf D sowie beide Bäder auf F bilden eine einzige begehbare Szene. Die beiden Längsgänge, Querverbindungen, zwei weitere Treppenwege und die meisten Einzelräume liegen in gemeinsamen Schiffskoordinaten. Die Einrichtung entsteht beim Annähern an die Tür. Beim Wechsel zwischen diesem Gangnetz, der Freitreppe, den übrigen großen Stationen und den Außendecks wird an der jeweiligen Tür ein anderer Bereich geladen. Der Deckplan ist ein spielbarer Entwurf. Die Archivquellen belegen ausgewählte Maße und Ausstattungen. Das Modell hat wiederkehrende Grundrisse und deutlich weniger individuell ausgearbeitete Räume als das Vorbild. Figuren und Bewegungen sind stilisiert. Die Filminszenierung verdichtet die letzte Nacht.
 
+## Bild und Ladevorgang
+
+In **Auto** und **Maximal** durchläuft jedes Bild dieselbe Kette: Umgebungslicht aus einem HDR-Himmel und aus Raumsonden, Materialien mit Normalen und Rauheit, Umgebungsverdeckung und Kontaktschatten, Spiegelungen im Bildraum, Dunst, zeitliche Kantenglättung, Bewegungsunschärfe aus Geschwindigkeiten, Überstrahlung und Tonwertkurve. Die Ablaufsteuerung steht in `src/lens.ts`, die einzelnen Schritte in `src/surfaces.ts`, `src/screenLight.ts`, `src/temporal.ts`, `src/glow.ts` und `src/probes.ts`. **Sparsam** zeichnet direkt mit vierfacher Kantenglättung.
+
+`src/thinning.ts` lässt Kleinteile weg, die vom jeweiligen Standpunkt aus unter der Sichtbarkeitsgrenze liegen. Auf dem Handy liegt diese Grenze höher.
+
+In Speisesälen, Salons, Rauchzimmer und Restaurant reden, lesen und rauchen nur die nächsten Gäste einzeln (`src/seated.ts`). Die übrigen, bis zu 44 je Raum, sind eingefrorene Posen weniger Personen in wechselnden Farben und werden gemeinsam gezeichnet (`src/diners.ts`). Stehende und gehende Figuren halten Tabletts, Stöcke, Taschen oder Schaufeln (`src/carried.ts`).
+
+Den Kleinkram verteilt `src/clutter.ts`: Bücher, Briefe, Gläser, Handtaschen, Decken, Blumen und Gerät liegen dort, wo jemand sitzt oder arbeitet. Die freien Flächen auf Tischen, Böden und an Wänden stehen in `src/clutterSpots.json`. Nach Änderungen an Möbeln oder Sitzgästen misst `node tests/spots.mjs` sie auf dem laufenden Entwicklungsserver neu. Einzelne Räume lassen sich als Argumente angeben.
+
+Im Film ist das ganze Schiff dreimal je Bild zu zeichnen: auf dem Wasser, im Schatten und im Bild selbst. `src/filmBatches.ts` fasst dafür alles Ruhende je Anstrich zu einem Netz zusammen und gibt die Einzelteile für den Rundgang zurück. Vor dem ersten Abspielen zeichnet das Spiel jede Einstellung einmal unsichtbar, damit nach den Schnitten nichts stockt.
+
+Auf dem Handy bremst vor allem der Prozessor: Jeder einzelne Zeichenaufruf kostet ihn so viel wie Tausende Dreiecke den Grafikchip. In **Sparsam** fasst `src/stillLife.ts` deshalb alles Ruhende eines Raums je Anstrich zusammen. Bewegt sich ein Teil, tritt es aus dem Netz aus. Große Netze entstehen über mehrere Bilder verteilt. `src/figure.ts` macht aus jeder Person wenige Netze mit Knochen, `src/lighter.ts` spart Facetten an Kugeln und Rohren, und `src/slumber.ts` lässt unsichtbare Teile der Szene ruhen. `src/lampList.ts` übergibt auf dem Handy alle Lampen eines Raums in einer Liste statt einzeln an jedes Programm.
+
+Der Ladebalken zählt geladene Bytes und vorbereitete Räume. Das Startbild erscheint, sobald Schiff und Meer bereit sind, und wartet nur auf die Shader dieses einen Bildes. Räume, Fensterblicke und Landschaftsgemälde folgen dahinter, mit eigener Prozentanzeige unter dem Menü. Auch Bildschirme beginnen mit dem kleinen Himmel (1,3 MB) und tauschen ihn später gegen den großen (4,8 MB). Eisberg, Stuck und die Bronzefigur der Treppe berechnet ein Worker neben der Seite (`src/aside.ts`). Weitere Räume bereitet das Spiel beim ersten Betreten vor. So lange bleibt das vorige Bild stehen, und Türen öffnen erst danach.
+
+Die unverkleinerten Bildtafeln und der HDR-Himmel liegen in `originals/`. Nach einer Änderung erzeugt `node tools/pack.mjs` daraus die WebP-Dateien in `public/`. Die dabei ausgegebenen Dateigrößen gehören in die Liste in `src/assets.ts`.
+
 ## Reproduzierbare Prüfungen
 
 * `node tests/isolated.mjs motion infirmary holds mail galley purser wireless doorways` prüft den Ladevorgang, die 3D-Kamerafahrt, Pause, reduzierte Bewegung, Hüpfen und Kriechen sowie die neuen Bereiche im Browser.
 
-* `npm test` prüft die Hin- und Rückwege aller 1.289 Einträge zum jeweiligen Treppenabsatz, 1.406 gerichtete Verbindungen innerhalb der gemeinsamen Szene, 42 gerichtete Laufwege in der Maschinenanlage, die Bedienung von 159 Feuerungen, die Erreichbarkeit aller 88 Grundrisse untereinander, 2.358 Prüfungen eingerichteter Räume, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
+* `npm test` prüft die Hin- und Rückwege aller 1.289 Einträge zum jeweiligen Treppenabsatz, 1.406 gerichtete Verbindungen innerhalb der gemeinsamen Szene, 42 gerichtete Laufwege in der Maschinenanlage, die Bedienung von 159 Feuerungen, die Erreichbarkeit aller 89 Grundrisse untereinander, 2.358 Prüfungen eingerichteter Räume, Katalog, Bewegung, Schiffsmaße, Geometrie, Einstiege, Treppenlauf, Gesprächsziele und die Filmzeit.
 * `npm run test:browser` benötigt die Entwicklungsfassung und einen installierten Edge-Browser. `BROWSER=chrome` als Umgebungsvariable wählt Chrome. Mit `ALL=1` werden alle Stationen fotografiert. Ausgaben landen unter `qa-runs/`.
 * `npm run test:tour` prüft im Entwicklungsbuild unter anderem Audio, Sprung, Schwimmen, Deckwechsel, Wasserhahn, Spiegel, Beleuchtung, Kojen und Sitzplätze.
 * `node tests/telegram.mjs --walk` folgt dem sichtbaren Wegpfeil vom Bootsdeck über Schreibzimmer und Zahlmeister bis zum Funker. An allen drei Stationen prüft der Test den Abstand zwischen Ankunftshinweis und Aktion. Ohne `--walk` prüft das Skript die Schnellreise. Beide Tests starten einen eigenen Server.
+* `node tests/journal.mjs` prüft das Reisetagebuch, die drei Tageszeiten, Hund, Katze und Kreisel. `tests/traffic.test.mjs` prüft, dass die Spaziergänger an den stehenden Gruppen auf der Promenade vorbeikommen.
 * `node tests/return.mjs` prüft auf dem laufenden Entwicklungsserver Gespräche, Einstellungen und die Rückkehr ins Rauchzimmer nach dem Neuladen.
 * `node tests/sightlines.mjs` folgt auf dem Entwicklungsserver dem Pfeil vom Bootsdeck ins Rauchzimmer. Der Test vergleicht die Helligkeit von vier Ansichten bei Tag und Nacht und legt die acht Bilder für die Sichtprüfung unter `qa-runs/` ab.
 * `node tests/startup.mjs` misst nach `npm run build` den Einstieg im Produktionsbuild. Für die Vergleichsmessungen der einzelnen Räume siehe [Bestandsaufnahme](BESTAND.md).

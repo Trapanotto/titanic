@@ -77,7 +77,7 @@ test('there is a selectable approach to every dining chair and the piano bench',
     return false
   }
   assert.deepEqual(
-    f.seats.filter((s) => !possible(s)),
+    f.seats.filter((s) => !s.taken && !possible(s)),
     [],
   )
 })

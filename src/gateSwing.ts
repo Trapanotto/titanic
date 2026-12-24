@@ -5,6 +5,8 @@ import type { Walker } from './passages.ts'
 import type { Floor } from './walk.ts'
 
 const limit = Math.PI * 0.515
+// How far an open leaf and the visitor's shoulder extend into the room.
+const leafReach = 1.426
 function smooth(x: number) {
   const r = Math.max(0, Math.min(1, x))
   return r * r * (3 - 2 * r)
@@ -81,13 +83,23 @@ export class GateSwing {
       b = doorOffset(link.here, p)
     // The open leaf extends from the jamb into the room. Slide along its
     // face, keeping the near plane outside the brass knob and raised panel.
-    if (b.depth < -0.023 || b.depth > 1.426 || b.side > -0.256 || b.side < -1.053) return
+    if (b.depth < -0.023 || b.depth > leafReach || b.side > -0.256 || b.side < -1.053) return
     if (!this.same(link) || this.turn < 0.73) return
     const wall = -0.55 - 0.046 * (b.depth - hingeDepth)
     const limit = a.side < -0.55 - 0.046 * (a.depth - hingeDepth) ? wall - 0.289 : wall + 0.289
     if ((b.side - limit) * (a.side < -0.55 - 0.046 * (a.depth - hingeDepth) ? -1 : 1) >= 0) return
-    const u = p.x + (limit - b.side) * Math.cos(link.here.yaw)
-    const v = p.z - (limit - b.side) * Math.sin(link.here.yaw)
+    let side = limit - b.side,
+      depth = 0
+    // Someone passing by has to get around the leaf, not stand against it.
+    // Turn their sideways step along its face, and hold them off its edge
+    // when they come back in line.
+    const across = Math.abs(b.side - a.side)
+    if (a.depth >= leafReach) {
+      side = 0
+      depth = leafReach + 0.001 - b.depth
+    } else if (across > 1.5 * Math.abs(b.depth - a.depth)) depth = across
+    const u = p.x + side * Math.cos(link.here.yaw) + depth * Math.sin(link.here.yaw)
+    const v = p.z - side * Math.sin(link.here.yaw) + depth * Math.cos(link.here.yaw)
     if (f.clear(u, v)) {
       p.x = u
       p.z = v

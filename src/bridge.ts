@@ -1,6 +1,7 @@
 import { deckWindow } from './deckWindows.ts'
 import { wheelhouse, innerHelm } from './wheelhouse.ts'
 import * as T from 'three'
+import { hourTurn, minuteTurn } from './shipTime.ts'
 import { Craft, pi, half, sides, dayglass, lit, light, cream, coal, type Tick } from './craft.ts'
 import { company } from './company.ts'
 import type { Place } from './catalog.ts'
@@ -306,9 +307,12 @@ function lining(k: Craft, f: Floor, H: number, L: number) {
       g.font = 'bold 69px Georgia'
       for (let j = 1; j <= 12; j++)
         g.fillText(j + '', 256 * Math.sin((j * pi) / 6), -256 * Math.cos((j * pi) / 6))
-      for (const u of [s * 0.812, 2.22]) {
+      for (const [u, long] of [
+        [hourTurn(), 158],
+        [minuteTurn(), 241],
+      ]) {
         g.rotate(u)
-        g.fillRect(-7, -241, 14, 287)
+        g.fillRect(-7, -long, 14, long + 46)
         g.rotate(-u)
       }
     })

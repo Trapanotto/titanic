@@ -34,7 +34,7 @@ try {
     return { seconds: (performance.now() - start) / 1000, fps }
   })
   console.log(result)
-  assert.ok(result.seconds >= 73 && result.seconds < 104)
+  assert.ok(result.seconds >= 79 && result.seconds < 110)
   await p.click('#end [data-action=tour]')
   await p.waitForSelector('#hud:visible')
   await p.keyboard.press('m')

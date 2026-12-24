@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { onPhone } from './assets.ts'
 
 // Fine-scale relief is independent of the colour of the boards, printed
 // carpets and woven fabric. The shared mip chain filters out fibres and
@@ -49,11 +50,32 @@ export function surface(mat: T.MeshStandardMaterial, tile: number) {
       ? new T.Vector4(teak ? 8 : 4, teak ? 1.25 : 0.49, teak ? 0.084 : 0.049, 0)
       : new T.Vector4(3, 3, carving ? 0.025 : 0, 0)
   mat.bumpScale = carving ? 0.126 : cloth ? 0.018 : teak ? 0.077 : 0.041
-  mat.customProgramCacheKey = () => 'atlas-surface-1'
+  const aged = !onPhone()
+  mat.customProgramCacheKey = () => 'atlas-surface-2' + aged
+  mat.userData.finish = 'atlas ' + profile.toArray().join()
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.finishDetail = { value: grain() }
     shader.uniforms.grainProfile = { value: profile }
+    // Feet, spilt water and sun: no floor on a ship in service is one colour
+    // from wall to wall. The pattern belongs to the ship, not to the world, or
+    // it would slide over the decks as she goes down.
+    if (aged)
+      shader.vertexShader =
+        'varying vec3 agePlace; varying float ageUp;\n' +
+        shader.vertexShader.replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+          vec4 aged=vec4(transformed,1.);
+          vec3 agedUp=normal;
+          #ifdef USE_INSTANCING
+          aged=instanceMatrix*aged;
+          agedUp=mat3(instanceMatrix)*(agedUp/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz)));
+          #endif
+          agePlace=aged.xyz;
+          ageUp=normalize(agedUp).y;`,
+        )
     shader.fragmentShader =
+      (aged ? 'varying vec3 agePlace; varying float ageUp;\n' : '') +
       'uniform sampler2D finishDetail; uniform vec4 grainProfile;\n' +
       shader.fragmentShader
         .replace(
@@ -66,7 +88,21 @@ export function surface(mat: T.MeshStandardMaterial, tile: number) {
         float heightField=value*bumpScale+fine;
         roughnessFactor=clamp(roughnessFactor-fine*1.12+(.26-value)*.089,.195,.965);
         diffuseColor.rgb*=1.+fine*.82;
-      `,
+      ` +
+            (aged
+              ? `
+        if(ageUp>.9){
+          float patches=texture2D(finishDetail,agePlace.xz*.0043).r,
+            broad=texture2D(finishDetail,agePlace.zx*.00117+.37).r,
+            spots=texture2D(finishDetail,agePlace.xz*.0213+.71).r;
+          float wear=patches*.4+broad*.38+spots*.22-.5;
+          float stain=smoothstep(.66,.86,patches*.55+spots*.45);
+          float gray=dot(diffuseColor.rgb,vec3(.3,.6,.1));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(gray)*vec3(1.04,1.,.94),clamp(.1+wear*.7,0.,.34));
+          diffuseColor.rgb*=(1.+wear*.72)*(1.-.2*stain);
+          roughnessFactor=clamp(roughnessFactor+wear*.3-.1*stain,.195,.97);
+        }`
+              : ''),
         )
         .replace(
           '#include <normal_fragment_maps>',

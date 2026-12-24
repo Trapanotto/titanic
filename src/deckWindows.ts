@@ -5,9 +5,9 @@ import { functions } from './waterView.ts'
 // Reflective outer pane. In walking range a live view replaces the distant tint.
 const lit = { value: 0 }
 const uniform = { ...dayglass.uniforms, lampPower: lit }
-export function illuminateWindows(power: number, dusk = false) {
+export function illuminateWindows(power: number, dusk = 0) {
   lit.value = power
-  dayglass.uniforms.twilight.value = Number(dusk)
+  dayglass.uniforms.twilight.value = dusk
 }
 const vertex = `
 varying vec3 localPoint, localEye, point, outward;
@@ -18,7 +18,11 @@ void main(){
  localPoint=position;
  localEye=transpose(mat3(m))*(cameraPosition-m[3].xyz);
  outward=normalize(m[2].xyz);
- seed=fract(sin(dot(instanceMatrix[3].xyz,vec3(1.617,2.38,.77)))*41.731);
+ // Pane and curtains lie at different depths. Measured along the wall, both
+ // agree on whether anybody is in.
+ vec3 way=normalize(instanceMatrix[2].xyz),at=instanceMatrix[3].xyz;
+ at=floor((at-way*dot(at,way))*8.+.37)/8.+way*3.;
+ seed=fract(sin(dot(at,vec3(1.617,2.38,.77)))*41.731);
  gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
 }
 `
@@ -102,7 +106,7 @@ void main(){
  vec3 colour=mix(vec3(.51,.419,.312),vec3(.801,.734,.614),.52+seed*.34);
  float stitch=sin(242.*q.y+5.*sin(q.x*184.))*.06+cos(102.*q.y)*.038;
  colour*=stitch+weave*(.27+.65*fold)+border*.19;
- colour*=(.67+.31*seed)*((1.-night)*vec3(.815,.84,.889)+lampPower*vec3(1.92,.978,.352));
+ colour*=(.67+.31*seed)*((1.-night)*vec3(.815,.84,.889)+lampPower*(.03+.97*smoothstep(.078,.16,seed))*vec3(1.92,.978,.352));
  gl_FragColor=vec4(colour,1.);
 ` +
     output,

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Craft, brass, dark, half, pi, sides, lit, dayglass, type Finish } from './craft.ts'
 import { enamel } from './yard.ts'
+import { workaday } from './wallThings.ts'
 import { aperture, collar } from './lightOpenings.ts'
 import type { Floor } from './walk.ts'
 import type { Place } from './catalog.ts'
@@ -42,6 +43,11 @@ function panel(k: Craft, x: number, z: number, yaw: number, w: number, h: number
   else a.box(crew ? 0xdcd9cb : chalk, 0, h / 2, 0, w, h, 0.075)
   a.box(crew ? 0x56645e : 0x543e32, 0, 0.067, 0, w, 0.128, 0.098)
   a.box(angle, 0, h - 0.051, 0, w, 0.102, 0.097)
+  if (crew) {
+    // Oil paint to the shoulder, where sleeves and kitbags rub, with a painted line above.
+    a.box(0x9fa99d, 0, 0.13 + 0.53, 0, w, 1.06, 0.0775)
+    a.box(0x56645e, 0, 1.204, 0, w, 0.03, 0.078)
+  }
   const n = Math.ceil(w / (crew ? 0.912 : 0.129)),
     dx = w / n
   for (let j = 1; j < n; j++) {
@@ -176,6 +182,18 @@ export function sections(
       k.box('0', axis * s, 1.033, z + q * 0.533, 0.151, 2.066, 0.067)
       k.box(brass, axis * s, 1.025, z + q * 0.498, 0.094, 2.05, 0.013)
     }
+    // On the side of the door where the open leaf does not cover the wall.
+    const plate = d / 2 - 0.556,
+      fixtures = new Craft()
+    workaday(
+      fixtures,
+      j * 3 + (s > 0 ? 1 : 0) + (crew ? 2 : 0),
+      0,
+      0.048,
+      plate,
+      `${crew ? 'F' : 'E'} ${j * 2 + (s > 0 ? 1 : 2)}`,
+    )
+    k.merge(fixtures, s * axis, 0, z - s * (0.556 + plate / 2), -s * half)
     k.box(chalk, s * axis, H / 2 + 1.012, z, 0.113, H - 2.024, 1.112)
     k.box('0', s * axis, 2.04, z, 0.151, 0.065, 1.144)
     k.box(enamel(names[j], true), s * 0.842, 2.17, z, 0.846, 0.157, 0.036, -s * half)

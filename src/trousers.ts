@@ -2,12 +2,27 @@ import * as T from 'three'
 import { costumes, pi } from './craft.ts'
 
 const canvas = new T.MeshStandardMaterial({ map: costumes[3], roughness: 0.86, vertexColors: true })
+// The work trousers are painted dark. Light flannel takes only their folds.
+const flannels = new Map<number, T.MeshStandardMaterial>()
+function flannel(tint: number) {
+  let m = flannels.get(tint)
+  if (!m)
+    flannels.set(tint, (m = new T.MeshStandardMaterial({ color: tint, roughness: 0.93, vertexColors: true })))
+  return m
+}
 const cached = new Map<number, T.BufferGeometry>()
 
 // A pair of continuous, skinned trouser panels. Both sides have exactly
 // the same centre seam above the fork. Below it the sections become full
 // ellipses and turn with their own thigh and knee.
-export function breeches(root: T.Group, base: T.Group, leg: T.Group, knee: T.Group, s: number) {
+export function breeches(
+  root: T.Group,
+  base: T.Group,
+  leg: T.Group,
+  knee: T.Group,
+  s: number,
+  tint?: number,
+) {
   if (!cached.has(s)) {
     const pos: number[] = [],
       uv: number[] = [],
@@ -88,7 +103,7 @@ export function breeches(root: T.Group, base: T.Group, leg: T.Group, knee: T.Gro
     g.computeVertexNormals()
     cached.set(s, g)
   }
-  const mesh = new T.SkinnedMesh(cached.get(s)!, canvas)
+  const mesh = new T.SkinnedMesh(cached.get(s)!, tint ? flannel(tint) : canvas)
   mesh.castShadow = mesh.receiveShadow = true
   mesh.name = 'Work trousers'
   root.add(mesh)

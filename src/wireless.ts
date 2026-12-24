@@ -5,6 +5,7 @@ import type { Floor } from './walk.ts'
 import { company } from './company.ts'
 import { enamel } from './yard.ts'
 import { operating, silent } from './wirelessSet.ts'
+import { wirelessWall } from './wirelessWall.ts'
 import { bronze, door, handles, ivory, nickel, oak, pendant, rail, trim, walnut } from './wirelessWorkshop.ts'
 
 function divider(k: Craft, f: Floor, x: number, L: number, H: number, sign: number) {
@@ -137,7 +138,7 @@ export function wireless(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Pl
   const W = p.width / 2,
     L = p.length / 2,
     H = p.height
-  f.spawn = { x: 0, z: L - 1.12, yaw: 0, pitch: -0.282 }
+  f.spawn = { x: -0.2, z: L - 1.32, yaw: 0, pitch: -0.282 }
   f.region[3] = L - 0.127
   k.box('10/4/2', 0, -0.046, 0, 2 * W, 0.092, 2 * L)
   k.box(0x544333, 0.154, 0.001, 0, 2.472, 0.002, 2 * L)
@@ -153,6 +154,7 @@ export function wireless(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Pl
   roof(k, W, L, H)
   divider(k, f, -1.079, L, H, -1)
   divider(k, f, 1.502, L, H, 1)
+  wirelessWall(k, -1.079 + 0.101)
   operating(k, f, root, ticks, L)
   silent(k, f, L)
   berth(k, f, W, L)

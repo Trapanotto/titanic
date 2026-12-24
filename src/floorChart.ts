@@ -30,10 +30,17 @@ function sheets() {
       for (const compartment of id === 'boilers' ? boilerRooms : [undefined]) {
         const roomName = compartment?.title ?? title
         add(id, 0, deck, roomName, compartment)
+        if (id === 'fore') add(id, 1, deck, 'Ausguck im Fockmast')
         if (id === 'engine' || id === 'boilers')
           for (const s of [-1, 1])
             for (let i = 1; i <= (id === 'engine' ? 4 : 2); i++)
-              add(id, s * i, deck, roomName + ' · Steg ' + i + ' ' + (s < 0 ? 'links' : 'rechts'), compartment)
+              add(
+                id,
+                s * i,
+                deck,
+                roomName + ' · Steg ' + i + ' ' + (s < 0 ? 'links' : 'rechts'),
+                compartment,
+              )
       }
     }
   }
@@ -58,8 +65,12 @@ export function chartFloor(sheet: Sheet) {
       if (c.kind && !c.target && !c.area)
         fit(c, new Craft(), true, (x, z, w, h) => f.add(c.x - x * c.dir, c.z - z * c.dir, w, h))
     cache.set(key, f)
-  } else if (outdoor.has(id)) cache.set(key, weatherDeck(id))
-  else {
+  } else if (outdoor.has(id)) {
+    const f = weatherDeck(id)
+    cache.set(prefix + 0, f)
+    // The crow's nest at the head of its ladder.
+    for (const l of f.ladders) cache.set(prefix + l.destination.tier, l.destination)
+  } else {
     const temp = new Group()
     try {
       const f = interior(temp, place(id), [], sheet.compartment)
@@ -101,7 +112,9 @@ export function chartRoute(sheet: Sheet, target: Position, origin?: Position) {
         !sheet.tier &&
         Math.hypot(q.x - target.x, q.z - target.z) < (id === 'pool' ? 0.46 : 1.21),
     )
-    .sort((a, b) => Math.hypot(a.x - target.x, a.z - target.z) - Math.hypot(b.x - target.x, b.z - target.z))[0]
+    .sort(
+      (a, b) => Math.hypot(a.x - target.x, a.z - target.z) - Math.hypot(b.x - target.x, b.z - target.z),
+    )[0]
   if (named) m.label = named.name
   if (id === 'stairs') m.label = 'Freitreppe · ' + tierLabel(tier)
   if (tier && id !== 'stairs') m.label = sheet.title
@@ -111,7 +124,13 @@ export function chartRoute(sheet: Sheet, target: Position, origin?: Position) {
   let distance = 0
   for (let n = 0; n < 1600; n++) {
     if (
-      nav.reached(id, d < 0 ? undefined : localRoom(d, { ...p, yaw: 0, pitch: 0 }), p, tier, sheet.compartment)
+      nav.reached(
+        id,
+        d < 0 ? undefined : localRoom(d, { ...p, yaw: 0, pitch: 0 }),
+        p,
+        tier,
+        sheet.compartment,
+      )
     )
       return { m, line, distance }
     const guide = nav.next(id, f, p, sheet.compartment)
@@ -308,8 +327,14 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
   canvas.onpointermove = (e) => {
     if (!drag || zoom === 1) return
     const rect = canvas.getBoundingClientRect()
-    cx = Math.max(f.region[0], Math.min(f.region[1], drag.x + ((drag.a - e.clientX) * w) / rect.width / scale))
-    cz = Math.max(f.region[2], Math.min(f.region[3], drag.z + ((drag.b - e.clientY) * h) / rect.height / scale))
+    cx = Math.max(
+      f.region[0],
+      Math.min(f.region[1], drag.x + ((drag.a - e.clientX) * w) / rect.width / scale),
+    )
+    cz = Math.max(
+      f.region[2],
+      Math.min(f.region[3], drag.z + ((drag.b - e.clientY) * h) / rect.height / scale),
+    )
     draw()
   }
   canvas.onpointercancel = () => {

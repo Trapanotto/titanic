@@ -1,5 +1,7 @@
 import * as T from 'three'
+import { plasterCeiling, stucco } from './ceilings.ts'
 import { Craft, brass, cream, light, half, pi, sides, dayglass, lit, tiles, type Tick } from './craft.ts'
+import { floorLight, type Glow } from './floorLight.ts'
 import type { Floor } from './walk.ts'
 import type { Place } from './catalog.ts'
 import { palm } from './botany.ts'
@@ -8,7 +10,8 @@ import { company } from './company.ts'
 import { diningAxis, diningSpan, stairOpening, gangway } from './saloonDoors.ts'
 import { receptionDoor } from './receptionDoor.ts'
 import { teaParty, caneChair, chesterfield, steam } from './receptionFurniture.ts'
-import { grandPiano } from './salonPiano.ts'
+import { trio } from './ensemble.ts'
+import { grandPiano, music } from './salonPiano.ts'
 
 const ivory = 0xfff7e7,
   recess = 0xd7cbb5,
@@ -181,7 +184,13 @@ function domeLamp(k: Craft, x: number, y: number, z: number) {
   for (let i = 0; i < 8; i++) {
     const c = Math.cos((i * pi) / 4),
       s = Math.sin((i * pi) / 4)
-    k.rod(brass, [x + c * 0.224, y - 0.118, z + s * 0.224], [x + c * 0.144, y - 0.229, z + s * 0.144], 0.009, 6)
+    k.rod(
+      brass,
+      [x + c * 0.224, y - 0.118, z + s * 0.224],
+      [x + c * 0.144, y - 0.229, z + s * 0.144],
+      0.009,
+      6,
+    )
     k.rod(brass, [x + c * 0.144, y - 0.229, z + s * 0.144], [x + c * 0.05, y - 0.272, z + s * 0.05], 0.007, 6)
   }
   k.ball(brass, x, y - 0.274, z, 0.046, 0.044, 0.046)
@@ -197,10 +206,55 @@ function strapwork() {
   }
   return new T.TubeGeometry(new T.CatmullRomCurve3(points, true), 112, 0.023, 6, true)
 }
+// A flat rib around each field, stepped back in a quarter circle at the corners.
+const ribs = new Map<string, T.BufferGeometry>()
+function fieldRib(w: number, d: number, band: number, notch: number) {
+  const key = [w, d, band, notch].join()
+  const old = ribs.get(key)
+  if (old) return old
+  const outline = <P extends T.Path>(p: P, inset: number) => {
+    const u = w - inset,
+      v = d - inset,
+      r = notch + inset
+    p.moveTo(-u + r, -v).lineTo(u - r, -v)
+    p.absarc(u, -v, r, pi, half, true).lineTo(u, v - r)
+    p.absarc(u, v, r, -half, -pi, true).lineTo(-u + r, v)
+    p.absarc(-u, v, r, 0, -half, true).lineTo(-u, -v + r)
+    p.absarc(-u, -v, r, half, 0, true)
+    return p
+  }
+  const shape = outline(new T.Shape(), 0)
+  shape.holes.push(outline(new T.Path(), band))
+  const g = new T.ExtrudeGeometry(shape, {
+    depth: 0.014,
+    bevelThickness: 0.008,
+    bevelSize: 0.008,
+    bevelSegments: 2,
+    curveSegments: 8,
+  })
+  g.rotateX(half)
+  ribs.set(key, g)
+  return g
+}
 let relief: T.TubeGeometry
 function ceiling(k: Craft, f: Floor, root: T.Group, W: number, L: number, H: number) {
   relief ??= strapwork()
-  k.box('14/8/4', 0, H + 0.061, 0, W * 2, 0.122, 2 * L)
+  const bowls: [number, number][] = []
+  for (const s of sides) {
+    for (const x of [3.71, 7.443, 11.826])
+      for (const z of [-0.75, -0.25, 0.25, 0.75]) if (x > 4 || z > 0) bowls.push([s * x, z * L])
+    for (const z of [-0.75, -0.25]) bowls.push([s * 3.873, z * L])
+  }
+  for (const z of [2.06, 6.165]) bowls.push([0, z])
+  k.box(
+    plasterCeiling('panels', W * 2, 2 * L, 30, { at: bowls, drop: 0.85, base: 0.62, power: 1.7 }),
+    0,
+    H + 0.061,
+    0,
+    W * 2,
+    0.122,
+    2 * L,
+  )
   for (const s of sides) {
     for (const d of [0.115, 0.194]) {
       k.box(cream, s * (W - d / 2), H - d, 0, d, d * 0.78, 2 * L)
@@ -214,8 +268,11 @@ function ceiling(k: Craft, f: Floor, root: T.Group, W: number, L: number, H: num
     for (const x of [3.71, 7.443, 11.826]) {
       for (const z of [-0.75, -0.25, 0.25, 0.75]) {
         if (x === 3.71 && z < 0) continue
-        k.put(relief, ivory, [s * x, H - 0.015, z * L], [x === 3.71 ? 0.899 : 1.18, 1, 1.02])
-        k.put(relief, recess, [s * x, H - 0.014, z * L], [x === 3.71 ? 0.821 : 1.102, 1, 0.946])
+        k.put(relief, stucco, [s * x, H - 0.015, z * L], [x === 3.71 ? 0.899 : 1.18, 1, 1.02])
+        k.put(relief, stucco, [s * x, H - 0.012, z * L], [x === 3.71 ? 0.821 : 1.102, 0.8, 0.946])
+        const [centre, reach] = x === 3.71 ? [3.42, 1.55] : x < 9 ? [x, 1.94] : [x, 1.86]
+        k.put(fieldRib(reach, 1.76, 0.07, 0.42), stucco, [s * centre, H, z * L])
+        k.put(fieldRib(reach - 0.13, 1.63, 0.022, 0.42), stucco, [s * centre, H, z * L])
         domeLamp(k, s * x, H, z * L)
       }
     }
@@ -228,14 +285,16 @@ function ceiling(k: Craft, f: Floor, root: T.Group, W: number, L: number, H: num
   }
   for (const z of [2.06, 6.165]) {
     domeLamp(k, 0, H, z)
-    k.put(relief, ivory, [0, H - 0.018, z], [1.29, 1, 1.15])
+    k.put(relief, stucco, [0, H - 0.018, z], [1.17, 1, 1.12])
+    k.put(relief, stucco, [0, H - 0.012, z], [1.09, 0.8, 1.04])
+    k.put(fieldRib(1.72, 1.76, 0.07, 0.42), stucco, [0, H, z])
   }
   lit(root, 0, H - 0.702, 2.09, 5.1, 9.34, 0xffe0ba)
   lit(root, 0, H - 0.702, 6.16, 4, 8.55, 0xffdea7)
 }
 
 let tapestry: T.MeshStandardMaterial
-function hanging(k: Craft) {
+function hanging(k: Craft, ticks: Tick[]) {
   if (!tapestry) {
     // Lazy loading keeps this archival reproduction out of the initial transfer.
     tapestry = new T.MeshStandardMaterial({
@@ -245,7 +304,12 @@ function hanging(k: Craft) {
       roughness: 0.89,
       color: 0xe4c8ad,
     })
-    if (typeof window !== 'undefined')
+    // The room is built and rehearsed ahead of time. The picture follows when
+    // time first passes in here.
+    let asked = false
+    ticks.push((_t, dt) => {
+      if (asked || !dt || typeof window === 'undefined') return
+      asked = true
       new T.TextureLoader().load('./guise.jpg', (map) => {
         map.colorSpace = T.SRGBColorSpace
         map.anisotropy = 8
@@ -253,6 +317,7 @@ function hanging(k: Craft) {
         map.offset.set(0.012, 0.127)
         tapestry.map = tapestry.bumpMap = map
       })
+    })
   }
   const y = 1.933,
     w = 3.188,
@@ -312,7 +377,8 @@ export function reception(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: P
     k.box('22/8/.25', s * (W - 0.334), 0.001, 0, L * 2 - 0.801, 0.002, 0.131, half)
     receptionDoor(k, s * diningAxis, -L, 'DINING SALOON', 0, true)
     const w = W - 5.15
-    panelling(k, s * (W - w / 2), -L, w, 0)
+    // In front of the plain backing, which used to swallow the mouldings.
+    panelling(k, s * (W - w / 2), -L + 0.044, w, 0)
     const bay = new Craft()
     windowBay(bay, L / 3)
     for (let i = 0; i < 6; i++) k.merge(bay, s * W, 0, ((i + 0.5) * L) / 3 - L, -s * half)
@@ -338,7 +404,7 @@ export function reception(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: P
   k.box(ivory, 0, 0.799, face + 0.079, 2 * casing, 0.076, 0.156)
   k.box(cream, 0, H - 0.158, face + 0.06, 2 * casing, 0.314, 0.12)
   entranceRug(k)
-  hanging(k)
+  hanging(k, ticks)
   ceiling(k, f, root, W, L, H)
   // The drawing places long seats against the casing and the piano in the aft starboard corner.
   const mist = new Craft()
@@ -366,10 +432,19 @@ export function reception(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: P
       }
   }
   steam(mist, root, ticks)
+  const lamps: Glow[] = [2.06, 6.165].map((z) => [0, z, 1.5, 1.2])
+  for (const s of sides) {
+    for (const z of [-0.75, -0.25]) lamps.push([s * 3.873, z * L, 1.5])
+    for (const x of [3.71, 7.443, 11.826])
+      for (const z of [-0.75, -0.25, 0.25, 0.75]) if (x !== 3.71 || z > 0) lamps.push([s * x, z * L, 1.5])
+  }
+  // The white tiles would otherwise take on the blue of the evening air.
+  floorLight(root, f, W, L, lamps, { warm: [1.1, 1, 0.8], mouth: [0, stairOpening] })
+  trio(k, f, root, ticks, caneChair, music())
   const who = company(root, ticks, undefined, f)
-  who(-2.823, 4.019, 'lady', 1.476)
-  who(-1.787, 4.127, 'guest', -1.84)
-  who(3.843, -2.694, 'steward', 0, 3.22)
+  who(-2.823, 4.019, 'lady', 1.476, 0, 0, 'bag')
+  who(-1.787, 4.127, 'guest', -1.84, 0, 0, 'cane')
+  who(3.843, -2.694, 'steward', 0, 3.22, 0, 'tray')
   who(8.416, 0.015, 'guest', -1.842)
   who(7.352, 0.128, 'lady', 1.865)
   who(-9.643, -1.911, 'steward', 0, 1.297)

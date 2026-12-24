@@ -58,7 +58,7 @@ test('breakup morph, falls, rowboats, debris and returning from film are seekabl
     }
     v.animate(t, a, board)
     effects(t, true)
-    assert.equal(hull[0].morphTargetInfluences[0], t >= 56.71 ? 1 : 0)
+    assert.equal(hull[0].morphTargetInfluences[0], t >= 55.71 ? 1 : 0)
     const signature = []
     for (const { g } of all) {
       assert.ok(g.position.toArray().every(Number.isFinite))
@@ -74,10 +74,10 @@ test('breakup morph, falls, rowboats, debris and returning from film are seekabl
     }
     return signature
   }
-  const times = [0, 21, 23, 33, 44, 50, 54, 56, 57, 58, 63, 68, 73]
+  const times = [0, 21, 23, 32, 43, 49, 53, 55, 56, 57, 63, 68, 73]
   const samples = times.map(frame)
   for (let i = times.length - 1; i >= 0; i--) assert.deepEqual(frame(times[i]), samples[i])
-  frame(58)
+  frame(57)
   assert.equal(v.collapsibles.find((c) => c.id === 'B').g.rotation.x > 3, true)
   v.animate(null)
   effects(0, false)

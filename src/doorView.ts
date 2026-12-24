@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { gateStyle, hingeDepth, leafModel, type GateStyle } from './gateLeaf.ts'
 import { GateSwing, pin } from './gateSwing.ts'
+import { onPhone } from './assets.ts'
+import { Craft, brass } from './craft.ts'
 import type { Gateway } from './gateways.ts'
 
 // Restrict both the frustum and rasterization to the opening. The viewport
@@ -60,16 +62,23 @@ export function cutAtDoor(camera: T.PerspectiveCamera, normal: T.Vector3, origin
   return true
 }
 
-export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
+// `share`: the part of the full resolution the main picture has at the moment.
+export function doorView(renderer: T.WebGLRenderer, scene: T.Scene, share = () => 1) {
   const camera = new T.PerspectiveCamera()
-  const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType })
+  const target = new T.WebGLRenderTarget(1, 1, {
+    type: T.HalfFloatType,
+    // Mouldings a pixel wide would otherwise break up into dashes.
+    samples: onPhone() ? 0 : 4,
+  })
   const screen = new T.Mesh(
     new T.PlaneGeometry(1.098, 2.036),
     new T.ShaderMaterial({
-      uniforms: { remote: { value: target.texture } },
+      uniforms: { remote: { value: target.texture }, sill: { value: 0 }, eye: { value: new T.Vector3() } },
       vertexShader: `
       varying vec4 projected;
+      varying vec3 at;
       void main(){
+        at=position;
         projected=projectionMatrix*modelViewMatrix*vec4(position,1.);
         gl_Position=projected;
         // Corners behind the eye must not pull the portal behind the wall.
@@ -77,8 +86,15 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
       }`,
       fragmentShader: `
       varying vec4 projected;
+      varying vec3 at;
       uniform sampler2D remote;
+      uniform float sill;
+      uniform vec3 eye;
       void main(){
+        // The remote picture starts behind the wall. Rays that reach the floor
+        // before that would show the sky as a white strip. Leave them to the sill.
+        vec3 ray=at-eye;
+        if(sill>0. && ray.y<0. && (-1.004-at.y)/ray.y*-ray.z<sill)discard;
         gl_FragDepth=clamp(.5+.5*projected.z/projected.w,0.,1.);
         gl_FragColor=texture2D(remote,projected.xy/projected.w*.5+.5);
         #include <tonemapping_fragment>
@@ -87,21 +103,36 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
     }),
   )
   screen.name = 'Durchblick'
+  screen.onBeforeRender = (_renderer, _scene, eye) => {
+    screen.worldToLocal(screen.material.uniforms.eye.value.setFromMatrixPosition(eye.matrixWorld))
+    screen.material.uniformsNeedUpdate = true
+  }
   screen.visible = screen.frustumCulled = false
   const jamb = new T.Group()
-  // The hinge must tie into the jamb even at a shallow viewing angle.
-  const face = new T.MeshStandardMaterial({ color: 0x58362a, roughness: 0.43 })
-  const upright = new T.BoxGeometry(0.073, 2.04, 0.195)
+  // The hinge must tie into the jamb even at a shallow viewing angle. Baked
+  // like all other joinery, the posts take the grain and the shadows of the
+  // room. As plain meshes they used to stand in full sun inside the walls.
+  const casing = new Craft()
   for (const side of [-1, 1]) {
-    const member = new T.Mesh(upright, face)
-    member.position.set(0.55 + side * 0.58, 1.02, -0.055)
-    jamb.add(member)
+    const x = (d: number) => 0.55 + side * d
+    casing.box('20', x(0.58), 1.02, -0.055, 0.073, 2.04, 0.195)
+    // A moulded architrave: outer fillet, ovolo, quirk and a bronze bead.
+    casing.box('1', x(0.604), 1.045, 0.047, 0.052, 2.09, 0.022)
+    casing.rod('20', [x(0.624), 0, 0.055], [x(0.624), 2.11, 0.055], 0.015, 10)
+    casing.rod('1', [x(0.592), 0.17, 0.056], [x(0.592), 2.08, 0.056], 0.009, 8)
+    casing.rod(brass, [x(0.561), 0.17, 0.043], [x(0.561), 2.04, 0.043], 0.005, 6)
+    casing.box('20', x(0.598), 0.084, 0.054, 0.098, 0.168, 0.036)
   }
   // Close the top of the rebate all the way up to the clipping plane.
   // With a closed glazed leaf this strip is especially visible from below.
-  const lintel = new T.Mesh(new T.BoxGeometry(1.156, 0.06, 0.195), face)
-  lintel.position.set(0.55, 2.057, -0.055)
-  jamb.add(lintel)
+  casing.box('20', 0.55, 2.057, -0.055, 1.156, 0.06, 0.195)
+  casing.box('1', 0.55, 2.079, 0.047, 1.26, 0.052, 0.022)
+  casing.rod('20', [-0.075, 2.108, 0.055], [1.175, 2.108, 0.055], 0.015, 10)
+  casing.rod(brass, [-0.011, 2.038, 0.043], [1.111, 2.038, 0.043], 0.005, 6)
+  // Hardwood sill with a brass nosing, from room floor to passage carpet.
+  casing.box('1', 0.55, 0.004, -0.158, 1.1, 0.02, 0.2)
+  casing.box(brass, 0.55, 0.008, -0.09, 1.1, 0.016, 0.022)
+  casing.bake(jamb)
   jamb.visible = false
   scene.add(jamb)
   const leaves = new Map<GateStyle | 'bridge', T.Group>()
@@ -202,7 +233,7 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
   }
   function allocate() {
     renderer.getDrawingBufferSize(size)
-    const scale = Math.min(1, 1920 / size.x)
+    const scale = Math.min(1, 1920 / size.x) * share()
     target.setSize(Math.round(size.x * scale), Math.round(size.y * scale))
   }
   function paint(
@@ -219,7 +250,10 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
     const normal = new T.Vector3(Math.sin(there.yaw), 0, Math.cos(there.yaw))
     const center = dest.localToWorld(new T.Vector3(there.x, height, there.z))
     normal.transformDirection(dest.matrixWorld)
-    if (!cutAtDoor(camera, normal, center.clone().addScaledVector(normal, 0.003))) {
+    // Seen from a room, start behind the passage wall and exactly at its door
+    // lining. A cut through the wall itself left its hollow edges in the picture
+    // as a thin dark line all around the opening.
+    if (!cutAtDoor(camera, normal, center.clone().addScaledVector(normal, fromHall ? 0.003 : 0.06))) {
       jamb.visible = hinge.visible = !fromHall
       return
     }
@@ -269,6 +303,7 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene) {
     source.localToWorld(screen.position)
     source.getWorldQuaternion(screen.quaternion)
     screen.rotateY(here.yaw)
+    screen.material.uniforms.sill.value = fromHall ? 0 : 0.066
     screen.visible = true
   }
   return {

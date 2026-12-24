@@ -662,7 +662,9 @@ function bounce(k: Craft, ticks: Tick[], H: number) {
 
 export function poolRoom(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place) {
   const { width, length, height: H } = p
-  f.spawn.z = length / 2 - 0.94
+  f.spawn.x = -0.6
+  f.spawn.yaw = 0.16
+  f.spawn.z = length / 2 - 1.35
   f.spawn.pitch = -0.184
   shell(k, f, width / 2, length / 2, H)
   const screens = changingRow(k, f, root),
@@ -684,6 +686,6 @@ export function poolRoom(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Pl
   for (const z of [-4.81, 0, 4.81]) {
     lit(root, -1.203, 2.125, z, 2.71, 6.7, 0xffd8ae)
     const window = lit(root, 3.72, 1.657, z, 4.09, 7.81, 0xc3e1ff)
-    ticks.push(() => (window.intensity = dayglass.uniforms.night.value ? 0.14 : 4.09))
+    ticks.push(() => (window.intensity = dayglass.uniforms.night.value ? 0.14 : 2.9))
   }
 }

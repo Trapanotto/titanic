@@ -7,10 +7,20 @@
     <title>R.M.S. Titanic · Eine Reise ins Jahr 1912</title>
     <link rel="icon" href="./star.svg" />
     <link rel="stylesheet" href="./src/screen.css" />
+    <link rel="preload" as="fetch" crossorigin href="./atelier.webp" />
+    <link rel="preload" as="fetch" crossorigin href="./yard.webp" />
+    <link rel="preload" as="fetch" crossorigin href="./cast.webp" />
+    <link rel="preload" as="fetch" crossorigin href="./backs.webp" />
+    <link rel="preload" as="fetch" crossorigin href="./portraits.webp" />
+    <link rel="preload" as="fetch" crossorigin href="./coats.webp" />
+    <link rel="preload" as="fetch" crossorigin href="./trims.webp" />
+    <link rel="preload" as="fetch" crossorigin href="./cabinet.webp" />
+    <link rel="preload" as="fetch" crossorigin href="./sky-small.webp" />
   </head>
   <body>
     <canvas id="world" aria-label="Begehbares Schiffsmodell"></canvas>
     <div id="fade"></div>
+    <div id="fitting" aria-hidden="true"><i></i><span>Raum wird eingerichtet</span></div>
     <main id="home">
       <header>
         <div class="brand"><img src="./star.svg" alt="" /> White Star Line</div>
@@ -29,6 +39,10 @@
           <button class="primary" data-action="tour" data-icon="compass">Rundgang starten</button>
           <button data-action="movie" data-icon="play">Untergang ansehen</button>
           <button data-action="continue" id="continue" hidden>Fortsetzen</button>
+          <div id="underway" hidden>
+            <div><span>Innenräume werden vorbereitet</span><span id="underwayPercent"></span></div>
+            <progress id="underwayBar" aria-label="Innenräume laden" value="0" max="100"></progress>
+          </div>
         </div>
       </section>
       <footer>
@@ -50,13 +64,14 @@
           <div class="where"><small id="deck"></small><strong id="location"></strong></div>
         </div>
         <div class="actions">
-          <button data-icon="moon" data-action="day" aria-label="Tag oder Nacht (N)"></button>
+          <button data-icon="sunset" data-action="day" aria-label="Tag, Abend oder Nacht (N)"></button>
           <button data-icon="volume" data-action="sound" aria-label="Ton ausschalten"></button>
           <button data-icon="settings" data-action="settings" aria-label="Einstellungen"></button>
         </div>
       </div>
       <button id="minimap" data-action="mini" aria-label="Minikarte · Grundriss öffnen" title="Grundriss öffnen" hidden><canvas width="384" height="384"></canvas></button>
       <div id="tip"></div>
+      <button id="aboard" data-action="orbit" data-icon="compass" hidden>An Bord</button>
       <div id="spray"></div>
       <div id="guide" hidden><span id="bearing">↑</span><div id="range"><strong id="routeName" hidden></strong> <span id="stage"></span></div></div>
       <button id="meet" data-action="meet" hidden></button>
@@ -77,21 +92,23 @@
           ><button data-action="next" data-icon="right" aria-label="Nächste Station"></button>
         </div>
       </div>
-      <div id="pad">
-        <button data-key="KeyW">↑</button><button data-key="KeyA">←</button><button data-key="KeyS">↓</button
-        ><button data-key="KeyD">→</button>
-      </div>
     </section>
+    <section id="photo" aria-label="Fotomodus" hidden></section>
     <div id="cinema" hidden>
       <div class="controls">
         <button data-action="back" data-icon="close" aria-label="Film beenden"></button>
         <button data-action="pause" data-icon="pause" aria-label="Pause"></button>
-        <input id="scrub" type="range" min="0" max="74" step=".01" value="0" aria-label="Filmposition" />
+        <input id="scrub" type="range" min="0" max="80" step=".01" value="0" aria-label="Filmposition" />
         <button data-icon="volume" data-action="sound" aria-label="Ton ausschalten"></button>
+        <button data-icon="camera" data-action="photo" aria-label="Fotomodus (P)"></button>
         <button data-icon="expand" data-action="full" aria-label="Vollbild"></button>
       </div>
     </div>
     <section id="end" hidden>
+      <div class="epilogue">
+        <p>15. April 1912, 2.20 Uhr</p>
+        <p>Rund 1.500 Menschen verloren ihr Leben.<br />Etwa 700 überlebten in den Booten.</p>
+      </div>
       <div class="modes">
         <button class="primary" data-action="movie" data-icon="play">Noch einmal</button
         ><button data-action="tour" data-icon="compass">Zum Rundgang</button
@@ -100,8 +117,9 @@
     </section>
     <div id="busy">
       <p>R.M.S. Titanic</p>
-      <progress id="progress" aria-label="Schiff laden" value="2" max="100"></progress>
-      <div><span id="loadingStage" role="status">Reise wird vorbereitet</span><span id="percent">2 %</span></div>
+      <span id="percent" aria-hidden="true">0 %</span>
+      <progress id="progress" aria-label="Schiff laden" value="0" max="100"></progress>
+      <div><span id="loadingStage" role="status">Reise wird vorbereitet</span><span id="loadingDetail" aria-hidden="true"></span></div>
     </div>
     <dialog aria-labelledby="modalTitle">
       <div id="inner"></div>

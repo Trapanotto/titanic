@@ -13,7 +13,7 @@ export function engineRoom(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: 
   const W = p.width / 2,
     L = p.length / 2
   f.region = [-W + 0.686, W - 0.686, -L + 0.342, L - 0.357]
-  f.spawn.z = L - 1.38
+  f.spawn.z = L - 2.58
   f.spawn.pitch = 0.247
   for (const s of sides) {
     f.add(s * 5.246, 0, 6.962, 16.884)

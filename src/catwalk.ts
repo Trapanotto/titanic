@@ -1,4 +1,4 @@
-import { Craft, brass, dark, cream, half, sides, light, clamp } from './craft.ts'
+import { Craft, brass, dark, cream, half, pi, sides, light, clamp } from './craft.ts'
 import { Floor, type Ladder } from './walk.ts'
 import type { Walker } from './passages.ts'
 import type { Action } from './pilot.ts'
@@ -88,18 +88,24 @@ export function catwalks(k: Craft, f: Floor, W: number, L: number, engine: boole
 export function ladderAt(f: Floor, p: Walker): Action | undefined {
   for (const l of f.ladders) {
     const dx = l.side * p.x - Math.abs(l.x) + 0.803
-    if (dx < 0 || dx > 1.73 || Math.abs(l.z - p.z) > 0.69 || l.side * Math.sin(p.yaw) < 0.536) continue
+    if (
+      dx < 0 ||
+      dx > 1.73 ||
+      Math.abs(l.z - p.z) > 0.69 ||
+      l.side * Math.sin(p.yaw) < (l.label ? 0.85 : 0.536)
+    )
+      continue
     const up = Math.abs(l.destination.tier) > Math.abs(f.tier)
     return {
       kind: 'ladder',
       ladder: l,
-      label: up ? 'Leiter hinaufsteigen' : 'Leiter hinabsteigen',
-      near: dx < 0.859 && Math.abs(l.z - p.z) < 0.41,
+      label: l.label ?? (up ? 'Leiter hinaufsteigen' : 'Leiter hinabsteigen'),
+      near: !l.label && dx < 0.859 && Math.abs(l.z - p.z) < 0.41,
     }
   }
 }
 export function climb(f: Floor, ladder: Ladder, from: Walker) {
-  const { destination, x, z, side } = ladder
+  const { destination, x, z, side, other = x } = ladder
   const y0 = f.height(x, z),
     y1 = destination.height(x, z)
   let phase = 0
@@ -107,14 +113,15 @@ export function climb(f: Floor, ladder: Ladder, from: Walker) {
   const angle = half * side
   const diff = Math.atan2(Math.sin(angle - from.yaw), Math.cos(angle - from.yaw))
   return (p: Walker, dt: number) => {
-    phase = clamp(phase + dt / (0.59 + Math.abs(y1 - y0) * 0.407))
+    phase = clamp(phase + dt / (0.59 + Math.abs(y1 - y0) * (other === x ? 0.407 : 0.33)))
     const align = ease(phase / 0.187)
     const lift = ease((phase - 0.193) / 0.61)
     const settle = ease((phase - 0.811) / 0.189)
-    const step = x - side * 0.578
-    p.x = from.x + (step - from.x) * align + (x - step) * settle
+    const step = x + (other - x) * lift - side * 0.578
+    p.x = from.x + (step - from.x) * align + (other - step) * settle
     p.z = from.z + (z - from.z) * align + 0.016 * Math.sin(phase * 48) * Math.sin(phase * Math.PI)
-    p.yaw = from.yaw + align * diff + settle * side * (z > 0 ? -1 : 1) * half
+    p.yaw =
+      from.yaw + align * diff + settle * (other === x ? side * (z > 0 ? -1 : 1) * half : other < x ? pi : 0)
     p.pitch = from.pitch * (1 - align) + align * (1 - settle) * (y1 > y0 ? 0.477 : -0.671) - settle * 0.154
     return { height: y0 + lift * (y1 - y0), floor: phase === 1 ? destination : undefined }
   }

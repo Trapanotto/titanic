@@ -216,7 +216,9 @@ function letter(a: Craft, x: number, y: number, z: number, yaw: number) {
 function bundle(a: Craft, x: number, y: number, z: number, n: number) {
   for (let j = 0; j < n; j++)
     a.box(
-      j % 3 === 0 ? 0xd8c7a6 : paper,
+      j % 3 === 0
+        ? 0xd8c7a6
+        : [paper, 0xb08a60, paper, 0x9aa9b2, 0xe2cfa0][(j * 3 + Math.round(Math.abs(x) * 40)) % 5],
       x + 0.004 * Math.cos(j * 3),
       y + 0.004 + j * 0.007,
       z + 0.003 * Math.sin(j),
@@ -244,12 +246,14 @@ export function casework(seed: number, bays: number, sorting = true) {
     a.box('0', x, 0.46, 0.615, 0.231, 0.538, 0.017)
     a.ball(brass, x + 0.082, 0.612, 0.637, 0.016)
   }
+  // Plain boards. The carved panel of the salons is out of place in here.
+  const board = 0x7a4f2e
   a.box(0x493425, 0, 1.557, 0.021, w + 0.023, 1.26, 0.057)
-  for (let j = 0; j <= bays; j++) a.box('2', 0.297 * (j - bays * 0.5), 1.556, 0.153, 0.021, 1.26, 0.307)
-  a.box(oak, 0, 2.195, 0.167, w + 0.071, 0.064, 0.368)
+  for (let j = 0; j <= bays; j++) a.box(board, 0.297 * (j - bays * 0.5), 1.556, 0.153, 0.021, 1.26, 0.307)
+  a.box('0', 0, 2.195, 0.167, w + 0.071, 0.064, 0.368)
   for (let j = 0; j < 7; j++) {
     const y = 0.951 + 0.199 * j
-    a.box('2', 0, y, 0.167, w, 0.021, 0.316)
+    a.box(board, 0, y, 0.167, w, 0.021, 0.316)
     for (let i = 0; i < bays; i++) {
       const x = 0.297 * (i + 0.5 - bays * 0.5)
       a.box(enamel(ports[(i + 5 * j + seed) % ports.length], true), x, y - 0.004, 0.329, 0.133, 0.033, 0.007)
@@ -330,7 +334,8 @@ export function ledger(k: Craft, x: number, y: number, z: number) {
     a.box(cream, s * 0.11, 0.039, 0, 0.212, 0.024, 0.288, 0, 0, -s * 0.078)
     for (let i = 0; i < 13; i++)
       a.box(0x938775, 0.11 * s, 0.052, -0.124 + 0.021 * i, 0.192, 0.001, 0.001, 0, 0, -s * 0.078)
-    for (let i = 0; i < 5; i++) a.box(red, (0.032 + i * 0.041) * s, 0.059 - 0.00322 * i, 0, 0.001, 0.001, 0.281)
+    for (let i = 0; i < 5; i++)
+      a.box(red, (0.032 + i * 0.041) * s, 0.059 - 0.00322 * i, 0, 0.001, 0.001, 0.281)
   }
   a.box(ink, 0.298, 0.034, 0, 0.071, 0.064, 0.071)
   a.tube(brass, 0.298, 0.074, 0, 0.028, 0.026)

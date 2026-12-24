@@ -47,6 +47,9 @@ test('visitors reach all seven bathing rooms from both the stairs and F deck', (
     assert.equal(action?.target, target)
     assert.ok(action.near)
   }
+  // The tour begins in the cooling room.
+  to(-3.596, -2.529)
+  to(0, -2.529)
   to(0, 10.845)
   see(Math.PI, hallId(6))
   to(0, 4.419)

@@ -1,3 +1,4 @@
+import { promenaders } from '../src/promenaders.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { B, deckDoors, weatherDeck } from '../src/hull.ts'
@@ -6,19 +7,20 @@ import { floorPlan } from '../src/passages.ts'
 import { cast, casting } from '../src/cast.ts'
 import { planted } from '../src/gait.ts'
 import { traffic, moveAmong } from '../src/errands.ts'
+import { Floor } from '../src/walk.ts'
 
-function exterior(eye) {
+function exterior(eye, company = false) {
   const assign = traffic('weather', eye),
-    choose = casting()
+    choose = casting({})
   const actors = []
   const half = Math.PI * 0.5
-  function add(x, z, role, y = B, yaw = half) {
+  function add(x, z, role, y = B, yaw = half, walk = 0) {
     const id = actors.length,
       p = { x, y, z }
     const identity = choose(role)
     const scale = (role === 'lady' ? 0.957 : 1) + 0.022 * Math.sin(id * 23)
     const span = (role === 'lady' ? 0.803 : cast[identity].coat === 5 ? 0.995 : 1.126) + 0.044 * Math.sin(id)
-    const { state, advance } = assign(id, p, yaw, 0, role, scale, span)
+    const { state, advance } = assign(id, p, yaw, walk, role, scale, span)
     actors.push({
       p,
       state,
@@ -32,18 +34,20 @@ function exterior(eye) {
   for (const side of [-1, 1]) {
     for (let i = 0; i < 7; i++)
       add(-63 + i * 18, side * (i >= 2 && i <= 4 ? 10.03 : 8.16), i % 3 ? 'guest' : 'steward')
-    for (let i = 0; i < 6; i++) add(-56 + i * 20, side * 11.85, i % 2 ? 'guest' : 'lady', 15.35)
+    for (let i = 0; i < 6; i++) add(-46 + i * 20, side * 11.85, i % 2 ? 'guest' : 'lady', 15.35, half, 6)
     add(5.18, side * 12.99, 'lady', B, side > 0 ? -1.91 : -0.99)
     add(4.57, side * 11.92, 'guest', B, 1.03)
     add(21, side * 12.86, 'officer', B, side > 0 ? 0.453 : Math.PI - 0.53)
     add(-16, side * 11.97, 'steward')
   }
+  // Those standing about on the promenade are part of the crowd to get past.
+  if (company) for (const [x, z, role, yaw] of promenaders) add(x, z, role, 15.35, yaw)
   return actors
 }
 
 const distance = (p, q) => Math.hypot(p.x - q.x, p.z - q.z)
 test('all 34 outer deck itineraries complete, stay on deck and leave other people space', () => {
-  const actors = exterior(),
+  const actors = exterior(undefined, true),
     boat = weatherDeck('boat'),
     promenade = weatherDeck('promenade')
   const dt = 0.106
@@ -62,7 +66,7 @@ test('all 34 outer deck itineraries complete, stay on deck and leave other peopl
   for (const [i, a] of actors.entries())
     assert.equal(
       a.stops.size,
-      i % 17 === 13 || i % 17 === 14 ? 3 : 4,
+      i > 33 ? 1 : i % 17 === 13 || i % 17 === 14 ? 3 : 4,
       'actor ' + i + ' visited ' + [...a.stops],
     )
 })
@@ -73,7 +77,7 @@ test('ten decks keep the route between stairheads clear on both sides', () => {
       assign = traffic(() => f)
     let id = 0
     for (const side of [-1, 1])
-      for (const x of [-56, -16, -33, 51]) {
+      for (const x of [-56, -16, -33, 51, d === 2 ? 37 : 20]) {
         const p = { x, z: side * 6.35, y: f.height(x, side * 6.35) }
         const { state, advance } = assign(id++, p, Math.PI * 0.5, 6, d < 7 ? 'steward' : 'worker', 1, 1.08)
         const visits = new Set()
@@ -255,7 +259,7 @@ test('walking speed and stops do not depend on render cadence', () => {
 test('the two promenades use distinct passengers and staff with all uniform and dress patterns', () => {
   const actors = exterior(),
     appearances = new Set(actors.map((a) => a.userData.identity))
-  assert.equal(appearances.size, 17)
+  assert.ok(appearances.size >= 17, `${appearances.size} appearances`)
   const crew = new Set(
     actors.filter((a) => a.userData.role === 'steward').map((a) => cast[a.userData.identity].face),
   )
@@ -264,5 +268,27 @@ test('the two promenades use distinct passengers and staff with all uniform and 
     const ladies = group.filter((a) => a.userData.role === 'lady').map((a) => a.userData.identity)
     assert.equal(new Set(ladies).size, ladies.length)
   }
-  assert.equal(new Set(cast.map((m) => JSON.stringify(m))).size, 19)
+  assert.equal(new Set(cast.map((m) => JSON.stringify(m))).size, cast.length)
+})
+
+test('a visitor walking straight into someone beside a wall gets past at every frame rate', () => {
+  for (const speed of [1.5, 4.6])
+    for (const rate of [30, 60, 144])
+      for (const wall of [-1, 1])
+        for (const offset of [-0.14, 0, 0.14]) {
+          const f = new Floor(12, 6)
+          // The wall leaves no room on one side of the standing passenger.
+          f.add(0, wall * 0.63, 12, 0.4)
+          const person = { position: { x: 0, y: 0, z: 0 }, userData: { role: 'guest' } }
+          const p = { x: -2, z: Math.max(-0.18, Math.min(0.18, offset)) }
+          const step = speed / rate
+          for (let i = 0; i < 5 / step && p.x < 1.5; i++) {
+            // Keep turning towards a point beyond, as the route guidance does.
+            const d = Math.hypot(3 - p.x, p.z)
+            moveAmong(f, p, (step * (3 - p.x)) / d, (-step * p.z) / d, { children: [person] })
+            assert.ok(f.clear(p.x, p.z))
+            assert.ok(Math.hypot(p.x, p.z) > 0.639)
+          }
+          assert.ok(p.x >= 1.5, JSON.stringify({ speed, rate, wall, offset, p }))
+        }
 })

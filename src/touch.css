@@ -1,0 +1,326 @@
+/* Phones and tablets, switched on by touch.ts. */
+.touch {
+  --edge-left: max(18px, env(safe-area-inset-left));
+  --edge-right: max(18px, env(safe-area-inset-right));
+  --edge-top: max(14px, env(safe-area-inset-top));
+  --edge-bottom: max(18px, env(safe-area-inset-bottom));
+  --stick: 118px;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch body {
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+.touch #hud {
+  background: linear-gradient(#030b157a, transparent 24%);
+}
+.touch #hud button {
+  touch-action: manipulation;
+}
+.touch #hud .bottom,
+.touch #hud .top > .actions:last-child {
+  display: none;
+}
+.touch .top {
+  top: var(--edge-top);
+  left: var(--edge-left);
+  right: calc(var(--edge-right) + 56px);
+}
+.touch .top .actions {
+  gap: 12px;
+}
+.touch #hud .top [data-action='back'],
+.touch #hud #more,
+.touch #hud #jump {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #071522a8;
+  border: 1px solid #f3dfba33;
+  backdrop-filter: blur(8px);
+}
+.touch .where {
+  padding: 0;
+}
+.touch .where small {
+  display: block;
+  font-size: 9px;
+  line-height: 1.3;
+}
+.touch .where strong {
+  font-size: 21px;
+}
+.touch #hud #more {
+  position: absolute;
+  top: var(--edge-top);
+  right: var(--edge-right);
+}
+.touch #hud #minimap {
+  top: calc(var(--edge-top) + 56px);
+  right: var(--edge-right);
+  width: 84px;
+  padding: 2px;
+  opacity: 0.92;
+}
+.touch #hud:has(#sheet:not([hidden])) :is(#minimap, #jump, #meet) {
+  visibility: hidden;
+}
+#sheet {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--edge-top) + 54px);
+  right: var(--edge-right);
+  width: min(388px, calc(100vw - var(--edge-left) - var(--edge-right)));
+  max-height: calc(100% - var(--edge-top) - var(--edge-bottom) - 54px);
+  overflow: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #071522f0;
+  border: 1px solid #f3dfba2e;
+  box-shadow: 0 12px 44px #0008;
+  pointer-events: auto;
+}
+#hud #sheet button {
+  display: flex;
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  gap: 13px;
+  justify-content: flex-start;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+#hud #sheet button::after {
+  content: attr(aria-label);
+  white-space: nowrap;
+}
+@media (max-width: 374px) {
+  #sheet {
+    grid-template-columns: auto auto;
+    padding: 6px;
+  }
+  #hud #sheet button {
+    padding: 0 7px;
+    gap: 8px;
+    font-size: 12px;
+  }
+}
+/* A thumb needs more room than a pointer. */
+@media (pointer: coarse) {
+  .actions button {
+    width: 44px;
+    height: 44px;
+  }
+  dialog .close,
+  dialog #close {
+    width: 44px;
+    height: 44px;
+  }
+  .chart nav button {
+    min-height: 42px;
+  }
+  /* The whole plan scrolls. A second scroller inside it only hides buttons. */
+  .pins {
+    max-height: none;
+  }
+}
+#hud #sheet button:active {
+  background: #f3dfba1f;
+}
+#sheet svg {
+  color: var(--gold);
+}
+#stick {
+  position: absolute;
+  left: calc(var(--edge-left) + 10px);
+  bottom: calc(var(--edge-bottom) + 6px);
+  width: var(--stick);
+  height: var(--stick);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+  background: radial-gradient(circle, #07152252 45%, #07152299);
+  border: 1.5px solid #f3dfba8c;
+  backdrop-filter: blur(3px);
+  transition:
+    border-color 0.2s,
+    opacity 0.2s;
+  opacity: 0.88;
+}
+/* The thumb lands near the ring, rarely exactly on it. */
+#stick::before {
+  content: '';
+  position: absolute;
+  inset: -24px;
+  border-radius: 50%;
+}
+#stick i {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff8e8f0, #e6cb98d9);
+  box-shadow: 0 3px 12px #0006;
+  pointer-events: none;
+}
+#stick.held {
+  opacity: 1;
+}
+#stick.run {
+  border-color: var(--gold);
+}
+.touch #hud #jump {
+  position: absolute;
+  right: calc(var(--edge-right) + 4px);
+  bottom: calc(var(--edge-bottom) + 6px);
+  width: 54px;
+  height: 54px;
+}
+.touch #hud #meet {
+  left: auto;
+  right: calc(var(--edge-right) + 72px);
+  bottom: calc(var(--edge-bottom) + 6px);
+  transform: none;
+  height: 54px;
+  max-width: calc(100vw - var(--stick) - 170px);
+  padding: 0 22px;
+  border-radius: 27px;
+  border: 1px solid #ffe4b3;
+  background: linear-gradient(110deg, #fcf0d7f5, #ebc991f5);
+  color: #0e1b29;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.touch #guide {
+  top: var(--edge-top);
+  min-height: 44px;
+  padding: 6px 16px;
+  font-size: 12px;
+}
+.touch #speech {
+  bottom: calc(var(--edge-bottom) + 6px);
+  width: min(560px, calc(100vw - 2 * var(--stick) - 90px));
+  padding: 10px 18px 8px;
+}
+.touch #hud:has(#speech:not([hidden])) #meet {
+  bottom: calc(var(--edge-bottom) + 72px);
+  right: calc(var(--edge-right) + 4px);
+}
+.touch #status {
+  bottom: auto;
+  top: calc(var(--edge-top) + 56px);
+}
+/* Outside, one finger circles the ship and two change the distance. */
+.touch #hud.outside :is(#jump, #stick) {
+  display: none;
+}
+.touch #hud #aboard {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--edge-bottom) + 6px);
+  transform: translateX(-50%);
+  height: 50px;
+  padding: 0 26px;
+  border-radius: 25px;
+  background: linear-gradient(110deg, #fcf0d7f5, #ebc991f5);
+  color: #0e1b29;
+  pointer-events: auto;
+}
+.touch #tip {
+  display: block;
+  bottom: calc(var(--edge-bottom) + var(--stick) + 34px);
+  max-width: calc(100vw - 48px);
+  width: max-content;
+}
+@media (orientation: portrait) {
+  .touch #guide {
+    top: calc(var(--edge-top) + 56px);
+    left: var(--edge-left);
+    transform: none;
+    max-width: calc(100vw - 150px);
+  }
+  .touch #hud #meet {
+    right: calc(var(--edge-right) + 4px);
+    bottom: calc(var(--edge-bottom) + 74px);
+    max-width: calc(100vw - var(--stick) - 80px);
+  }
+  .touch #speech,
+  .touch #hud:has(#speech:not([hidden])) #meet {
+    bottom: calc(var(--edge-bottom) + var(--stick) + 34px);
+  }
+  .touch #speech {
+    width: calc(100vw - 36px);
+  }
+  .touch #hud:has(#speech:not([hidden])) #meet {
+    bottom: calc(var(--edge-bottom) + 74px);
+  }
+  .touch #status {
+    top: calc(var(--edge-top) + 112px);
+  }
+}
+/* A film needs no walking controls, only its bar within reach of a thumb. */
+.touch #cinema .controls {
+  bottom: var(--edge-bottom);
+  gap: 10px;
+  padding: 8px 12px;
+}
+/* Panels use the whole of a small screen. */
+.touch dialog {
+  max-width: calc(100vw - 20px);
+  max-height: calc(100dvh - 20px);
+}
+@media (max-height: 540px) {
+  .touch dialog {
+    padding: 16px 20px;
+  }
+  .touch dialog h2 {
+    font-size: 24px;
+    margin: 2px 0 10px;
+  }
+  .touch .line {
+    padding: 9px 0;
+  }
+  /* The whole plan stays in view. Its shape is kept, so taps still hit. */
+  .touch #ground canvas {
+    width: auto;
+    max-width: 100%;
+    max-height: calc(100dvh - 142px);
+    margin: 8px auto;
+  }
+}
+
+/* Nothing of the next room can be used while the last picture still stands. */
+body:has(#fitting.show) :is(#meet, #jump) {
+  visibility: hidden;
+}
+/* Lying flat there is only a narrow strip between the menu and the links. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #underway {
+    top: calc(100% + 9px);
+    font-size: 11px;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  #underway div {
+    margin-bottom: 4px;
+  }
+  #underwayBar {
+    height: 4px;
+  }
+}
+/* The photo bar takes the lower edge. */
+.photographing #stick {
+  margin-bottom: 128px;
+}
+@media (max-height: 570px) {
+  .photographing #stick {
+    margin-bottom: 0;
+  }
+}

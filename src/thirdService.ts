@@ -346,11 +346,17 @@ export function layTables(k: Craft, f: Floor) {
       for (let i = 0; i < count; i++) {
         const u = x + (i - (count - 1) / 2) * step
         const a = s === 1 ? 0 : pi
-        const seatZ = z + s * (0.672 + 0.021 * random())
-        const yaw = a + (random() - 0.5) * 0.074
+        // Nobody pushes a chair back quite where it stood.
+        const askew = random() < 0.16
+        const seatZ = z + s * (0.672 + (askew ? 0.1 : 0.035) * random())
+        const yaw = a + (random() - 0.5) * (askew ? 0.62 : 0.15)
         k.merge(chair, u, 0, seatZ, yaw + pi)
         k.seats.push({ x: u, z: seatZ, yaw, pitch: -0.261 })
-        k.merge(dishes, u, 0.786, z + s * 0.236, a)
+        if (random() < 0.1) continue
+        const v = u + (random() - 0.5) * 0.035
+        k.merge(dishes, v, 0.786, z + s * (0.236 - 0.02 * random()), a + (random() - 0.5) * 0.13)
+        if (random() < 0.3)
+          k.put(roll, crust, [v + 0.03, 0.813, z + s * 0.25], [0.036, 0.026, 0.052], [0, random() * pi, 0])
       }
     }
     for (const s of sides) {

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lamp } from './lampList.ts'
 import { group, release, clamp, cube, finish, type Tick } from './craft.ts'
 import { interior } from './rooms.ts'
 import { place } from './catalog.ts'
@@ -36,7 +37,7 @@ export function tankTop(root: T.Group, ticks: Tick[], id: string, gate?: Room) {
     root.add(end)
     return end
   })
-  const lamps = Array.from({ length: 20 }, () => new T.PointLight(0xffffff, 0))
+  const lamps = Array.from({ length: 20 }, () => lamp(new T.PointLight(0xffffff, 0)))
   root.add(...lamps)
   function load(n: number) {
     let room = resident.get(n)

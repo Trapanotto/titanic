@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { loungeFire } from './loungeFire.ts'
 import { Craft, brass, cream, dayglass, half, light, lit, pi, sides, type Tick } from './craft.ts'
 import type { Place } from './catalog.ts'
 import { company } from './company.ts'
@@ -181,7 +182,8 @@ function entrance(k: Craft, f: Floor, s: number, L: number) {
   crest(a, 0, 2.394, 0.134, 1.521)
   applique(a, 0, 2.74, 0.107)
   k.merge(a, center, 0, L, pi)
-  if (s === 1) for (const d of sides) k.box(moulding, axis + d * 1.017, 1.867, -L + 0.049, 0.074, 3.734, 0.192)
+  if (s === 1)
+    for (const d of sides) k.box(moulding, axis + d * 1.017, 1.867, -L + 0.049, 0.074, 3.734, 0.192)
   if (s < 0) panel(k, center, -L + 0.093, 0, 1.96, 2)
   panel(k, s * 2.453, -L + 0.093, 0, 1.694, 1, true)
   panel(k, (s * (5.26 + outer)) / 2, -L + 0.093, 0, outer - 5.26, 3, true)
@@ -303,13 +305,14 @@ function plaster(k: Craft, root: T.Group, p: Place) {
 }
 export function lounge(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place) {
   const L = p.length / 2
-  Object.assign(f.spawn, { x: axis, z: L - 1.12, yaw: 0, pitch: -0.058 })
+  Object.assign(f.spawn, { x: 0, z: 1.947, yaw: 0, pitch: 0.1 })
   k.box(weave(0), 0, -0.057, 0, p.width, 0.114, p.length)
   plaster(k, root, p)
   library(k, f, L)
   const hearth = new Craft()
   chimneypiece(hearth)
   k.merge(hearth, 0, 0, -L + 0.093)
+  loungeFire(root, ticks, -L + 0.093)
   f.add(0, -L + 0.432, 2.42, 0.886)
   for (const s of sides) {
     entrance(k, f, s, L)
@@ -331,10 +334,10 @@ export function lounge(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Plac
     }
   conversation(k, f)
   const who = company(root, ticks, undefined, f)
-  who(-1.861, 2.462, 'guest', 2.263)
-  who(-1.12, 1.782, 'lady', -0.872)
-  who(-4.381, 0.037, 'steward', 0, 6.52)
-  who(4.63, 0.44, 'steward', 0, 5.411)
+  who(-1.861, 2.462, 'guest', 2.263, 0, 0, 'cane')
+  who(-1.12, 1.782, 'lady', -0.872, 0, 0, 'bag')
+  who(-4.381, 0.037, 'steward', 0, 6.52, 0, 'tray')
+  who(4.63, 0.44, 'steward', 0, 5.411, 0, 'cloth')
   who(-0.57, -5.773, 'lady', 1.29)
   who(0.514, -5.576, 'guest', -1.789)
 }

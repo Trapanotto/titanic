@@ -1,0 +1,139 @@
+import * as T from 'three'
+import { screenPass } from './temporal.ts'
+
+// Everything the ship needs before it can sail, with its size in bytes as
+// printed by tools/pack.mjs. The loading bar counts what has really arrived.
+const sizes = {
+  'atelier.webp': 831208,
+  'yard.webp': 568354,
+  'cast.webp': 216990,
+  'backs.webp': 221492,
+  'portraits.webp': 541464,
+  'coats.webp': 627232,
+  'trims.webp': 908342,
+  'cabinet.webp': 732060,
+  'bangor.jpg': 449921,
+  'longbridge.jpg': 112342,
+  'emigrant.jpg': 142952,
+  'landscape.jpg': 128698,
+  'sky.webp': 4791918,
+  'sky-small.webp': 1263606,
+}
+type File = keyof typeof sizes
+
+// Phones and tablets: a finger is the main pointer and nothing can hover.
+export const onPhone = () =>
+  typeof matchMedia !== 'undefined' && matchMedia('(hover: none) and (pointer: coarse)').matches
+
+const pending = new Map<File, Promise<Blob>>()
+const received = new Map<File, number>()
+let listener: ((share: number, bytes: number, total: number) => void) | undefined
+function count(name: File, bytes: number) {
+  received.set(name, Math.min(bytes, sizes[name]))
+  let have = 0,
+    total = 0
+  for (const [file, n] of received) {
+    have += n
+    total += sizes[file]
+  }
+  listener?.(have / total, have, total)
+}
+async function download(name: File) {
+  const response = await fetch('./' + name)
+  if (!response.ok) throw new Error(name + ' konnte nicht geladen werden (' + response.status + ')')
+  if (!response.body) return response.blob()
+  const reader = response.body.getReader(),
+    parts: Uint8Array<ArrayBuffer>[] = []
+  let bytes = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    parts.push(value)
+    count(name, (bytes += value.length))
+  }
+  return new Blob(parts, { type: name.endsWith('jpg') ? 'image/jpeg' : 'image/webp' })
+}
+export function asset(name: File) {
+  if (!pending.has(name)) {
+    received.set(name, 0)
+    const file = download(name)
+      // A short gap in a mobile connection should not end the voyage.
+      .catch(() => new Promise((wait) => setTimeout(wait, 900)).then(() => download(name)))
+      .then((blob) => {
+        count(name, sizes[name])
+        return blob
+      })
+    // A later attempt may ask again.
+    file.catch(() => pending.delete(name))
+    pending.set(name, file)
+  }
+  return pending.get(name)!
+}
+export function watchDownload(tell: typeof listener) {
+  listener = tell
+}
+export async function picture(name: File) {
+  const image = new Image()
+  // The model tests build rooms without a page. There is nothing to count.
+  if (typeof location === 'undefined') {
+    image.src = './' + name
+    await image.decode()
+    return image
+  }
+  const url = URL.createObjectURL(await asset(name))
+  try {
+    image.src = url
+    await image.decode()
+    return image
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+// Small for the menu and for phones. A monitor gets the full one afterwards.
+// The sky file holds colours above and their shared exponents below. The
+// graphics card multiplies them out in one draw. Doing it there is quick, and
+// browsers that blur canvas read-outs for privacy cannot damage the exponents.
+export async function skyPicture(small: boolean) {
+  const blob = await asset(small ? 'sky-small.webp' : 'sky.webp')
+  return createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+}
+export function unpackSky(renderer: T.WebGLRenderer, image: ImageBitmap, into?: T.WebGLRenderTarget) {
+  const packed = new T.Texture(image as unknown as HTMLImageElement)
+  packed.flipY = false
+  packed.generateMipmaps = false
+  packed.minFilter = packed.magFilter = T.NearestFilter
+  packed.needsUpdate = true
+  const sky =
+    into ??
+    new T.WebGLRenderTarget(image.width, image.width / 2, {
+      type: T.HalfFloatType,
+      depthBuffer: false,
+      wrapS: T.RepeatWrapping,
+      generateMipmaps: true,
+      minFilter: T.LinearMipMapLinearFilter,
+      magFilter: T.LinearFilter,
+    })
+  sky.setSize(image.width, image.width / 2)
+  sky.texture.name = 'Sky'
+  // Nothing looks up the ground, so the lowest stored row continues there.
+  const pass = screenPass(
+    { packed: { value: packed as T.Texture } },
+    `uniform sampler2D packed;
+    void main(){
+      ivec2 s=textureSize(packed,0);
+      int rows=s.y/2;
+      ivec2 at=ivec2(gl_FragCoord.x,min(s.x/2-1-int(gl_FragCoord.y),rows-1));
+      vec3 light=texelFetch(packed,at,0).rgb;
+      float e=floor(texelFetch(packed,at+ivec2(0,rows),0).g*255.+.5);
+      gl_FragColor=vec4(min(light*exp2(e-128.),vec3(65000.)),1.);
+    }`,
+  )
+  const previous = renderer.getRenderTarget()
+  renderer.setRenderTarget(sky)
+  pass.render(renderer)
+  renderer.setRenderTarget(previous)
+  packed.dispose()
+  image.close()
+  return sky
+}

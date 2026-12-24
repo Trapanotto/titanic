@@ -45,8 +45,9 @@ try {
         Object.assign(s.view, { x, z, yaw, pitch })
         const now = performance.now()
         try {
+          // The post-processing passes draw plain meshes after the scene.
           w.renderer.render = (a) => {
-            scene = a
+            if (a.isScene) scene = a
           }
           w.render(now)
           for (let i = 1; i <= seconds * 30; i++) w.render(now + (i * 1000) / 30)
@@ -59,11 +60,9 @@ try {
         const actors = []
         scene.traverseVisible((o) => {
           if (!o.userData.travel || Math.abs(o.position.y - s.floor.height(x, z)) > 0.4) return
-          if (
-            (id === 'dining' && o.parent.position.z >= 0) ||
-            (id === 'reception' && o.parent.position.z !== 0)
-          )
-            return
+          // Neighbouring rooms stand at their true place in the ship.
+          const own = { dining: 26.67, reception: 1.3716 }[id]
+          if (own && Math.abs(o.parent.position.z - own) > 0.01) return
           const { duty, index, avoiding } = o.userData.travel
           const dist = Math.hypot(x - o.position.x, z - o.position.z)
           actors.push([
@@ -121,6 +120,9 @@ try {
       const w = qa.world,
         s = w.state
       await qa.go(id)
+      // Nobody stands on the spot where the steward stops.
+      if (id === 'second') s.view.z += 1.9
+      if (id === 'third') Object.assign(s.view, { x: 0, z: s.view.z + 2.696 })
       const render = w.renderer.render
       let scene = null
       const high = s.high
@@ -129,7 +131,7 @@ try {
       const now = performance.now()
       try {
         w.renderer.render = (a) => {
-          scene = a
+          if (a.isScene) scene = a
         }
         w.render(now)
         const actors = []
@@ -172,6 +174,8 @@ try {
         if (!['bridge', 'road'].includes(id)) {
           s.view.yaw = 0
           if (id === 'reception') s.view.x = 3.78
+          // The tour begins in front of a table here. The aisle runs beside it.
+          if (id === 'lounge') Object.assign(s.view, { x: 4.28, z: 7.6 })
           s.keys.add('KeyW')
           // Follow the central cross-aisle around the second-class buffet
           // and one of the two bulkhead openings in third class.
@@ -217,6 +221,11 @@ try {
     assert.ok(sample.length > 0, id)
     for (const v of sample) {
       const note = id + ' ' + JSON.stringify(v)
+      // The trio plays behind a barrier of its own. It stays there, and nobody walks in.
+      if (v.role === 'musician') {
+        assert.ok(v.walked < 0.05 && v.closest > 0.75, note)
+        continue
+      }
       assert.ok(v.clear && v.min > 0.325 && v.closest > 0.75, note)
       if (v.role === 'steward') {
         const count = id === 'dining' ? 8 : id === 'reception' && v.start[0] > 0 ? 6 : 4

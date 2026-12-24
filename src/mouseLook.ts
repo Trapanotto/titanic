@@ -54,15 +54,17 @@ export function mouseLook(
     if (locked() && walking()) look(e.movementX, e.movementY, false)
   })
   canvas.addEventListener('pointerdown', (e) => {
-    if (locked() || !e.isPrimary || e.button !== 0) return
+    // One finger may hold the walking stick while another looks around.
+    const second = e.pointerType === 'touch' && drag < 0
+    if (locked() || !(e.isPrimary || second) || e.button !== 0) return
     drag = e.pointerId
     x = e.clientX
     y = e.clientY
     canvas.setPointerCapture(drag)
     if (e.pointerType === 'mouse') capture()
   })
-  canvas.addEventListener('lostpointercapture', () => {
-    drag = -1
+  canvas.addEventListener('lostpointercapture', (e) => {
+    if (e.pointerId === drag) drag = -1
   })
   canvas.addEventListener('pointermove', (e) => {
     if (locked() || e.pointerId !== drag) return

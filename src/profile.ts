@@ -2,6 +2,7 @@ import * as T from 'three'
 import { cast } from './cast.ts'
 import { coiffure } from './barber.ts'
 import { costumes, pi, sides } from './craft.ts'
+import { flesh, lift } from './flesh.ts'
 
 // Faces, ears and the moving neckline have separate registrations. The ear
 // texture follows the projected helix rather than extending along the jaw.
@@ -34,6 +35,7 @@ const reference = [
   ],
 ]
 const skin = new T.MeshStandardMaterial({
+  color: new T.Color().setScalar(lift),
   map: costumes[2],
   roughness: 0.78,
   side: T.DoubleSide,
@@ -47,7 +49,6 @@ const workSkin = new T.MeshStandardMaterial({
 const parts = new Map<number, T.Group>()
 const necks = new Map<number, T.BufferGeometry>()
 const throat = new T.MeshStandardMaterial({
-  map: costumes[2],
   vertexColors: true,
   roughness: 0.73,
   side: T.DoubleSide,
@@ -66,7 +67,7 @@ function skinFor(identity: number) {
   const m = cast[identity]
   if (!m.complexion) return skin
   const surface = skin.clone()
-  surface.color.setHex(m.complexion)
+  surface.color.setHex(m.complexion).multiplyScalar(lift)
   return surface
 }
 function ears(identity: number) {
@@ -177,10 +178,15 @@ export function neck(base: T.Group, head: T.Group, identity: number) {
       [0.694, 0.042, 0.044, 0.017],
       [0.708, 0.001, 0.001, 0.017],
     ]
+    const clipped = cast[identity].coat !== 1
+    const pinned = !clipped && cast[identity].hat === 'bare'
+    const stubble = new T.Color(cast[identity].hair).multiplyScalar(0.6)
     const rgb: number[] = [],
       indices: number[] = [],
       weights: number[] = []
-    const tint = new T.Color(cast[identity].complexion ?? 0xfff9f4)
+    const tint = worker
+      ? new T.Color(cast[identity].complexion ?? 0xfff9f4).multiplyScalar(lift)
+      : flesh(identity)
     for (const [i, [y, w, d, z]] of slices.entries()) {
       for (let j = 0; j <= 40; j++) {
         const a = (j * pi) / 20,
@@ -193,20 +199,46 @@ export function neck(base: T.Group, head: T.Group, identity: number) {
           (id === 1 ? 0.001 : 0.0035)
         const ao = 1 - (0.29 + 0.22 * Math.max(c, 0)) * T.MathUtils.smoothstep(y, 0.603, 0.653)
         const blend = T.MathUtils.smoothstep(y, 0.603, 0.692)
-        rgb.push(tint.r * ao, tint.g * ao, tint.b * ao)
+        // Clipped hair fades out down the nape instead of ending at the skull.
+        // Under hair that is pinned up only a soft shade is left of it.
+        const clip =
+          clipped || pinned
+            ? (pinned ? 0.8 : 0.2) *
+              T.MathUtils.smoothstep(-c + 0.09 * Math.sin(9 * a), pinned ? 0.18 : 0.02, pinned ? 0.72 : 0.5) *
+              T.MathUtils.smoothstep(
+                y + 0.003 * Math.sin(17 * a) + 0.002 * Math.sin(29 * a),
+                pinned ? 0.642 : 0.612,
+                pinned ? 0.682 : 0.676,
+              )
+            : 0
+        rgb.push(
+          T.MathUtils.lerp(tint.r, stubble.r, clip) * ao,
+          T.MathUtils.lerp(tint.g, stubble.g, clip) * ao,
+          T.MathUtils.lerp(tint.b, stubble.b, clip) * ao,
+        )
         indices.push(0, 1, 0, 0)
         weights.push(1 - blend, blend, 0, 0)
         const width = id === 1 ? 0.91 : 1
         const p = pos.length / 3
         // Continue the back of the neck up into the occipital curve.
         // The front and the collar retain their original attachments.
-        const nape = T.MathUtils.smoothstep(-c, 0.25, 0.98) * T.MathUtils.smoothstep(y, 0.637, 0.694)
-        const sweep = 0.017 * T.MathUtils.smoothstep(y, 0.663, 0.701)
-        const rear = -0.046 - sweep + (1 + c) * 0.055
+        const nape = T.MathUtils.smoothstep(-c, 0, 0.85) * T.MathUtils.smoothstep(y, 0.6, 0.672)
+        // Short hair leaves less room at the back than a chignon or a hat.
+        const sweep =
+          (pinned ? 0.011 : cast[identity].hat === 'bare' && id !== 1 ? 0.022 : 0.027) *
+          T.MathUtils.smoothstep(y, 0.612, 0.69)
+        const rear = -0.047 - sweep + (1 + c) * (0.055 + sweep * 0.9)
+        // The trapezius widens towards the skull. Without it the head sits on the
+        // neck like a lid.
+        const flare = clipped
+          ? 0.013 * T.MathUtils.smoothstep(-c, -0.25, 0.45) * T.MathUtils.smoothstep(y, 0.618, 0.672)
+          : 0
+        // The open work shirt lies lower at the back than a stiff collar.
+        const tucked = worker && c < 0 ? 0.016 * -c * (1 - T.MathUtils.smoothstep(y, 0.555, 0.592)) : 0
         pos.push(
-          (w + muscle) * width * u,
+          (w + muscle + flare) * width * u,
           y,
-          T.MathUtils.lerp(z + (d + muscle + larynx) * width * c, rear, nape),
+          T.MathUtils.lerp(z + (d + muscle + larynx) * width * c, rear, nape) + tucked,
         )
         if (worker) {
           // The work shirt is open. Continue the skin from the very same

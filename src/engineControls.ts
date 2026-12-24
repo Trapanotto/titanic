@@ -1,7 +1,19 @@
 import * as T from 'three'
 import { Craft, brass, cream, pi, half, sides, type Tick } from './craft.ts'
 import { enamel } from './yard.ts'
-import { cast, iron, bronze, green, cold, copper, graphite, flange, lamp, stud, wheel } from './engineMetals.ts'
+import {
+  cast,
+  iron,
+  bronze,
+  green,
+  cold,
+  copper,
+  graphite,
+  flange,
+  lamp,
+  stud,
+  wheel,
+} from './engineMetals.ts'
 import { border } from './joinery.ts'
 import { rpm } from './engineMotion.ts'
 
@@ -223,8 +235,8 @@ export function controls(k: Craft, root: T.Group, ticks: Tick[]) {
   instrument(k, 0, 3.648, 6.789, 0.293, 'TIME')
   for (const [i, period, offset] of [
     [0, 60, 17],
-    [1, 3600, 611],
-    [2, 43200, 12347],
+    [1, 3600, 480],
+    [2, 43200, 36480],
   ]) {
     const pointer = needle(
       u,

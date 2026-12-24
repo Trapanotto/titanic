@@ -21,6 +21,7 @@ import { bed, chair, desk, cushionForBerth, table } from './furniture.ts'
 import { depthScale, type Room } from './manifest.ts'
 import { appointments } from './appointments.ts'
 import { luggage } from './joinery.ts'
+import { props } from './clutterProps.ts'
 import { nightstand, washFront, sofaArms } from './cabinStorage.ts'
 import { workshop } from './workshops.ts'
 
@@ -82,8 +83,7 @@ export function fit(
     const halfWall = w / 2 - 0.56
     for (const s of sides) {
       k.box(paint, s * (0.56 + halfWall / 2), 1.273, -0.054, halfWall, 2.546, 0.015)
-      for (let j = 1; j <= 6; j++)
-        k.box(paint, s * (W - 0.001), 1.274, -0.65 * j, 0.029, 2.54, 0.046)
+      for (let j = 1; j <= 6; j++) k.box(paint, s * (W - 0.001), 1.274, -0.65 * j, 0.029, 2.54, 0.046)
     }
     k.box(paint, 0, 2.31, -0.054, 1.12, 0.47, 0.015)
   }
@@ -204,7 +204,21 @@ export function fit(
         luggage(casework, 0, 0, 0, rand() > 0.5)
         k.merge(casework, -s * (W - 0.449), 0.67, -2.04, s * half)
       }
-      for (let i = 0; i < 4; i++) {
+      // What stands on the desk says who lives here: a reader, a family, a
+      // businessman or somebody who has hardly unpacked.
+      const habit = (number * 5 + deck) % 4
+      const stand = (item: Craft, x: number, z: number, yaw: number) =>
+        k.merge(item, offset + x, 0.888, -4.03 + z, yaw)
+      if (habit === 1) {
+        stand(props.photographs(), 0.37, 0, -0.35)
+        stand(props.bookBlue(), 0.1, -0.09, 0.5)
+      }
+      if (habit === 2) {
+        stand(props.ledger(), 0.34, 0.05, -0.2)
+        stand(props.keys(), 0.1, -0.1, 0.9)
+      }
+      if (habit === 3) stand(props.hatBlue(), 0.36, 0, 0.6)
+      for (let i = 0; i < (habit ? 0 : 4); i++) {
         k.box(i % 2 ? '1' : fabric, offset + 0.378, 0.909 + i * 0.042, -4.03, 0.249, 0.042, 0.173, 0.077 * i)
         k.box(cream, offset + 0.378, 0.909 + i * 0.042, -4.025, 0.236, 0.032, 0.174, 0.077 * i)
       }

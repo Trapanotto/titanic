@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { Craft, half, pi, brass, cream, linen, sides, type Finish } from './craft.ts'
+import { props } from './clutterProps.ts'
 import { chair, cushionForBerth, table } from './furniture.ts'
 import { basin } from './basin.ts'
 import { luggage, border } from './joinery.ts'
@@ -65,6 +66,23 @@ function mantel(k: Craft, oak: boolean) {
     k.ball(brass, x, 1.402, 0.211, 0.025)
     for (const j of sides) k.ring(brass, x + j * 0.079, 1.293, 0.212, 0.043, 0.008)
   }
+  // On the shelf: the clock, faces from home, and whatever the post brought.
+  k.merge(props.clock(), 0.03, 1.118, 0.17)
+  k.merge(props.photographs(), oak ? -0.33 : 0.36, 1.118, 0.2, oak ? 0.1 : -0.12)
+  k.merge(props.invitations(), oak ? 0.35 : -0.34, 1.118, 0.1)
+  k.merge(props.handkerchief(), oak ? 0.2 : -0.18, 1.118, 0.28, 0.6)
+  // Ash and cinders on the hearth.
+  k.ball(0x5d5852, 0.02, 0.09, 0.4, 0.3, 0.014, 0.06)
+  for (let i = 0; i < 14; i++)
+    k.ball(
+      i % 4 ? 0x4c4741 : 0x1b1b1e,
+      Math.sin(i * 2.7) * 0.42,
+      0.092,
+      0.37 + 0.09 * Math.sin(i * 1.3),
+      0.011,
+      0.008,
+      0.012,
+    )
   for (let i = -6; i <= 6; i++) {
     k.rod(0x392b21, [i * 0.061, 0.13, 0.262], [i * 0.061, 0.223, 0.446], 0.01)
     k.ball(0x27272b, i * 0.056, 0.191, 0.335, 0.057, 0.049, 0.067)
@@ -105,6 +123,9 @@ export function saloon(k: Craft, s: number, x: number, block: Obstacle) {
   chester(k, 19.391, 8.03 * s, half, 1.926, port ? '26/2/1' : '34/2/1')
   block(19.391, 8.03, 0.78, 1.92)
   table(k, 20.274, s * 8.091, 0.353, 0, 'lounge')
+  k.merge(props.tea(), 20.48, 0.59, s * 8.091 + 0.14, 0.6)
+  k.merge(props.letter(), 20.1, 0.59, s * 8.091 + 0.19, port ? 0.4 : 2.1)
+  k.merge(props[port ? 'spectacles' : 'gloves'](), 20.26, 0.59, s * 8.091 - 0.23, 0.3)
   block(20.274, 8.091, 0.659, 0.66)
   const upholstery = port ? '26' : 0x4b7252
   for (const [x1, z, ang] of [

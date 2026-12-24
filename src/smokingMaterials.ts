@@ -113,12 +113,13 @@ function marquetry(count: number) {
   const g = canvas(192, 332 * count)
   if (typeof Path2D === 'undefined') return surface(g, 0.3)
   const pearl = g.createLinearGradient(0, 0, 128, 229)
-  pearl.addColorStop(0, '#bb9f72')
-  pearl.addColorStop(0.25, '#e9d7b9')
-  pearl.addColorStop(0.41, '#acb4a4')
-  pearl.addColorStop(0.73, '#fff0c3')
-  pearl.addColorStop(1, '#ddbd85')
-  g.fillStyle = '#361f18'
+  // Shell set in brown wood under a common varnish: a glint, not a stencil.
+  pearl.addColorStop(0, '#8d6c4a')
+  pearl.addColorStop(0.25, '#b99c78')
+  pearl.addColorStop(0.41, '#889083')
+  pearl.addColorStop(0.73, '#c9b08a')
+  pearl.addColorStop(1, '#a37d53')
+  g.fillStyle = '#5a2f20'
   g.fillRect(0, 0, 192, 332 * count)
   g.lineCap = 'round'
   for (let n = 0; n < count; n++) {
@@ -130,7 +131,7 @@ function marquetry(count: number) {
       for (const a of sides) {
         g.save()
         g.scale(s, a)
-        g.lineWidth = 4
+        g.lineWidth = 3
         g.stroke(
           new Path2D(
             'M0 36Q16 76 55 55 C81 39 75 1 54 4 C25 9 51 43 56 23 M17 61C-3 82 11 130 49 122 C96 111 78 61 58 72 Q31 92 60 100 Q77 99 64 86M6 152Q25 119 55 127Q76 130 76 149',
@@ -141,7 +142,7 @@ function marquetry(count: number) {
             'M2 112Q9 77 32 65Q16 85 22 99Q1 80 2 112M3 46Q5 12 31 9Q10 35 25 43Q19 48 11 37 L4 55 M62 54Q64 38 84 28Q80 57 62 54M12 146Q25 133 42 149L47 157Q23 158 12 146 M0 166L-6 152Q-3 135 0 131Z',
           ),
         )
-        for (let j = 0; j < 7; j++) disc(g, 34 + 4 * j, 60 - j * j * 0.54, 2.3, '#e2c89f')
+        for (let j = 0; j < 7; j++) disc(g, 34 + 4 * j, 60 - j * j * 0.54, 2.1, '#b79a72')
         g.restore()
       }
     for (let i = 0; i < 8; i++) {
@@ -151,10 +152,10 @@ function marquetry(count: number) {
     disc(g, 0, 0, 7, '#573321')
     g.restore()
   }
-  g.strokeStyle = '#c19b62'
+  g.strokeStyle = '#96703f'
   g.lineWidth = 3
   g.strokeRect(6, 6, 180, g.canvas.height - 12)
-  return surface(g, 0.3, 0.004, 0.045, 12)
+  return surface(g, 0.27, 0.004, 0.035, 14)
 }
 
 function painting() {
@@ -463,9 +464,12 @@ function clock() {
   disc(g, 0, 0, 10, '#9e7434')
   return surface(g, 0.45, 0, 0.08)
 }
-function wood(tint: number, roughness: number, tile = 1) {
+function wood(tint: number, roughness: number, tile = 1, warmth = 0) {
   const m = (finish(String(tile)) as T.MeshStandardMaterial).clone()
-  m.color.setHex(tint)
+  m.color.setHex(tint).multiplyScalar(1.35)
+  // Light passing from panel to panel through the red varnish.
+  m.emissive.setHex(warmth)
+  m.emissiveMap = m.map
   m.roughness = roughness
   m.bumpScale = 0.002
   return m
@@ -509,10 +513,11 @@ function prepare() {
   const liner = lino(),
     hide = leather()
   return {
-    walnut: wood(0x946258, 0.39),
-    recess: wood(0x784b42, 0.42),
-    polished: wood(0xbf8775, 0.29),
-    edge: wood(0x9e7561, 0.31, 0),
+    // French-polished mahogany: red-brown in the light, never quite black.
+    walnut: wood(0xffc9ae, 0.36, 1, 0x1d0a05),
+    recess: wood(0xe8ab90, 0.4, 1, 0x170804),
+    polished: wood(0xffdcc4, 0.27, 1, 0x1f0b06),
+    edge: wood(0xf0c3a2, 0.3, 0, 0x170904),
     stone: marble(),
     floor: liner,
     hide,

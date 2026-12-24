@@ -33,9 +33,9 @@ test('A Deck lounge connects both aft doors to the writing room and library', ()
   const suite = aSuite(root, ticks, 'lounge')
   const f = suite.rooms.lounge.floor,
     L = place('lounge').length / 2
-  assert.equal(f.spawn.x, 4.28)
-  assert.equal(f.spawn.z, L - 1.12)
-  const p = { ...f.spawn }
+  // Visitors start in the middle, but walk in from the passage here.
+  const p = { x: 4.28, z: L - 1.12, yaw: 0, pitch: 0 }
+  assert.ok(f.clear(f.spawn.x, f.spawn.z) && f.clear(p.x, p.z))
   const to = (x, z) => {
     f.move(p, x - p.x, z - p.z)
     assert.ok(Math.hypot(p.x - x, p.z - z) < 1e-5, JSON.stringify({ x, z, p }))
@@ -67,7 +67,7 @@ test('three live mirrors and two stewards with their own clear routes', () => {
   const { root, f, ticks } = salon()
   const panes = root.children.filter((o) => o.userData.lookingGlass)
   assert.equal(panes.length, 3)
-  const company = root.children.filter((o) => o.userData.role)
+  const company = root.children.filter((o) => o.userData.role && !o.userData.seated)
   assert.equal(company.length, 6)
   const stewards = company.filter((o) => o.userData.role === 'steward')
   assert.equal(stewards.length, 2)
@@ -88,6 +88,8 @@ test('every seat in the first-class lounge has a selectable clear approach', () 
   const { root, f } = salon()
   const unreachable = []
   for (const seat of f.seats) {
+    // Another guest sits there.
+    if (seat.taken) continue
     let found = false
     for (let a = 0; a < 72 && !found; a++) {
       const yaw = (a * Math.PI) / 36

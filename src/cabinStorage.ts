@@ -44,14 +44,19 @@ export function nightstand(k: Craft, side: number, W: number, offset: number, wo
       -angle,
     )
   }
-  k.rod(dark, [a, 0.869, b + 0.058], [a + 0.016, 0.897, b + 0.058], 0.0025)
-  k.rod(dark, [a, 0.869, b + 0.059], [a - 0.022, 0.862, b + 0.059], 0.0033)
+  k.rod(dark, [a, 0.869, b + 0.058], [a + 0.024, 0.89, b + 0.058], 0.0025)
+  k.rod(dark, [a, 0.869, b + 0.059], [a - 0.018, 0.881, b + 0.059], 0.0033)
   k.ring(brass, a, 0.953, b, 0.037, 0.004)
   for (const q of sides) {
     k.tube(brass, x + q * (width * 0.5 - 0.024), 0.803, z - 0.276, 0.009, 0.121)
     k.ball(brass, x + q * (width * 0.5 - 0.024), 0.867, z - 0.276, 0.014)
   }
-  k.rod(brass, [x - width * 0.5 + 0.024, 0.847, z - 0.276], [x + width * 0.5 - 0.024, 0.847, z - 0.276], 0.007)
+  k.rod(
+    brass,
+    [x - width * 0.5 + 0.024, 0.847, z - 0.276],
+    [x + width * 0.5 - 0.024, 0.847, z - 0.276],
+    0.007,
+  )
   return { x, z, width, depth: d }
 }
 

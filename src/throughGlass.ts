@@ -7,10 +7,12 @@ import { hallDeck, type Room } from './manifest.ts'
 import { deckBays, type Bay } from './deckBays.ts'
 import { opening } from './deckWindows.ts'
 import { dayglass, group, release, type Tick } from './craft.ts'
+import { joinBeyond, leaveBeyond } from './stillLife.ts'
 import { cabinLight } from './cabinLight.ts'
 import { interior } from './rooms.ts'
 import { visibleRails } from './foyer.ts'
 import { place, levels } from './catalog.ts'
+import { strew } from './strew.ts'
 import { fit } from './fitout.ts'
 import { roomWalls, cabinLeaf, passage } from './passages.ts'
 import { captainLink } from './captainDoors.ts'
@@ -59,6 +61,7 @@ function buildView(bay: Bay, state: Fixtures, env: T.Texture | null) {
     const room = roomWalls(c, leaf)
     room.merge(leaf, -0.56)
     fit(c, room, on, () => {}, state.taps.has(c.key), state.extra.has(c.key))
+    strew(c, room)
     room.bake(root)
     const illuminate = cabinLight(root, true)
     fill.color.set(0xb8d5ff)
@@ -203,6 +206,10 @@ export function windowViews(
   ship: T.Group,
   sun: T.DirectionalLight,
   fill: T.HemisphereLight,
+  light: { studio: T.Texture | null; sky: (night: boolean) => T.Texture | null } = {
+    studio: scene.environment,
+    sky: () => scene.environment,
+  },
 ) {
   const cache = new Map<string, ReturnType<typeof buildView>>()
   // A passage and its signs can be seen through several different windows.
@@ -215,19 +222,22 @@ export function windowViews(
     if (view) {
       store.delete(bay.id)
       if (view.version !== version(bay, fixtures)) {
+        leaveBeyond(view.root)
         release(view.root)
         view = undefined
       }
     }
     if (!view) {
-      view = buildView(bay, fixtures, scene.environment)
+      view = buildView(bay, fixtures, light.studio)
       if (store.size >= 12) {
         const oldest = store.keys().next().value!
+        leaveBeyond(store.get(oldest)!.root)
         release(store.get(oldest)!.root)
         store.delete(oldest)
       }
     }
     store.set(bay.id, view)
+    joinBeyond(view.root)
     return view
   }
   const remote = new T.PerspectiveCamera(),
@@ -235,7 +245,10 @@ export function windowViews(
     matrix = new T.Matrix4()
   const probe = new T.Sphere(new T.Vector3(), 0.809)
   const slots: ReturnType<typeof screen>[] = []
-  function primePassage(deck: number) {
+  // Submitting only translates the shaders. Those rooms still need their real
+  // first draw afterwards, although they are in the cache by then.
+  const submitted = new Set<string>()
+  function primePassage(deck: number, submitting = false) {
     const slot = (slots[0] ??= screen(scene))
     renderer.compile(slot.mesh, remote, scene)
     // The cabin lights also include reading lamps and a ceiling spot.
@@ -247,7 +260,9 @@ export function windowViews(
       deckBays.find((b) => b.deck === deck && b.room?.kind === 'mess'),
       ...deckBays.filter((b) => deck === 0 && b.deck === deck && b.side === 1 && b.room && b.x > 39),
     ]) {
-      if (!bay || cache.has(bay.id) || fixed.has(bay.id)) continue
+      if (!bay || fixed.has(bay.id)) continue
+      if (cache.has(bay.id) && !submitted.delete(bay.id)) continue
+      if (submitting) submitted.add(bay.id)
       const view = ensure(bay)
       for (const tick of view.updates) tick(0, 0)
       void renderer.compileAsync(view.scene, remote)
@@ -314,6 +329,7 @@ export function windowViews(
       sky: fill.color.getHex(),
       ground: fill.groundColor.getHex(),
       env: scene.environmentIntensity,
+      light: scene.environment,
       ship: ship.visible,
     }
     const night = !!dayglass.uniforms.night.value
@@ -323,8 +339,9 @@ export function windowViews(
       shadowSpan(sun, 32)
       fill.color.set(night ? 0x99bbee : 0x9dc2ef)
       fill.groundColor.set(night ? 0x374967 : 0x978982)
-      fill.intensity = night ? 0.52 : 0.68
-      scene.environmentIntensity = night ? 0.083 : 0.165
+      fill.intensity = night ? 0.52 : 0.42
+      scene.environment = light.sky(night)
+      scene.environmentIntensity = night ? 0.5 : 1.35
       animate()
       renderer.setClearAlpha(0)
       for (const [index, bays] of groups.entries()) {
@@ -334,7 +351,14 @@ export function windowViews(
         const face = first.z + side * 0.19
         remote.copy(eye, false)
         remote.position.z += face - z
-        deckSun(sun, remote.position, night, dayglass.uniforms.haze.value * 2, high)
+        deckSun(
+          sun,
+          remote.position,
+          night,
+          dayglass.uniforms.haze.value * 2,
+          high,
+          dayglass.uniforms.twilight.value > 0.5,
+        )
         if (!cutAtDoor(remote, normal.set(0, 0, side), origin.set(first.x, first.y, face))) continue
         const slot = outside[index]
         slot.target.setSize(width, height)
@@ -357,6 +381,7 @@ export function windowViews(
       fill.color.setHex(old.sky)
       fill.groundColor.setHex(old.ground)
       fill.intensity = old.fill
+      scene.environment = old.light
       scene.environmentIntensity = old.env
     }
     for (const slot of outside) slot.show()
@@ -397,7 +422,15 @@ export function windowViews(
     const prev = renderer.getRenderTarget()
     const height = dayglass.uniforms.heightOffset.value
     try {
-      for (const [i, { bay, d, alpha }] of visible.slice(0, high ? 6 : 3).entries()) {
+      const shown = visible.slice(0, high ? 6 : 3)
+      // The simple picture renews one window at a time and keeps the others.
+      let renewed = 0
+      if (!high)
+        for (const [i, { bay }] of shown.entries()) {
+          const at = slots.findIndex((s) => s.bay === bay)
+          if (at > i) [slots[i], slots[at]] = [slots[at], slots[i]]
+        }
+      for (const [i, { bay, d, alpha }] of shown.entries()) {
         if (!throughPane(remote, p, bay)) continue
         const entry = ensure(bay)
         dayglass.uniforms.heightOffset.value = bay.id.startsWith('hall') ? 0 : levels[bay.deck]
@@ -423,15 +456,13 @@ export function windowViews(
         // on head rotation. Retain the last image of a still interior.
         const night = dayglass.uniforms.night.value
         const quiet = bay.room || bay.id.startsWith('hall')
-        const moved = slot.eye.distanceToSquared(p) > (d * 0.002) ** 2
+        const moved = slot.eye.distanceToSquared(p) > (d * (high ? 0.002 : 0.012)) ** 2
+        const fresh = slot.bay === bay && slot.night === night
         if (
-          !quiet ||
-          moved ||
-          slot.bay !== bay ||
-          slot.night !== night ||
-          target.width !== size ||
-          t - slot.stamp > 1
+          (!quiet || moved || !fresh || target.width !== size || t - slot.stamp > 1) &&
+          (high || !fresh || (!renewed && t - slot.stamp > 0.03))
         ) {
+          renewed++
           target.setSize(size, size)
           renderer.setRenderTarget(target)
           renderer.render(entry.scene, remote)

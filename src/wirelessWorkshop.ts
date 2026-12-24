@@ -5,7 +5,7 @@ import { enamel } from './yard.ts'
 export const bronze = new T.MeshStandardMaterial({ color: 0xb57031, roughness: 0.32, metalness: 0.69 })
 export const nickel = new T.MeshStandardMaterial({ color: 0xcac9c3, roughness: 0.232, metalness: 0.63 })
 export const bakelite = new T.MeshStandardMaterial({ color: 0x242023, roughness: 0.225, metalness: 0.194 })
-export const paper = 0xf9f2d8,
+export const paper = 0xcbc3ab,
   oak = '0',
   walnut = '1',
   rail = 0x4e2a1b,
@@ -202,7 +202,8 @@ export function form(title: string, header: string, ledger = false) {
   const map = new T.CanvasTexture(c)
   map.anisotropy = 8
   map.colorSpace = T.SRGBColorSpace
-  const m = new T.MeshStandardMaterial({ map, roughness: 0.79 })
+  // Right under the desk lamp. White paper would lose its writing there.
+  const m = new T.MeshStandardMaterial({ map, color: 0xb9b2a4, roughness: 0.79 })
   sheets.set(key, m)
   return m
 }

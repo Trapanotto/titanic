@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { clamp, pi, costumes } from './craft.ts'
+import { flesh as fleshOf, lift } from './flesh.ts'
 
 // The reference images end at the cuff. Sculpt the wrist and fingers in
 // centimetre-scale rings instead of stretching sleeve pixels across the palm.
@@ -10,18 +11,27 @@ const skin = new T.MeshStandardMaterial({
   roughness: 0.73,
 })
 const work = new T.MeshStandardMaterial({
+  color: new T.Color().setScalar(lift),
   map: costumes[3],
   vertexColors: true,
   roughness: 0.77,
 })
-const colours = [0xd2987d, 0xe3b29b, 0xd59c85, 0xc18d73, 0xa96f57, 0xce987e]
+const gloves = new Map<number, T.Material>()
+function skinOf(identity: number) {
+  if (!gloves.has(identity)) {
+    const surface = skin.clone()
+    surface.color.copy(fleshOf(identity))
+    gloves.set(identity, surface)
+  }
+  return gloves.get(identity)!
+}
 function handShape(id: number, side: number, distant: boolean, worker: boolean) {
   const key = [id, side, distant, worker].join('/')
   if (known.has(key)) return known.get(key)!
   const pos: number[] = [],
     index: number[] = [],
     rgb: number[] = []
-  const flesh = new T.Color(worker ? 0xfff9f5 : colours[id])
+  const flesh = new T.Color(worker ? 0xfff9f5 : 0xffffff)
   const uv: number[] = []
   const relaxed: number[] = []
   const gesture: number[] = []
@@ -262,8 +272,8 @@ function frenchCuff(id: number, side: number) {
   cuffs.set(key, g)
   return g
 }
-export function hand(elbow: T.Bone, id: number, s: number, distant: boolean, face = id) {
-  const wrist = new T.Mesh(handShape(face, s, distant, id === 4), id === 4 ? work : skin)
+export function hand(elbow: T.Bone, id: number, s: number, distant: boolean, identity = id) {
+  const wrist = new T.Mesh(handShape(id, s, distant, id === 4), id === 4 ? work : skinOf(identity))
   wrist.name = 'Hand'
   wrist.position.set(s * 0.014, -0.247, -0.004)
   if (id === 1) wrist.scale.setScalar(0.898)

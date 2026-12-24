@@ -449,6 +449,8 @@ function outerRooms(k: Craft, f: Floor, ticks: Tick[], p: Place) {
 
 export function baths(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place) {
   shell(k, f, p)
+  // In the cooling room, the finest of them, and not behind the entrance door.
+  f.spawn = { x: -2.4, z: -3, yaw: 1.2, pitch: -0.03 }
   cooler(k, f, root, ticks, p)
   outerRooms(k, f, ticks, p)
   const who = company(root, ticks, undefined, f)

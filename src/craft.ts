@@ -1,8 +1,11 @@
 import * as T from 'three'
+import { lamp } from './lampList.ts'
+import { picture } from './assets.ts'
+import { thinnable } from './thinning.ts'
 import { windowShader } from './waterView.ts'
 import { boiserie } from './boiserie.ts'
 import { surface } from './surface.ts'
-import { solidShadow } from './stableShadow.ts'
+import { castSolid } from './stableShadow.ts'
 
 export const V = T.Vector3,
   pi = Math.PI,
@@ -19,6 +22,7 @@ function shape(key: string, build: () => T.BufferGeometry) {
 }
 export const cube = shape('cube', () => new T.BoxGeometry())
 const globe = shape('ball', () => new T.SphereGeometry(1, 16, 10))
+const bead = shape('bead', () => new T.SphereGeometry(1, 9, 6))
 const up = new V(0, 1, 0)
 export const brass = 0xbb8441,
   dark = 0x202327,
@@ -27,7 +31,39 @@ export const brass = 0xbb8441,
   cream = 0xf2ead9,
   red = 0x782a34
 export type Finish = number | string | T.Material
+// Opal glass around a filament: brightest where one looks straight into the
+// bowl, amber towards the rim. A single flat colour burnt out to a white disc.
 export const light = new T.MeshBasicMaterial({ color: new T.Color(4, 2.35, 1.04) })
+light.onBeforeCompile = (shader) => {
+  shader.vertexShader =
+    'varying vec3 bowl; varying vec3 toBowl;\n' +
+    shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+      vec3 bowlNormal=normal;
+      #ifdef USE_INSTANCING
+      mat3 bowlTurn=mat3(instanceMatrix);
+      bowlNormal=bowlTurn*(bowlNormal/vec3(dot(bowlTurn[0],bowlTurn[0]),dot(bowlTurn[1],bowlTurn[1]),dot(bowlTurn[2],bowlTurn[2])));
+      #endif
+      bowl=normalMatrix*bowlNormal;
+      toBowl=-mvPosition.xyz;`,
+    )
+  shader.fragmentShader =
+    'varying vec3 bowl; varying vec3 toBowl;\n' +
+    shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `float across=clamp(dot(normalize(bowl),normalize(toBowl)),0.,1.);
+      // Far away only the average counts, and that stays as it was.
+      float near=1.-smoothstep(9.,30.,length(toBowl));
+      outgoingLight*=mix(vec3(1.),mix(vec3(.2,.15,.09),vec3(.62,.7,.86),across*across),near);
+      #include <opaque_fragment>`,
+    )
+}
+light.customProgramCacheKey = () => 'opal'
+// Lanterns in the lifeboats burn on after the ship's dynamos fail.
+export const lantern = light.clone()
+lantern.onBeforeCompile = light.onBeforeCompile
+lantern.customProgramCacheKey = light.customProgramCacheKey
 export const ports = new T.MeshStandardMaterial({ color: 0x2b404b, roughness: 0.21, metalness: 0.3 })
 export const dayglass = new T.ShaderMaterial({
   uniforms: {
@@ -51,15 +87,11 @@ export const dayglass = new T.ShaderMaterial({
 const mats = new Map<string, T.Material>()
 export const costumes = [new T.Texture(), new T.Texture(), new T.Texture(), new T.Texture()]
 export const tiles: T.CanvasTexture[] = []
-export async function materials(decoded?: () => void) {
+export async function materials() {
   const [atelier, yard, front, back, portraits, coats, trims, cabinet] = await Promise.all(
-    ['atelier', 'yard', 'cast', 'backs', 'portraits', 'coats', 'trims', 'cabinet'].map(async (name) => {
-      const img = new Image()
-      img.src = './' + name + '.png'
-      await img.decode()
-      decoded?.()
-      return img
-    }),
+    (['atelier', 'yard', 'cast', 'backs', 'portraits', 'coats', 'trims', 'cabinet'] as const).map((name) =>
+      picture(`${name}.webp`),
+    ),
   )
   for (const [i, img] of [front, back, portraits, coats].entries()) {
     const t = costumes[i]
@@ -133,7 +165,8 @@ export function finish(f: Finish) {
       mat.emissiveMap = map
       mat.emissive.setScalar(i === 6 ? 1.5 : 0.55)
     }
-    surface(mat,i)
+    surface(mat, i)
+    mat.userData.tile = i
   }
   mats.set(key, mat)
   return mat
@@ -190,7 +223,8 @@ export class Craft {
     this.put(cube, f, [x, y, z], [w, h, d], [tilt, yaw, roll])
   }
   ball(f: Finish, x: number, y: number, z: number, a: number, b = a, c = a) {
-    this.put(globe, f, [x, y, z], [a, b, c])
+    // Finger joints and beads need no more than a few faces.
+    this.put(Math.max(a, b, c) < 0.066 ? bead : globe, f, [x, y, z], [a, b, c])
   }
   tube(
     f: Finish,
@@ -278,7 +312,7 @@ export class Craft {
       // larger shapes that share the same source material and geometry.
       const small = !decks
         ? undefined
-        : geometry === globe
+        : geometry === globe || geometry === bead
           ? shape('rivet', () => new T.SphereGeometry(1, 10, 6))
           : geometry instanceof T.TorusGeometry
             ? shape(
@@ -323,7 +357,10 @@ export class Craft {
         material !== dayglass &&
         !material.userData.skylight
       m.receiveShadow = !material.transparent
-      if (m.castShadow) m.onBeforeShadow = solidShadow
+      if (m.castShadow) castSolid(m)
+      // A lit porthole is seen from much farther away than its size suggests.
+      if (material !== ports && material !== light && material !== lantern) thinnable(m)
+      else m.userData.beacon = true
       parent.add(m)
     }
     this.bins.clear()
@@ -332,6 +369,7 @@ export class Craft {
 export function release(o: T.Object3D) {
   o.traverse((m) => {
     m.userData.disposeWater?.()
+    m.userData.released?.()
     if (m instanceof T.SkinnedMesh) m.skeleton.dispose()
     if (m instanceof T.SpotLight) m.dispose()
     if (m instanceof T.InstancedMesh) m.dispose()
@@ -358,7 +396,7 @@ export function lit(
   range = 9,
   color = 0xffbd76,
 ) {
-  const l = new T.PointLight(color, power, range, 2)
+  const l = lamp(new T.PointLight(color, power, range, 2))
   l.position.set(x, y, z)
   parent.add(l)
   return l

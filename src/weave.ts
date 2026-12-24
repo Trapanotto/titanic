@@ -27,6 +27,19 @@ function twill() {
 
 const threads = twill()
 
+// Black worsted still shows its folds: the nap scatters a little light. Coat
+// and sleeves share this, else the arms look cut from another cloth.
+export const nap = `
+ float worn=1.-smoothstep(.0,.075,dot(c,vec3(.3,.5,.2)));
+ diffuseColor.rgb*=c*(1.+1.5*worn);
+ diffuseColor.rgb+=worn*(.027+.05*pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),2.5))*vec3(1.,.98,1.04);`
+
+// The lift is meant for shade. In full sun black stays black.
+export const napInSun = `
+ reflectedLight.directDiffuse*=1.-.62*worn;
+ reflectedLight.directSpecular*=1.-.5*worn;
+ #include <lights_fragment_end>`
+
 export function woven(material: T.MeshStandardMaterial, sleeve = false) {
   const patch = material.onBeforeCompile
   const key = material.customProgramCacheKey()

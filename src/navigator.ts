@@ -302,7 +302,13 @@ export function markHere(
     room: current?.key,
     tier,
     label:
-      id === 'stairs' ? label + ' · ' + tierLabel(tier) : tier ? label + ' · Steg ' + Math.abs(tier) : label,
+      id === 'stairs'
+        ? label + ' · ' + tierLabel(tier)
+        : id === 'fore' && tier
+          ? 'Ausguck'
+          : tier
+            ? label + ' · Steg ' + Math.abs(tier)
+            : label,
   }
 }
 export class Navigator {

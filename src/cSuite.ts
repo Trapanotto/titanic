@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { panels } from './ceilings.ts'
 import { Craft, brass, cream, half, pi, sides, light, dayglass, clamp, group, type Finish } from './craft.ts'
 import { border, handle } from './joinery.ts'
 import {
@@ -191,7 +192,7 @@ function ceiling(k: Craft, c: Room, powered: boolean) {
     z = c.z + (c.side * d) / 2
   const salon = c.area === 'salon',
     core = !c.number
-  k.box('14/' + (core ? '1/1' : '2/3'), c.x, 2.591, z, w, 0.109, d)
+  k.box(panels(w, d, core ? 2 : 1.4), c.x, 2.591, z, w, 0.109, d)
   k.box(core ? '11/2/2' : c.side > 0 ? (salon ? '8/4/6' : '9/4/6') : '30/4/6', c.x, -0.047, z, w, 0.098, d)
   if (!core) {
     for (const q of sides)

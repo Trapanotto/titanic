@@ -2,6 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { Craft, brass, half, sides, dark, cream, rng, type Finish, type XYZ } from './craft.ts'
 import { luggage } from './joinery.ts'
+import { props } from './clutterProps.ts'
 import type { Floor } from './walk.ts'
 
 const steel = new T.MeshStandardMaterial({ color: 0x878883, metalness: 0.51, roughness: 0.47 })
@@ -114,6 +115,10 @@ function striped(tint: number, ink: number) {
   }
   return woolMaterials.get(key)!
 }
+const belongings = [
+  ['shawl', 'shawlGrey', 'bear', 'knitting', 'cap', 'bundle', 'scarf', 'book', 'coat', 'shawlGreen', 'news'],
+  ['cap', 'book', 'news', 'pipe', 'coat', 'scarf', 'letters', 'towel', 'cards', 'bundle'],
+] as const
 const palettes = [0xb0a88e, 0x8b948e, 0xab9984, 0x8f887c, 0x737976, 0x939d9f]
 export const bunkWidth = 0.75,
   bunkLength = 2.018
@@ -159,7 +164,8 @@ export function pair(
         a.tube(metal, u, h + 0.185, s * 0.988, 0.015, 0.004, 1, 9, 0, half)
         a.tube(rail, u, h + 0.357, s * 0.977, 0.007, 0.146, 1, 6)
       }
-      for (let i = 0; i < 5; i++) a.put(bolt, metal, [s * 0.362, h, -0.847 + 0.419 * i], [0.008, 0.008, 0.008])
+      for (let i = 0; i < 5; i++)
+        a.put(bolt, metal, [s * 0.362, h, -0.847 + 0.419 * i], [0.008, 0.008, 0.008])
     }
     for (let i = -8; i <= 8; i++) a.box(metal, 0, h - 0.03, i * 0.112, 0.696, 0.02, 0.031)
     a.put(tick, fabric(0xeee0c1), [0, h + 0.031, 0])
@@ -174,8 +180,31 @@ export function pair(
     a.put(sheet, fabric(0xf9f0d9), [0, h + 0.151, -0.371])
     if (rand() > 0.36) {
       const folded = fabric(index % 2 ? 0x9a8b6c : 0x596569)
+      const askew = (rand() - 0.5) * 0.5,
+        off = (rand() - 0.5) * 0.1
       for (let j = 0; j < 2; j++)
-        a.put(roll, folded, [0, h + 0.184 + 0.043 * j, 0.531], [1, 1, 1], [0, -0.021 + j * 0.027, 0])
+        a.put(roll, folded, [off, h + 0.184 + 0.043 * j, 0.531], [1, 1, 1], [0, askew * (1 - 0.3 * j), 0])
+    }
+    // Whoever sleeps here has left something on the cover. Not in every bunk.
+    const left = belongings[crew ? 1 : 0]
+    for (const z of [-0.12, 0.23])
+      if (rand() > 0.5)
+        a.merge(
+          props[left[Math.floor(rand() * left.length)]](),
+          (rand() - 0.5) * 0.16,
+          h + 0.153,
+          z,
+          rand() * 6.3,
+          0.9,
+        )
+    // A jacket over the end of the bed.
+    if (rand() > 0.62) {
+      const wool = fabric([0x3a3f47, 0x4d4236, 0x5a5348, 0x2e3a3a][Math.floor(rand() * 4)])
+      const at = (rand() - 0.5) * 0.24
+      a.put(towel, wool, [at, h + 0.27, 1.004], [1.62, 0.93, 0.9], [0, 0, 0.03])
+      a.put(towel, wool, [at, h + 0.33, 0.951], [1.58, 0.6, 0.9], [0, 0, -0.02])
+      a.box(wool, at, h + 0.45, 0.977, 0.36, 0.028, 0.075)
+      a.put(towel, wool, [at - 0.15, h + 0.22, 1.024], [0.42, 1.12, 1], [0, 0, 0.09])
     }
     for (const s of sides) {
       if (s === access && !level) continue
@@ -192,7 +221,7 @@ export function pair(
     luggage(l, 0, 0, 0, index % 3 === 0)
     a.merge(l, 0, 0, (rand() - 0.5) * 0.87, access * half, 0.89)
   }
-  if (crew && index % 3 !== 0) {
+  if (crew && index % 3 === 1) {
     // A personal cloth draped over the footboard.
     const rag = fabric(index % 4 === 2 ? 0x766149 : 0xc5c0ac)
     const at = ((index % 3) - 1) * 0.129
@@ -273,11 +302,16 @@ export function station(
   a.box('1', 0, 1.488, -0.244, 0.526, 0.721, 0.064)
   a.glass(0, 1.488, -0.209, 0.459, 0.658)
   a.box(work, 0, 1.097, -0.184, 0.716, 0.04, 0.189)
+  // Every shelf holds something else, in another order.
+  const rand = rng(Math.round(x * 131 + z * 717) >>> 0)
+  rand()
+  const bottles = [0x36594a, 0x70432a, cream, 0x31405c, 0x8a7a5c]
   for (let j = 0; j < 3; j++) {
-    const u = j * 0.097 - 0.25,
-      h = 0.096 + 0.024 * j
-    a.tube([0x36594a, 0x70432a, cream][j], u, 1.12 + h / 2, -0.163, 0.033, h, 1, 14)
-    a.tube(brass, u, 1.126 + h, -0.163, 0.021, 0.025)
+    if (rand() < 0.3) continue
+    const u = j * 0.097 - 0.25 + (rand() - 0.5) * 0.04,
+      h = 0.06 + 0.1 * rand()
+    a.tube(bottles[Math.floor(rand() * 5)], u, 1.12 + h / 2, -0.163, 0.02 + 0.014 * rand(), h, 1, 14)
+    a.tube(rand() > 0.5 ? brass : dark, u, 1.126 + h, -0.163, 0.013, 0.025)
   }
   a.ball(0xcdbea2, 0.304, 0.829, 0.162, 0.063, 0.029, 0.044)
   a.rod(brass, [0.403, 0.697, 0.286], [0.403, 0.697, -0.17], 0.012)

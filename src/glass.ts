@@ -28,7 +28,8 @@ export function reflectedView(
 // of HDR buffers across rooms, assigning a separate one to each visible pane.
 export function lookingGlass(renderer: T.WebGLRenderer, scene: T.Scene) {
   const cam = new T.PerspectiveCamera()
-  const pool: { target: T.WebGLRenderTarget; mat: T.ShaderMaterial }[] = []
+  const pool: { target: T.WebGLRenderTarget; mat: T.ShaderMaterial; pane?: T.Mesh }[] = []
+  let turn = 0
   const panes: T.Mesh[] = []
   const visible: T.Mesh[] = []
   const clip = new T.Frustum(),
@@ -111,10 +112,16 @@ export function lookingGlass(renderer: T.WebGLRenderer, scene: T.Scene) {
     try {
       visitor.visible = true
       for (const pane of panes) pane.visible = false
+      turn++
       for (const [i, pane] of visible.entries()) {
         const [w, h] = pane.userData.lookingGlass
         reflectedView(cam, pane, eye.position, w, h)
-        const { target, mat } = pool[i] ?? (pool[i] = buffer())
+        const glass = pool[i] ?? (pool[i] = buffer())
+        const { target, mat } = glass
+        // The simple picture renews one mirror at a time, and none twice in a row.
+        if (!high && glass.pane === pane && pane.material === mat && (turn + i) % Math.max(2, visible.length))
+          continue
+        glass.pane = pane
         const resolution = (high ? 1024 : 512) / (cam.near > 4 ? 2 : 1)
         target.setSize(
           Math.round((resolution * w) / Math.max(w, h)),

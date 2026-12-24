@@ -1,4 +1,9 @@
 import { berths } from './berths.ts'
+import { landingRooms } from './landingRooms.ts'
+import { clutter } from './clutter.ts'
+import { panels, sunLid } from './ceilings.ts'
+import { parlour } from './seated.ts'
+import { floorLight, wallLight } from './floorLight.ts'
 import { steerage } from './steerage.ts'
 import { wireless } from './wireless.ts'
 import { purser } from './purser.ts'
@@ -41,10 +46,12 @@ import { stokeholdRoom } from './stokehold.ts'
 import { chamber } from './stokeholds.ts'
 import { engineRoom } from './engineRoom.ts'
 import { overhead } from './works.ts'
+import { strew } from './strew.ts'
 import { fit } from './fitout.ts'
 import { aperture } from './lightOpenings.ts'
 import { reception } from './reception.ts'
-import { racquets } from './racquets.ts'
+import { racquets, racket, galleryRise } from './racquets.ts'
+import { squashMatch } from './match.ts'
 import { parisien } from './parisien.ts'
 import { secondDining } from './secondDining.ts'
 import { thirdDining } from './thirdDining.ts'
@@ -81,15 +88,7 @@ function enclosure(k: Craft, p: Place) {
   const ux = Math.max(1, Math.round(W * 1.25)),
     uz = Math.round(L * 1.25)
   k.box(tile + '/' + ux + '/' + uz, 0, -0.095, 0, width, 0.19, length)
-  k.box(
-    rich ? '14/' + Math.ceil(W / 1.3) + '/' + Math.ceil(L / 1.3) : tech ? dark : cream,
-    0,
-    H + 0.1,
-    0,
-    width,
-    0.2,
-    length,
-  )
+  k.box(rich ? panels(width, length) : tech ? dark : cream, 0, H + 0.1, 0, width, 0.2, length)
   for (const side of sides)
     for (const end of [false, true]) {
       if (id === 'squash' && end && side === 1) continue
@@ -174,6 +173,9 @@ function enclosure(k: Craft, p: Place) {
       }
   }
 }
+// Set by tests/spots.mjs, which looks for free places without the small things.
+let spotting = false
+export const spot = (on: boolean) => (spotting = on)
 export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: Room) {
   const { id, height: H, width, length } = p,
     W = width / 2,
@@ -219,6 +221,7 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
       who(-3.33, 3.51, 'lady', 1.38)
       who(-2.44, 3.61, 'guest', -1.78)
       who(1.82, -3.49, 'steward', -0.6, 0, 1.665)
+      landingRooms(k, f, who)
       break
     case 'bridge':
       bridge(k, f, root, ticks, p)
@@ -285,12 +288,13 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
           root.userData.tap,
           root.userData.berth,
         )
+        strew({ ...c, w: width, kind: 'class1' }, a)
         f.seats = a.seats.map((v) => ({ ...v, z: v.z + L }))
         a.bake(suite)
       }
       root.userData.refresh()
-      f.spawn.z = L - 0.62
-      f.spawn.pitch = -0.197
+      f.spawn.z = L - 1.93
+      f.spawn.pitch = -0.16
       break
     }
     case 'dining':
@@ -310,12 +314,27 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
       break
     case 'pool':
       poolRoom(k, f, root, ticks, p)
+      who(3.24, -4.35, 'steward', -0.6)
+      who(-1.52, -5.72, 'guest', 0.9)
+      who(-0.72, -5.62, 'guest', -0.95)
       break
     case 'bath':
       baths(k, f, root, ticks, p)
       break
     case 'squash':
       racquets(k, f, W, L, H)
+      squashMatch(root, ticks, racket(), W, L)
+      who(1.78, L + 0.42, 'guest', pi - 0.14, 0, galleryRise)
+      who(1.12, L + 0.4, 'lady', pi + 0.2, 0, galleryRise)
+      wallLight(root, W, L, H)
+      floorLight(
+        root,
+        f,
+        W,
+        L,
+        sides.flatMap((a) => sides.map((b) => [a * W * 0.46, b * L * 0.5, 2.1] as const)),
+        { dusk: 0.6, peak: 1.3 },
+      )
       break
     case 'engine':
       engineRoom(k, f, root, ticks, p)
@@ -324,8 +343,13 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
       stokeholdRoom(k, f, root, ticks, chamber(compartment))
       break
   }
+  if (!spotting) clutter(id, k)
   k.bake(root)
+  // Rooms lit through a skylight must stay open above.
+  if (!['stairs', 'wireless', 'engine', 'boilers', 'squash'].includes(id))
+    sunLid(root, 0, H + 0.2, 0, width + 0.2, length + 0.2)
   f.seats.push(...k.seats)
+  parlour(id, root, f.seats, ticks, f.spawn)
   const rich = elegant.includes(id)
   const y = Math.min(H - 0.62, 3.76)
   if (!completeRoom)

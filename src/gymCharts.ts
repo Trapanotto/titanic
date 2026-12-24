@@ -15,16 +15,19 @@ function painting(name: string, w: number, h: number, draw: (d: Paint) => void) 
   map.colorSpace = T.SRGBColorSpace
   map.wrapS = map.wrapT = T.RepeatWrapping
   if (name === 'linoleum') map.repeat.set(4, 10)
-  if (name === 'frost') map.repeat.set(3, 6)
+  if (name === 'frost') map.repeat.set(2, 4)
   const m = new T.MeshStandardMaterial({ map, roughness: 0.302 })
   if (name === 'linoleum') {
     m.bumpMap = map
     m.bumpScale = 0.003
   } else if (name === 'frost') {
     m.bumpMap = map
-    m.bumpScale = 0.0087
+    m.bumpScale = 0.0022
+    // Ground glass scatters the daylight behind it evenly.
+    m.roughness = 0.62
+    m.emissive.setHex(0x2b3134)
     m.transparent = true
-    m.opacity = 0.774
+    m.opacity = 0.86
     m.depthWrite = false
   } else {
     m.emissiveMap = map
@@ -35,14 +38,29 @@ function painting(name: string, w: number, h: number, draw: (d: Paint) => void) 
 }
 export function linoleum() {
   return painting('linoleum', 512, 512, (d) => {
-    d.fillStyle = '#ede6d7'
-    d.fillRect(0, 0, 512, 512)
+    // Waxed and walked on: no two squares have quite the same tone.
+    const tones = ['#d3cab8', '#cbc1ae', '#d8d0bf', '#c6bca8', '#d0c6b2']
+    for (let i = 0; i < 16; i++) {
+      d.fillStyle = tones[(i * 7 + (i >> 2)) % 5]
+      d.fillRect((i % 4) * 128, (i >> 2) * 128, 128, 128)
+    }
+    d.lineCap = 'round'
+    for (let i = 0; i < 46; i++) {
+      d.strokeStyle = i % 3 ? '#7d6f5c1c' : '#f4eee01f'
+      d.lineWidth = 1.5 + (i % 4)
+      const x = (i * 97.3) % 512,
+        y = (i * i * 31.7) % 512
+      d.beginPath()
+      d.moveTo(x, y)
+      d.quadraticCurveTo(x + 16, y + 7 * Math.sin(i), x + 20 + (i % 5) * 9, y + 22 * Math.sin(i * 2.3))
+      d.stroke()
+    }
     for (let i = 0; i <= 4; i++)
       for (let j = 0; j <= 4; j++) {
         d.save()
         d.translate(i * 128, j * 128)
-        d.lineWidth = 1.2
-        d.strokeStyle = '#928575'
+        d.lineWidth = 1.6
+        d.strokeStyle = '#75695a'
         d.strokeRect(0, 0, 128, 128)
         d.rotate(pi / 4)
         d.fillStyle = '#5f3f2d'
@@ -57,14 +75,14 @@ export function linoleum() {
 }
 export function cathedral() {
   return painting('frost', 384, 384, (d) => {
-    d.fillStyle = '#dde4de'
+    d.fillStyle = '#eef3ef'
     d.fillRect(0, 0, 384, 384)
     for (let i = 0; i < 4800; i++) {
       const x = (i * i * 67.397) % 384,
         y = (i * 63.589) % 384
-      d.fillStyle = i % 2 ? '#899da53c' : '#fffff693'
+      d.fillStyle = i % 2 ? '#c9d6d61c' : '#ffffff2e'
       d.beginPath()
-      d.ellipse(x, y, 3 + (i % 4), 2 + (i % 5), i, 0, 2 * pi)
+      d.ellipse(x, y, 7 + (i % 6), 5 + (i % 5), i, 0, 2 * pi)
       d.fill()
     }
   })

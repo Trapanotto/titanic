@@ -142,14 +142,12 @@ export function keyboard(
     cancel = ctx = undefined
   }
   root.addEventListener('removed', reset)
+  const stool = (seat: { x: number; z: number }) =>
+    Math.hypot(seat.x - x - Math.sin(yaw) * 1.095, seat.z - z - Math.cos(yaw) * 1.095) <= 0.044
+  root.userData.pianoStool = stool
   root.userData.piano = async (seat: Walker | undefined, sound: Sound) => {
     reset()
-    if (
-      !seat ||
-      Math.hypot(seat.x - x - Math.sin(yaw) * 1.095, seat.z - z - Math.cos(yaw) * 1.095) > 0.044 ||
-      !sound.enabled
-    )
-      return
+    if (!seat || !stool(seat) || !sound.enabled) return
     sound.wake()
     if (!sound.ctx || !sound.mix) return
     const id = request

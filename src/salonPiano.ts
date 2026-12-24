@@ -24,7 +24,7 @@ function outline(front: number) {
     .rotateX(-half)
     .translate(0.768, 0, 0)
 }
-function music() {
+export function music() {
   if (score) return score
   const c = document.createElement('canvas')
   c.width = 960

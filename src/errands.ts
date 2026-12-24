@@ -18,6 +18,45 @@ export function moveAmong(f: Floor, p: Point, dx: number, dz: number, room?: T.O
   location.set(p, f)
   if (room) visitors.set(f, p)
   if (!room || (!dx && !dz)) return f.move(p, dx, dz)
+  const { x, z } = p
+  passAmong(f, p, dx, dz, room)
+  slip(f, p, dx, dz, (p.x - x) * dx + (p.z - z) * dz, room)
+}
+// Whoever steps aside for somebody can end up in front of a chair at the edge
+// of the aisle. If the way ahead is open a short step to the side, take it.
+function slip(f: Floor, p: Point, dx: number, dz: number, gained: number, room: T.Object3D) {
+  const length = Math.hypot(dx, dz)
+  if (gained > 0.12 * length * length || length > 0.4) return
+  const u = dz / length,
+    v = -dx / length
+  const y = f.height(p.x, p.z)
+  const taken = (q: Point) =>
+    room.children.some(
+      (o) =>
+        o.userData.role &&
+        !o.userData.seated &&
+        Math.abs(o.position.y - y) < 0.55 &&
+        clearance(o.userData.travel ?? { start: o.position, end: o.position }, q) < personalSpace,
+    )
+  for (let reach = 0.1; reach < 1.25; reach += 0.1)
+    for (const s of [1, -1]) {
+      const q = { x: p.x + s * u * reach, z: p.z + s * v * reach }
+      let open = !taken(q)
+      for (let a = 0.05; open && a <= reach; a += 0.1) open = f.clear(p.x + s * u * a, p.z + s * v * a)
+      for (let a = 0; open && a < 0.8; a += 0.1)
+        open = f.clear(q.x + (dx / length) * a, q.z + (dz / length) * a)
+      if (!open) continue
+      const step = Math.min(length * 0.75, reach)
+      const next = { x: p.x, z: p.z }
+      f.move(next, s * u * step, s * v * step)
+      if (!taken(next)) {
+        p.x = next.x
+        p.z = next.z
+      }
+      return
+    }
+}
+function passAmong(f: Floor, p: Point, dx: number, dz: number, room: T.Object3D) {
   const y = f.height(p.x, p.z)
   const people: Reservation[] = []
   const length = Math.hypot(dx, dz)
@@ -25,6 +64,8 @@ export function moveAmong(f: Floor, p: Point, dx: number, dz: number, room?: T.O
     const a = o.position
     if (
       o.userData.role &&
+      // The chair is an obstacle already.
+      !o.userData.seated &&
       Math.abs(a.y - y) < 0.55 &&
       Math.hypot(a.x - p.x, a.z - p.z) < personalSpace + length + 0.7
     )
@@ -32,19 +73,55 @@ export function moveAmong(f: Floor, p: Point, dx: number, dz: number, room?: T.O
   }
   if (!people.length) return f.move(p, dx, dz)
   const n = Math.ceil(length / 0.078)
+  const vx = dx / n,
+    vz = dz / n
   for (let i = 0; i < n; i++) {
-    const x = p.x,
-      z = p.z
-    for (const angle of [0, 0.36, -0.36, 0.73, -0.73, 1.12, -1.12, 1.52, -1.52]) {
-      p.x = x
-      p.z = z
-      const c = Math.cos(angle) / n,
-        s = Math.sin(angle) / n
-      f.move(p, c * dx + s * dz, c * dz - s * dx)
-      if (people.every((a) => clearance(a, p) >= Math.min(personalSpace, clearance(a, { x, z })))) break
-      p.x = x
-      p.z = z
+    const { x, z } = p
+    const attempt = (stepX: number, stepZ: number, least = 0) => {
+      f.move(p, stepX, stepZ)
+      const passed =
+        Math.hypot(p.x - x, p.z - z) >= least &&
+        people.every((a) => clearance(a, p) >= Math.min(personalSpace, clearance(a, { x, z })))
+      if (!passed) {
+        p.x = x
+        p.z = z
+      }
+      return passed
     }
+    if (attempt(vx, vz)) continue
+    const near = people.map((a) => nearest(a, p)).sort((a, b) => dist(a, p) - dist(b, p))[0]
+    // Which side of this person has room to pass? A shoulder that ends at a
+    // wall would only lead back and forth in front of them. The side which
+    // the visitor is already on comes first.
+    const sides = [1, -1].map((s) => {
+      const u = (s * dz) / length,
+        v = (-s * dx) / length
+      return {
+        s,
+        offset: (p.x - near.x) * u + (p.z - near.z) * v,
+        open: f.clear(near.x + u * (personalSpace + 0.02), near.z + v * (personalSpace + 0.02)),
+      }
+    })
+    sides.sort((a, b) => b.offset - a.offset)
+    const open = sides.filter((q) => q.open)
+    const turns = (open.length ? open : sides).map((q) => q.s)
+    if (
+      [0.36, 0.73, 1.12].some((angle) =>
+        turns.some((t) => {
+          const c = Math.cos(angle),
+            s = Math.sin(angle) * t
+          return attempt(c * vx + s * vz, c * vz - s * vx)
+        }),
+      )
+    )
+      continue
+    // Met head on, every fixed angle still points at the person and short
+    // steps never get around. Follow the circle around them instead.
+    const step = length / n,
+      away = dist(near, p) || 1
+    const rx = ((p.x - near.x) / away) * step,
+      rz = ((p.z - near.z) / away) * step
+    for (const t of turns) if (attempt(-t * rz, t * rx, step * 0.5)) break
   }
 }
 
@@ -63,12 +140,13 @@ type Footprint = Posture & { up: number; tilt: number }
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 const ease = (t: number) => t * t * (3 - 2 * t)
-function clearance({ start: a, end: b }: Reservation, p: Point) {
+function nearest({ start: a, end: b }: Reservation, p: Point): Point {
   const dx = b.x - a.x,
     dz = b.z - a.z
   const t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))
-  return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t)
+  return { x: a.x + dx * t, z: a.z + dz * t }
 }
+const clearance = (r: Reservation, p: Point) => dist(nearest(r, p), p)
 function free(f: Floor | undefined, p: Point, m = 0.362) {
   if (!f) return true
   const { x, z } = p,

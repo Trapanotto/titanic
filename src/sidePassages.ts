@@ -1,4 +1,5 @@
 import { aisleWall, passageEnd, layouts, deckPortal, hallId, type Room } from './manifest.ts'
+import { panels } from './ceilings.ts'
 import { deckBays } from './deckBays.ts'
 import { brass, cream, light, sides, type Craft } from './craft.ts'
 import type { Floor } from './walk.ts'
@@ -69,7 +70,7 @@ export function sidePassage(c: Room, k: Craft) {
   const length = run.end - aisleWall
   const z = side * (aisleWall + length / 2)
   k.box('11/2/3', x, -0.057, z, w, 0.12, length)
-  k.box('14/2/3', x, 2.603, z, w, 0.116, length)
+  k.box(panels(w, length, 1.5), x, 2.603, z, w, 0.116, length)
   k.box('20', x, 2.444, side * (aisleWall + 0.075), w, 0.192, 0.15)
   k.box(brass, x, 0.006, side * (aisleWall + 0.034), w, 0.012, 0.068)
   k.tube(brass, x, 2.473, z, 0.149, 0.158)

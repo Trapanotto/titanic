@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import { panels } from './ceilings.ts'
 import { Craft, brass, cream, half, lit, pi, sides, type Tick } from './craft.ts'
 import type { Place } from './catalog.ts'
 import type { Floor } from './walk.ts'
@@ -52,7 +53,7 @@ function walls(k: Craft, f: Floor, W: number, L: number, H: number) {
   k.box('10/3/4', 0, -0.083, 0, W * 2, 0.166, L * 2)
   k.box('11/4/2', 0, 0.002, (L + 0.161) * 0.5, W * 2, 0.004, L - 0.161)
   k.box('9/2/2', -1.084, 0.002, -2.082, 4.013, 0.004, 3.284)
-  k.box('14/4/5', 0, H + 0.061, 0, W * 2, 0.122, L * 2)
+  k.box(panels(W * 2, L * 2, 1.6), 0, H + 0.061, 0, W * 2, 0.122, L * 2)
   const end = new Craft(),
     rear = new Craft()
   wainscot(rear, W * 2, H, true)
@@ -79,6 +80,31 @@ function walls(k: Craft, f: Floor, W: number, L: number, H: number) {
     wainscot(a, w, H, true)
     for (const s of sides) k.merge(a, x, 0, (l + r) / 2, s * half)
     f.add(x, (l + r) / 2, 0.368, w)
+  }
+  // The partition ends behind the counter: a cased post instead of raw plaster,
+  // and the keys of the cabins on the face that shows through the grille.
+  k.box(walnut, x, H / 2, 0.29, 0.31, H, 0.07)
+  for (const y of [0.2, 1.02, H - 0.3]) k.box(walnut, x, y, 0.293, 0.36, 0.09, 0.1)
+  for (const [y, h] of [
+    [0.61, 0.6],
+    [(H + 0.76) / 2, H - 1.55],
+  ])
+    for (const s of sides) k.box(brass, x + s * 0.1, y, 0.327, 0.01, h, 0.006)
+  k.box('2', x, (H + 0.76) / 2, 0.325, 0.17, H - 1.65, 0.01)
+  for (const s of sides) {
+    const rack = new Craft()
+    rack.box(walnut, 0, 1.66, 0.012, 1.18, 1.02, 0.024)
+    rack.box(0x294837, 0, 1.66, 0.026, 1.1, 0.94, 0.008)
+    for (let i = 0; i < 5; i++) {
+      rack.box(walnut, 0, 1.29 + i * 0.19, 0.036, 1.1, 0.016, 0.02)
+      for (let j = 0; j < 11; j++) {
+        const u = -0.49 + j * 0.098
+        rack.rod(brass, [u, 1.262 + i * 0.19, 0.03], [u, 1.262 + i * 0.19, 0.058], 0.004, 6)
+        if ((i * 7 + j * 5) % 6 === 0) continue
+        rack.box((i + j) % 4 ? brass : ivory, u, 1.222 + i * 0.19, 0.052, 0.026, 0.05, 0.005)
+      }
+    }
+    k.merge(rack, x + s * 0.097, 0, -0.47, s * half)
   }
   k.box(walnut, x, 2.103, -1.821, 0.403, 0.139, 1.275)
   k.box('5', x, (H + 2.173) / 2, -1.821, 0.136, H - 2.173, 1.232)
@@ -108,7 +134,7 @@ export function purser(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Plac
   const W = p.width / 2,
     L = p.length / 2,
     H = p.height
-  f.spawn = { x: 0, z: L - 1.12, yaw: 0, pitch: -0.057 }
+  f.spawn = { x: 0, z: L - 1.7, yaw: 0, pitch: -0.057 }
   f.region[3] = L - 0.127
   walls(k, f, W, L, H)
   enquiry(k, f, root, ticks, W, H)

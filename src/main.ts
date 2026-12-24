@@ -12,6 +12,7 @@ import { atCounter, Telegram } from './telegram.ts'
 import { telegramPanel } from './telegramPanel.ts'
 import './telegram.css'
 import { menuHTML } from './menuCard.ts'
+import { Journal, experiences, type Experience } from './journal.ts'
 import { apartmentChart } from './deckChart.ts'
 import { roomSide } from './fitout.ts'
 import {
@@ -30,10 +31,15 @@ import {
   berths,
 } from './manifest.ts'
 import { cutaway, encounter } from './encounters.ts'
+import { photoBar } from './photoBar.ts'
+import { RadioNight, type Signal } from './radioNight.ts'
 import { initIcons, icon } from './icons.ts'
 import { decks, places, place, adjacent } from './catalog.ts'
 import { duration } from './sequence.ts'
 import { audio, init } from './voyage.ts'
+import { onPhone } from './assets.ts'
+import { touchControls, touchHelp } from './touch.ts'
+import './touch.css'
 import { preferences, readLocal, saveLocal, checkpoint, savedView, type SavedView } from './preferences.ts'
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as E
@@ -42,9 +48,11 @@ const canvas = $<HTMLCanvasElement>('world'),
   scrub = $<HTMLInputElement>('scrub')
 const drawMap = minimap($<HTMLButtonElement>('minimap'))
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
-const controls = preferences(readLocal('settings'), reducedMotion.matches)
+const controls = preferences(readLocal('settings'), reducedMotion.matches, onPhone())
 audio.enabled = controls.sound
 const transcript: { name: string; opening: string }[] = []
+const journal = new Journal(readLocal('journal'))
+let wet = false
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
 let world: Awaited<ReturnType<typeof init>> | undefined
 let route: Navigator | undefined
@@ -57,14 +65,30 @@ let active = '',
   toast = 0,
   tip = 0,
   filmButtons = 0
+// Where the visitor stood, and where they were heading, before looking at the
+// ship from outside.
+let ashore: { mark?: SavedView; route?: Navigator } | undefined
+let panel = ''
+let pinching = false
+let pendingSeek: number | undefined
+const objects: Record<string, string> = {
+  Reisender: 'Reisenden',
+  Maschinist: 'Maschinisten',
+  'Angestellter des Zahlmeisters': 'Angestellten des Zahlmeisters',
+}
 const onTour = () => active !== '' && active !== 'film'
-const walking = () => onTour() && active !== 'orbit' && !dialog.open
+const walking = () => onTour() && active !== 'orbit' && !dialog.open && !world?.state.photo
 const mouse = mouseLook(
   canvas,
   $('hud'),
   walking,
   (dx, dy, touch) => {
-    if (!world || !onTour() || dialog.open) return
+    const photo = world?.state.photo
+    if (photo && !pinching) {
+      const k = controls.sensitivity * (touch ? 0.005 : 0.003)
+      return photo.look(dx * k, dy * k)
+    }
+    if (!world || !onTour() || dialog.open || pinching) return
     const p = world.state.view
     const scale = controls.sensitivity * (touch ? 0.006 : mouse.locked() ? 0.0023 : 0.004)
     p.yaw -= dx * scale
@@ -78,15 +102,31 @@ const mouse = mouseLook(
 let restoreMouse = false
 let speechTimer = 0,
   suggested = ''
+const addressed = (name: string) => objects[name] ?? name
 function silence() {
   clearTimeout(speechTimer)
   suggested = ''
   $('speech').hidden = true
 }
-function speak(role: string) {
-  const talk = encounter(active, role, controls.night)
-  announce(talk.name, talk.opening, talk.answer, talk.target)
+// The crow's nest is part of the foredeck but has a voice of its own.
+const whereabouts = () => (active === 'fore' && world?.state.floor.tier ? 'nest' : active)
+function telephone() {
+  const s = world!.state
+  if (s.watch === 'clear')
+    announce(
+      'Brücke',
+      s.night
+        ? 'Hier Brücke. Halten Sie scharf Ausschau nach Eis, besonders nach kleinen Bergen.'
+        : 'Hier Brücke. Danke, wir haben klare Sicht. Melden Sie alles, was voraus auftaucht.',
+    )
+  else announce('Brücke', 'Was sehen Sie?', '„Eisberg, direkt voraus!“', 'film')
 }
+function speak(role: string) {
+  const talk = encounter(whereabouts(), role, controls.night, controls.evening)
+  announce(talk.name, talk.opening, talk.answer, talk.target)
+  if (new Set(transcript.map((t) => t.name)).size >= 5) record('talk')
+}
+let watched = 'clear'
 function announce(name: string, opening: string, answer = '', target = '') {
   clearTimeout(speechTimer)
   if (transcript[0]?.opening !== opening) transcript.unshift({ name, opening })
@@ -96,7 +136,7 @@ function announce(name: string, opening: string, answer = '', target = '') {
   $('speaker').textContent = name
   $('words').textContent = opening
   $('follow').hidden = !target
-  $('follow').textContent = target ? 'T · ' + answer : ''
+  $('follow').textContent = target ? (stick ? '' : 'T · ') + answer : ''
   suggested = target
   $('speech').hidden = false
   $('meet').hidden = true
@@ -170,7 +210,16 @@ if (destination)
   document.querySelector('#home [data-action=tour]')!.textContent =
     (destination.number ? code(destination) : destination.title) + ' betreten'
 initIcons()
+const stick = onPhone()
+  ? touchControls(
+      $('hud'),
+      () => world?.state.keys,
+      () => world?.jump(),
+    )
+  : undefined
 const actionButtons = (action: string, symbol: string, label: string) => {
+  // A phone has no keyboard to point at.
+  if (stick) label = label.replace(/ \(.\)$/, '')
   document.querySelectorAll<HTMLButtonElement>('[data-action="' + action + '"]').forEach((b) => {
     b.innerHTML = icon(symbol)
     b.title = label
@@ -188,7 +237,11 @@ function apply() {
     Object.assign(world.state, controls)
     if (resize) world.resize()
   }
-  actionButtons('day', controls.night ? 'sun' : 'moon', controls.night ? 'Zum Tag (N)' : 'Zur Nacht (N)')
+  actionButtons(
+    'day',
+    !controls.night ? 'sunset' : controls.evening ? 'moon' : 'sun',
+    !controls.night ? 'Zum Abend (N)' : controls.evening ? 'Zur Nacht (N)' : 'Zum Tag (N)',
+  )
   actionButtons(
     'sound',
     audio.enabled ? 'volume' : 'mute',
@@ -201,10 +254,90 @@ function notice(msg: string) {
   clearTimeout(toast)
   toast = window.setTimeout(() => $('status').classList.remove('show'), 3100)
 }
+// Something worth writing home about has happened.
+function record(kind: string) {
+  const first = journal.note(whereabouts(), kind)
+  if (!first) return
+  saveLocal('journal', journal.done)
+  // After whatever the action itself has to say.
+  const text = 'Reisetagebuch · ' + first.title + ' · ' + journal.done.length + ' von ' + experiences.length
+  setTimeout(() => {
+    if (onTour()) notice(text)
+  }, 1200)
+}
+// The way to where an experience can be had, if one can walk there from here.
+function wayToExperience(e: Experience) {
+  const stop = tourStops.find((q) => q.name === e.stop)
+  if (stop) return stop.id === active ? undefined : { goal: stop.goal, stop }
+  const goal = e.target && e.target !== active && wayTo(e.target)
+  return goal ? { goal, stop: undefined } : undefined
+}
+function journalPanel() {
+  const free = walking() || (onTour() && active !== 'orbit' && !world?.state.swimming)
+  const written = journal
+    .written()
+    .map((e) => '<div class="entry"><strong>' + e.title + '</strong><p>' + e.entry + '</p></div>')
+    .join('')
+  const open = journal
+    .open()
+    .map((e) => {
+      const way = free ? wayToExperience(e) : undefined
+      return (
+        '<div class="line wish"><span>' +
+        e.title +
+        '<em>' +
+        e.hint +
+        '</em></span>' +
+        (way
+          ? '<button data-walk="' +
+            way.goal.key +
+            '"' +
+            (way.stop ? ' data-stop="' + way.stop.index + '"' : '') +
+            ' aria-label="Zu Fuß: ' +
+            e.title +
+            '">' +
+            icon('compass') +
+            'Zu Fuß</button>'
+          : '') +
+        '</div>'
+      )
+    })
+    .join('')
+  showPanel(
+    'history',
+    heading('An Bord der Titanic', 'Reisetagebuch') +
+      '<div class="tally" role="img" aria-label="' +
+      journal.done.length +
+      ' von ' +
+      experiences.length +
+      ' Erlebnissen"><i style="width:' +
+      (100 * journal.done.length) / experiences.length +
+      '%"></i></div><p class="hint">' +
+      journal.done.length +
+      ' von ' +
+      experiences.length +
+      ' Erlebnissen</p>' +
+      written +
+      (open ? '<h3 class="group">Noch zu erleben</h3>' + open : '') +
+      '<h3 class="group">Gespräche</h3><div id="logbook"></div>',
+  )
+  const book = $('logbook')
+  if (!transcript.length)
+    book.textContent =
+      'Sprich mit R einen Reisenden an. Hier kannst du die Gespräche dieser Sitzung nachlesen.'
+  for (const line of transcript) {
+    const name = document.createElement('small'),
+      text = document.createElement('p')
+    name.textContent = line.name
+    text.textContent = line.opening
+    book.append(name, text)
+  }
+}
 function visibility() {
+  if (world?.state.photo) leavePhoto()
   silence()
   if (!walking()) mouse.release()
-  $('home').classList.remove('sailing')
+  $('home').classList.remove('arrived', 'sailing')
   $('home').hidden = !!active
   $('hud').hidden = !onTour()
   $('cinema').hidden = active !== 'film'
@@ -276,6 +409,7 @@ function back(end = false) {
   }
 }
 function showPanel(key: string, html: string) {
+  panel = key
   if (!dialog.open) {
     restoreMouse = mouse.locked()
     mouse.release()
@@ -389,7 +523,9 @@ function map() {
       ' Standort merken</button><button data-action="wire">' +
       icon('book') +
       (telegram.text ? ' Mein Telegramm' : ' Funktelegramm aufgeben') +
-      '</button><button data-action="watch">' +
+      '</button><button data-action="history">' +
+      icon('book') +
+      ' Reisetagebuch</button><button data-action="watch">' +
       icon('compass') +
       ' Brückenrundgang</button>' +
       marks
@@ -448,9 +584,14 @@ function map() {
   showPanel(
     'map',
     heading('Deckplan · 10 Ebenen', decks[menuDeck]) +
+      '<input id="finder" placeholder="Raum oder Kabine suchen" aria-label="Raum auf allen Decks suchen">' +
+      (canWalk
+        ? '<p class="hint">Name: gleich dorthin springen · Zu Fuß: den Weg gezeigt bekommen</p>'
+        : '') +
+      selected +
+      '<div class="list" id="found"></div><div id="browse">' +
       (menuDeck === 0 && !active ? cutaway(menuDeck) : planDrawing(menuDeck)) +
       here +
-      selected +
       saved +
       '<div class="chart"><nav>' +
       nav +
@@ -459,12 +600,12 @@ function map() {
       '">Gang betreten' +
       (count ? ' · ' + count + ' Kabinen' : '') +
       icon('right') +
-      '</button><input id="finder" placeholder="Raum oder Kabinennummer suchen" aria-label="Raum auf allen Decks suchen"><div class="list" id="found"></div><div class="list" id="featured">' +
+      '</button><div class="list" id="featured">' +
       parlours +
       list +
       '</div><details id="index"><summary>Alle Räume auf diesem Deck</summary><div class="list" id="directory"></div></details></div></div><button class="inline" data-action="orbit">' +
       icon('orbit') +
-      'Schiff von außen</button>',
+      'Schiff von außen</button></div>',
   )
   const button = (c: (typeof rooms)[number]) =>
     roomButton(
@@ -519,12 +660,21 @@ function map() {
     )
     const exact = points.filter((r) => token(r.name).startsWith(q))
     const more = points.filter((r) => !exact.includes(r))
-    $('featured').hidden = $('index').hidden = !!q
+    $('browse').hidden = !!q
+    // A room called by the searched name comes before those merely near it,
+    // such as the pantry "am Verandacafé".
+    // The great public rooms come first of all.
+    const later = (c: (typeof rooms)[number]) =>
+      token(c.title).startsWith(q) ? (c.target ? (/ersten Klasse/.test(c.title) ? 0 : 1) : 2) : 3
+    const found = rooms
+      .filter((c) => token(nameOf(c) + ' ' + decks[c.deck]).includes(q))
+      .sort((a, b) => later(a) - later(b) || sort(a, b))
+    const great = found.filter((c) => later(c) < 2)
     $('found').innerHTML = q
-      ? exact.map(pointButton).join('') +
-          rooms
-            .filter((c) => token(nameOf(c) + ' ' + decks[c.deck]).includes(q))
-            .sort(sort)
+      ? great.map(button).join('') +
+          exact.map(pointButton).join('') +
+          found
+            .filter((c) => later(c) > 1)
             .map(button)
             .join('') +
           more.map(pointButton).join('') || '<p>Kein Treffer</p>'
@@ -545,6 +695,7 @@ function settings() {
     'exposure',
     'sharpness',
     'vignette',
+    'motionBlur',
     'ambience',
     'effects',
     'textSize',
@@ -570,6 +721,7 @@ function settings() {
       slider('exposure', 'Belichtung <output id="ev"></output>', -1.5, 1.5) +
       slider('lens', 'Weitwinkelobjektiv') +
       slider('vignette', 'Randabdunklung') +
+      slider('motionBlur', 'Bewegungsunschärfe') +
       slider('movement', 'Körperbewegung') +
       slider('sharpness', 'Schärfe') +
       '<label>Lichtstrahlen<input type="checkbox" id="shafts" ' +
@@ -579,7 +731,7 @@ function settings() {
       (audio.enabled ? 'checked' : '') +
       '></label>' +
       '<label>Bildqualität<select id="quality"><option value="1">Auto · 60 FPS</option><option value="2">Maximal</option><option value="0">Sparsam</option></select></label>' +
-      '<label>Tageszeit<select id="light"><option>Tag</option><option>Nacht</option></select></label>' +
+      '<label>Tageszeit<select id="light"><option>Tag</option><option>Abend</option><option>Nacht</option></select></label>' +
       '<label>Sicht auf See<select id="mist"><option>Klar</option><option>Dunst</option><option>Nebel</option></select></label>' +
       '<label>Blickempfindlichkeit<input type="range" min=".3" max="2" value="' +
       controls.sensitivity +
@@ -590,8 +742,9 @@ function settings() {
       slider('textSize', 'Schriftgröße', 0.8, 1.6) +
       slider('readingTime', 'Lesedauer', 0.8, 2) +
       '<p id="textSample">Willkommen an Bord der Titanic.</p>' +
-      (onTour() ? '<button class="inline" data-action="history">Gespräche nachlesen · J</button>' : '') +
+      (onTour() ? '<button class="inline" data-action="history">Reisetagebuch · J</button>' : '') +
       '</details>' +
+      (active ? '<button class="inline" data-action="photo">' + icon('camera') + 'Fotomodus</button>' : '') +
       '<button class="inline" data-action="full">' +
       icon('expand') +
       'Vollbild</button>' +
@@ -600,7 +753,7 @@ function settings() {
   const options = () => {
     $('ev').textContent = controls.exposure.toFixed(1).replace('.', ',') + ' EV'
     $('textSample').style.fontSize = controls.textSize + 'em'
-    for (const id of ['shafts', 'sharpness', 'lens', 'vignette'])
+    for (const id of ['shafts', 'sharpness', 'lens', 'vignette', 'motionBlur'])
       $<HTMLInputElement>(id).disabled = !controls.high
   }
   options()
@@ -616,7 +769,7 @@ function settings() {
     apply()
   }
   $<HTMLSelectElement>('quality').value = controls.high ? (controls.adaptive ? '1' : '2') : '0'
-  $<HTMLSelectElement>('light').selectedIndex = +controls.night
+  $<HTMLSelectElement>('light').selectedIndex = !controls.night ? 0 : controls.evening ? 1 : 2
   $<HTMLSelectElement>('mist').selectedIndex = controls.haze
   $('volume').onchange = () => {
     audio.mute(!$<HTMLInputElement>('volume').checked)
@@ -630,7 +783,9 @@ function settings() {
     apply()
   }
   $('light').onchange = () => {
-    controls.night = !!$<HTMLSelectElement>('light').selectedIndex
+    const time = $<HTMLSelectElement>('light').selectedIndex
+    controls.night = time > 0
+    controls.evening = time === 1
     apply()
   }
   $('mist').onchange = () => {
@@ -653,24 +808,41 @@ function screenError(err: unknown) {
     ? 'Für das 3D-Modell wird WebGL 2 benötigt. Bitte prüfe die Hardwarebeschleunigung im Browser.'
     : String(err)
 }
-function progress(value: number, stage: string) {
+function progress(value: number, stage: string, detail = '') {
+  // Never run backwards, for example when a download is tried again.
+  const bar = $<HTMLProgressElement>('progress')
+  value = Math.max(bar.value, Math.floor(value))
   $('loadingStage').textContent = stage
+  $('loadingDetail').textContent = detail
   $('percent').textContent = value + ' %'
-  $<HTMLProgressElement>('progress').value = value
+  bar.value = value
+  $('underwayPercent').textContent = value + ' %'
+  $<HTMLProgressElement>('underwayBar').value = value
+  $('underway').hidden ||= value === 100
 }
 let starting: ReturnType<typeof init> | undefined
+// Ship and sea are drawn: show them with the menu, and let a slim bar count
+// the rooms. Whoever has already chosen a tour keeps the full screen.
+function titleReady() {
+  if (loading || active) return
+  $('busy').hidden = true
+  canvas.style.visibility = 'visible'
+  $('home').classList.add('arrived')
+  $('underway').hidden = false
+}
 let hasEntered = false
 async function loadShip() {
   if (world) return world
   if (!starting) {
-    progress(6, 'Materialien und Himmel')
-    starting = init(canvas, () => back(true), progress)
+    progress(2, 'Bilder und Himmel')
+    starting = init(canvas, () => back(true), progress, controls.high, titleReady)
   }
   try {
     const ready = await starting
     if (!world) {
-      progress(94, 'Erste Ansicht')
+      progress(99, 'Erste Ansicht')
       world = ready
+      if (stick) world.state.stick = stick
       apply()
     }
     return ready
@@ -719,11 +891,54 @@ function menuFrame(now: number) {
     progress(100, 'Bereit')
     $('busy').hidden = true
     canvas.style.visibility = 'visible'
-    $('home').classList.add('sailing')
+    $('underway').hidden = true
+    $('home').classList.add('arrived', 'sailing')
   }
+}
+// Out to see the whole ship, and back to the very same spot.
+async function lookOutside() {
+  if (loading || !world) return
+  if (active !== 'orbit') {
+    const s = world.state,
+      p = s.view
+    const mark =
+      onTour() && !s.swimming && !s.climbing && s.floor.clear(p.x, p.z)
+        ? markHere(active, p, s.current, s.floor.tier, s.compartment)
+        : undefined
+    const before = onTour() ? { mark: mark && checkpoint(mark, p), route } : undefined
+    await go('orbit')
+    ashore = before
+    return
+  }
+  const back = ashore
+  ashore = undefined
+  if (back?.mark) await go(back.mark.id, back.mark.key, back.mark)
+  else await go(previous)
+  route = back?.route
+}
+function wayTo(id: string) {
+  const s = world!.state,
+    deck =
+      active === 'stairs'
+        ? deckOnStairs(s.floor.tier)
+        : hallDeck(active) >= 0
+          ? hallDeck(active)
+          : place(active).deck
+  // Of several entrances the one on the nearest deck, and of the boiler rooms
+  // the one next to the engines.
+  return rooms
+    .filter((c) => c.target === id)
+    .sort(
+      (a, b) => Math.abs(a.deck - deck) - Math.abs(b.deck - deck) || (id === 'boilers' ? a.x - b.x : 0),
+    )[0]
+}
+function announceRoute(name: string) {
+  // The pill at the top of a phone already says it.
+  if (!stick) notice('Fußweg: ' + name)
 }
 async function go(id: string, key?: string, stop?: TourStop | SavedView) {
   if (loading) return
+  if (id !== 'orbit') ashore = undefined
   if (active === 'wireless') leaveRadio()
   dialog.close()
   loading = true
@@ -756,6 +971,7 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
     active = world.state.id
     visibility()
     if (walking()) mouse.capture()
+    pendingSeek = undefined
     if (id === 'film') {
       scrub.value = '0'
       $('fade').style.opacity = '1'
@@ -764,22 +980,31 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
     } else {
       const orbit = id === 'orbit',
         p = place(id)
+      $('hud').classList.toggle('outside', orbit)
       if (!orbit) {
         previous = id
         menuDeck = hallDeck(id) >= 0 ? hallDeck(id) : p.deck
       }
       $('location').textContent = orbit ? 'Außenansicht' : p.title
       $('deck').textContent = orbit || id === 'boat' ? 'R.M.S. Titanic' : decks[p.deck]
+      $('aboard').hidden = !orbit || !stick
+      document
+        .querySelectorAll<HTMLElement>('#sheet [data-action=orbit]')
+        .forEach((b) => (b.ariaLabel = orbit ? 'An Bord' : 'Außenansicht'))
       $('read').innerHTML = icon(orbit ? 'compass' : 'book') + (orbit ? 'An Bord' : 'Rauminfo')
       if (first || orbit) {
         $('tip').textContent = orbit
-          ? 'Ziehen zum Drehen · Mausrad zum Zoomen'
-          : mouse.available()
-            ? 'WASD gehen · R Aktion · L Kamera & Licht · Esc Maus frei'
-            : 'Ziehen zum Umsehen · R Aktion'
+          ? stick
+            ? 'Wischen zum Drehen · Zwei Finger zum Zoomen'
+            : 'Ziehen zum Drehen · Mausrad zum Zoomen · F an Bord'
+          : stick
+            ? 'Links gehen · Rechts wischen zum Umsehen · Minikarte für Ziele'
+            : mouse.available()
+              ? 'WASD gehen · Maus umsehen · M Deckplan · H Hilfe'
+              : 'WASD gehen · Ziehen zum Umsehen · M Deckplan · H Hilfe'
         $('tip').classList.add('show')
         clearTimeout(tip)
-        tip = window.setTimeout(() => $('tip').classList.remove('show'), 5500)
+        tip = window.setTimeout(() => $('tip').classList.remove('show'), 9000)
       }
     }
   } catch (err) {
@@ -790,7 +1015,7 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
   }
 }
 function reveal() {
-  if (active !== 'film') return
+  if (active !== 'film' || world?.state.photo) return
   $('cinema').classList.add('show')
   canvas.style.cursor = 'default'
   clearTimeout(filmButtons)
@@ -832,7 +1057,8 @@ function floorChart() {
     if (store) remember(mark)
     else route = new Navigator(mark.goal, mark)
     dialog.close()
-    notice((store ? 'Punkt gemerkt · ' : 'Zu Fuß zu ') + mark.label)
+    if (store) notice('Punkt gemerkt · ' + mark.label)
+    else announceRoute(mark.label)
   })
 }
 async function beginTour() {
@@ -871,6 +1097,11 @@ async function beginTour() {
       (stop) => stop.id === direct && (!boilerEntry || stop.goal === boilerEntry) && token(stop.name) === aim,
     )
     await go(direct ?? 'boat', boilerEntry?.key, point)
+    // A first visit starts with somewhere to go.
+    if (!direct && !lastPosition && !query.get('ziel') && world && active === 'boat') {
+      const goal = wayTo('stairs')
+      if (goal) route = new Navigator(goal)
+    }
   }
   const target = token(query.get('ziel') ?? '')
   if (!target || !world || !onTour()) return
@@ -889,7 +1120,7 @@ async function beginTour() {
     )
   if (goal) {
     route = new Navigator(goal, point)
-    notice('Fußweg zu ' + (point?.name ?? nameOf(goal)))
+    announceRoute(point?.name ?? nameOf(goal))
   }
 }
 function wirePanel() {
@@ -908,15 +1139,37 @@ function takeTelegram(note: string) {
   audio.tone(2850, 490, 0.13, 0.21, true)
   walkTelegram()
 }
+const radio = new RadioNight()
+function receive(s: Signal | 'end' | undefined) {
+  if (!s) return
+  if (s === 'end') {
+    announce(
+      'Funkraum · 2.20 Uhr',
+      'Die Funker sind bis zuletzt an der Taste geblieben. Die Carpathia trifft gegen vier Uhr ein und rettet mehr als 700 Menschen.',
+      'Den Film ansehen',
+      'film',
+    )
+    return
+  }
+  announce(s.time + ' · ' + s.from, s.text)
+  clearTimeout(speechTimer)
+  $('words').textContent = ''
+  audio.morse(s.code, s.hz, s.force)
+  // Only our own set moves its key.
+  if (s.hz === 731 && s.force > 0.1) world!.morse(s.code)
+}
 function wireAction() {
   const s = world?.state
   if (!s) return
+  if (active === 'wireless' && radio.running) return radio.prompt
   if (active === 'purser' && telegram.stage === 'purser' && atCounter(s.view) && !s.action)
     return 'Telegramm abstempeln lassen'
   if (active === 'wireless' && telegram.stage === 'wireless' && s.action?.kind === 'morse')
     return 'Eigenes Telegramm morsen'
 }
 function leaveRadio() {
+  if (radio.running) silence()
+  radio.stop()
   audio.stopMorse()
   if (world?.state.id === 'wireless') world.morse('')
   if (telegram.stage === 'sending') {
@@ -932,9 +1185,18 @@ function transmit() {
   audio.morse(telegram.text)
   world!.morse(telegram.text)
 }
+let listened = 0
 function listenRadio(now: number) {
+  const dt = Math.min(0.1, (now - listened) / 1000)
+  listened = now
+  if (radio.running && !dialog.open) {
+    receive(radio.update(dt))
+    if (radio.running) $('words').textContent = radio.written
+    return
+  }
   if (dialog.open || telegram.stage !== 'sending') return
   if (telegram.acknowledge(now)) {
+    record('telegram')
     announce(
       'Funker · MGY',
       'Ihr Gruß ist über den Atlantik unterwegs. Den abgestempelten Durchschlag können Sie behalten.',
@@ -944,15 +1206,67 @@ function listenRadio(now: number) {
   const progress = 'MGY · Funker sendet · ' + telegram.remaining(now) + ' s'
   if ($('status').textContent !== progress) notice(progress)
 }
+// Photo mode: P, the camera button of the film or the settings.
+let stood = false
+const bar = photoBar($('photo'), !!stick, { save: takePhoto, close: () => leavePhoto() })
+function enterPhoto() {
+  if (!world || !active || world.fitting || world.state.photo || !$('end').hidden) return
+  if (dialog.open) dialog.close()
+  silence()
+  mouse.release()
+  world.state.keys.clear()
+  stood = world.state.paused
+  world.photograph(true)
+  document.body.classList.add('photographing')
+  canvas.style.cursor = 'grab'
+  if (stick) $('hud').hidden = false
+  bar.open(world.state.photo!)
+}
+function leavePhoto() {
+  if (!world?.state.photo) return
+  world.photograph(false)
+  $('hud').hidden = !onTour()
+  world.state.keys.clear()
+  world.state.paused = stood
+  document.body.classList.remove('photographing')
+  canvas.style.cursor = ''
+  bar.close()
+  if (active === 'film') {
+    // The paused film shows its own picture again.
+    if (stood) seek(world.state.filmTime)
+    reveal()
+  }
+}
+function takePhoto() {
+  if (!world?.state.photo) return
+  // The picture is only kept until the browser has shown it.
+  world.render(performance.now())
+  const place = active === 'film' ? 'Untergang' : ($('location').textContent ?? 'Ansicht')
+  canvas.toBlob((blob) => {
+    if (!blob) return notice('Das Foto konnte nicht gespeichert werden.')
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download =
+      ('Titanic ' + place + ' ' + new Date().toISOString().slice(0, 19)).replace(/[^\p{L}\d]+/gu, '-') +
+      '.png'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+    notice('Foto gespeichert')
+    record('photo')
+  }, 'image/png')
+  bar.flash()
+}
 function act(action: string) {
   if (loading) return
+  if (world?.state.photo && action !== 'photo' && action !== 'full') return
   switch (action) {
     case 'motion':
       motion = !motion
       motionButton()
       break
     case 'back':
-      back()
+      if (active === 'orbit' && ashore) void lookOutside()
+      else back()
       break
     case 'tour':
       void beginTour().catch(screenError)
@@ -960,21 +1274,9 @@ function act(action: string) {
     case 'continue':
       if (lastPosition) void go(lastPosition.id, lastPosition.key, lastPosition)
       break
-    case 'history': {
-      showPanel('history', heading('Reisetagebuch', 'Gespräche') + '<div id="logbook"></div>')
-      const book = $('logbook')
-      if (!transcript.length)
-        book.textContent =
-          'Sprich mit R einen Reisenden an. Hier kannst du die Gespräche dieser Sitzung nachlesen.'
-      for (const line of transcript) {
-        const name = document.createElement('small'),
-          text = document.createElement('p')
-        name.textContent = line.name
-        text.textContent = line.opening
-        book.append(name, text)
-      }
+    case 'history':
+      journalPanel()
       break
-    }
     case 'movie':
       void go('film')
       break
@@ -986,7 +1288,17 @@ function act(action: string) {
       mouse.capture()
       break
     case 'follow':
-      if (suggested) void go(suggested)
+      if (suggested) {
+        const goal = wayTo(suggested)
+        if (goal) {
+          route = new Navigator(goal)
+          silence()
+          announceRoute(nameOf(goal))
+        } else if (suggested === 'film' && whereabouts() === 'nest')
+          // The bell has been struck already. The film goes on from there.
+          void go('film').then(() => (pendingSeek = 6.9))
+        else void go(suggested)
+      }
       break
     case 'reload':
       location.reload()
@@ -1040,30 +1352,37 @@ function act(action: string) {
       showPanel(
         'help',
         heading('Rundgang', 'Steuerung') +
-          [
-            ['Gehen · Rennen', 'W A S D · Shift'],
-            ['Hüpfen', 'Leertaste'],
-            ['Kriechen', 'C halten'],
-            ['Umsehen', 'Maus · Ziehen · ← →'],
-            ['Maus freigeben · einfangen', 'Esc · Klick ins Bild'],
-            ['Kamera & Licht', 'L'],
-            ['Gespräche nachlesen', 'J'],
-            ['Reisetipp folgen', 'T'],
-            ['Funktelegramm · Weg und Beleg', 'G'],
-            ['Deckplan öffnen', 'M'],
-            ['Punkt im Grundriss auswählen', 'M · Freies Ziel wählen'],
-            ['Position für den Rückweg merken', 'M · Standort merken'],
-            ['Rauminfo lesen', 'E'],
-            ['Ansprechen · Tür · Gegenstand', 'R'],
-            ['An der offenen Reling springen', 'Leertaste'],
-            ['Schwimmen · zurück an Bord', 'WASD · R'],
-            ['Fußweg zu einem Raum', 'M · Ziel suchen · Zu Fuß'],
-            ['Außenansicht · an Bord', 'F'],
-            ['Tageszeit · Sichtweite', 'N · V'],
-            ['Hilfe · Menü', 'H · Esc'],
-            ['Film pausieren', 'Leertaste'],
-          ]
-            .map(([f, b]) => '<div class="line">' + f + '<kbd>' + b + '</kbd></div>')
+          (stick
+            ? touchHelp
+            : [
+                ['Bewegen'],
+                ['Gehen · Rennen', 'W A S D · Shift'],
+                ['Umsehen', 'Maus · Ziehen · ← →'],
+                ['Hüpfen · Kriechen', 'Leertaste · C halten'],
+                ['Maus freigeben · einfangen', 'Esc · Klick ins Bild'],
+                ['Handeln'],
+                ['Ansprechen · Tür · Gegenstand', 'R'],
+                ['Reisetipp folgen', 'T'],
+                ['Deckplan · Räume suchen · Wege', 'M'],
+                ['Rauminfo lesen', 'E'],
+                ['Außenansicht · an Bord', 'F'],
+                ['Extras'],
+                ['Kamera & Licht', 'L'],
+                ['Fotomodus', 'P'],
+                ['Tageszeit · Sichtweite', 'N · V'],
+                ['Reisetagebuch', 'J'],
+                ['Funktelegramm · Weg und Beleg', 'G'],
+                ['An der offenen Reling springen', 'Leertaste'],
+                ['Schwimmen · zurück an Bord', 'WASD · R'],
+                ['Film: Pause · Vor und zurück', 'Leertaste · ← →'],
+                ['Hilfe · Menü', 'H · Esc'],
+              ]
+          )
+            .map(([f, b]) =>
+              b
+                ? '<div class="line">' + f + '<kbd>' + b + '</kbd></div>'
+                : '<h3 class="group">' + f + '</h3>',
+            )
             .join(''),
       )
       break
@@ -1082,6 +1401,10 @@ function act(action: string) {
       break
     case 'meet': {
       const s = world!.state
+      if (active === 'wireless' && radio.running) {
+        receive(radio.press())
+        break
+      }
       if (wireAction()) {
         if (telegram.stamp()) {
           audio.tone(525, 88, 0.41, 0.15, true)
@@ -1094,6 +1417,9 @@ function act(action: string) {
         break
       }
       if (s.action) {
+        // The night on the air and the lift count once they are under way.
+        if (!['morse', 'lift'].includes(s.action.kind))
+          record(s.action.target === 'piano' ? 'piano' : s.action.kind)
         if (s.action.kind === 'menu') showPanel('menu', menuHTML)
         else if (s.action.kind === 'letter') {
           showPanel('letter', letterHTML)
@@ -1131,12 +1457,28 @@ function act(action: string) {
           )
         } else if (s.action.kind === 'morse') {
           if (telegram.stage === 'sending') break
+          if (s.night) {
+            silence()
+            audio.wake()
+            receive(radio.start())
+            record('radio')
+            break
+          }
           showPanel(
             'morse',
             heading('Marconi-Station', 'Telegramm') +
               '<input id="telegram" aria-label="Nachricht" value="MGY" maxlength="48"><button class="inline" data-action="send">Morsezeichen abspielen</button>',
           )
-        } else world!.use()
+        } else if (s.action.kind === 'telephone') telephone()
+        else {
+          const alarm = s.action.kind === 'strike' && s.watch === 'ahead'
+          world!.use()
+          if (alarm)
+            announce(
+              'Ausguck',
+              'Drei Schläge: Gegenstand direkt voraus! Rufen Sie die Brücke an, das Telefon hängt steuerbord.',
+            )
+        }
       } else if (s.nearby) speak(s.nearby)
       break
     }
@@ -1167,7 +1509,7 @@ function act(action: string) {
         break
       }
       if (active === 'orbit') {
-        void go(previous)
+        void lookOutside()
         break
       }
       const p = place(active)
@@ -1185,7 +1527,7 @@ function act(action: string) {
       break
     }
     case 'orbit':
-      void go(active === 'orbit' ? previous : 'orbit')
+      void lookOutside()
       break
     case 'sound':
       audio.mute(audio.enabled)
@@ -1197,13 +1539,19 @@ function act(action: string) {
       ).catch(() => notice('Vollbild wird hier nicht unterstützt.'))
       break
     case 'day':
-      controls.night = !controls.night
+      // Day, evening, night and round again.
+      if (controls.evening) controls.evening = false
+      else controls.evening = controls.night = !controls.night
       apply()
       break
     case 'weather':
       controls.haze = (controls.haze + 1) % 3
       apply()
       notice('Sicht auf See · ' + ['Klar', 'Dunst', 'Nebel'][controls.haze])
+      break
+    case 'photo':
+      if (world?.state.photo) leavePhoto()
+      else enterPhoto()
       break
     case 'pause':
       if (world && active === 'film') {
@@ -1220,6 +1568,7 @@ document.addEventListener('click', (e) => {
   if (!b) return
   if (b.dataset.lift) {
     world?.takeLift(+b.dataset.lift)
+    record('lift')
     dialog.close()
   }
   if (b.dataset.deck) {
@@ -1242,7 +1591,7 @@ document.addEventListener('click', (e) => {
     const point = tourStops[Number(b.dataset.stop)]
     route = new Navigator(goal, point)
     dialog.close()
-    notice('Fußweg zu ' + (point?.name ?? nameOf(goal)))
+    announceRoute(point?.name ?? nameOf(goal))
   }
   if (b.dataset.point !== undefined) {
     const point = tourStops[Number(b.dataset.point)]
@@ -1254,6 +1603,7 @@ document.addEventListener('click', (e) => {
   b.blur()
 })
 const shortcuts: Record<string, string> = {
+  KeyP: 'photo',
   KeyG: 'wire',
   KeyL: 'settings',
   KeyJ: 'history',
@@ -1268,9 +1618,44 @@ const shortcuts: Record<string, string> = {
   Escape: 'back',
 }
 window.addEventListener('keydown', (e) => {
+  if (!$('end').hidden && !dialog.open && e.code === 'Escape') {
+    act('back')
+    return
+  }
+  // The key that opened a panel closes it again, unless it is a letter in a
+  // text field.
+  if (dialog.open && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const typing = (e.target as Element).closest?.('input:not([type=range],[type=checkbox]),textarea,select')
+    // Letters and digits go to the search at once. M closes the plan again.
+    if (!typing && panel === 'map' && e.code !== 'KeyM' && /^[\p{L}\d]$/u.test(e.key)) $('finder').focus()
+    if (!typing && panel && shortcuts[e.code] === panel) {
+      e.preventDefault()
+      dialog.close()
+      return
+    }
+  }
   if (dialog.open || !active || e.ctrlKey || e.metaKey || e.altKey) return
+  if (world?.state.photo) {
+    if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (!e.repeat) leavePhoto()
+    } else if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault()
+      if (!e.repeat) takePhoto()
+    } else if (e.code === 'KeyH') {
+      if (!e.repeat) bar.toggle()
+    } else {
+      if (e.code.startsWith('Arrow')) e.preventDefault()
+      world.state.keys.add(e.code)
+    }
+    return
+  }
   if (active === 'film') {
+    if (e.code === 'KeyP' && !e.repeat) act('photo')
     if (e.code === 'Escape') act('back')
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      e.preventDefault()
+      seek((world?.state.filmTime ?? 0) + (e.code === 'ArrowLeft' ? -5 : 5))
+    }
     if (e.code === 'Space') {
       e.preventDefault()
       if (!e.repeat) act('pause')
@@ -1299,22 +1684,26 @@ window.addEventListener('blur', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) audio.update('', 0, false, true)
 })
-document.querySelectorAll<HTMLButtonElement>('[data-key]').forEach((b) => {
-  b.onpointerdown = (e) => {
-    b.setPointerCapture(e.pointerId)
-    world?.state.keys.add(b.dataset.key!)
-  }
-  b.onlostpointercapture = () => world?.state.keys.delete(b.dataset.key!)
-})
 canvas.onpointerdown = canvas.onpointermove = reveal
 canvas.onwheel = (e) => {
-  if (world && active === 'orbit') world.state.orbitDistance += e.deltaY * 0.115
+  const photo = world?.state.photo
+  if (photo) {
+    photo.zoom(Math.exp(-e.deltaY * 0.0012))
+    bar.show()
+  } else if (world && active === 'orbit') world.state.orbitDistance += e.deltaY * 0.115
 }
 scrub.max = String(duration)
-scrub.oninput = () => {
-  if (world) {
+scrub.oninput = () => seek(Number(scrub.value))
+function seek(time: number) {
+  time = Math.max(0, Math.min(duration - 0.5, time))
+  if (world?.fitting) {
+    // Still being prepared: go there as soon as there is a picture to show.
+    pendingSeek = time
+    scrub.value = String(time)
+    reveal()
+  } else if (world) {
     const s = world.state
-    s.filmTime = Number(scrub.value)
+    s.filmTime = time
     const before = s.paused
     s.paused = false
     world.render(performance.now())
@@ -1323,6 +1712,36 @@ scrub.oninput = () => {
   }
 }
 $('cinema').onpointermove = reveal
+// Two fingers bring the ship closer.
+const fingers = new Map<number, PointerEvent>()
+const span = () => {
+  const [a, b] = [...fingers.values()]
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') return
+  fingers.set(e.pointerId, e)
+  pinching = (active === 'orbit' || !!world?.state.photo) && fingers.size === 2
+})
+window.addEventListener(
+  'pointermove',
+  (e) => {
+    if (!fingers.has(e.pointerId)) return
+    const before = pinching ? span() : 0
+    fingers.set(e.pointerId, e)
+    if (!pinching || !world) return
+    const change = before / Math.max(20, span())
+    if (world.state.photo) {
+      world.state.photo.zoom(1 / change)
+      bar.show()
+    } else world.state.orbitDistance *= change
+  },
+  true,
+)
+for (const type of ['pointerup', 'pointercancel'] as const)
+  window.addEventListener(type, (e) => {
+    if (fingers.delete(e.pointerId) && !fingers.size) pinching = false
+  })
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault()
   back()
@@ -1332,8 +1751,12 @@ function loop(now: number) {
   try {
     if (!active) menuFrame(now)
     else if (world) {
-      world.render(now, redraw && onTour() && dialog.open)
+      world.present(now, redraw && onTour() && dialog.open)
       redraw = false
+      $('fitting').classList.toggle('show', world.fitting)
+      if (world.fitting)
+        $('fitting').lastElementChild!.textContent =
+          active === 'film' ? 'Film wird vorbereitet' : 'Raum wird eingerichtet'
       if (onTour()) {
         const s = world.state
         if (active !== s.id) {
@@ -1361,7 +1784,9 @@ function loop(now: number) {
                   ? 'Große Freitreppe · Zwischenabsatz'
                   : 'Große Freitreppe'
                 : s.floor.tier
-                  ? (s.compartment?.title ?? place(active).title) + ' · Steg ' + Math.abs(s.floor.tier)
+                  ? active === 'fore'
+                    ? 'Ausguck'
+                    : (s.compartment?.title ?? place(active).title) + ' · Steg ' + Math.abs(s.floor.tier)
                   : onGallery
                     ? 'Squashgalerie'
                     : upperDining
@@ -1393,7 +1818,8 @@ function loop(now: number) {
                     : ['boat', 'orbit'].includes(active)
                       ? 'R.M.S. Titanic'
                       : decks[place(active).deck]
-        if ($('deck').textContent !== deck) $('deck').textContent = deck
+        const over = deck === title ? 'R.M.S. Titanic' : deck
+        if ($('deck').textContent !== over) $('deck').textContent = over
         $('spray').style.opacity = String(s.splash)
         if (!s.climbing && route?.reached(active, s.current, s.view, s.floor.tier, s.compartment)) {
           const arrival = route.mark?.label ?? nameOf(route.goal)
@@ -1433,23 +1859,48 @@ function loop(now: number) {
           if ($('stage').textContent !== text) $('stage').textContent = text
         }
         if (active === 'wireless') listenRadio(now)
+        if (s.night && s.evening && active === 'fore') record('sunset')
+        if (s.swimming !== wet) {
+          wet = s.swimming
+          if (wet) record('swim')
+        }
+        if (s.watch !== watched) {
+          watched = s.watch
+          if (watched === 'ahead')
+            announce(
+              'Matrose im Ausguck',
+              'Da vorn, genau voraus … da ist etwas im Wasser. Läuten Sie, dreimal!',
+            )
+        }
         const label =
           wireAction() ??
-          s.action?.label ??
-          (s.nearby ? encounter(active, s.nearby, controls.night).name + ' ansprechen' : '')
+          (active === 'wireless' && radio.running
+            ? ''
+            : s.night && s.action?.kind === 'morse' && telegram.stage !== 'sending'
+              ? 'Kopfhörer aufsetzen'
+              : s.action?.label) ??
+          (s.nearby
+            ? addressed(encounter(whereabouts(), s.nearby, controls.night, controls.evening).name) +
+              ' ansprechen'
+            : '')
         if ($('meet').dataset.label !== label) {
           $('meet').dataset.label = label
-          $('meet').innerHTML = '<kbd>R</kbd>' + label
+          $('meet').innerHTML = (stick ? '' : '<kbd>R</kbd>') + label
         }
         $('meet').hidden =
           !label ||
-          (!$('speech').hidden && !s.action && !wireAction()) ||
+          (!$('speech').hidden && (!s.action || radio.running) && !wireAction()) ||
           (s.action?.kind === 'morse' &&
             (telegram.stage === 'sending' || (telegram.stage === 'receipt' && !$('speech').hidden)))
       }
       if (active === 'film') {
+        if (pendingSeek !== undefined && !world.fitting) {
+          const to = pendingSeek
+          pendingSeek = undefined
+          seek(to)
+        }
         $('fade').style.opacity = String(world.state.fade)
-        scrub.value = String(world.state.filmTime)
+        if (pendingSeek === undefined) scrub.value = String(world.state.filmTime)
       }
     }
   } catch (err) {

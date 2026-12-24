@@ -94,23 +94,69 @@ export function palm(k: Craft, x: number, z: number, scale = 1) {
   k.put(fronds, foliage, [x, 0, z], [0.93 * scale, 0.94 * scale, 0.93 * scale], [0, x * 0.78, 0])
 }
 
-const petals = new Surface()
-for (let i = 0; i < 21; i++) {
-  const a = i * 2.4,
-    forward = new V(Math.sin(a), 0, Math.cos(a)),
-    axis = new V(forward.z, 0, -forward.x)
-  const r = 0.009 + i * 0.00183
-  petals.patch(5, 6, (v, u) => {
-    const bend = Math.sin(v * pi * 0.5)
-    const point = forward.clone().multiplyScalar(r * bend * (1 - 0.36 * u * u))
-    point.addScaledVector(axis, u * r * (0.14 + 0.71 * bend))
-    point.y =
-      (0.046 - i * 0.0008) * v - 0.009 * v * u * u + 0.005 * Math.sin(v * pi) + 0.002 * Math.cos(u * 6 + a) * v
-    return [point, new T.Color(0xffe4d4).multiplyScalar((0.23 + 0.77 * v) * (0.53 + i / 42))]
-  })
+// A rose in unit size. The petals wrap round the heart, stand up in the middle
+// and roll back at the rim, each a smooth curved sheet, pale at the edge.
+export function rose(count: number, rows: number, cols: number) {
+  const s = new Surface()
+  for (let i = 0; i < count; i++) {
+    const open = i / (count - 1),
+      a = i * 2.39996,
+      reach = 0.2 + 0.72 * open ** 0.8,
+      span = 1.25 - 0.55 * open
+    s.patch(rows, cols, (v, u) => {
+      // Rounded shoulders instead of the corners of a strip.
+      const t = v * (1 - 0.3 * Math.abs(u) ** 3)
+      const wide = Math.sin(Math.min(1, 0.12 + v * 0.95) * pi * 0.62) ** 0.8 * (1 - 0.32 * v ** 5)
+      const angle = a + u * span * wide
+      const rim = Math.max(0, t - 0.68) / 0.32
+      const r =
+        reach * (0.12 + 0.88 * Math.sin(t * pi * 0.5) ** 0.7) +
+        0.16 * open * rim * rim +
+        0.03 * Math.sin(u * 5 + i * 2) * t * open
+      const y =
+        (0.98 - 0.5 * open) * Math.sin(t * 1.62) -
+        0.2 * open * rim * rim -
+        0.13 * u ** 4 * t +
+        0.028 * Math.cos(u * 6 + i) * t * open -
+        0.1
+      const tone = (0.3 + 0.62 * t) * (0.66 + 0.34 * open) + 0.16 * rim + 0.07 * u * u
+      return [
+        new V(Math.sin(angle) * r, y, Math.cos(angle) * r),
+        new T.Color(tone * 1.02, tone * (0.8 + 0.2 * t), tone * (0.74 + 0.22 * t)),
+      ]
+    })
+  }
+  return s.geometry()
 }
-const flower = petals.geometry()
-const scarlet = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, color: 0xae1c2e })
+// A spray of three leaves, folded along the midrib, lying along +Z.
+export function leaves(rows = 6) {
+  const s = new Surface()
+  for (const [turn, size, lift] of [
+    [0, 1, 0],
+    [0.85, 0.72, 0.03],
+    [-0.8, 0.76, -0.02],
+  ])
+    s.patch(rows, 4, (t, u) => {
+      const w = 0.3 * size * Math.sin(pi * t ** 0.8) * (1 + 0.06 * Math.cos(t * 42))
+      const x = u * w,
+        z = 0.12 + t * size
+      const y = lift + 0.24 * Math.sin(t * 2.2) - 0.26 * t * t + Math.abs(u) * w * 0.42
+      const tone = 0.62 + 0.5 * t - 0.28 * Math.abs(u) + (u === 0 ? 0.24 : 0)
+      return [
+        new V(x * Math.cos(turn) + z * Math.sin(turn), y, z * Math.cos(turn) - x * Math.sin(turn)),
+        new T.Color(0.13 * tone, 0.24 * tone, 0.085 * tone),
+      ]
+    })
+  return s.geometry()
+}
+const flower = rose(17, 9, 8),
+  spray = leaves(12)
+export const petalMaterial = (color: number) =>
+  new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, color, roughness: 0.62 })
+export { foliage }
+const scarlet = petalMaterial(0xc8283a),
+  blush = petalMaterial(0xffc9b4),
+  ivoryPetal = petalMaterial(0xfff2da)
 const vase = new T.LatheGeometry(
   [
     [0, 0.003],
@@ -142,6 +188,24 @@ export function bouquet(k: Craft, x: number, y: number, z: number) {
       Z = z + r * Math.cos(a),
       Y = y + 0.239 + 0.036 * Math.sin(a * 2) + (i ? 0 : 0.074)
     k.rod(0x47633b, [x, y + 0.117, z], [X, Y, Z], 0.0036, 6)
-    k.put(flower, i % 3 ? scarlet : foliage, [X, Y - 0.006, Z], [1, 1, 1], [i ? 0.69 : 0, a, 0])
+    const size = 0.041 + 0.007 * Math.sin(i * 2.7)
+    k.put(
+      flower,
+      [scarlet, ivoryPetal, blush][i % 3],
+      [X, Y - 0.012, Z],
+      [size, size, size],
+      [i ? 0.62 + 0.16 * Math.sin(i * 5) : 0.08, a, 0],
+    )
+    for (const [d, h] of [
+      [0.9, 0.035],
+      [-1.3, 0.075],
+    ])
+      k.put(
+        spray,
+        foliage,
+        [x + r * 0.7 * Math.sin(a), Y - h, z + r * 0.7 * Math.cos(a)],
+        [0.068, 0.068, 0.068],
+        [0.25, a + d, 0],
+      )
   }
 }

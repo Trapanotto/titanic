@@ -65,6 +65,8 @@ test('every seat in the reception room has a selectable clear approach', () => {
   const { root, f } = reception()
   const unreachable = []
   for (const seat of f.seats) {
+    // Another guest sits there.
+    if (seat.taken) continue
     let found = false
     for (let a = 0; a < 72 && !found; a++) {
       const yaw = (a * Math.PI) / 36

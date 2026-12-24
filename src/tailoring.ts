@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { solidShadow } from './stableShadow.ts'
+import { castSolid } from './stableShadow.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cast, fabric } from './cast.ts'
 import { neck } from './profile.ts'
@@ -7,7 +7,7 @@ import { fasten, lapels } from './haberdashery.ts'
 import { hand } from './hands.ts'
 import { breeches } from './trousers.ts'
 import { sleeve } from './sleeves.ts'
-import { woven } from './weave.ts'
+import { nap, napInSun, woven } from './weave.ts'
 import { leatherShoes } from './cobbler.ts'
 import { portrait, coordinate } from './portrait.ts'
 import { group, pi, sides, costumes } from './craft.ts'
@@ -20,13 +20,12 @@ cloth.onBeforeCompile = (s) => {
   s.uniforms.verso = { value: costumes[1] }
   s.fragmentShader =
     'uniform sampler2D verso,coatMap;\n' +
-    s.fragmentShader.replace(
+    s.fragmentShader.replace('#include <lights_fragment_end>', napInSun).replace(
       '#include <map_fragment>',
       `
  vec2 at=vMapUv;
  vec3 c=at.x>2.?texture2D(coatMap,at-vec2(2.,0.)).rgb:at.x>1.?texture2D(verso,at-vec2(1.,0.)).rgb:texture2D(map,at).rgb;
- c.g=min(c.g,max(c.r,c.b)*1.08+.001);
- diffuseColor.rgb*=c;`,
+ c.g=min(c.g,max(c.r,c.b)*1.08+.001);` + nap,
     )
 }
 const cache = new Map<string, T.BufferGeometry>()
@@ -52,13 +51,22 @@ closeCloth.onBeforeCompile = (shader, renderer) => {
     )
 }
 woven(closeCloth)
+// The photographed coats are padded wide. Next to them the heads looked small.
+export function stature(identity: number) {
+  const { build = 1, coat } = cast[identity]
+  return coat === 1 ? { build, crown: 1.015 } : { build: build * 0.945, crown: 1.04 }
+}
 export function dress(root: T.Group, id: number, distant = false, identity = id) {
   const member = cast[identity]
   const lady = id === 1,
     worker = id === 4,
     older = id === 5
+  root.userData.figure = true
   const base = group(root, 0, 0.91),
     head = group(base, 0, worker ? 0.59 : 0.607, 0.031)
+  const { build, crown } = stature(identity)
+  base.scale.set(build, 1, 1 + (build - 1) * 0.9)
+  head.scale.set(crown / build, crown, crown / base.scale.z)
   const row = id >= 3 ? 630 : 0,
     center = [208, 625, 1043, 211, 625, 1045][id]
   let index = 0
@@ -305,11 +313,11 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
   const joints = sides.map((s) => {
     const arm = group(base, (lady ? 0.171 : 0.182) * s, 0.465)
     const elbow = sleeve(arm, id, s, distant, member.jacket)
-    const wrist = hand(elbow, id, s, distant, member.face)
+    const wrist = hand(elbow, id, s, distant, identity)
     arm.rotation.z = s * 0.049
     const leg = group(root, 0.092 * s, 0.898),
       knee = group(leg, 0, -0.421, 0)
-    if (worker && !distant) breeches(root, base, leg, knee, s)
+    if (worker && !distant) breeches(root, base, leg, knee, s, member.lower)
     if (!lady && (!worker || distant)) {
       form(
         leg,
@@ -386,8 +394,7 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
     return { s, arm, leg, elbow, knee, wrist, ankle }
   })
   base.traverse((mesh) => {
-    if (mesh.castShadow && mesh instanceof T.Mesh && !mesh.customDepthMaterial)
-      mesh.onBeforeShadow = solidShadow
+    if (mesh.castShadow && mesh instanceof T.Mesh) castSolid(mesh)
   })
   return { base, head, joints, skirt, drape, blink }
 }

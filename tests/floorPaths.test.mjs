@@ -144,7 +144,8 @@ test('both machinery aisles, the purser’s workplace and both levels of the cou
     const { root, p, to } = walker('squash')
     const upper = squashEntrance(6),
       lower = squashEntrance(7)
-    assert.deepEqual(p, lower)
+    // Visitors start on the court itself, well clear of the lobby door.
+    assert.ok(p.z < lower.z - 1.5)
     assert.equal(to(lower.x, 2.916), 0)
     assert.equal(to(0, 2.916), 0)
     assert.equal(to(0, -3.815), 0)

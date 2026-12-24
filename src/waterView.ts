@@ -1,5 +1,7 @@
 // Deep water dispersion. Both the swim camera and the displaced grid use the same surface.
 const spectrum = [
+  // The old swell of the open Atlantic under the wind sea.
+  [0.31, 0.047, 0.031, 0.74],
   [0.193, 0.135, 0.106, 1.31],
   [0.127, -0.18, 0.326, 1.91],
   [0.108, 0.43, 0.21, 2.17],
@@ -31,7 +33,12 @@ export const functions = `
 uniform float night,haze,twilight;
 uniform vec3 solar;
 uniform sampler2D marine;
-const vec3 eveningSun=vec3(-.71377,.06808,-.69708);
+// The title picture has the sunset behind the ship. On board, twilight is a
+// thousandth larger and the sun goes down where a ship bound for New York meets
+// it: over the starboard bow.
+#define eveningSun (twilight>1.0005 ? vec3(.8246,.0681,.5616) : vec3(-.71377,.06808,-.69708))
+// How far a rough surface smears the sky, in parts of the panorama.
+vec2 skySpread=vec2(0.);
 vec3 skyColor(vec3 d, float t){
  float h=clamp(d.y,0.,1.);
  float lon=atan(d.z,d.x)*.159154943+.4582;
@@ -47,7 +54,7 @@ vec3 skyColor(vec3 d, float t){
  vec2 dx=dFdx(uv),dy=dFdy(uv);
  dx.x-=floor(dx.x+.5);
  dy.x-=floor(dy.x+.5);
- vec3 image=textureGrad(marine,uv,dx,dy).rgb;
+ vec3 image=textureGrad(marine,uv,dx+vec2(skySpread.x,0.),dy+vec2(0.,skySpread.y)).rgb;
  vec3 result=vec3(0.);
  if(twilight>.5){
    float horizon=exp(-h*10.);
@@ -61,17 +68,35 @@ vec3 skyColor(vec3 d, float t){
    float corona=exp(-separation*18.);
    vec3 amber=vec3(1.,.48,.175);
    result=blue+ember*horizon*(1.-.56*cloud)+reflectedLight+amber*(.893*corona+.047*glow);
+   if(twilight>1.0005){
+     // Seen from the deck: a greyer blue overhead, a band of gold low down that
+     // reaches round most of the horizon, and clouds lit from below.
+     result=mix(result,vec3(dot(result,vec3(.3,.55,.15)))*vec3(.86,.98,1.24),.45);
+     float near=max(0.,dot(normalize(d.xz+1e-4),normalize(eveningSun.xz)));
+     result+=vec3(.56,.2,.035)*exp(-h*8.)*(.17+.83*near*near*near);
+     result+=vec3(.15,.075,.05)*exp(-h*3.2)*(.5+.5*near);
+     result+=vec3(.36,.12,.04)*cloud*exp(-h*2.6)*(.2+.8*near*near);
+     result*=mix(vec3(1.),vec3(1.06,.8,.5),(.25+.75*near)*exp(-h*2.4));
+   }
+   result=mix(result,vec3(.17,.125,.14)+vec3(.35,.13,.04)*glow,haze*.9);
  }else{
    float radius=length(d-solar);
    float halo=exp(-radius*6.4);
    vec3 day=image*vec3(.99,1.04,1.09);
+   // The photograph's zenith leans to violet. The air over the North Atlantic
+   // in April is a paler, greener blue.
+   float pale=dot(day,vec3(.25,.6,.15));
+   day=mix(day,vec3(pale)*vec3(.86,1.02,1.2),.3);
+   day.g+=.1*max(0.,day.b-day.g);
    day/=1.+.37*max(day-vec3(.34),vec3(0.));
    day*=mix(vec3(1.),vec3(1.24,.91,.53),sqrt(halo));
    day+=vec3(1.,.61,.22)*(halo*.62+2.8*exp(-radius*47.)+44.*(1.-smoothstep(.008,.011,radius)));
    float fog=exp(-h*14.);
    day=mix(day,vec3(.57,.702,.826),.51*fog);
    vec3 dusk=mix(vec3(.023,.046,.079),vec3(.0014,.003,.012),pow(h,.42));
-   dusk+=min(image,vec3(1.))*.0028;
+   // The two ends of the panorama do not quite match. Blend them away.
+   float seam=smoothstep(0.,.045,.5-abs(fract(uv.x)-.5));
+   dusk+=mix(vec3(.45),min(image,vec3(1.)),seam)*.0028;
    result=mix(mix(day,dusk,night),mix(vec3(.54,.65,.74),vec3(.02,.04,.065),night),haze*.92);
  }
  return result;
@@ -88,8 +113,23 @@ float stars(vec3 d,float n,float threshold){
  vec2 i=floor(p);
  float w=hash(i);
  vec2 delta=fract(p)-.17-.66*vec2(hash(i+3.),hash(i-5.));
- float sz=clamp(length(fwidth(p))*.31,.052,.29);
- return exp(-dot(delta,delta)/(sz*sz))*smoothstep(threshold,1.,w)*(.45+.55*hash(i*19.));
+ // At least a pixel wide, with the light spread over the larger disc.
+ float px=length(fwidth(p))*.46;
+ float sz=clamp(px,.052,.31);
+ return min(1.,.62+.0019/(px*px))*exp(-dot(delta,delta)/(sz*sz))*smoothstep(threshold,1.,w)*(.45+.55*hash(i*19.));
+}
+float cloudNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// Few bright stars, many faint ones and the unresolved band of the galaxy.
+vec3 nightSky(vec3 d){
+ float band=dot(d,normalize(vec3(.52,.43,-.74)));
+ vec2 q=vec2(atan(d.z,d.x)*5.,d.y*7.);
+ float dust=cloudNoise(q)*.55+cloudNoise(q*2.7+5.)*.3+cloudNoise(q*6.3)*.15;
+ float galaxy=exp(-band*band*17.)*smoothstep(.23,.8,dust+.24*exp(-band*band*90.));
+ float faint=stars(d,423.,.93)*(.12+.17*galaxy);
+ float middling=stars(d,174.,.979)*.72;
+ vec3 bright=stars(d,61.,.976)*2.9*mix(vec3(1.,.83,.66),vec3(.72,.84,1.),hash(floor(d.xz/(d.y+1.)*61.)+9.));
+ return ((faint+middling)*vec3(.82,.89,1.)+bright+galaxy*vec3(.0142,.0168,.0226))*smoothstep(.012,.3,d.y);
 }
 `
 export const skyShader =
@@ -103,7 +143,7 @@ void main(){
     float sun=1.-smoothstep(.0084,.0096,radius);
     c+=vec3(1.,.575,.25)*(sun*14.+exp(-radius*117.)*3.);
  }
- if(night>.5)c+=(1.-twilight*.885)*vec3(.82,.89,1.)*(stars(d,174.,.963)*1.78+stars(d,423.,.92)*.41)*smoothstep(.018,.37,d.y)*(1.-haze);
+ if(night>.5)c+=(1.-twilight*.885)*nightSky(d)*(1.-haze);
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -129,6 +169,8 @@ void swell(inout vec4 point){
    )
    .join('\n')}
 }`
+// What twilight is set to for an evening on board, see eveningSun.
+export const boardedDusk = 1.001
 export const displacement = 'uniform float night,twilight,wake; varying vec2 slope;\n' + surface
 export const shading = `
  vec2 p=worldPosition.xz;
@@ -177,29 +219,65 @@ export const shading = `
  float arms=wakeMask*smoothstep(13.,54.,run)*exp(-.083*abs(train+4.52));
  gradient+=cos(1.12*train+3.73*longWave.x)*.096*arms*vec2(.351,sign(p.y))*(1.-.81*night+.58*twilight);
  gradient*=1.-.89*smoothstep(235.,932.,dist);
+ // From afar only the wave faces turned to the eye are seen. They reflect the
+ // blue well above the horizon, so an open sea is darker than the sky over it.
+ float open=(1.-night)*(1.-.8*twilight);
+ float remote=smoothstep(12.,260.,dist)*open;
+ gradient*=1.-.5*remote;
  vec3 n=normalize(vec3(-gradient.x,1.,-gradient.y));
  vec3 r=reflect(-dir,n);
  float facing=clamp(dot(n,dir),.04,1.);
+ r=normalize(r+vec3(0.,(.05+.2*remote)*open,0.));
  float fresnel=.021+.926*pow(1.-facing,4.9);
+ fresnel*=1.-(.12+.36*remote)*open;
+ // Unresolved ripples blur the edges of the clouds. Around the sun the small
+ // copies of the panorama hold one glaring block, so there it stays sharp.
+ skySpread=vec2(.022,.04)*smoothstep(4.,70.,dist)*smoothstep(.45,1.05,length(vec3(r.x,abs(r.y),r.z)-normalize(sunDirection)));
  vec3 reflected=skyColor(vec3(r.x,abs(r.y),r.z),time);
+ skySpread=vec2(0.);
  #ifndef CABIN
  if(hullReflection>.5){
  vec2 uv=mirrorCoord.xy/mirrorCoord.w;
  vec2 bend=n.xz*(.117+min(.132,1.34/max(.5,dist)));
+ // At night the lamps should stand in the water as pillars, not as loops.
+ bend.x*=1.-.55*night;
  vec2 warped=uv+bend;
  vec2 border=min(warped,1.-warped);
  float valid=smoothstep(.0,.058,min(border.x,border.y));
  vec3 planar=texture2D(mirrorSampler,clamp(warped,.001,.999)).rgb;
- float ship=1.-smoothstep(18.,109.,abs(p.y)-max(0.,.05*(135.-p.x)));
- ship*=1.-smoothstep(125.,190.,abs(p.x));
+ // Ripples below the size of a pixel tilt mostly towards and away from the
+ // eye. They draw a reflection out into a soft column under its source.
+ float coarse=max(night,smoothstep(14.,60.,dist));
+ if(coarse>.01 && valid>0. && abs(p.y)<230.){
+   // By day the ripples also scatter sideways, or black hull and pale sky would
+   // meet in the picture like cut paper.
+   vec2 rough=vec2(mix(.0042,.0024,night),.0135+.006*night+.017*smoothstep(8.,90.,dist))*coarse;
+   rough*=1.+.9*pale;
+   vec3 total=planar*1.2;
+   float grain=noise.x*1.7+(1.-night)*(fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5);
+   for(int k=1;k<4;k++){
+     float o=float(k)+grain;
+     float w=exp(-.28*float(k*k));
+     total+=w*texture2D(mirrorSampler,clamp(warped+rough*vec2(grain,o),.001,.999)).rgb;
+     total+=w*texture2D(mirrorSampler,clamp(warped-rough*vec2(grain,o-2.*grain),.001,.999)).rgb;
+   }
+   planar=total/(1.2+2.*(exp(-.28)+exp(-1.12)+exp(-2.52)));
+   // White paint must not outshine the hull itself. Lamps keep their glare, and
+   // plain sky stays as it is, or the edge of the mirror image would show.
+   float level=dot(planar,vec3(.3,.5,.2));
+   planar*=1.-mix(.38*night,.8,pale)*smoothstep(.055,.16,level)*(1.-smoothstep(.3,.7,level));
+   planar*=1.-.6*pale*smoothstep(-.1,.24,longWave.x+noise.y*.6);
+ }
+ float ship=1.-smoothstep(mix(18.,60.,night),mix(109.,170.,night),abs(p.y)-max(0.,.05*(135.-p.x)));
+ ship*=1.-smoothstep(mix(125.,205.,night),mix(190.,300.,night),abs(p.x));
  float under=clamp((.038-r.y)*3.,0.,.75);
  reflected=mix(reflected,min(vec3(8.),planar),valid*ship*(.863-.45*under));
  }
  #endif
  float scatter=clamp(.42+worldPosition.y*.947+gradient.y*.821+longWave.y*.871,0.,1.);
- vec3 deep=mix(vec3(.0016,.017,.039),vec3(.012,.112,.154),scatter);
- deep+=vec3(.014,.109,.126)*turbulence;
- deep*=1.-.936*night+.213*twilight;
+ vec3 deep=mix(vec3(.0022,.0145,.031),vec3(.009,.062,.083),scatter);
+ deep+=vec3(.02,.092,.104)*turbulence;
+ deep*=1.-.9*night+.213*twilight;
  vec3 outgoingLight=mix(deep,reflected,fresnel);
  // Two scale highlights model a narrow solar image and its softer lobe.
  vec3 sun=mix(normalize(sunDirection),normalize(eveningSun),twilight);
@@ -211,12 +289,12 @@ export const shading = `
  float streak=wash+cells*.357+shear.y*.544+speckle;
  streak*=mix(.351,1.,smoothstep(.025,.345,wash));
  float foam=wakeMask*(smoothstep(.414,1.19,streak)+.132*smoothstep(.276,.71,streak));
- float crest=smoothstep(.46,.72,worldPosition.y+noise.x*.447+speckle*.324);
- foam+=crest*.424;
+ float crest=smoothstep(.66,1.02,worldPosition.y+noise.x*.447+speckle*.324);
+ foam+=crest*.424*(1.-.94*night);
  vec3 ice=mix(vec3(.312,.582,.645),vec3(.922,.975,.981),smoothstep(.418,1.252,streak+speckle*.631));
  vec3 foamLight=mix(vec3(.97,1.,1.),vec3(.057,.079,.114),night)+twilight*vec3(.419,.315,.319);
  outgoingLight=mix(outgoingLight,ice*foamLight,clamp(foam,0.,.95));
- float edge=smoothstep(254.,1750.,dist);
+ float edge=smoothstep(254.,1750.,dist)*(1.-.45*open*(1.-haze));
  outgoingLight=mix(outgoingLight,skyColor(normalize(vec3(-dir.x,.0,-dir.z)),time)*.965,edge);
 `
 
@@ -241,7 +319,7 @@ void main(){
  vec3 viewRay=normalize(ray);
  vec3 eye=cameraPosition+vec3(0.,heightOffset,0.);
  vec3 c=skyColor(viewRay,time);
- if(night>.5)c+=(1.-twilight*.885)*vec3(.82,.89,1.)*(stars(viewRay,174.,.963)*1.78+stars(viewRay,423.,.92)*.41)*smoothstep(.018,.37,viewRay.y)*(1.-haze);
+ if(night>.5)c+=(1.-twilight*.885)*nightSky(viewRay)*(1.-haze);
  if(viewRay.y<-.0001){
    vec4 worldPosition=vec4(eye+viewRay*(max(.3,eye.y)/-viewRay.y),1.);
    swell(worldPosition);
@@ -253,4 +331,19 @@ void main(){
  gl_FragColor=vec4(c*mix(1.26,1.,night),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
+}`
+
+// The same sky as light for the ship. The sun itself is a lamp of its own, so
+// its disc is left out here, and the sea returns what a rough water surface does.
+export const probeShader =
+  skyLibrary +
+  `
+void main(){
+ vec3 d=normalize(ray), up=vec3(d.x,abs(d.y),d.z);
+ vec3 c=min(skyColor(up,t),vec3(3.2));
+ if(d.y<0.){
+   float mirror=.02+.98*pow(1.-min(1.,up.y+.09),5.);
+   c=mix(mix(vec3(.018,.071,.096),vec3(.0016,.0042,.0078),night),c,mirror);
+ }
+ gl_FragColor=vec4(c,1.);
 }`

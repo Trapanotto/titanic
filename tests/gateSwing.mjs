@@ -79,7 +79,9 @@ try {
           if (pixels[i] > 175 && pixels[i + 1] > 146 && pixels[i + 2] > 106) bright++
         return bright
       }, shot.toString('base64'))
-      assert.ok(visible > 280, 'The shut door is clipping through at the threshold')
+      // A shut leaf across the view leaves about a dozen bright samples. The
+      // open deck has hundreds, fewer when a dark coat passes or clouds shift.
+      assert.ok(visible > 120, 'The shut door is clipping through at the threshold')
     }
   }
   assert.deepEqual(errors, [])

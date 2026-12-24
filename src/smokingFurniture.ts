@@ -3,19 +3,68 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { Craft, pi, sides, half, type XYZ } from './craft.ts'
 import { fabrics } from './smokingMaterials.ts'
 import { mould } from './smokingJoinery.ts'
+import { crystal } from './crystal.ts'
 import type { Floor } from './walk.ts'
 
 const pad = new RoundedBoxGeometry(1, 1, 1, 2, 0.216),
   bevel = new RoundedBoxGeometry(1, 1, 1, 1, 0.055)
 const stud = new T.SphereGeometry(1, 7, 4)
-const coffer = new T.MeshStandardMaterial({ color: 0xd8b27b, metalness: 0.44, roughness: 0.21 })
-const crystal = new T.MeshStandardMaterial({
-  color: 0xeee3cd,
-  roughness: 0.11,
-  transparent: true,
-  opacity: 0.122,
-  depthWrite: false,
-})
+const whisky = new T.MeshStandardMaterial({ color: 0x9c450a, roughness: 0.12, emissive: 0x652803 })
+function spun(profile: [number, number][], n: number, blown = false) {
+  const points = profile.map(([x, y]) => new T.Vector2(x, y))
+  return new T.LatheGeometry(blown ? new T.SplineCurve(points).getPoints(points.length * 3) : points, n)
+}
+const decanter = spun(
+    [
+      [0.001, 0.002],
+      [0.072, 0.002],
+      [0.08, 0.012],
+      [0.082, 0.07],
+      [0.077, 0.115],
+      [0.05, 0.15],
+      [0.026, 0.168],
+      [0.02, 0.182],
+      [0.021, 0.222],
+      [0.031, 0.232],
+    ],
+    28,
+    true,
+  ),
+  stopper = spun(
+    [
+      [0.001, 0.225],
+      [0.017, 0.226],
+      [0.014, 0.238],
+      [0.03, 0.258],
+      [0.031, 0.272],
+      [0.016, 0.292],
+      [0.001, 0.296],
+    ],
+    28,
+    true,
+  ),
+  spirit = spun(
+    [
+      [0.001, 0.008],
+      [0.074, 0.01],
+      [0.077, 0.052],
+      [0.077, 0.058],
+      [0.001, 0.0581],
+    ],
+    28,
+  ),
+  tumbler = spun(
+    [
+      [0.001, 0.001],
+      [0.034, 0.001],
+      [0.036, 0.016],
+      [0.041, 0.09],
+      [0.0385, 0.09],
+      [0.034, 0.018],
+      [0.001, 0.016],
+    ],
+    28,
+  )
 const cuts = new Map<number, { tub: T.BufferGeometry; seam: XYZ[] }>()
 
 // One continuous upholstered panel with a rolled rim, a cutaway at the
@@ -84,7 +133,8 @@ function upholstery(span: number) {
     }
   }
   for (const offset of [0, count * m]) {
-    for (let j = 1; j < m - 2; j++) idx.push(...(offset ? [offset, offset + j, offset + j + 1] : [0, j + 1, j]))
+    for (let j = 1; j < m - 2; j++)
+      idx.push(...(offset ? [offset, offset + j, offset + j + 1] : [0, j + 1, j]))
   }
   const tub = new T.BufferGeometry()
   tub.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
@@ -134,7 +184,7 @@ function chair(n: number) {
   return a
 }
 function cushion(k: Craft, f: Floor, x: number, z: number, yaw: number, n = 1) {
-  k.merge(chair(n), x, 0, z, yaw)
+  k.merge(chair(n), x, 0, z, n === 1 ? yaw + 0.17 * Math.sin(x * 3.1 + z * 5.3) : yaw)
   const w = (n - 1) * 0.56
   f.add(x, z, 0.658 + Math.abs(Math.cos(yaw)) * w, 0.613 + Math.abs(Math.sin(yaw)) * w)
 }
@@ -190,10 +240,8 @@ function setting(a: Craft, mode: number) {
     const x = s * (0.209 + 0.016 * Math.sin(mode)),
       z = -s * 0.116
     a.shade(x, z, 0.184, 0.153, h + 0.001)
-    a.tube(crystal, x, h + 0.062, z, 0.042, 0.122, 1, 20)
-    a.ring(coffer, x, h + 0.123, z, 0.042, 0.0013, half)
-    a.tube(0x8b410b, x, h + 0.032, z, 0.041, 0.042, 1, 20)
-    a.tube(crystal, x, h + 0.008, z, 0.047, 0.015, 1, 20)
+    a.tube(whisky, x, h + 0.029, z, 0.034, 0.024, 1.05, 12)
+    a.put(tumbler, crystal, [x, h, z])
   }
   a.tube(b, 0, h + 0.009, -0.09, 0.074, 0.018, 1, 20)
   a.ring(b, 0, h + 0.025, -0.09, 0.071, 0.008, half)
@@ -203,12 +251,9 @@ function setting(a: Craft, mode: number) {
   if (mode % 3 === 0) {
     const x = 0.03,
       z = 0.101
-    a.tube(crystal, x, h + 0.104, z, 0.078, 0.189, 0.68, 16)
-    a.tube(0x66300a, x, h + 0.064, z, 0.073, 0.116, 0.82, 16)
-    a.ball(crystal, x, h + 0.189, z, 0.057, 0.053, 0.057)
-    a.tube(crystal, x, h + 0.238, z, 0.023, 0.077)
-    a.tube(coffer, x, h + 0.268, z, 0.028, 0.016)
-    a.ball(crystal, x, h + 0.306, z, 0.036)
+    a.put(spirit, whisky, [x, h, z])
+    a.put(decanter, crystal, [x, h, z])
+    a.put(stopper, crystal, [x, h, z])
   }
 }
 const tableStock = new Map<number, Craft>()

@@ -271,7 +271,18 @@ export function swimmingWater(root: T.Group, ticks: Tick[]) {
   surface.name = 'Swimming Bath'
   surface.position.y = poolLevel
   root.add(surface)
+  let ahead: T.Camera | undefined
+  // As for the sea: both views of the basin come before the picture.
+  root.userData.mirrorAhead = (renderer: T.WebGLRenderer, scene: T.Scene, camera: T.Camera) => {
+    ahead = undefined
+    surface.onBeforeRender(renderer, scene, camera, geometry, material, root)
+    ahead = camera
+  }
   surface.onBeforeRender = (renderer, scene, camera) => {
+    if (ahead === camera) {
+      ahead = undefined
+      return
+    }
     if (!(camera instanceof T.PerspectiveCamera) || !surface.visible) return
     const saved = renderer.getRenderTarget(),
       xr = renderer.xr.enabled

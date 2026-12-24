@@ -26,17 +26,21 @@ const limits = {
   movement: [0, 1],
   sharpness: [0, 1],
   vignette: [0, 1],
+  motionBlur: [0, 1],
   ambience: [0, 1],
   effects: [0, 1],
   textSize: [0.8, 1.6],
   readingTime: [0.8, 2],
 } as const
-export function preferences(raw: unknown, reducedMotion: boolean) {
+export function preferences(raw: unknown, reducedMotion: boolean, phone = false) {
   const value = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const result = {
-    high: true,
+    // Phones start with the light picture. The settings offer the full one.
+    high: !phone,
     adaptive: true,
     night: false,
+    // Sunset, with the lamps already lit: only together with night.
+    evening: false,
     haze: 0,
     sensitivity: 1,
     exposure: 0,
@@ -45,13 +49,14 @@ export function preferences(raw: unknown, reducedMotion: boolean) {
     sharpness: 0.64,
     shafts: true,
     vignette: 0.26,
+    motionBlur: reducedMotion ? 0 : 0.4,
     ambience: 1,
     effects: 1,
     textSize: 1,
     readingTime: 1,
     sound: true,
   }
-  for (const key of ['high', 'adaptive', 'night', 'shafts', 'sound'] as const) {
+  for (const key of ['high', 'adaptive', 'night', 'evening', 'shafts', 'sound'] as const) {
     if (typeof value[key] === 'boolean') result[key] = value[key]
   }
   for (const key of Object.keys(limits) as (keyof typeof limits)[]) {
@@ -66,6 +71,7 @@ export function preferences(raw: unknown, reducedMotion: boolean) {
     )
       result[key] = n
   }
+  result.evening &&= result.night
   return result
 }
 

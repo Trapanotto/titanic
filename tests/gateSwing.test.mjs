@@ -59,3 +59,43 @@ test('Gate swings retain hinge, orientation and angle through both coordinate sy
     }
   }
 })
+
+test('walking past a door that swings open leads around the leaf in both directions', () => {
+  const gate = rooms.find((c) => linkedGate(c) && c.target === 'bath')
+  const { hall, rooms: sides } = gateFrames(gate)
+  const f = sides[0]
+  const link = { gate, here: f, there: hall, fromHall: false }
+  const floor = { clear: () => true }
+  for (const direction of [-1, 1])
+    for (const speed of [1.5, 4.6])
+      for (const rate of [30, 60, 144])
+        for (const depth of [0.45, 0.85, 1.2, 1.41]) {
+          const swing = new GateSwing()
+          const at = (side, d) => ({
+            x: f.x + side * Math.cos(f.yaw) + d * Math.sin(f.yaw),
+            z: f.z - side * Math.sin(f.yaw) + d * Math.cos(f.yaw),
+          })
+          const p = { ...at(-2.6 * direction, depth), yaw: 0, pitch: 0 }
+          const step = speed / rate
+          let done = false
+          for (let i = 0; i < 9 / step && !done; i++) {
+            const { x, z } = p
+            const before = doorOffset(f, p)
+            // Keep aiming for the far side, as a visitor or the guidance would.
+            const goal = at(2.6 * direction, depth)
+            const d = Math.hypot(goal.x - x, goal.z - z)
+            p.x += ((goal.x - x) / d) * step
+            p.z += ((goal.z - z) / d) * step
+            p.yaw = Math.atan2(x - goal.x, z - goal.z)
+            swing.constrain(link, p, x, z, floor)
+            const after = doorOffset(f, p)
+            // Rounding the leaf is a walk, never a jump. Only a leaf that has
+            // just come round may push the visitor aside, once.
+            if (after.depth > 1.2 && before.depth > 1.2)
+              assert.ok(Math.hypot(p.x - x, p.z - z) < step * 2.2 + 0.3)
+            swing.aperture(link, p, 1 / rate)
+            done = after.side * direction > 2
+          }
+          assert.ok(done, JSON.stringify({ direction, speed, rate, depth, at: doorOffset(f, p) }))
+        }
+})

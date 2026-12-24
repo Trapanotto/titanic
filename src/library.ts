@@ -132,11 +132,13 @@ function promenade(k: Craft, W: number, L: number, H: number, s: number) {
   k.box(cream, s * (W + 1.755), H - 0.171, 0, 3.85, 0.134, 2 * L + 4)
   k.box(dayglass, s * (outer + 0.46), 1.066, 0, 0.042, 11, 2 * L + 5)
   for (const d of sides) k.box(dayglass, s * (W + 1.866), 1.025, d * (L + 2.012), 3.836, 10, 0.051)
-  k.box('16/8/1', outer * s, 0.457, 0, 0.161, 0.914, 2 * L + 4)
-  for (const y of [0.936, 1.576, 2.229]) k.box(cream, outer * s, y, 0, 0.159, 0.043, 2 * L + 4)
+  // In the open sun, white paint would glow like neon tubes behind the panes.
+  const shaded = 0x77746c
+  k.box(shaded, outer * s, 0.457, 0, 0.161, 0.914, 2 * L + 4)
+  for (const y of [0.936, 1.576, 2.229]) k.box(shaded, outer * s, y, 0, 0.159, 0.043, 2 * L + 4)
   k.box('20', s * (outer - 0.063), 0.945, 0, 0.201, 0.075, 2 * L + 4)
   for (let j = -7; j <= 7; j++) {
-    k.box(cream, outer * s, 1.669, j * 1.162, 0.134, 1.657, 0.068)
+    k.box(shaded, outer * s, 1.669, j * 1.162, 0.134, 1.657, 0.068)
     if (j % 2 === 0) k.box(cream, s * (W + 1.719), H - 0.281, j * 1.162, 3.11, 0.121, 0.103)
   }
 }
@@ -217,7 +219,15 @@ function collection(k: Craft, H: number) {
         const h = 0.142 + r() * 0.097
         const front = z + 0.183 + r() * 0.022
         const X = a + b / 2
-        k.box(colors[Math.floor(colors.length * r())], X, y + 0.011 + h / 2, front - 0.072, b - 0.002, h, 0.144)
+        k.box(
+          colors[Math.floor(colors.length * r())],
+          X,
+          y + 0.011 + h / 2,
+          front - 0.072,
+          b - 0.002,
+          h,
+          0.144,
+        )
         for (const d of [0.105, 0.763, 0.891])
           k.box(gilt, X, y + 0.011 + h * d, front + 0.001, b - 0.003, 0.005, 0.003)
         if (r() > 0.331) {
@@ -302,7 +312,15 @@ function trusses(k: Craft, f: Floor, root: T.Group, W: number, L: number, H: num
   }
   for (const x of [-6.471, -2.136, 2.136, 6.471]) {
     for (const z of [-3.257, 3.257])
-      lit(root, x, H - 0.316, z, Math.abs(x) > 3 ? 4.415 : 3.844, 8.617, Math.abs(x) > 3 ? 0xfff1dc : 0xffdcaa)
+      lit(
+        root,
+        x,
+        H - 0.316,
+        z,
+        Math.abs(x) > 3 ? 4.415 : 3.844,
+        8.617,
+        Math.abs(x) > 3 ? 0xfff1dc : 0xffdcaa,
+      )
   }
   lit(root, 0, H - 0.464, -4.613, 3.647, 6.41, 0xffddb6)
 }
@@ -310,7 +328,7 @@ export function library(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Pla
   const W = p.width / 2,
     L = p.length / 2,
     H = p.height
-  Object.assign(f.spawn, { x: 0, z: L - 1.12, yaw: 0, pitch: -0.117 })
+  Object.assign(f.spawn, { x: 0, z: L - 2.7, yaw: 0, pitch: -0.117 })
   k.box(fabric(), 0, -0.067, 0, 2 * W, 0.134, 2 * L)
   for (const s of sides) {
     const front = new Craft(),

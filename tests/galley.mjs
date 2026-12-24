@@ -42,14 +42,19 @@ try {
     ['4-201', 1],
     ['4-81', 1],
     ['4-146', -1],
-    ['4-147', 1],
+    ['4-207', 1],
     ['8-80', -1],
     ['4-27', 1],
   ]) {
     const room = rooms.find((c) => c.key === key)
     const id = hallId(room.deck)
     await p.evaluate(({ id, key }) => qa.go(id, key), { id, key })
-    await move(room.x, room.z + room.dir * 2.349, room.dir === 1 ? Math.PI - side * 1.31 : side * 1.31, -0.233)
+    await move(
+      room.x,
+      room.z + room.dir * 2.349,
+      room.dir === 1 ? Math.PI - side * 1.31 : side * 1.31,
+      -0.233,
+    )
     await shot(key)
   }
   assert.deepEqual(errors, [])

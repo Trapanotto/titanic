@@ -75,7 +75,7 @@ function cylinder(k: Craft) {
 }
 function tubeStation(k: Craft, root: T.Group, ticks: Tick[], x: number, z: number, H: number) {
   const low = 1.246
-  k.box(walnut, x, 1.772, z - 0.108, 0.394, 1.329, 0.117)
+  k.box('0', x, 1.772, z - 0.082, 0.178, 1.329, 0.038)
   k.tube(bronze, x, (H + 1.455) / 2, z, 0.061, H - 1.455, 1, 24)
   for (const h of [1.505, 1.762, 2.216, H - 0.116]) k.tube(brass, x, h, z, 0.081, 0.039)
   k.tube(nickel, x, 1.147, z, 0.061, 0.054)

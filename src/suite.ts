@@ -1,4 +1,5 @@
 import { border } from './joinery.ts'
+import { panels } from './ceilings.ts'
 import { finish, Craft, half, pi, brass, cream, light, sides } from './craft.ts'
 import {
   apartments,
@@ -47,13 +48,13 @@ export function suiteCorridor(k: Craft, s: number) {
     if (l === turnAft) partition(x, 7.2, r - l)
     partition(l === turnAft ? r : l, (7.2 + inboard) / 2, 7.2 - inboard, half)
     k.box('8/3/1', x, -0.05, s * 5.53, r - l, 0.1, 3.34)
-    k.box('14/2/1', x, 2.603, s * 5.53, r - l, 0.116, 3.34)
+    k.box(panels(r - l, 3.34), x, 2.603, s * 5.53, r - l, 0.116, 3.34)
     k.tube(brass, x, 2.46, s * 5.6, 0.149, 0.16)
     k.ball(light, x, 2.334, s * 5.6, 0.144, 0.115, 0.144)
   }
   partition(service, inboard, 3.36)
   k.box('8/18/1', centre, -0.05, s * aisle, span, 0.1, 2.4)
-  k.box('14/9/1', centre, 2.603, s * aisle, span, 0.116, 2.4)
+  k.box(panels(span, 2.4, 2), centre, 2.603, s * aisle, span, 0.116, 2.4)
   for (const side of sides) k.box(brass, centre, 0.009, s * aisle + 0.934 * side, span, 0.018, 0.025)
   for (let i = 0; i < 6; i++) {
     const x = turnAft + ((i + 0.5) * span) / 6
@@ -136,9 +137,10 @@ export function suiteInterior(k: Craft, s: number, off: Set<string>, taps: Set<s
   for (const c of list) {
     const z = c.z + (s * c.depth!) / 2,
       gallery = c.area === 'gallery'
-    const carpet = c.number === 51 ? '9/3/4' : c.number === 52 ? '8/3/4' : c.number === 53 ? '8/4/5' : '30/3/4'
+    const carpet =
+      c.number === 51 ? '9/3/4' : c.number === 52 ? '8/3/4' : c.number === 53 ? '8/4/5' : '30/3/4'
     k.box(gallery ? '10/10/3' : c.number ? carpet : '11/2/2', c.x, -0.051, z, c.w, 0.104, c.depth!)
-    k.box(gallery ? '32/9/2' : '14/2/3', c.x, 2.603, z, c.w, 0.116, c.depth!)
+    k.box(gallery ? '32/9/2' : panels(c.w, c.depth!, 1.4), c.x, 2.603, z, c.w, 0.116, c.depth!)
     if (gallery) continue
     const on = !off.has(c.key)
     if (c.number) {

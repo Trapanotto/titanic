@@ -1,9 +1,15 @@
-import type * as T from 'three'
+import * as T from 'three'
+import { panels } from './ceilings.ts'
 import { place } from './catalog.ts'
-import { Craft, cream, brass, light, lit, sides } from './craft.ts'
+import { Craft, cream, brass, light, lit, pi, sides } from './craft.ts'
+import { border } from './joinery.ts'
 import { writingEnd, passageCentre } from './aDoors.ts'
 import type { Floor } from './walk.ts'
 import { enamel } from './yard.ts'
+
+// Damask field and gilt frame of the printed panel, without its own skirting.
+const field = new T.PlaneGeometry()
+for (let i = 0, uv = field.attributes.uv; i < uv.count; i++) uv.setY(i, 0.1 + 0.9 * uv.getY(i))
 
 // A-Deck. The writing room lies beside a public passage, around the
 // corner from the hearth in the lounge (The Shipbuilder 1911, fig. 80).
@@ -28,12 +34,15 @@ export function writingPassage(k: Craft, f: Floor, root: T.Group) {
   k.box('1', 0, 2.144, L + 0.14, 1.31, 0.11, 0.134)
   k.box(enamel('READING ROOM'), 0, 2.326, L + 0.156, 1.422, 0.217, 0.034)
   k.box('9/6/1', 0, -0.063, C, 2 * W, 0.126, 1.96)
-  k.box('14/6/1', 0, H + 0.07, C, 2 * W, 0.14, 1.96)
-  k.box('3/9/2', 0, H / 2, C + 1, 2 * W, H, 0.108)
+  k.box(panels(2 * W, 1.96, 2), 0, H + 0.07, C, 2 * W, 0.14, 1.96)
+  k.box(cream, 0, H / 2, C + 1, 2 * W, H, 0.108)
   for (let i = -4; i <= 4; i++) {
     const x = (i * W) / 4.5
-    k.box('29', x, 1.617, C + 0.923, 1.299, 2.622, 0.067)
-    for (const s of sides) k.box(brass, x + s * 0.603, 1.617, C + 0.88, 0.016, 2.497, 0.027)
+    k.put(field, '29', [x, 1.94, C + 0.94], [1.299, 2.04, 1], [0, pi, 0])
+    // One painted dado below the rail, in the same bays.
+    border(k, x, 0.49, C + 0.94, 1.16, 0.46, 0xfff9e8, 0.03)
+    border(k, x, 0.49, C + 0.94, 1.07, 0.37, brass, 0.009)
+    for (const s of sides) k.box(brass, x + s * 0.655, 1.94, C + 0.934, 0.012, 2.04, 0.02)
   }
   for (const h of [0.126, 0.863, 3.01, 3.49]) {
     k.box(h < 1 ? '0' : cream, 0, h, C + 0.886, 2 * W, 0.121, 0.166)

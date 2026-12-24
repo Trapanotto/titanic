@@ -1,4 +1,13 @@
-import { ShaderChunk, Vector3, MeshDepthMaterial, type DirectionalLight, type Object3D } from 'three'
+import {
+  InstancedMesh,
+  Mesh,
+  MeshDepthMaterial,
+  ShaderChunk,
+  SkinnedMesh,
+  Vector3,
+  type DirectionalLight,
+  type Object3D,
+} from 'three'
 
 // Three copies each colour map onto its shared depth material before this
 // callback. Fully opaque silhouettes never need it. Keep cutouts untouched,
@@ -15,6 +24,29 @@ export const solidShadow: Object3D['onBeforeShadow'] = (
     depth.map = null
     depth.alphaMap = null
   }
+}
+
+// By default every shadow in the scene is drawn with one material. Three looks
+// its program up anew whenever a batch follows a single mesh or a jointed
+// figure, thousands of times per picture. One material per kind never changes.
+const kinds = new Map<string, MeshDepthMaterial>()
+export function castSolid(mesh: Mesh) {
+  if (mesh.customDepthMaterial) return
+  mesh.onBeforeShadow = solidShadow
+  const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+  if (
+    list.some(
+      (m) =>
+        m.alphaTest > 0 || m.alphaHash || m.alphaToCoverage || ('displacementMap' in m && m.displacementMap),
+    )
+  )
+    return
+  const kind =
+    (mesh instanceof InstancedMesh ? 'batch' : mesh instanceof SkinnedMesh ? 'jointed' : 'single') +
+    (mesh.geometry.morphAttributes.position?.length ?? 0)
+  let depth = kinds.get(kind)
+  if (!depth) kinds.set(kind, (depth = new MeshDepthMaterial()))
+  mesh.customDepthMaterial = depth
 }
 
 export const daylight = new Vector3(84, 34, 48).normalize()
@@ -92,14 +124,26 @@ export function shadowSpan(sun: DirectionalLight, radius: number) {
   sun.shadow.bias = radius < 32 ? -0.000025 : -0.00017
 }
 
-export function deckSun(sun: DirectionalLight, eye: Vector3, night: boolean, haze: number, shadows: boolean) {
+// A little higher than the sun in the picture, or every rail post would throw
+// its shadow the length of the ship.
+const evening = new Vector3(0.8246, 0.2, 0.5616).normalize()
+export function deckSun(
+  sun: DirectionalLight,
+  eye: Vector3,
+  night: boolean,
+  haze: number,
+  shadows: boolean,
+  dusk = false,
+) {
+  const from = dusk ? evening : daylight
   const target = sun.target.position
   target.set(eye.x, 10, eye.z)
-  if (shadows) snapShadow(target, daylight, 32, sun.shadow.mapSize.x)
-  sun.position.copy(target).addScaledVector(daylight, 100)
-  sun.color.set(night ? 0x94bafe : 0xffd399)
-  sun.intensity = night ? 0.52 : 5.85 - haze * 1.96
+  if (shadows) snapShadow(target, from, 32, sun.shadow.mapSize.x)
+  sun.position.copy(target).addScaledVector(from, 100)
+  sun.color.set(dusk ? 0xff8a45 : night ? 0x94bafe : 0xffd399)
+  sun.intensity = dusk ? 2.05 - haze * 0.8 : night ? 0.52 : 5.85 - haze * 1.96
   sun.castShadow = shadows
+  sun.userData.dust = 1
 }
 
 // Portal passes use the very same directional light. Restore all parameters
@@ -109,13 +153,15 @@ export function saveSun(sun: DirectionalLight) {
   const position = sun.position.clone()
   const color = sun.color.clone()
   const radius = sun.shadow.camera.right
-  const { intensity, castShadow } = sun
+  const { intensity, castShadow } = sun,
+    { dust } = sun.userData
   return () => {
     sun.target.position.copy(target)
     sun.position.copy(position)
     sun.color.copy(color)
     sun.intensity = intensity
     sun.castShadow = castShadow
+    sun.userData.dust = dust
     shadowSpan(sun, radius)
   }
 }

@@ -75,7 +75,7 @@ function opening(a: Craft, w: number, H: number, d: number, label: string, index
   a.box(enamel(label), 0, 2.215, d + 0.047, 1.21, 0.183, 0.041)
   a.box(zinc, 0, 0.005, d - 0.082, 1.375, 0.01, 0.291)
   // Insulated hatch stays swung fully back along the partition.
-  a.box('2', 1.617, 1.028, d + 0.136, 1.404, 2.047, 0.192)
+  a.box('0', 1.617, 1.028, d + 0.136, 1.404, 2.047, 0.192)
   for (let j = 0; j < 9; j++) a.box('0', 1.617 + (j - 4) * 0.15, 1.028, d + 0.235, 0.145, 1.971, 0.024)
   for (const y of [0.287, 1.024, 1.788]) {
     a.box(metal, 1.575, y, d + 0.263, 1.47, 0.103, 0.037)
@@ -155,6 +155,7 @@ export function store(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place
     L = p.length / 2,
     H = p.height,
     span = (2 * L) / 3
+  f.spawn.z -= 1.4
   f.spawn.pitch = -0.129
   door(k, W, H, L, 'ORLOP DECK')
   planks(k, 0, 0, W * 2, L * 2)

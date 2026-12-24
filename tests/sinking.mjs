@@ -28,7 +28,7 @@ try {
       body: 'export const createHotContext=()=>({accept(){},prune(){},dispose(){}}),updateStyle=()=>{},removeStyle=()=>{},injectQuery=x=>x;',
     }),
   )
-  await page.goto('http://127.0.0.1:5188/?test')
+  await page.goto((process.env.URL || 'http://127.0.0.1:5188/') + '?test')
   await page.click('[data-action=tour]:visible')
   await page.waitForFunction(() => window.qa)
   await page.evaluate(async () => {
@@ -40,7 +40,9 @@ try {
       '#hud,#cinema,#home,#end,#busy,dialog,#fade{display:none!important}body{margin:0}canvas{display:block;position:fixed;inset:0}',
   })
   const times = process.argv.slice(3)
-  for (const s of times.length ? times : [3, 13, 25, 31, 33, 41, 46, 50, 55, 56.2, 57.2, 58, 59, 62, 65, 68]) {
+  for (const s of times.length
+    ? times
+    : [3, 13, 25, 31, 33, 41, 46, 50, 55, 56.2, 57.2, 58, 59, 62, 65, 68]) {
     await page.evaluate((t) => {
       const w = qa.world
       w.state.paused = false

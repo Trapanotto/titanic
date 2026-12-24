@@ -2,10 +2,19 @@ import { windowViews } from './throughGlass.ts'
 import { returnGate, watchStops } from './watch.ts'
 import { navigationRoom } from './wheelhousePlan.ts'
 import { illuminateWindows } from './deckWindows.ts'
+import { boardedDusk } from './waterView.ts'
 import * as T from 'three'
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import { carveAhead } from './boiserie.ts'
+import { drawAhead, floorLight } from './ceilings.ts'
+import { freezeAhead } from './iceberg.ts'
+import { modelAhead } from './torch.ts'
+import { onPhone, skyPicture, unpackSky, watchDownload } from './assets.ts'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { climb, ladderAt } from './catwalk.ts'
+import { Lookout, aloft, nest } from './crowsNest.ts'
+import { band } from './band.ts'
+import { PhotoCamera } from './photo.ts'
+import { deckOnStairs } from './landings.ts'
 import { splash } from './spray.ts'
 import { atmosphere, effects } from './atlantic.ts'
 import {
@@ -16,6 +25,7 @@ import {
   cabinLamps,
   auxiliaryShadow,
   deckShadow,
+  daylight,
 } from './stableShadow.ts'
 import { FrameBudget } from './frameBudget.ts'
 import { filmDetail } from './filmDetail.ts'
@@ -40,10 +50,18 @@ import { bathLadders } from './swimmingWater.ts'
 import { bathAction } from './baths.ts'
 import { interior } from './rooms.ts'
 import { levels, place, outdoor } from './catalog.ts'
-import { filmFrame, fadeAt, duration } from './sequence.ts'
+import { filmFrame, fadeAt, duration, shots } from './sequence.ts'
+import { filmLight, lamps } from './filmLight.ts'
+import { deckHeight } from './plates.ts'
+import { deckLamps } from './deckLamps.ts'
+import { programsReady, submitOnly, submitPicture } from './shaderQueue.ts'
 import { Floor } from './walk.ts'
 import { lookingGlass } from './glass.ts'
 import { optics, simpleOutput } from './lens.ts'
+import { universalSurfaces } from './surfaces.ts'
+import { thinOut } from './thinning.ts'
+import { lightProbes } from './probes.ts'
+import { shipHalves } from './temporal.ts'
 import { Sound } from './sound.ts'
 
 import { fittings } from './lodging.ts'
@@ -52,10 +70,17 @@ import { localRoom, passage, crossing, type Walker } from './passages.ts'
 import { windowAt } from './sashes.ts'
 import { suiteView } from './parlours.ts'
 import { tankTop } from './tank.ts'
+import { stillLife } from './stillLife.ts'
+import { programOrder } from './programOrder.ts'
+import { lampList } from './lampList.ts'
 import { isMachinery } from './stokeholds.ts'
 import { scotchAction, scotchUse } from './scotch.ts'
 import { rooms, hallDeck, hallId, roomByKey, type Room } from './manifest.ts'
 import { approach, exposed, type Action } from './pilot.ts'
+import { children } from './cast.ts'
+import { animalAt, cat, dog, type Animal } from './animals.ts'
+import { promenaders } from './promenaders.ts'
+import { spinningTop } from './spinningTop.ts'
 import { Stride } from './stride.ts'
 import { Handheld } from './handheld.ts'
 import { Swim } from './swim.ts'
@@ -80,24 +105,30 @@ function suspendHidden(root: T.Object3D) {
 export async function init(
   canvas: HTMLCanvasElement,
   onEnd: () => void,
-  report?: (value: number, stage: string) => void,
+  report?: (value: number, stage: string, detail?: string) => void,
+  high = true,
+  onTitle?: () => void,
 ) {
-  let loaded = 0
-  const decoded = () => report?.(6 + ++loaded * 6, 'Materialien und Himmel')
-  const [panorama, paintings] = await Promise.all([
-    new HDRLoader().loadAsync('./horizon.hdr').then((hdr) => {
-      decoded()
-      return hdr
-    }),
-    landingPictures(),
-    materials(decoded),
-  ])
-  report?.(63, 'Licht und Atlantik')
+  const mb = (bytes: number) => (bytes / 1e6).toFixed(1).replace('.', ',')
+  watchDownload((share, bytes, total) =>
+    report?.(2 + share * 38, 'Bilder und Himmel', mb(bytes) + ' von ' + mb(total) + ' MB'),
+  )
+  // Carving, castings, stucco and ice are worked out beside the page.
+  const carved = Promise.all([carveAhead(), modelAhead(), drawAhead()])
+  void freezeAhead()
+  const [small] = await Promise.all([skyPicture(true), materials()])
+  watchDownload(undefined)
+  // The rest is not in the title picture and must not hold it up.
+  const landing = landingPictures()
+  landing.catch(() => {})
+  let fullSky: ImageBitmap | undefined
+  if (!onPhone())
+    skyPicture(false).then(
+      (image) => void (fullSky = image),
+      () => {},
+    )
+  report?.(41, 'Licht und Atlantik')
   if (report) await new Promise(requestAnimationFrame)
-  panorama.wrapS = T.RepeatWrapping
-  panorama.generateMipmaps = true
-  panorama.minFilter = T.LinearMipMapLinearFilter
-  dayglass.uniforms.marine.value = panorama
   // The scene is multisampled in the HDR target. The canvas only presents
   // a full-screen triangle, so multisampling it a second time has no effect.
   const renderer = new T.WebGLRenderer({
@@ -105,24 +136,40 @@ export async function init(
     powerPreference: 'high-performance',
     antialias: false,
   })
+  // Reading the driver's log of every program costs seconds at the start.
+  // Tests keep the logs, and with them a report of any shader error.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
-  for (const texture of paintings) renderer.initTexture(texture)
+  const skyTarget = unpackSky(renderer, small),
+    panorama = skyTarget.texture
+  // Between two pictures the full sky takes the place of the small one.
+  function clearSky() {
+    if (!fullSky || submitting) return
+    const image = fullSky
+    fullSky = undefined
+    unpackSky(renderer, image, skyTarget)
+  }
+  dayglass.uniforms.marine.value = panorama
+  universalSurfaces(renderer)
   stablePCF()
   cabinLamps()
   const grade = optics(renderer)
-  const simple = simpleOutput(renderer)
+  // Tile-based phone graphics smooth edges almost for free.
+  const phone = onPhone()
+  if (phone) lampList(renderer)
+  const simple = simpleOutput(renderer, phone ? 4 : 0)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(64, 1, 0.055, 5400)
-  const pmrem = new T.PMREMGenerator(renderer),
-    studio = new RoomEnvironment()
-  scene.environment = pmrem.fromScene(studio, 0.04).texture
+  const studio = new RoomEnvironment()
+  const probes = lightProbes(renderer, scene, studio)
   studio.dispose()
-  pmrem.dispose()
+  probes.paint(panorama, daylight)
+  scene.environment = probes.live
   const reflect = lookingGlass(renderer, scene)
-  const door = doorView(renderer, scene)
+  const door = doorView(renderer, scene, () => share())
   const sun = new T.DirectionalLight(0xffe9c6, 3.4),
     fill = new T.HemisphereLight(0xe3f2ff, 0x897664, 1.71)
   sun.castShadow = true
@@ -142,7 +189,7 @@ export async function init(
   const refreshDeckShadow = deckShadow(sun)
   const budget = new FrameBudget()
   scene.add(sun, sun.target, fill)
-  report?.(68, 'Schiff und Decks')
+  report?.(45, 'Schiff und Decks')
   if (report) await new Promise(requestAnimationFrame)
   const waves = splash(scene),
     water = atmosphere(scene, panorama),
@@ -150,10 +197,10 @@ export async function init(
     s = makeVessel(scene),
     shipTicks: Tick[] = []
   dayglass.uniforms.normalSampler.value = water.sea.material.uniforms.normalSampler.value
-  report?.(72, 'Passagiere und Besatzung')
+  report?.(50, 'Passagiere und Besatzung')
   if (report) await new Promise(requestAnimationFrame)
   const board = group(s.ship),
-    who = company(board, shipTicks, camera.position, 'weather')
+    who = company(board, shipTicks, camera.position, 'weather', 'clean')
   for (const a of [-1, 1]) {
     for (let i = 0; i < 7; i++)
       who(
@@ -164,14 +211,52 @@ export async function init(
         4,
         B,
       )
-    for (let i = 0; i < 6; i++) who(-56 + i * 20, a * 11.85, i % 2 ? 'guest' : 'lady', half, 6, 15.35)
+    for (let i = 0; i < 6; i++) who(-46 + i * 20, a * 11.85, i % 2 ? 'guest' : 'lady', half, 6, 15.35)
     who(5.18, a * 12.99, 'lady', a > 0 ? -1.91 : -0.99, 0, B)
     who(4.57, a * 11.92, 'guest', 1.03, 0, B)
     who(21, a * 12.86, 'officer', a > 0 ? 0.453 : pi - 0.53, 0, B)
     who(-16, a * 11.97, 'steward', half, 7, B)
   }
+  for (const [x, z, role, yaw, stance, child] of promenaders)
+    if (!phone || child !== undefined)
+      who(x, z, role, yaw, 0, 15.35, stance, child === undefined ? undefined : children[child])
+  // Steerage passengers on the poop, and hands about the forecastle.
+  const steerage = company(board, shipTicks, camera.position, weatherDeck('stern'), 'plain'),
+    hands = company(board, shipTicks, camera.position, weatherDeck('fore'), 'clean')
+  for (const [x, z, role, yaw, walk, stance, height] of [
+    [-116.4, 2.3, 'worker', -2.3, 0],
+    [-117.3, 1.5, 'lady', 0.7, 0],
+    [-114.9, -7.9, 'guest', 0.25, 0],
+    [-122.4, -3.1, 'worker', half, 3],
+    [-109.6, -2.2, 'lady', half, 2.6],
+    // At the rail, looking back at the wake or talking with the wind behind them.
+    [-129.1, 1.6, 'guest', -half, 0, 'behind'],
+    [-128.6, 2.7, 'lady', -1.1, 0, 'folded'],
+    [-111.8, 9.3, 'guest', 0.15, 0, 'crossed'],
+    [-110.7, 9.35, 'worker', -0.5, 0, 'behind'],
+    [-118.9, -8.1, 'lady', pi - 0.2, 0, 'bundle'],
+    [-119.9, -7.6, 'lady', 1.9, 0, 'folded'],
+    [-105.9, 1.2, 'guest', -1.4, 0, 'paper'],
+    [106.6, -2.9, 'officer', -0.9, 0],
+    [105.7, -3.7, 'worker', 2.3, 0],
+    [116.4, 4.6, 'worker', half, 2],
+    // The lookout in the crow's nest.
+    [87.66, -0.66, 'worker', half, 0, 'folded', nest.y],
+  ] as const) {
+    const add = x < 0 ? steerage : hands
+    add(x, z, role, yaw, walk, height ?? deckHeight(x, z), stance)
+    const person = board.children.at(-1)!
+    if (walk)
+      shipTicks.push(() => void (person.position.y = deckHeight(person.position.x, person.position.z)))
+  }
   deckReaders(board, shipTicks, camera.position)
-  const filmLayers = filmDetail(s.ship, board, camera)
+  // An Airedale taking the air with its owner on the port promenade.
+  const airedale = dog(board, shipTicks, camera.position)
+  airedale.object.position.set(6.95, 15.35, -12.98)
+  airedale.object.rotation.y = 0.55
+  const top = spinningTop(board, shipTicks, camera.position)
+  top.object.position.set(4.42, 15.35, 12.98)
+  const filmLayers = filmDetail(s.ship, board, camera, s.still)
   suspendHidden(s.ship)
   for (const person of board.children) suspendHidden(person)
   let room = group(scene),
@@ -184,9 +269,10 @@ export async function init(
     opened = new Set<string>(),
     taps = new Set<string>(),
     extra = new Set<string>()
-  const windows = windowViews(renderer, scene, { off, taps, extra }, s.ship, sun, fill)
+  const windows = windowViews(renderer, scene, { off, taps, extra }, s.ship, sun, fill, probes)
   let lastGate: Room | undefined, swim: Swim | undefined, seat: Walker | undefined
   let climbing: ReturnType<typeof climb> | undefined
+  const watch = new Lookout()
   let pool = false
   const stride = new Stride()
   const handheld = new Handheld()
@@ -197,13 +283,16 @@ export async function init(
     action: undefined as Action | undefined,
     reflecting: false,
     climbing: false,
+    watch: 'clear' as Lookout['stage'],
     swimming: false,
     splash: 0,
     nearby: '',
     id: '',
     night: false,
+    // The hour before: sunset, with the lamps lit.
+    evening: false,
     haze: 0,
-    high: true,
+    high,
     adaptive: true,
     loadLevel: 0,
     exposure: 0,
@@ -212,25 +301,42 @@ export async function init(
     lens: 1,
     vignette: 0.26,
     shafts: true,
+    motionBlur: 0.4,
     paused: false,
+    // The free camera of the photo mode. Everything else stands still.
+    photo: undefined as PhotoCamera | undefined,
     filmTime: 0,
     time: 0,
     fade: 0,
     orbitDistance: 212,
     keys: new Set<string>(),
+    stick: { x: 0, y: 0, run: false },
     view: { x: 0, z: 0, yaw: 0, pitch: 0 },
     floor: new Floor(1, 1),
     sensitivity: 1,
   }
+  // Under load a phone draws fewer pixels, behind a door as well.
+  const share = () => (phone && !state.high ? [1, 0.8, 0.62][state.loadLevel] : 1)
+  // A canvas of a new size starts out black. When the quality changes, it waits
+  // for the new programs together with the last picture.
+  let dressed = '',
+    resizing = false
+  const dress = () => `${state.night}/${state.high}`
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, state.high ? 1.65 : 0.84))
-    renderer.setSize(innerWidth, Math.max(1, innerHeight), false)
     renderer.shadowMap.enabled = state.high
+    resizing = !!state.id && !!dressed && dress() !== dressed && !document.hidden
+    if (resizing) return
+    renderer.setPixelRatio(Math.min(devicePixelRatio, state.high ? 1.65 : phone ? 1.5 : 0.84))
+    renderer.setSize(innerWidth, Math.max(1, innerHeight), false)
     camera.aspect = innerWidth / Math.max(innerHeight, 1)
     camera.updateProjectionMatrix()
   }
   resize()
-  window.addEventListener('resize', resize)
+  programOrder(renderer)
+  const pieces = stillLife()
+  canvas.addEventListener('webglcontextrestored', pieces.renew)
+  pieces.update([], !high)
+  const halves = shipHalves([s.fore, s.aft])
   // Keep both sides of the current doorway resident. All halls share the
   // same passage instance when returning via another stair or landing.
   function prepare(id: string, gate?: Room) {
@@ -265,7 +371,9 @@ export async function init(
       const people = company(fresh, updates, camera.position, () => area.floor)
       // Keep the outer lane free in front of the promenade doors. The two
       // aft patrols now share the inboard lane, so separate their turn points.
-      const posts = d < 2 ? [-57, -16, -40, 51] : [-56, -16, -44, 51]
+      // The last one is met soon after leaving the forward staircase.
+      // On B deck the private parlour suites lie across the way at 20.
+      const posts = d < 2 ? [-57, -16, -40, 51, 20] : [-56, -16, -44, 51, d === 2 ? 37 : 20]
       for (const side of [-1, 1])
         for (const [i, x] of posts.entries()) {
           const type = d >= 7 ? 'worker' : i % 2 ? 'steward' : d < 5 ? 'guest' : 'lady'
@@ -279,6 +387,13 @@ export async function init(
           })
         }
     }
+    if (id === 'mail') {
+      // Asleep on the sorting counter, where the lamp warms it.
+      const mouser = cat(fresh, updates, camera.position)
+      mouser.object.position.set(place('mail').width / 2 - 0.62, 0.95, 3.1)
+      mouser.object.rotation.y = -1.9
+      fresh.userData.animals = [mouser]
+    }
     fresh.visible = false
     suspendHidden(fresh)
     scene.add(fresh)
@@ -291,6 +406,7 @@ export async function init(
     const deck = id === 'boat' || id === 'hall0' ? 0 : id === 'promenade' || id === 'hall1' ? 1 : -1
     const side = deck < 0 || x < -69 || x > 64 ? 0 : Math.sign(z)
     s.visibleDeck(deck, side)
+    airedale.object.visible = id === 'promenade' && side <= 0 && state.id !== 'film'
     for (const person of board.children) {
       if (!person.userData.role) continue
       const pos = person.position
@@ -339,6 +455,8 @@ export async function init(
   function transit(link: Gateway) {
     const to = destination(link)
     const p = state.view
+    const sea = outdoor.has(link.to)
+    if (sea !== outdoor.has(state.id)) probes.enter(sea, state.night, state.night && state.evening)
     other = active
     other.floor.threshold = undefined
     lastGate = link.gate
@@ -350,6 +468,7 @@ export async function init(
     audio.samples?.play('door-01', 0.29)
   }
   function start(id: string, gate?: Room) {
+    if (state.id === 'film') pieces.release(board)
     filmLayers(false)
     showDeck('', 0, 0)
     if (state.id && state.id !== 'orbit') windows.clear()
@@ -394,8 +513,10 @@ export async function init(
       state.view.pitch = 0.177
       state.orbitDistance = Math.min(435, Math.max(228, 355 / camera.aspect))
     }
+    probes.enter(!inside, film || state.night, !film && state.night && state.evening)
     state.filmTime = 0
     state.paused = false
+    fitting = 'submit'
     state.fade = 0
     water.sea.visible = s.ship.visible = !inside
     board.visible = !film
@@ -415,6 +536,7 @@ export async function init(
     }
     for (const mast of s.stacks) {
       mast.rotation.x = 0
+      mast.position.x = mast.userData.x
       mast.position.y = B + 3
     }
     for (const { g, s: a, x, r } of s.boats) {
@@ -424,6 +546,9 @@ export async function init(
       g.rotation.set(0, 0, 0)
     }
     s.animate(null)
+    if (!film) lamps()
+    // The film has batches of its own.
+    if (film) for (const root of [s.ship, board]) pieces.release(root)
     fx(0, false, 0)
   }
   function jump() {
@@ -489,6 +614,10 @@ export async function init(
         }
         break
       }
+      case 'strike':
+        audio.bell(watch.stage === 'ahead' ? 3 : 1)
+        watch.strike()
+        break
       case 'ladder': {
         climbing = climb(state.floor, a.ladder!, { ...p })
         state.climbing = true
@@ -518,6 +647,13 @@ export async function init(
       case 'dispatch':
         room.userData.dispatch?.()
         break
+      case 'spin':
+      case 'pet': {
+        const animal = a.target === 'dog' ? airedale : a.target === 'top' ? top : room.userData.animals?.[0]
+        animal?.pet()
+        audio.creature(a.target as Animal['kind'])
+        break
+      }
       case 'fountain':
         room.userData.fountain()
         audio.samples?.play('dip', 0.23)
@@ -619,13 +755,50 @@ export async function init(
     }
   }
   function field(inside: boolean) {
-    return (inside ? 68 : 64) + (state.high ? 8 * state.lens : 0)
+    return (inside ? 68 : 64) + (state.high ? 5 * state.lens : 0)
+  }
+  // Freezes the moment and hands over the camera, or puts everything back.
+  // Rooms are fitted out between two frames with this very camera, so the pose
+  // of the last picture is kept apart.
+  const shown = new T.PerspectiveCamera()
+  function photograph(on: boolean) {
+    if (!on) {
+      state.photo = undefined
+      grade.restart()
+      return
+    }
+    const { id } = state
+    const film = id === 'film' || id === 'orbit'
+    const open = film || outdoor.has(id)
+    band.hush()
+    heard = false
+    state.photo = new PhotoCamera(
+      shown,
+      open ? undefined : state.floor,
+      !!network,
+      film ? 0 : -dayglass.uniforms.heightOffset.value,
+      film ? 260 : open ? 42 : 7,
+    )
+  }
+  function fly(photo: PhotoCamera, dt: number) {
+    const { keys: k, stick } = state
+    const key = (...keys: string[]) => Number(keys.some((s) => k.has(s)))
+    photo.look((key('ArrowRight') - key('ArrowLeft')) * dt, (key('ArrowDown') - key('ArrowUp')) * dt)
+    photo.fly(
+      dt,
+      stick.x || key('KeyD') - key('KeyA'),
+      stick.y || key('KeyW') - key('KeyS'),
+      key('KeyE') - key('KeyQ'),
+      stick.run || !!key('ShiftLeft', 'ShiftRight'),
+    )
+    photo.apply(camera)
   }
   function move(dt: number) {
     const { keys: k, view: p, id, floor: f } = state
     const key = (...keys: string[]) => Number(keys.some((s) => k.has(s)))
-    const x = key('KeyD') - key('KeyA'),
-      z = key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown')
+    const { stick } = state
+    const x = stick.x || key('KeyD') - key('KeyA'),
+      z = stick.y || key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown')
     p.yaw += (key('ArrowLeft') - key('ArrowRight')) * dt * 1.68
     p.pitch = clamp(p.pitch + (key('PageUp') - key('PageDown')) * dt, -1.4, 1.4)
     if (id === 'orbit') {
@@ -638,7 +811,8 @@ export async function init(
         12 + Math.sin(p.pitch) * d,
         Math.cos(p.yaw) * d * Math.cos(p.pitch),
       )
-      camera.fov = 47
+      // Held upright, a phone needs a wider view to show the whole ship.
+      camera.fov = camera.aspect < 1.2 ? Math.min(82, (2 * Math.atan(0.52 / camera.aspect) * 180) / pi) : 47
       const centering = Math.min(1, Math.max(0, (d - 112) / 85))
       camera.lookAt(centering * (15900 / d) * Math.sin(p.yaw) * Math.cos(p.pitch), 13, 0)
       camera.updateProjectionMatrix()
@@ -662,7 +836,7 @@ export async function init(
       if (outdoor.has(id)) audio.samples?.play('wood', 0.88, 0, 0.91, 0.12, 0.365)
       else audio.samples?.play('step2', 2.87, 0, 0.916)
     }
-    const run = k.has('ShiftLeft') || k.has('ShiftRight')
+    const run = stick.run || k.has('ShiftLeft') || k.has('ShiftRight')
     const speed =
       (dt * (1 - low * 1.03 * (1 - stride.crouch)) * (swim ? (run ? 4.63 : 2.24) : stride.speed(run))) /
       Math.max(1, Math.hypot(x, z))
@@ -793,11 +967,51 @@ export async function init(
       pool && walking ? 0.022 * state.movement * Math.sin(state.time * 6.535) : handheld.roll,
       'YXZ',
     )
+    if (id === 'squash') room.userData.match?.(p, audio)
+    music(p, dt)
     if (id === 'gym') room.userData.gymRide?.(seat ? state.view : undefined, camera, audio)
     return walking
   }
+  // The trio plays in the after corner of the reception room. From the staircase
+  // and the dining saloon it is only heard through the doors.
+  let heard = false
+  function music(p: Walker, dt: number) {
+    const id = state.id
+    const near = id === 'reception',
+      door = near
+        ? 0
+        : id === 'dining'
+          ? Math.max(0, 1 - (place('dining').length / 2 + p.z) / 14) * 0.2
+          : id === 'stairs' && deckOnStairs(state.floor.tier) === 4
+            ? 0.16
+            : 0
+    // Whoever sits down at the piano has the floor.
+    const solo = near && !!seat && seat.x < -11 && seat.z < -4 && seat.z > -6.5
+    if ((!near && !door) || solo) {
+      if (heard) band.hush()
+      heard = false
+      if (near) band.time = Math.max(band.time, 0)
+      return
+    }
+    heard = true
+    const dx = -10 - p.x,
+      dz = -5.9 - p.z,
+      d = Math.hypot(dx, dz)
+    if (near)
+      band.update(
+        dt,
+        audio,
+        0.75 / (1 + (d / 4.6) ** 2) + 0.05,
+        clamp(1.1 - d / 24, 0.35, 1),
+        ((dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) / Math.max(1.5, d)) * 0.7,
+      )
+    else band.update(dt, audio, door, 0.12)
+  }
   function direct(t: number) {
     const frame = filmFrame(t)
+    // Panes lie millimetres in front of the plating. From a hundred metres away
+    // the depth buffer can only tell them apart with a far nearer limit.
+    camera.near = 1.2
     state.fade = frame.fade
     for (const [i, part] of [s.fore, s.aft].entries()) {
       const [y, trim, list, x] = i ? frame.stern : frame.bow
@@ -816,44 +1030,189 @@ export async function init(
     camera.updateProjectionMatrix()
     return frame
   }
+  // The sea's mirror image and the picture show the same moment, so every
+  // position in the scene is worked out once for both.
+  let mirrorTurn = 0
+  function onePose(draw: () => void) {
+    scene.updateMatrixWorld()
+    scene.matrixWorldAutoUpdate = false
+    try {
+      // Broken up by the waves, nobody could make out a passenger in it.
+      const aboard = board.visible
+      if (state.id === 'orbit') board.visible = false
+      try {
+        water.reflectAhead(renderer, camera, !state.high && !submitting && !!(++mirrorTurn % 2))
+      } finally {
+        board.visible = aboard
+      }
+      if (!state.high && state.id === 'pool') room.userData.mirrorAhead?.(renderer, scene, camera)
+      draw()
+    } finally {
+      scene.matrixWorldAutoUpdate = true
+    }
+  }
+  // From afar the crew and passengers take a step every fourth picture.
+  let afar = false,
+    owed = 0,
+    pictures = 0
+  function moveCrowd(t: number, dt: number) {
+    owed += dt
+    if (afar && ++pictures % 4) return
+    for (const tick of shipTicks) tick(t, Math.min(owed, 0.166))
+    owed = 0
+  }
   function arrival(t: number, reducedMotion = false) {
+    clearSky()
     renderer.toneMappingExposure = 1.08
     if (state.id !== 'orbit') start('orbit')
     approachAtSea(camera, reducedMotion ? 0 : t)
-    for (const tick of shipTicks) tick(t, 0.0333)
+    moveCrowd(t, 0.0333)
+    for (const person of board.children) if (person.userData.role) person.visible = true
+    afar = filmLayers.crowd()
     fx(t, false, 0)
     waves(t, false)
     water.update(t, true, 0, null, true)
     water.sea.material.uniforms.wake.value = 1
     ports.emissive.setRGB(5.1, 2.07, 0.47)
-    illuminateWindows(1.3, true)
+    illuminateWindows(1.3, 1)
     dayglass.uniforms.night.value = 1
     dayglass.uniforms.t.value = t
     fill.color.setHex(0xb4d0fc)
     fill.groundColor.setHex(0x4e5371)
     fill.intensity = 0.754
-    scene.environmentIntensity = 0.113
+    deckLamps(s.fore.children[0], 5)
+    if (!submitting) probes.update(camera.position, 'arrival', 0, 0, 0, true, probes.room)
+    scene.environmentIntensity = 0.8
     sun.castShadow = false
     sun.color.setHex(0xffc389)
     sun.intensity = 1.517
     sun.target.position.set(0, 12, 0)
     sun.position.set(-79, 28, 23)
     door.hide()
-    if (state.high) grade(scene, camera, true)
-    else simple(scene, camera)
+    onePose(() => {
+      if (state.high) grade(scene, camera, true)
+      else simple(scene, camera)
+    })
   }
+  const launched = [...s.boats, ...s.collapsibles].map((b) => b.g)
   let last = performance.now()
-  function render(now: number, preview = false) {
-    const dt = preview ? 0 : clamp((now - last) * 0.001, 0, 0.166)
+  let shadowPlace = '',
+    shadowTurn = 0
+  // A room that has never been shown needs up to forty new programs. Linking
+  // them one after another would freeze the picture for seconds. They are all
+  // submitted at once instead: the last picture stays until they are finished,
+  // and a door on foot stays shut that long.
+  let fitting: (() => boolean) | 'submit' | undefined,
+    submitting = false
+  // The film cuts from one view of the ship to the next, and the graphics
+  // driver would first set up each of them right after its cut. Every shot is
+  // therefore drawn once, unseen, before the film begins.
+  const looks = shots.flatMap(([from], i) => {
+    const to = shots[i + 1]?.[0] ?? duration
+    return [0.02, 0.5, 0.97].map((share) => from + (to - from) * share)
+  })
+  const rehearsed = new Set<boolean>()
+  let queue: number[] = []
+  function rehearse(now: number, moment: number) {
+    const before = submitting
+    submitting = true
+    grade.rehearse(true)
+    simple.rehearse(true)
+    try {
+      state.filmTime = moment
+      render(now, true)
+    } finally {
+      submitting = before
+      grade.rehearse(false)
+      simple.rehearse(false)
+      state.filmTime = 0
+      state.fade = 1
+    }
+  }
+  function present(now: number, preview = false) {
+    // Night and the picture quality need programs of their own.
+    if (state.id && dress() !== dressed) {
+      if (dressed) fitting ??= 'submit'
+      dressed = dress()
+    }
+    if (!fitting || !state.id || document.hidden) return render(now, preview)
+    if (fitting === 'submit') {
+      const film = state.id === 'film' && !rehearsed.has(state.high)
+      queue = film ? [...looks] : []
+      submitting = true
+      pieces.update([], !state.high)
+      if (state.id !== 'film') {
+        // Which rooms and people are in sight only shows after a first step.
+        const draw = renderer.render
+        renderer.render = () => {}
+        try {
+          render(now, true)
+        } finally {
+          renderer.render = draw
+        }
+        for (const root of scene.children) if (root.visible) pieces.fit(root)
+      }
+      try {
+        fitting = submitPicture(
+          renderer,
+          () => building,
+          () => {
+            if (film) for (const moment of looks) rehearse(now, moment)
+            render(now, true)
+          },
+        )
+      } finally {
+        submitting = false
+        shadowPlace = ''
+        // Nothing was drawn, so no window has a picture yet.
+        windows.clear()
+        grade.restart()
+      }
+    }
     last = now
-    let { id, paused } = state
+    if (!fitting()) return
+    if (queue.length) {
+      rehearse(now, queue.shift()!)
+      if (!queue.length) rehearsed.add(state.high)
+      return
+    }
+    fitting = undefined
+    if (resizing) resize()
+    grade.restart()
+    render(now, preview)
+  }
+  const fitted = new WeakMap<T.Object3D, Map<string, () => boolean>>()
+  // Undefined: nothing submitted yet.
+  // The room beyond is still being joined for the simple picture.
+  const joining = () => false
+  function doorFitted(link: Gateway) {
+    if (!other || (other.id !== link.to && !other.salons?.rooms[link.to] && !other.network)) return
+    const { root } = other
+    if (
+      !state.night &&
+      (root === halls.root || root === bridge.root || (root === publicRooms.root && link.to === 'stairs'))
+    )
+      return true
+    return fitted.get(root)?.get(link.to + state.night + state.high)?.()
+  }
+  // Draws at once, whatever is still missing.
+  function render(now: number, preview = false) {
+    clearSky()
+    const { photo } = state
+    const step = preview ? 0 : clamp((now - last) * 0.001, 0, 0.166),
+      dt = photo ? 0 : step
+    last = now
+    let { id } = state
+    const paused = state.paused && !photo
     if (!id || document.hidden || (paused && !preview)) {
       audio.update(id, state.time, false, true)
       return
     }
     const film = id === 'film',
-      night = state.night || film
-    if (!preview) state.loadLevel = budget.update(now, state.high && state.adaptive && id !== 'orbit')
+      night = state.night || film,
+      dusk = night && state.evening && !film
+    if (!preview)
+      state.loadLevel = budget.update(now, (state.high || phone) && state.adaptive && id !== 'orbit')
     state.time += dt
     if (film) state.filmTime += dt
     const t = film ? state.filmTime : state.time
@@ -863,11 +1222,12 @@ export async function init(
     }
     const frame = film ? direct(t) : null
     dayglass.uniforms.night.value = +night
-    const walking = film ? false : move(dt)
+    if (photo) fly(photo, step)
+    const walking = film || photo ? false : move(dt)
     id = state.id
     const inside = !film && !outdoor.has(id),
       mist = film || inside ? 0 : state.haze
-    if (!film && id !== 'orbit' && !swim) {
+    if (!film && !photo && id !== 'orbit' && !swim) {
       const fov = field(inside)
       const near = inside ? 0.044 : 0.108
       if (camera.fov !== fov || camera.near !== near) {
@@ -876,9 +1236,22 @@ export async function init(
         camera.updateProjectionMatrix()
       }
     }
-    if (!inside && board.visible) for (const tick of shipTicks) tick(t, dt)
-    if (film) filmLayers(state.adaptive || !state.high, Math.abs(camera.position.z) > 80)
+    shown.position.copy(camera.position)
+    shown.rotation.copy(camera.rotation)
+    shown.fov = camera.fov
+    let silhouettes = false
+    if (id !== 'orbit') afar = false
+    if (!inside && board.visible) moveCrowd(t, dt)
+    if (film) {
+      silhouettes = filmLayers(true, state.adaptive || !state.high)
+      // The crowd lives on layer 1 at every setting, out of sight of the water's mirror.
+      camera.layers.enable(1)
+    }
     showDeck(swim ? '' : id, state.view.x, state.view.z)
+    if (id === 'orbit') afar = filmLayers.crowd()
+    // Nobody sees the joints of a silhouette.
+    if (film && silhouettes)
+      for (const person of board.children) if (person.userData.role) person.visible = false
     for (const tick of ticks) tick(t, dt)
     state.nearby = ''
     if (!film && id !== 'orbit') {
@@ -910,6 +1283,10 @@ export async function init(
       }
       speaker = next
     }
+    const lookout = id === 'fore' && aloft(state.floor)
+    watch.update(dt, lookout, state.night && !state.evening)
+    state.watch = watch.stage
+    audio.aloft += ((lookout ? 1 : 0) - audio.aloft) * Math.min(1, dt * 1.5)
     if (!film && id !== 'orbit') {
       const p = state.view
       const context = network?.update(hallDeck(state.id), p, dt)
@@ -930,6 +1307,7 @@ export async function init(
         (!state.floor.tier || state.floor.well
           ? approach(state.id, p, state.current, context?.front, off, lastGate?.key ?? '', state.floor.tier)
           : undefined)
+      if (id === 'fore' && aloft(state.floor)) a ??= watch.action(p)
       if (id === 'bridge' && room.userData.bridgeAction && (!a || a.kind === 'helm' || a.kind === 'bell'))
         a = room.userData.bridgeAction(p)
       if (network && state.current && ['class1', 'officers'].includes(state.current.kind)) {
@@ -1000,7 +1378,10 @@ export async function init(
         if (chair)
           a = {
             kind: 'sit',
-            label: room.userData.gymLabel?.(chair) ?? 'Platz nehmen',
+            label:
+              room.userData.gymLabel?.(chair) ??
+              (room.userData.pianoStool?.(chair) ? 'Am Flügel Platz nehmen' : 'Platz nehmen'),
+            target: room.userData.pianoStool?.(chair) ? 'piano' : undefined,
             seat: chair,
           }
       }
@@ -1014,6 +1395,23 @@ export async function init(
           label: pool ? 'Aus dem Becken steigen' : 'Aufstehen',
         }
       } else if (state.nearby && (!a || ['sit', 'jump'].includes(a.kind))) a = undefined
+      if (!seat && !swim && !climbing && (!state.nearby || p.pitch < -0.3)) {
+        const animal = animalAt(
+          inside ? (room.userData.animals ?? []) : [airedale, top],
+          p.x,
+          p.z,
+          p.yaw,
+          camera.position.y - 0.9,
+        )
+        if (animal) {
+          state.nearby = ''
+          a = {
+            kind: animal.kind === 'top' ? 'spin' : 'pet',
+            target: animal.kind,
+            label: { dog: 'Hund streicheln', cat: 'Katze streicheln', top: 'Kreisel drehen' }[animal.kind],
+          }
+        }
+      }
       if (climbing) {
         state.nearby = ''
         a = undefined
@@ -1025,12 +1423,16 @@ export async function init(
         return
       }
     }
+    pieces.update(film ? [board] : scene.children, !state.high)
+    if (film) waves.rubble.matrix.copy(s.fore.children[0].matrixWorld)
     waves(t, film)
-    if (!inside) fx(t, film, frame?.ice ?? 0)
+    if (!inside) fx(t, film, frame?.ice ?? watch.ice ?? 0, frame ? frame.iceZ : 9, dusk)
     water.sea.material.uniforms.wake.value = film ? 1 - fadeAt(15, 23, t) : 1
-    water.update(t, night, mist, frame)
-    illuminateWindows(night ? (frame?.power ?? 1) : 0)
-    ports.emissive.setRGB(2.85, 1.116, 0.177).multiplyScalar(night ? (frame?.power ?? 1) : 0.018)
+    water.update(t, night, mist, frame, false, dusk)
+    // Seen from the water, the windows have to hold their own against the sunset.
+    const lit = !night ? 0 : (frame?.power ?? 1) * (dusk && id === 'orbit' ? 3.2 : 1)
+    illuminateWindows(lit, dusk ? boardedDusk : 0)
+    ports.emissive.setRGB(2.85, 1.116, 0.177).multiplyScalar(night ? lit : 0.018)
     dayglass.uniforms.t.value = t
     dayglass.uniforms.haze.value = state.haze / 2
     dayglass.uniforms.heightOffset.value = network ? 0 : connected(id) ? levels[6] : levels[place(id).deck]
@@ -1038,6 +1440,7 @@ export async function init(
     const interiorLight = inside && state.high && !network && !active.tank
     fill.color.set(inside ? (interiorLight || network ? 0xb8d5ff : 0xffedcf) : night ? 0x99bbee : 0x9dc2ef)
     fill.groundColor.set(inside ? 0x97705a : night ? 0x374967 : 0x978982)
+    if (interiorLight) fill.groundColor.set(0x927a62).multiplyScalar(floorLight(id))
     fill.intensity = network
       ? state.high
         ? night
@@ -1053,27 +1456,45 @@ export async function init(
           : tour
             ? 0.68
             : 0.93
+    // The probes hold the light that is really there, so their scale is one.
+    // The hemisphere only stands in for what bounces a second and third time.
     scene.environmentIntensity = inside
       ? state.high
-        ? network
-          ? night
-            ? 0.079
-            : 0.132
-          : 0.136
-        : 0.36
-      : night
-        ? 0.083
-        : tour
-          ? 0.165
-          : 0.28
+        ? 1.1
+        : 2.6
+      : film
+        ? 1.15
+        : dusk
+          ? 1.3
+          : night
+            ? 0.5
+            : 1.35
+    // Under the promenade's roof most daylight arrives by way of the planking.
+    const roofed = id === 'promenade' && !night
+    fill.intensity *= inside ? 1.25 : night ? 1.35 : roofed ? 1.1 : 0.62
+    if (roofed) {
+      fill.color.set(0xc0d1da)
+      fill.groundColor.set(0xb3a68d)
+    } else if (dusk && !inside) {
+      fill.color.set(0x9a9cc4)
+      fill.groundColor.set(0x7d5a48)
+      fill.intensity *= 1.8
+    } else if (night && !inside) fill.color.set(0x88b6e6)
     if (active.tank) {
-      fill.color.set(0xe2efff)
+      fill.color.set(0xdcd9d3)
       fill.groundColor.set(0x885437)
-      fill.intensity = id === 'boilers' ? 0.536 : 0.763
-      scene.environmentIntensity = id === 'boilers' ? 0.232 : 0.315
+      fill.intensity = id === 'boilers' ? 0.62 : 0.98
     }
-    deckSun(sun, camera.position, night, mist, !inside && tour && state.high)
+    deckSun(sun, camera.position, night, mist, !inside && tour && state.high, dusk)
     if (inside) sun.intensity = 0
+    deckLamps(
+      s.fore.children[0],
+      // Lamps are weak against an evening sky.
+      frame ? 7 * frame.power : dusk && !inside ? 2.8 : night && !inside ? 7 : 0,
+      film ? launched : undefined,
+      camera.position,
+    )
+    if (frame) filmLight(sun, fill, frame, t, state.high, state.loadLevel ? 0.045 : 0.02)
     const roomRadius =
       !night && state.high && network
         ? passageSun(sun, hallDeck(id), state.view, network.furnished, state.haze)
@@ -1082,12 +1503,16 @@ export async function init(
           : 0
     const radius = roomRadius || 32
     const shaftLight = !!roomRadius
-    renderer.toneMappingExposure = tour
-      ? 1.08 *
-        2 ** state.exposure *
-        (network && state.high ? 0.88 : interiorLight ? (shaftLight ? 0.68 : 0.86) : 1)
-      : 1.08
-    shadowSpan(sun, radius)
+    renderer.toneMappingExposure =
+      2 ** (photo?.exposure ?? 0) *
+      (tour
+        ? 1.08 *
+          2 ** state.exposure *
+          (network && state.high ? 0.88 : interiorLight ? (shaftLight ? 0.68 : 0.86) : 1)
+        : film
+          ? 1.5
+          : 1.08)
+    if (!film) shadowSpan(sun, radius)
     dayglass.uniforms.solar.value.subVectors(sun.position, sun.target.position).normalize()
     active.floor = state.floor
     door.hide()
@@ -1095,7 +1520,12 @@ export async function init(
     const eyeHeight = camera.position.y - state.floor.height(state.view.x, state.view.z)
     active.tank?.present(camera, dt)
     if (salons?.present(id, camera, dt)) audio.samples?.play('door-01', 0.21)
-    if (inside) sun.shadow.autoUpdate = true
+    // A mirror shows the shadows of the previous picture, one frame old. Under
+    // load the main view renews them every other frame.
+    const spot = id + (state.current?.key ?? '') + night + dusk
+    const renew = spot !== shadowPlace || !sun.shadow.map || !state.loadLevel || !(++shadowTurn % 2)
+    if (inside) sun.shadow.autoUpdate = spot !== shadowPlace
+    shadowPlace = spot
     state.reflecting =
       inside &&
       reflect(
@@ -1109,17 +1539,19 @@ export async function init(
         !!seat,
         stride.crouch,
       )
+    if (inside) sun.shadow.autoUpdate = renew
     if (id === 'pool') room.userData.poolMotion?.(pool ? state.view : undefined, state.view)
     if (id === 'smoking') hearthSound(audio, state.view)
     if (!film) {
       const link = entrance(true)
       if (
         link &&
-        door.aperture(link, state.view, dt) &&
+        door.aperture(link, state.view, doorFitted(link) === false ? 0 : dt) &&
         door.visible(link, room, state.floor.height(link.here.x, link.here.z), camera)
       ) {
         const next = destination(link)
         const { to, there } = link
+        const ready = submitting || doorFitted(link)
         const mapped = across(link.here, there, state.view)
         next.network?.update(
           link.gate.deck,
@@ -1153,17 +1585,18 @@ export async function init(
           if (sea || !inside || shaftLight) {
             fill.color.set(sea ? (night ? 0x99bbee : 0x9dc2ef) : 0xffedcf)
             fill.groundColor.set(sea ? (night ? 0x374967 : 0x978982) : 0x97705a)
-            scene.environmentIntensity = sea ? (night ? 0.083 : 0.165) : 0.21
+            scene.environment = sea ? probes.sky(night, dusk) : probes.room
+            scene.environmentIntensity = sea ? (dusk ? 1.3 : night ? 0.5 : 1.35) : 1.5
             sun.intensity = 0
             sun.castShadow = false
             if (sea) {
-              deckSun(sun, remote.position, night, state.haze, state.high)
+              deckSun(sun, remote.position, night, state.haze, state.high, dusk)
               shadowSpan(sun, 32)
-              fill.intensity = night ? 0.52 : 0.68
+              fill.intensity = night ? 0.52 : 0.42
             } else if (next.network && state.high) {
               fill.color.set(0xb8d5ff)
               fill.intensity = night ? 0.23 : 0.37
-              scene.environmentIntensity = night ? 0.079 : 0.132
+              scene.environmentIntensity = night ? 0.56 : 0.94
               if (!night)
                 shadowSpan(
                   sun,
@@ -1174,7 +1607,7 @@ export async function init(
               // the same shader variants as the room beyond the threshold.
               shadowSpan(sun, windowSun(to, node, sun, state.haze) || 32)
             }
-            water.update(t, night, sea ? state.haze : 0)
+            water.update(t, night, sea ? state.haze : 0, null, false, dusk)
             if (sea) for (const tick of shipTicks) tick(t, dt)
           }
           for (const tick of next.updates) tick(t, dt)
@@ -1182,16 +1615,32 @@ export async function init(
           next.salons?.present(to, remote, 0)
           const undo = doorShadow(link.gate.key, t, door.moving())
           try {
-            door.paint(link, room, state.floor.height(link.here.x, link.here.z), node, h, t, night)
+            const paint = () =>
+              door.paint(link, room, state.floor.height(link.here.x, link.here.z), node, h, t, night)
+            if (submitting) pieces.fit(next.root)
+            if (ready) paint()
+            else {
+              const list = fitted.get(next.root) ?? new Map<string, () => boolean>()
+              const look = to + state.night + state.high
+              if (ready === undefined || list.get(look) === joining) {
+                fitted.set(next.root, list)
+                list.set(
+                  look,
+                  pieces.fit(next.root, 3) ? submitPicture(renderer, () => next.root, paint) : joining,
+                )
+              }
+              door.hide()
+            }
           } finally {
             undo()
           }
         } finally {
           water.sea.visible = s.ship.visible = !inside
           if (sea || !inside || shaftLight) {
-            water.update(t, night, mist)
+            water.update(t, night, mist, null, false, dusk)
             fill.color.setHex(sky)
             fill.groundColor.setHex(ground)
+            scene.environment = probes.live
             scene.environmentIntensity = oldEnv
             restoreSun()
           }
@@ -1207,15 +1656,47 @@ export async function init(
     })
     // At high refresh rates two successive frames can share a sun map.
     // Keep full resolution, redraw on any swing and on every 60 Hz frame.
-    refreshDeckShadow(id, t, !inside && tour && !door.moving(), state.loadLevel ? 0.031 : 0.011)
-    if (state.high) grade(scene, camera, night, tour ? state : undefined, sun, shaftLight, state.loadLevel)
-    else simple(scene, camera)
+    if (film) sun.shadow.autoUpdate = false
+    else refreshDeckShadow(id, t, !inside && tour && !door.moving(), state.loadLevel ? 0.031 : 0.011)
+    if (!submitting)
+      probes.update(
+        camera.position,
+        id + (state.current?.key ?? '') + night + dusk + off.size,
+        dt,
+        inside ? 4 : 9,
+        state.loadLevel ? 4 : 2,
+        inside,
+        film || id === 'orbit' || swim
+          ? probes.sky(night, dusk)
+          : state.high
+            ? undefined
+            : inside
+              ? probes.room
+              : probes.sky(night, dusk),
+      )
+    onePose(() => {
+      if (state.high)
+        grade(
+          scene,
+          camera,
+          night,
+          tour ? state : undefined,
+          sun,
+          shaftLight,
+          state.loadLevel,
+          film ? halves : undefined,
+        )
+      else simple(scene, camera, share())
+    })
     if (preview) return
+    if (photo) return audio.update(id, t, false, true)
     audio.update(id, t, walking && !pool && !stride.airborne, false, {
       ...state.view,
       wet: !!swim,
       submerged: state.splash,
-      running: stride.crouch < 0.3 && (state.keys.has('ShiftLeft') || state.keys.has('ShiftRight')),
+      running:
+        stride.crouch < 0.3 &&
+        (state.stick.run || state.keys.has('ShiftLeft') || state.keys.has('ShiftRight')),
       crawl: stride.crouch > 0.5,
       tap: !!(
         room.userData.tap ||
@@ -1231,17 +1712,30 @@ export async function init(
       pool,
     })
   }
-  // Keep the upper passage (also shared by all its outdoor entrances) ready.
-  // The first request for the carved wall material, the ship and its glass
-  // shaders otherwise happens during the first door swing.
-  report?.(75, 'Gänge und Türen')
-  if (report) await new Promise(requestAnimationFrame)
-  const halls = prepare(hallId(1))
-  const upper = halls.network!
-  // The stair, reception, dining hall and baths are a single connected model.
-  // Keep one copy behind all of their entrances, including the return journey.
-  const publicRooms = prepare('stairs')
-  const bridge = prepare('bridge')
+  // Built once the title picture stands.
+  let halls: Area, upper: NonNullable<Area['network']>, publicRooms: Area, bridge: Area
+  async function buildRooms() {
+    const step = async (value: number, name: string) => {
+      report?.(value, name)
+      // Lets the page answer between two rooms.
+      if (report) await new Promise((done) => setTimeout(done))
+    }
+    await step(70, 'Gemälde und Stuck')
+    for (const texture of await landing) renderer.initTexture(texture)
+    await carved
+    // Keep the upper passage (also shared by all its outdoor entrances) ready.
+    // The first request for the carved wall material, the ship and its glass
+    // shaders otherwise happens during the first door swing.
+    await step(71, 'Gänge und Türen')
+    halls = prepare(hallId(1))
+    upper = halls.network!
+    // The stair, reception, dining hall and baths are a single connected model.
+    // Keep one copy behind all of their entrances, including the return journey.
+    await step(73, 'Große Freitreppe')
+    publicRooms = prepare('stairs')
+    await step(75, 'Kommandobrücke und Ruderhaus')
+    bridge = prepare('bridge')
+  }
   function acquire(id: string, gate?: Room) {
     if (id === 'bridge') {
       bridge.floor.threshold = undefined
@@ -1261,15 +1755,18 @@ export async function init(
     return halls
   }
   function retire(node: T.Group) {
-    if (node === halls.root || node === publicRooms.root || node === bridge.root) node.visible = false
+    if (node === halls?.root || node === publicRooms?.root || node === bridge?.root) node.visible = false
     else release(node)
   }
   // Real first draws complement asynchronous compilation on drivers that
   // defer pipeline creation. Only use offscreen targets during the load.
-  async function preparePassages() {
+  async function preparePassages(submitting: boolean, part: 'title' | 'rooms') {
     const stage = async (progress: number, name: string) => {
       if (!report) return
-      report(progress, name)
+      // The ship and the sea take the bar to 70 %, the rooms do the rest.
+      if (part === 'rooms')
+        report(submitting ? 76 + (progress - 78) * 0.27 : 88 + (progress - 78) * 0.73, name)
+      else report(76, name)
       await new Promise(requestAnimationFrame)
     }
     const scratch = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType })
@@ -1285,9 +1782,10 @@ export async function init(
     try {
       renderer.setRenderTarget(scratch)
       const opening = weatherDeck('boat').spawn
-      upper.floor(0)
-      upper.update(0, { ...opening, z: 6 }, 0)
-      const submit = (root: T.Object3D, low = true) => {
+      s.ship.visible = water.sea.visible = true
+      const submit = (root: T.Object3D, low = true, title = false) => {
+        if (!submitting) return
+        pieces.fit(root)
         // Both character detail levels need the light configuration of
         // each side of the door. The far group is hidden until its first
         // animation tick, so a visible-only traversal misses its shaders.
@@ -1305,27 +1803,40 @@ export async function init(
           seen.add(key)
           batch.children.push(node)
         })
-        const oldShadow = renderer.shadowMap.enabled
-        try {
-          void renderer.compileAsync(batch, camera, scene)
-          if (!low) return
-          // The low setting drops the directional shadow, while the same
-          // cabin spotlight is still present in the scene's light list.
-          sun.castShadow = false
-          renderer.shadowMap.enabled = false
-          void renderer.compileAsync(batch, camera, scene)
-        } finally {
-          sun.castShadow = true
-          renderer.shadowMap.enabled = oldShadow
+        if (state.high) renderer.compile(batch, camera, scene)
+        if (!low && state.high) return
+        // Night and the low setting drop the directional shadow, while the
+        // same cabin spotlight is still present in the scene's light list.
+        const shadowless = () => {
+          const shadow = renderer.shadowMap.enabled,
+            cast = sun.castShadow
+          try {
+            sun.castShadow = false
+            renderer.shadowMap.enabled = false
+            renderer.compile(batch, camera, scene)
+          } finally {
+            sun.castShadow = cast
+            renderer.shadowMap.enabled = shadow
+          }
         }
+        // The title picture shows the ship at dusk, without a shadow.
+        if (!state.high || title) return shadowless()
+        // By day nobody waits for these. The rooms are fitted out for the
+        // night when it falls.
       }
       sun.castShadow = true
-      await stage(78, 'Decks und Takelage')
-      submit(s.ship)
+      if (part === 'title') {
+        await stage(78, 'Decks und Takelage')
+        submit(s.ship, true, true)
+        submit(water.sea, true, true)
+        return
+      }
+      upper.floor(0)
+      upper.update(0, { ...opening, z: 6 }, 0)
       door.prime(eye)
       await stage(80, 'Fenster und Treppenabsätze')
-      windows.primePassage(0)
-      windows.primePassage(1)
+      windows.primePassage(0, submitting)
+      windows.primePassage(1, submitting)
       // Drivers may defer native pipeline creation until a real draw. A
       // small render at eye height also uploads the deck and the close crew.
       await stage(83, 'Ausblick vom Bootsdeck')
@@ -1341,8 +1852,8 @@ export async function init(
         renderer.render(scene, eye)
       }
       windows.hide()
+      s.ship.visible = water.sea.visible = false
       await stage(85, 'Licht in den Gängen')
-      water.sea.visible = s.ship.visible = false
       halls.root.visible = true
       submit(halls.root)
       door.prime(camera)
@@ -1356,7 +1867,7 @@ export async function init(
       shadowSpan(sun, passageSun(sun, 0, eye.position, undefined, 0))
       const reset = doorShadow('prepare', 0)
       try {
-        grade.preparePassage(scene, eye, sun)
+        if (state.high) grade.preparePassage(scene, eye, sun)
         renderer.setRenderTarget(scratch)
         // As a deck door starts to swing the landing and its lower flight
         // become visible together. Upload their instanced buffers now,
@@ -1459,20 +1970,77 @@ export async function init(
       camera.position.copy(originalEye)
       water.sea.visible = ocean
       s.ship.visible = vessel
-      halls.root.visible = false
-      bridge.root.visible = publicRooms.root.visible = false
+      if (part === 'rooms') halls.root.visible = bridge.root.visible = publicRooms.root.visible = false
       renderer.setRenderTarget(previous)
       restore()
       scratch.dispose()
     }
   }
-  await preparePassages()
+  // Submit the shaders of every area first and let the driver translate them
+  // in parallel. The draws that follow then find finished programs.
+  report?.(57, 'Licht und Oberflächen')
+  if (report) await new Promise(requestAnimationFrame)
+  const nothing = new T.Group()
+  let titleReady: () => boolean
+  const prepareAll = async (part: 'title' | 'rooms', from: number, span: number) => {
+    await submitOnly(renderer, () => preparePassages(true, part))
+    await programsReady(renderer, (share) => report?.(from + share * span, 'Licht und Oberflächen'))
+    await preparePassages(false, part)
+  }
+  if (onTitle) {
+    // The title picture and its menu do not wait for the rooms. Only the
+    // programs of this one picture are needed for it, some fifty of them.
+    pieces.fit(s.ship)
+    pieces.fit(water.sea)
+    start('orbit')
+    probes.update(camera.position, 'arrival', 0, 0, 0, true, probes.room)
+    submitting = true
+    try {
+      titleReady = submitPicture(
+        renderer,
+        () => nothing,
+        () => arrival(0),
+      )
+    } finally {
+      submitting = false
+      grade.restart()
+    }
+    while (!titleReady()) await new Promise((done) => setTimeout(done, 12))
+    // Hold a finished picture while the rooms are fitted out behind it.
+    arrival(0)
+    arrival(0)
+    onTitle()
+    await new Promise(requestAnimationFrame)
+  }
+  await buildRooms()
+  await prepareAll('title', 76, 2)
+  await prepareAll('rooms', 80, 7)
+  window.addEventListener('resize', resize)
+  resize()
+  // Radius over distance: about one pixel on a monitor, three on a phone.
+  // The film flies past the whole ship. Its pictures are sorted only now and then.
+  thinOut(
+    renderer,
+    () =>
+      state.high
+        ? [0.0014, 0.002, 0.003][state.loadLevel]
+        : phone
+          ? [0.007, 0.009, 0.012][state.loadLevel]
+          : 0.004,
+    () => (state.high ? 1.6 : state.id === 'film' ? 14 : 3),
+  )
   last = performance.now()
   return {
     state,
+    // A new place is being fitted out and the last picture still stands.
+    get fitting() {
+      return !!fitting
+    },
     start,
     resize,
     render,
+    present,
+    photograph,
     arrival,
     renderer,
     use,

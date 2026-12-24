@@ -22,7 +22,19 @@ const walk = async (key, ms) => {
   await p.waitForTimeout(ms)
   await p.keyboard.up(key)
 }
+// A room jump holds the first steps back while it loads, so walk until the
+// door has been passed instead of for a fixed time.
+const walkInto = async (id) => {
+  // Keys pressed while a new place is still loading are forgotten.
+  await p.waitForFunction(() => !qa.world.fitting && document.querySelector('#busy').hidden)
+  await p.keyboard.down('w')
+  await p
+    .waitForFunction((n) => qa.world.state.id === n, id, { timeout: 12000 })
+    .finally(() => p.keyboard.up('w'))
+}
+// A room that has never been shown keeps the last picture until it is ready.
 const snap = async (name) => {
+  await p.waitForFunction(() => !qa.world.fitting)
   await p.waitForTimeout(360)
   await p.screenshot({ path: 'qa-runs/walk/' + name + '.jpg', quality: 94 })
   console.log(name, await state())
@@ -59,7 +71,8 @@ try {
   assert.ok((await state())[2] < 21)
   await p.keyboard.press('r')
   await p.waitForFunction(() => !qa.world.state.swimming)
-  await set(0.7, 8.21, 0)
+  // Through the middle of the deck door. Its frame stops anyone further aside.
+  await set(0, 8.21, 0)
   await walk('w', 860)
   await snap('inside')
   assert.equal((await state())[0], 'hall0')
@@ -82,11 +95,11 @@ try {
   await p.keyboard.press('m')
   await p.fill('#finder', 'türkisches bad')
   await p.click('#found button:first-child')
-  await walk('w', 580)
+  await walkInto('bath')
   await snap('bath')
   assert.equal((await state())[0], 'bath')
   await p.evaluate(() => (qa.world.state.view.yaw = Math.PI))
-  await walk('w', 650)
+  await walkInto('hall6')
   await snap('return')
   assert.equal((await state())[0], 'hall6')
   await p.evaluate(() => qa.go('wireless'))

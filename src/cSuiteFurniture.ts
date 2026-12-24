@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { hourTurn, minuteTurn } from './shipTime.ts'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { Craft, brass, cream, half, pi, sides, light, dark, type Finish } from './craft.ts'
 import type { Room } from './manifest.ts'
@@ -133,7 +134,9 @@ function fireplace(k: Craft, wood: Finish) {
   }
   for (const q of sides) {
     k.ball(brass, 0.098 * q, 1.084, 0.338, 0.022)
-    k.rod(dark, [0, 1.248, 0.395], [0.046 * q, 1.253 + 0.019 * q, 0.395], 0.003)
+    const angle = q < 0 ? hourTurn() : minuteTurn(),
+      hand = q < 0 ? 0.043 : 0.066
+    k.rod(dark, [0, 1.248, 0.395], [hand * Math.sin(angle), 1.248 + hand * Math.cos(angle), 0.395], 0.003)
     k.put(jug, china, [q * 0.535, 1.065, 0.226], [0.664, 0.665, 0.664])
     k.ring(brass, q * 0.535, 1.24, 0.226, 0.038, 0.003, half)
   }

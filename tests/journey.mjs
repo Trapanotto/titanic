@@ -42,10 +42,14 @@ try {
     }),
   )
   console.log('Deck', await page.evaluate(() => qa.world.renderer.info.memory))
+  // The tour has begun elsewhere since. What counts is that the key moves one.
+  const from = await page.evaluate(() => ({ ...qa.world.state.view }))
   await page.keyboard.down('w')
   await wait(520)
   await page.keyboard.up('w')
-  assert.ok(await page.evaluate(() => qa.world.state.view.x > -5.4))
+  assert.ok(
+    await page.evaluate((p) => Math.hypot(qa.world.state.view.x - p.x, qa.world.state.view.z - p.z) > 0.2, from),
+  )
   await page.keyboard.press('e')
   await page.waitForSelector('dialog[open]')
   await page.keyboard.press('Escape')

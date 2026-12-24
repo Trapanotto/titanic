@@ -12,6 +12,6 @@ export function parisien(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Pl
   f.spawn = { x: 0, z: p.length / 2 - 1.12, yaw: 0, pitch: -0.103 }
   const who = company(root, ticks, undefined, f)
   // Stand on the inboard side of the aisle so a visitor can pass the waiter.
-  who(0.244, 0.083, 'steward', 0, 8.24)
+  who(0.244, 0.083, 'steward', 0, 8.24, 0, 'tray')
   who(1.68, 0.451, 'lady', -1.83)
 }

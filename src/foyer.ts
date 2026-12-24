@@ -1,7 +1,10 @@
 import { gangway, stairOpening, bathAxis, bathSpan, lowerLobbyWidth } from './saloonDoors.ts'
+import { panels } from './ceilings.ts'
 import { torch } from './torch.ts'
 import { tracery } from './stairCarving.ts'
 import * as T from 'three'
+import { picture } from './assets.ts'
+import { floorLight, type Glow } from './floorLight.ts'
 import { Craft, brass, dark, light, pi, sides, type Finish } from './craft.ts'
 import { enamel } from './yard.ts'
 import { wellY, midway, startZ, endZ, lastEnd } from './landings.ts'
@@ -16,14 +19,12 @@ const works = [
 ] as const
 const pictures = new Map<string, T.MeshStandardMaterial>()
 const ready: Promise<void>[] = []
-function painting(name: string) {
+function painting(name: (typeof works)[number][0]) {
   if (!pictures.has(name)) {
     const map = new T.Texture()
     if (typeof window !== 'undefined') {
-      const image = new Image()
-      image.src = './' + name + '.jpg'
       ready.push(
-        image.decode().then(() => {
+        picture(`${name}.jpg`).then((image) => {
           map.image = image
           map.needsUpdate = true
         }),
@@ -34,6 +35,32 @@ function painting(name: string) {
     pictures.set(name, new T.MeshStandardMaterial({ map, roughness: 0.704 }))
   }
   return pictures.get(name)!
+}
+// The same canvases, trimmed to a frame, for the walls of cabins.
+const trimmed = new Map<string, T.PlaneGeometry>()
+export function hang(
+  k: Craft,
+  choice: number,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  w: number,
+  h: number,
+) {
+  const [name, shape] = works[choice % works.length],
+    key = [name, w, h].join()
+  let g = trimmed.get(key)
+  if (!g) {
+    trimmed.set(key, (g = new T.PlaneGeometry(w, h)))
+    // Cut away a little all around, more where the canvas is too long.
+    const across = 0.94 * Math.min(1, w / h / shape),
+      down = 0.94 * Math.min(1, shape / (w / h)),
+      uv = g.attributes.uv
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) * across, 0.5 + (uv.getY(i) - 0.5) * down)
+  }
+  k.put(g, painting(name), [x, y, z], [1, 1, 1], [0, yaw, 0])
 }
 // A TextureLoader started by the first landing can miss the warm-up render.
 // Decode alongside the sky and explicitly upload even the canvases behind us.
@@ -83,7 +110,7 @@ function run(k: Craft, x: number, w: number, y: number, top: number, last = endZ
   }
   const h = top - y
   k.box(
-    '14/3/4',
+    '2/' + Math.round(w / 1.1) + '/3',
     x,
     (y + top) * 0.5 - 0.192,
     (startZ + last) * 0.5,
@@ -109,7 +136,7 @@ function flights(k: Craft, d: number, root: T.Group) {
       k.box('2', s * 4.764, mid + 0.034, -0.305, 0.13, top - mid + 0.26, 3.28)
     }
   }
-  k.box('14/5/3', 0, mid - 0.117, -3.566, 9.53, 0.213, 3.322)
+  k.box('2/8/3', 0, mid - 0.117, -3.566, 9.53, 0.213, 3.322)
   k.box('11/10/4', 0, mid, -3.566, 9.45, 0.024, 3.308)
   if (d === 1) return
   // Keep each flight's ironwork in its own batch. When looking down the
@@ -203,16 +230,18 @@ export function foyers(k: Craft, W: number, L: number, H: number, root: T.Group)
     const y = wellY(d)
     const height = (d === 0 ? H - 1.7 : wellY(d - 1)) - y
     const wall = d === 4 ? '3' : '2'
+    // The painted boiserie already has a dado below and a swag above.
+    const panelsHigh = (n: number) => '/' + n + (d === 4 ? '/1' : '/2')
     const width = d === 6 ? lowerLobbyWidth : W
     const deck = d === 0 ? 'BOAT DECK' : String.fromCharCode(64 + d) + ' DECK'
     if (d > 0 && d <= 5) flights(k, d, root)
     // Each level is built around an open well instead of a solid floor.
     if (d > 0) {
       k.box('11/14/6', 0, y - 0.092, (L + startZ) / 2, width * 2, 0.184, L - startZ)
-      k.box('14/6/3', 0, y - 0.212, (L + startZ) / 2, width * 2, 0.062, L - startZ)
+      k.box(panels(width * 2, L - startZ), 0, y - 0.212, (L + startZ) / 2, width * 2, 0.062, L - startZ)
     } else {
       k.box('11/5/2', 0, y - 0.106, (L + 4.862) / 2, 4.864, 0.212, L - 4.862)
-      k.box('14/3/2', 0, y - 0.238, (L + 4.862) / 2, 4.884, 0.06, L - 4.862)
+      k.box(panels(4.884, L - 4.862), 0, y - 0.238, (L + 4.862) / 2, 4.884, 0.06, L - 4.862)
       k.box('2', 0, y - 0.18, 4.827, 4.962, 0.38, 0.117)
       for (let j = -9; j <= 9; j++) {
         k.tube(dark, j * 0.254, y + 0.477, 4.868, 0.025, 0.946)
@@ -220,7 +249,33 @@ export function foyers(k: Craft, W: number, L: number, H: number, root: T.Group)
       }
       k.box(oak, 0, y + 0.968, 4.868, 4.98, 0.112, 0.135)
     }
+    if (d > 0 && d !== 4 && d < 6) {
+      // Warm under the lamp over the landing, dimmer towards the panelling.
+      const reach = (L - startZ) / 2
+      const lamps: Glow[] = [
+        [0, 2.2 - startZ - reach, 1.7],
+        ...sides.map((s): Glow => [s * 4.1, 4.6 - startZ - reach, 1.3, 0.75]),
+      ]
+      const pool = floorLight(root, { blocks: [] }, W, reach, lamps, {
+        warm: [1.17, 1, 0.76],
+        dusk: 0.6,
+        peak: 1.4,
+      })
+      pool.position.set(0, y + 0.007, startZ + reach)
+    }
     if (d === 4) {
+      // Pools below the four domes and the candelabrum. The tiles would
+      // otherwise take on the blue of the evening air.
+      const reach = (L - startZ) / 2
+      const lamps: Glow[] = sides.flatMap((s) =>
+        [2.65, 5.31].map((z): Glow => [s * 2.33, z - startZ - reach, 1.5]),
+      )
+      lamps.push([0, 0.2 - reach, 1.2, 0.9])
+      const pool = floorLight(root, { blocks: [] }, W, reach, lamps, {
+        warm: [1.2, 1, 0.72],
+        mouth: [2.4, stairOpening],
+      })
+      pool.position.set(0, y + 0.007, startZ + reach)
       for (const s of sides) {
         k.box(
           wall,
@@ -261,7 +316,15 @@ export function foyers(k: Craft, W: number, L: number, H: number, root: T.Group)
         const sideWidth = width - 4.746
         k.box(wall, s * (width - sideWidth / 2), y + height / 2, 1.358, sideWidth, height, 0.14)
         k.box('22', s * (width - sideWidth / 2), y + 1.241, 1.45, sideWidth - 0.232, 2.14, 0.083)
-        k.box('14/2/5', s * (width - sideWidth / 2), y + height - 0.094, 4.18, sideWidth, 0.184, 5.753)
+        k.box(
+          panels(sideWidth, 5.753),
+          s * (width - sideWidth / 2),
+          y + height - 0.094,
+          4.18,
+          sideWidth,
+          0.184,
+          5.753,
+        )
         k.box(wall, s * (4.746 + 0.059), y + height / 2, -2.906, 0.142, height, 8.51)
         k.tube(brass, s * bathAxis, y + height - 0.27, 4.879, 0.201, 0.177, 0.8)
         k.ball(light, s * bathAxis, y + height - 0.408, 4.879, 0.143, 0.166, 0.143)
@@ -277,8 +340,8 @@ export function foyers(k: Craft, W: number, L: number, H: number, root: T.Group)
 
     for (const s of sides) {
       if (d === 0 || d === 6 || s > 0)
-        k.box(wall + '/7/2', s * (width + 0.058), y + height / 2, 0, 0.15, height, L * 2)
-      else k.box(wall + '/6/2', -(W + 0.058), y + height / 2, -2.725, 0.15, height, 8.55)
+        k.box(wall + panelsHigh(7), s * (width + 0.058), y + height / 2, 0, 0.15, height, L * 2)
+      else k.box(wall + panelsHigh(6), -(W + 0.058), y + height / 2, -2.725, 0.15, height, 8.55)
       if (d === 6) continue
       if (d !== 0) {
         k.box(oak, s * 5.529, y + height / 2, -2.017, 1.559, height, 6.62)

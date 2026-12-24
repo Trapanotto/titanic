@@ -210,12 +210,13 @@ export function mail(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place)
   const W = p.width / 2,
     L = p.length / 2,
     H = p.height
+  f.spawn.z -= 1.2
   f.spawn.pitch = -0.167
   stairs(k, f, W, L, H)
   upper(k, f, root, W, L, H)
   lower(k, f, root, W, L, H)
-  const who = company(root, ticks, undefined, f)
-  who(-1.356, 0.274, 'worker', -1.47)
+  const who = company(root, ticks, undefined, f, 'clean')
+  who(-1.356, 0.274, 'worker', -1.47, 0, 0, 'bundle')
   who(1.292, 2.341, 'worker', 1.471)
   who(-0.851, -8.295, 'worker', 0, 3.091, -H)
 }

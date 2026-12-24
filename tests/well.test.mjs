@@ -46,7 +46,7 @@ test('all 12 foyers and turns share one connected staircase with continuous eye 
 test('each entrance joins a physical corridor at the corresponding deck', () => {
   for (let d = 0; d <= 6; d++) {
     const stair = floors.get(d - 1),
-      p = { ...stair.spawn, yaw: Math.PI }
+      p = { ...stair.spawn, z: 5.83, yaw: Math.PI }
     assert.equal(stair.height(p.x, p.z), wellY(d))
     if (d === 4) {
       Object.assign(p, landing('stairs', p, hallId(d)))
@@ -185,7 +185,8 @@ test('both dining doors, reception, swimming bath and cooling room work in both 
         assert.equal(action.target, target)
         const entrance = landing(target, p, id)
         assert.equal(
-          approach(target, entrance, undefined, undefined, new Set(), '', target === 'stairs' ? tier : 0)?.near,
+          approach(target, entrance, undefined, undefined, new Set(), '', target === 'stairs' ? tier : 0)
+            ?.near,
           undefined,
         )
         if (target === 'stairs') assert.ok(floors.get(tier).clear(entrance.x, entrance.z))

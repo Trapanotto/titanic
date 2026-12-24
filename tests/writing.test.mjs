@@ -47,6 +47,8 @@ test('each seat has a free approach with a usable angle independent of the writi
   assert.equal(f.seats.length, 30)
   assert.equal(root.children.filter((a) => a.userData.lookingGlass).length, 1)
   for (const seat of f.seats) {
+    // Another guest sits there.
+    if (seat.taken) continue
     let found = false
     for (let n = 0; n < 24 && !found; n++) {
       const yaw = seat.yaw + (n * Math.PI) / 12

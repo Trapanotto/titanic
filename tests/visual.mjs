@@ -7,6 +7,7 @@ const browser = await chromium.launch({
   args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
 })
 const page = await browser.newPage({ viewport: { width: 1440, height: 864 } })
+page.setDefaultTimeout(85000)
 const dir = 'qa-runs/' + (process.argv[2] || 'study')
 await mkdir(dir, { recursive: true })
 page.on('pageerror', console.error)
@@ -14,7 +15,7 @@ page.on('console', (m) => {
   if (m.type() === 'error' || m.type() === 'warning') console.error(m.text().slice(-1100))
 })
 try {
-  await page.goto('http://127.0.0.1:5188/?test')
+  await page.goto((process.env.URL || 'http://127.0.0.1:5188/') + '?test')
   await page.click('[data-action=tour]:visible')
   await page.waitForFunction(() => !!window.qa)
   await page.addStyleTag({ content: '#hud,#cinema{display:none!important}' })

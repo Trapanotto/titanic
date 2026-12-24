@@ -1,8 +1,17 @@
 import { inOpening, type Frame } from './aDoors.ts'
 export type Rect = [number, number, number, number]
 type Point = { x: number; z: number }
-export type Seat = { x: number; z: number; yaw: number; pitch: number }
-export type Ladder = { side: number; x: number; z: number; destination: Floor }
+export type Seat = { x: number; z: number; yaw: number; pitch: number; taken?: boolean }
+export type Ladder = {
+  side: number
+  x: number
+  z: number
+  destination: Floor
+  // Where a raked ladder ends, and a name for it. Such a ladder is only climbed
+  // on request, never by walking against it.
+  other?: number
+  label?: string
+}
 export class Floor {
   threshold?: Frame
   tier = 0
@@ -13,6 +22,7 @@ export class Floor {
     let chosen: Seat | undefined
     let best = 1.85
     for (const s of this.seats) {
+      if (s.taken) continue
       const x = p.x - s.x,
         z = p.z - s.z,
         d = Math.hypot(x, z)

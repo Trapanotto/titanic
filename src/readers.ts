@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { onPhone } from './assets.ts'
 import { cast } from './cast.ts'
 import { group, rng, clamp, type Tick } from './craft.ts'
 import { levels } from './catalog.ts'
@@ -125,9 +126,9 @@ export function deckReaders(board: T.Group, ticks: Tick[], eye: T.Vector3) {
     paper.castShadow = paper.receiveShadow = true
     const grip = new T.Vector3()
     for (const { base, joints } of [detailed, reduced]) {
-      base.position.set(0, 0.574, -0.178)
+      base.position.set(0, 0.574, -0.225)
       for (const { s, leg, knee, ankle } of joints) {
-        leg.position.set(s * 0.092, 0.56, -0.178)
+        leg.position.set(s * 0.092, 0.56, -0.225)
         leg.rotation.x = -1.59
         knee.rotation.x = 0.23
         ankle.rotation.x = 0.42
@@ -150,7 +151,8 @@ export function deckReaders(board: T.Group, ticks: Tick[], eye: T.Vector3) {
       nod += ((engage ? clamp(Math.atan2(dy - 0.39, d), -0.45, 0.38) : 0) - nod) * k
     }
     const update: Tick = (t, dt) => {
-      const distant = g.position.distanceToSquared(eye) > (far.visible ? 18 ** 2 : 21 ** 2)
+      const distant =
+        g.position.distanceToSquared(eye) > ((far.visible ? 18 : 21) * (onPhone() ? 0.5 : 1)) ** 2
       far.visible = distant
       full.visible = !distant
       const { base, head, joints, blink } = distant ? reduced : detailed
@@ -162,10 +164,11 @@ export function deckReaders(board: T.Group, ticks: Tick[], eye: T.Vector3) {
       const scan = Math.sin(time * 0.75)
       const breathe = Math.sin(time * 1.47)
       const read = 1 - pause
-      base.rotation.x = -0.247 - pause * 0.096 + 0.009 * breathe
+      // The chair leans back by more than half a radian, and so does its reader.
+      base.rotation.x = -0.5 - pause * 0.096 + 0.009 * breathe
       head.rotation.y = turn + scan * (0.082 * read + rest * 0.52 * (1 - attention))
       const greet = pulse(contact, 0.39, 1.18, 0.36)
-      head.rotation.x = -base.rotation.x + 0.245 * read + nod + 0.023 * breathe + 0.113 * greet
+      head.rotation.x = -base.rotation.x - 0.12 + 0.245 * read + nod + 0.023 * breathe + 0.113 * greet
       head.rotation.z = 0.049 * settle - 0.037 * pause
       blink(
         time,
@@ -177,7 +180,7 @@ export function deckReaders(board: T.Group, ticks: Tick[], eye: T.Vector3) {
         greet,
       )
       for (const { arm, elbow, wrist, s } of joints) {
-        arm.rotation.set(-0.51 + 0.113 * pause, 0, 0.093 * s)
+        arm.rotation.set(-0.3 + 0.113 * pause, 0, 0.093 * s)
         elbow.rotation.set(
           -1.24 + 0.33 * pause - 0.075 * settle + 0.016 * breathe,
           -s * (0.054 + 0.03 * pause - 0.01 * settle),

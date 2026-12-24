@@ -53,6 +53,10 @@ test('wide shot figures follow the passengers and never appear over the original
   passenger.add(body)
   passenger.position.set(20, 18, -11)
   const detail = filmDetail(ship, board, camera)
+  // Near enough to make out a face, the passenger stays a person.
+  detail(true, true)
+  assert.ok(camera.layers.test(body.layers))
+  camera.position.z = 200
   detail(true, true)
   const proxy = board.children.find((c) => c.isInstancedMesh)
   assert.ok(proxy.visible && camera.layers.test(proxy.layers))

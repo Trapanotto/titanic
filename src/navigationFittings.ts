@@ -41,8 +41,8 @@ function dial(clock: boolean) {
     g.fillText(clock ? 'LIVERPOOL' : 'VOLTS', 0, -47)
     for (const [a, h] of clock
       ? [
-          [1.92, 84],
-          [-2.08, 126],
+          [0.57, 84],
+          [0.63, 126],
         ]
       : [[0.84, 145]]) {
       g.save()

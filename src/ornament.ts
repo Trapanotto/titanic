@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { hourTurn, minuteTurn } from './shipTime.ts'
+import { panels } from './ceilings.ts'
 import { Craft, brass, dark, light, half, pi, sides, group, type Tick } from './craft.ts'
 import { enamel } from './yard.ts'
 
@@ -34,7 +36,7 @@ export function carving(k: Craft, root: T.Group, ticks: Tick[]) {
     }
     k.box('22/5/1', 4.944 * s, 3.672, -1.832, 0.106, 0.84, 6.6)
     k.box('22/5/1', 2.404 * s, 3.052, 4.224, 0.04, 0.42, 5.72)
-    k.box('14/2/3', 4.36 * s, 3.057, 4.266, 3.78, 0.053, 5.52)
+    k.box(panels(3.78, 5.52), 4.36 * s, 3.057, 4.266, 3.78, 0.053, 5.52)
     if (s === 1)
       for (let j = 0; j < 11; j++) {
         const z = 1.303 - j * 0.292
@@ -100,8 +102,8 @@ export function carving(k: Craft, root: T.Group, ticks: Tick[]) {
     hands.bake(g)
   }
   ticks.push((t) => {
-    minute.rotation.z = -(t / 3600 + 0.31) * 2 * pi
-    hour.rotation.z = -(t / 43200 + 5.31 / 12) * 2 * pi
+    minute.rotation.z = -minuteTurn(t)
+    hour.rotation.z = -hourTurn(t)
   })
 }
 export function details(k: Craft, id: string, W: number, L: number, H: number) {

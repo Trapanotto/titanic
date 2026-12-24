@@ -28,7 +28,7 @@ export function makeWell(a: Floor) {
     const f = d === 1 ? a : new Floor(12.35, 13.48)
     f.tier = d - 1
     f.region = [-6.175, 6.175, d === 6 || d === 0 ? -5.04 : -0.14, 6.74]
-    f.spawn = { x: 0, z: 5.83, yaw: 0, pitch: d === 1 ? 0.21 : -0.07 }
+    f.spawn = { x: 0, z: d === 1 ? 4.6 : 5.83, yaw: 0, pitch: d === 1 ? 0.21 : -0.07 }
     all.set(f.tier, f)
     if (d === 6) {
       f.region[0] = -lowerLobbyWidth

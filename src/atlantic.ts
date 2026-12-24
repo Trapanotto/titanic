@@ -1,11 +1,15 @@
 import * as T from 'three'
+import { onPhone } from './assets.ts'
 import { daylight } from './stableShadow.ts'
 import { bowSpray } from './oceanSpray.ts'
-import { functions, skyShader, displacement, shading } from './waterView.ts'
+import { boardedDusk, functions, skyShader, displacement, shading } from './waterView.ts'
 export { oceanY } from './waterView.ts'
 import { floodFunctions, floodShader } from './flood.ts'
-import { fadeAt } from './sequence.ts'
-import type { filmFrame } from './sequence.ts'
+import { fadeAt, filmFrame } from './sequence.ts'
+import { filmTone } from './lens.ts'
+import { distress } from './rockets.ts'
+import { toWorld, waterline } from './whitewater.ts'
+import { berg as ice, freezeNow, iceMaterial, iceShore } from './iceberg.ts'
 import { Water } from 'three/addons/objects/Water.js'
 import { half, rng, pi, clamp, dayglass } from './craft.ts'
 function ripples() {
@@ -30,28 +34,67 @@ function ripples() {
     }
   // Wrapped Worley cell walls in A make the wake filamentary at short range.
   // R/G remain the paired slope field. B also feeds the contact foam in the film.
-  const count = 22
-  const spots = Array.from({ length: count * count }, () => [0.16 + 0.68 * rand(), 0.16 + 0.68 * rand()])
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++) {
-      const h = (i + j * n) * 4,
-        u = (i * count) / n,
-        v = (j * count) / n
+  // Cells of one size would show as a net of scales. Three sizes of them are bent
+  // by broad noise, take turns, and their walls break off here and there.
+  const walls = (count: number) => {
+    const spots = Array.from({ length: count * count }, () => [rand(), rand()])
+    return (x: number, y: number) => {
+      const u = x * count,
+        v = y * count
       let closest = 9,
         next = 9
       for (let b = Math.floor(v) - 1; b <= Math.floor(v) + 1; b++)
         for (let a = Math.floor(u) - 1; a <= Math.floor(u) + 1; a++) {
-          const [x, y] = spots[((a + count) % count) + ((b + count) % count) * count]
+          const [x, y] = spots[(((a % count) + count) % count) + (((b % count) + count) % count) * count]
           const d = (a + x - u) ** 2 + (b + y - v) ** 2
           if (d < closest) {
             next = closest
             closest = d
           } else if (d < next) next = d
         }
-      const rim = Math.exp(-5.21 * (Math.sqrt(next) - Math.sqrt(closest)))
-      data[h + 2] = Math.round(219 + rim * 35)
-      data[h + 3] = Math.round(33 + rim * 184 + rand() * 37)
+      return Math.sqrt(next) - Math.sqrt(closest)
     }
+  }
+  const lattice = (count: number) => {
+    const knots = Array.from({ length: count * count }, () => rand())
+    return (x: number, y: number) => {
+      const u = x * count + count,
+        v = y * count + count,
+        i = Math.floor(u),
+        j = Math.floor(v)
+      const p = (u - i) ** 2 * (3 - 2 * (u - i)),
+        q = (v - j) ** 2 * (3 - 2 * (v - j))
+      const at = (a: number, b: number) => knots[(a % count) + (b % count) * count]
+      const low = at(i, j) + (at(i + 1, j) - at(i, j)) * p,
+        high = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * p
+      return low + (high - low) * q
+    }
+  }
+  const [large, middling, small] = [9, 21, 47].map(walls)
+  const [bendX, bendY, fineX, fineY, turns, breaks, grit] = [5, 5, 17, 17, 7, 26, 80].map(lattice)
+  const veil = new Float32Array(n * n)
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const s = i / n,
+        r = j / n
+      const x = s + 0.13 * (bendX(s, r) - 0.5) + 0.035 * (fineX(s, r) - 0.5),
+        y = r + 0.13 * (bendY(s, r) - 0.5) + 0.035 * (fineY(s, r) - 0.5)
+      const turn = turns(s, r)
+      const wall = (gap: number, thin: number) => Math.exp(-thin * gap)
+      const net =
+        wall(large(x, y), 7) * clamp((turn - 0.25) * 3) * 0.9 +
+        wall(middling(x, y), 5) * clamp(1.4 - Math.abs(turn - 0.5) * 3.4) +
+        wall(small(x, y), 3.6) * clamp((0.75 - turn) * 3) * 0.85
+      const rim = clamp(net * (0.25 + 1.15 * breaks(s, r)) + 0.42 * (grit(s, r) - 0.42))
+      veil[i + j * n] = rim + 1e-4 * rand()
+    }
+  // Keep the share of dense and open water that the foam elsewhere counts on.
+  const order = Uint32Array.from(veil.keys()).sort((a, b) => veil[a] - veil[b])
+  order.forEach((at, rank) => {
+    const rim = (rank / order.length) ** 3
+    data[at * 4 + 2] = Math.round(219 + rim * 35)
+    data[at * 4 + 3] = Math.round(33 + rim * 184 + rand() * 37)
+  })
   const t = new T.DataTexture(data, n, n)
   t.wrapS = t.wrapT = T.RepeatWrapping
   t.magFilter = T.LinearFilter
@@ -81,9 +124,11 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   )
   sky.frustumCulled = false
   sky.renderOrder = -10
-  const sea = new Water(new T.PlaneGeometry(8200, 8200, 386, 282), {
-    textureWidth: 1280,
-    textureHeight: 768,
+  // A phone shows the sea on a few centimetres of glass.
+  const fine = onPhone() ? 0.5 : 1
+  const sea = new Water(new T.PlaneGeometry(8200, 8200, 386 * fine, 282 * fine), {
+    textureWidth: 1280 * fine,
+    textureHeight: 768 * fine,
     waterNormals: ripples(),
     fog: true,
     sunDirection: daylight,
@@ -100,8 +145,12 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
     hullReflection: { value: 1 },
     wake: { value: 1 },
     flood: { value: 0 },
-    bowPose: { value: new T.Vector4() },
-    sternPose: { value: new T.Vector4() },
+    pale: filmTone.pale,
+    iceFoot: { value: iceShore() },
+    iceAt: { value: new T.Vector3() },
+    swell: { value: new T.Vector3() },
+    bowPose: { value: Array.from({ length: 5 }, () => new T.Vector4()) },
+    sternPose: { value: Array.from({ length: 5 }, () => new T.Vector4()) },
   })
   mat.vertexShader = mat.vertexShader
     .replace('void main()', displacement + '\nvoid main()')
@@ -118,11 +167,18 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   // From above the deck the water visible beyond the rail reflects open
   // sky. Keep the full planar hull pass at sea level and in exterior shots.
   const reflect = sea.onBeforeRender
+  let ahead: T.Camera | undefined,
+    mirrored = false
   sea.onBeforeRender = function (...args) {
+    if (ahead === args[2]) {
+      ahead = undefined
+      return
+    }
     const eye = u.eye.value as T.Vector3
     eye.setFromMatrixPosition(args[2].matrixWorld)
     const onDeck = eye.y > 10 && Math.abs(eye.z) < 15 && Math.abs(eye.x) < 136 && !u.flood.value
     u.hullReflection.value = onDeck ? 0 : 1
+    mirrored = !onDeck
     if (!onDeck) reflect.apply(this, args)
   }
   sea.rotation.x = -half
@@ -131,25 +187,57 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   const fog = (scene.fog = new T.FogExp2(0xaccddd))
   return {
     sea,
+    // Draws the mirror image before the picture instead of in the middle of it.
+    // Nested, it would hold lights of its own, and three.js would look up the
+    // program of every material again, twice per picture.
+    // With `keep` the last one stays. It belongs to its place on the water, not
+    // to the viewer, so a picture later it still fits.
+    reflectAhead(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, keep = false) {
+      ahead = undefined
+      if (!sea.visible) return
+      const eye = u.eye.value as T.Vector3
+      if (keep && mirrored && eye.distanceToSquared(camera.position) < 4) {
+        eye.copy(camera.position)
+        ahead = camera
+        return
+      }
+      sea.updateWorldMatrix(true, false)
+      camera.updateMatrixWorld()
+      sea.onBeforeRender(renderer, scene, camera, sea.geometry, mat, sea as unknown as T.Group)
+      ahead = camera
+    },
     update(
       t: number,
       night: boolean,
       mist: number,
       frame?: ReturnType<typeof filmFrame> | null,
       menu = false,
+      dusk = false,
     ) {
-      shared.twilight.value = Number(menu)
-      u.flood.value = frame ? fadeAt(26, 41, t) : 0
-      if (frame)
-        for (const [pose, v] of [
-          [frame.bow, u.bowPose],
-          [frame.stern, u.sternPose],
-        ] as const)
-          v.value.set(pose[0], (pose[1] * pi) / 180, (pose[2] * pi) / 180, pose[3])
+      shared.twilight.value = menu ? 1 : dusk ? boardedDusk : 0
+      u.iceAt.value.set(frame?.ice ?? 0, frame?.iceZ ?? 0, frame && t < 24 ? 1 : 0)
+      if (frame && t > 59.8) {
+        const x = waterline(frame.stern, -18, -134)
+        u.swell.value.set(
+          ((x.top?.x ?? -44) + (x.keel?.x ?? -44)) / 2,
+          0,
+          fadeAt(59.8, 61.2, t) * (1 - 0.6 * fadeAt(74, 76.4, t)),
+        )
+      } else u.swell.value.z = 0
+      u.flood.value = frame ? fadeAt(25.4, 40, t) : 0
+      if (frame && u.flood.value)
+        for (const [i, past] of [0, 1.2, 2.6, 4.4, 6.6].entries()) {
+          const { bow, stern } = i ? filmFrame(t - past) : frame
+          for (const [pose, v] of [
+            [bow, u.bowPose],
+            [stern, u.sternPose],
+          ] as const)
+            v.value[i].set(pose[0], (pose[1] * pi) / 180, (pose[2] * pi) / 180, pose[3])
+        }
       sky.material.uniforms.t.value = u.time.value = t
       shared.night.value = +night
       shared.haze.value = mist / 2
-      fog.color.set(night ? 0x23374d : 0xc6d5de)
+      fog.color.set(dusk ? 0x4d4a5e : night ? 0x23374d : 0xc6d5de)
       fog.density = menu ? 0.000057 : [0.000067, 0.0045, 0.017][mist]
     },
   }
@@ -172,97 +260,258 @@ function puffMap() {
   }
   return new T.CanvasTexture(c)
 }
+// Every puff is a picture that faces the viewer. A few hundred of them share
+// one draw. Within a plume all have the same colour, so their order is free.
+export type Puff = {
+  position: T.Vector3
+  scale: T.Vector3
+  color: T.Color
+  opacity: number
+  rotation: number
+  visible: boolean
+}
+export function puffs(scene: T.Scene, map: T.Texture, n: number, color: number) {
+  const plane = new T.PlaneGeometry(1, 1),
+    g = new T.InstancedBufferGeometry()
+  g.index = plane.index
+  g.setAttribute('position', plane.attributes.position)
+  g.setAttribute('uv', plane.attributes.uv)
+  const spot = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4),
+    form = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4)
+  spot.setUsage(T.DynamicDrawUsage)
+  form.setUsage(T.DynamicDrawUsage)
+  g.setAttribute('spot', spot)
+  g.setAttribute('form', form)
+  const material = new T.SpriteMaterial({ map, transparent: true, color, depthWrite: false })
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'attribute vec4 spot,form; varying float vThin; varying float vSeed; varying float vTop;\n' +
+      shader.vertexShader
+        .replace(
+          'vec4 mvPosition = modelViewMatrix[ 3 ];',
+          'vec4 mvPosition = viewMatrix * vec4(spot.xyz, 1.); vThin = form.w; vTop = dot(position.xy, vec2(sin(form.z), cos(form.z))); vSeed = fract(form.z * 7.31 + float(gl_InstanceID) * .618) * 40.;',
+        )
+        .replace(
+          'vec2 scale = vec2( length( modelMatrix[ 0 ].xyz ), length( modelMatrix[ 1 ].xyz ) );',
+          'vec2 scale = form.xy;',
+        )
+        .replaceAll('sin( rotation )', 'sin( form.z )')
+        .replaceAll('cos( rotation )', 'cos( form.z )')
+        .replace('( center - vec2( 0.5 ) )', 'vec2( 0. )')
+    shader.fragmentShader =
+      `varying float vThin; varying float vSeed; varying float vTop;
+      float puffHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+      float puffNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(puffHash(i),puffHash(i+vec2(1,0)),f.x),mix(puffHash(i+vec2(0,1)),puffHash(i+vec2(1,1)),f.x),f.y);}
+      ` +
+      shader.fragmentShader.replace('vec4( diffuse, opacity )', 'vec4( diffuse, opacity * vThin )').replace(
+        '#include <map_fragment>',
+        // Billows torn out of each puff. Overlapping, they read as one plume
+        // with an edge, where plain soft discs add up to a smudge.
+        `vec2 q=vMapUv*2.-1.; float r=dot(q,q);
+        float n=puffNoise(vMapUv*3.1+vSeed)*.55+puffNoise(vMapUv*7.3+vSeed*1.7)*.3+puffNoise(vMapUv*15.+vSeed)*.15;
+        diffuseColor.a*=smoothstep(.34,.6,n+.3-.6*r)*(1.-smoothstep(.55,1.,r));
+        // Light falls from above and leaves the undersides in shade.
+        diffuseColor.rgb*=mix(.5,1.42,smoothstep(-.34,.36,vTop+(n-.5)*.85));`,
+      )
+  }
+  material.customProgramCacheKey = () => 'puffs'
+  // Not a T.Sprite: that would be sorted and drawn one by one.
+  const cloud = new T.Mesh(g, material as unknown as T.MeshBasicMaterial)
+  cloud.name = 'Rauch'
+  cloud.frustumCulled = false
+  const list: Puff[] = Array.from({ length: n }, () => ({
+    position: new T.Vector3(),
+    scale: new T.Vector3(1, 1, 1),
+    color: new T.Color(color),
+    opacity: 0,
+    rotation: 0,
+    visible: false,
+  }))
+  scene.add(cloud)
+  return Object.assign(list, {
+    // Hand the current state to the graphics card.
+    show() {
+      let i = 0
+      for (const p of list) {
+        if (!p.visible) continue
+        spot.setXYZW(i, p.position.x, p.position.y, p.position.z, 1)
+        form.setXYZW(i++, p.scale.x, p.scale.y, p.rotation, p.opacity)
+        material.color.copy(p.color)
+      }
+      g.instanceCount = i
+      cloud.visible = i > 0
+      if (!i) return
+      for (const a of [spot, form]) {
+        a.clearUpdateRanges()
+        a.addUpdateRange(0, i * 4)
+        a.needsUpdate = true
+      }
+    },
+  })
+}
 export function effects(scene: T.Scene) {
   const tex = puffMap(),
     random = rng(199)
   function plume(n: number, color: number) {
-    const m = new T.SpriteMaterial({ map: tex, transparent: true, color, depthWrite: false })
-    return Array.from({ length: n }, () => {
-      const p = new T.Sprite(m.clone())
-      scene.add(p)
-      return { p, phase: random(), off: random() * 2 - 1 }
-    })
+    const cloud = puffs(scene, tex, n, color)
+    // Evenly dealt within each of the three plumes, so that no gap opens in one.
+    const share = Math.ceil(n / 3)
+    const list = cloud.map((p, i) => ({
+      p,
+      phase: random(),
+      turn: (Math.floor(i / 3) + 0.7 * random()) / share,
+      off: random() * 2 - 1,
+    }))
+    return Object.assign(list, { show: cloud.show })
   }
   const smoke = plume(144, 0x36332f),
-    steam = plume(90, 0xbfe1ef)
-  const ice = new T.IcosahedronGeometry(1, 78)
-  const v = ice.getAttribute('position')
-  for (let i = 0; i < v.count; i++) {
-    const x = v.getX(i),
-      y = v.getY(i),
-      z = v.getZ(i)
-    const m =
-      1 +
-      0.12 * Math.sin(6 * x + 3 * y) * Math.cos(7 * z) +
-      0.043 * Math.cos(x * 36 + y * 9) +
-      0.023 * Math.sin(z * 57) +
-      0.009 * Math.sin(z * 161 + y * 53) * Math.cos(x * 162)
-    v.setXYZ(i, 16 * x * m, 18 * y * m + 3 * x - 4 * z, 13 * z * m)
-  }
-  ice.computeVertexNormals()
-  const blue: number[] = []
-  for (let i = 0; i < v.count; i++) {
-    const x = v.getX(i),
-      y = v.getY(i),
-      z = v.getZ(i)
-    const vein = Math.sin(y * 4 + z * 0.83 + Math.sin(x * 1.5) * 0.5) + Math.sin(y * 12.6 + x * 2.4)
-    const t = clamp(0.55 + y * 0.039 + 0.114 * vein + 0.09 * Math.sin(x * 5))
-    blue.push(0.31 + 0.62 * t, 0.61 + 0.36 * t, 0.84 + 0.16 * t)
-  }
-  ice.setAttribute('color', new T.Float32BufferAttribute(blue, 3))
-  const berg = new T.Mesh(
-    ice,
-    new T.MeshStandardMaterial({
-      vertexColors: true,
-      flatShading: true,
-      roughness: 0.53,
-      emissive: 0x0b1523,
-    }),
-  )
+    steam = plume(132, 0xbfe1ef)
+  const berg = new T.Mesh(ice, iceMaterial())
+  berg.castShadow = berg.receiveShadow = true
+  // Hidden until the film: the tour prepares its shaders for every room's lamps.
+  berg.visible = false
   scene.add(berg)
-  return function particles(t: number, film: boolean, iceX: number) {
-    berg.visible = film && t < 24
-    berg.position.set(iceX, 2.25, 26.55)
+  const smokeTone = new T.Color(),
+    signals = distress(scene, puffs(scene, tex, 14, 0x20262e)),
+    ventCloud = puffs(scene, tex, 46, 0x20262e),
+    vent = ventCloud.map((p, i) => ({
+      p,
+      a: random(),
+      b: random() * 2 - 1,
+      c: random() * 2 - 1,
+      turn: (i + random()) / 46,
+    }))
+  // What breaks out where the ship comes apart: soot from the foot of the first
+  // funnel, then steam and dust from the boiler casing in the tear.
+  function breath(t: number, film: boolean) {
+    const soot = film && t > 48.6 && t < 52.6,
+      steam = film && t > 55 && t < 61
+    for (const { p, a, b, c, turn } of vent) {
+      p.visible = false
+      if (soot) {
+        const born = 48.62 + 1.5 * turn ** 1.6,
+          age = t - born
+        if (age < 0 || age > 2.6) continue
+        const from = toWorld(filmFrame(born).bow, 37.5, 22.4)
+        const out = 1 - Math.exp(-age * 2.1)
+        p.position.set(
+          from.x + b * 9 * out - 1.5 * age,
+          from.y + 0.4 + (1 + 9 * a) * out,
+          c * 7 * out + 3.5 * out,
+        )
+        p.scale.setScalar(1.2 + 6.4 * out * (0.4 + 0.9 * a))
+        p.color.setHex(0x1b2027)
+        p.opacity = 0.4 * Math.min(1, age * 9) * (1 - age / 2.6) ** 1.3
+      } else if (steam) {
+        const life = 2.2 + 1.4 * a,
+          first = 55.05 + 2.2 * turn,
+          turns = Math.max(0, Math.floor((t - first) / life)),
+          born = first + turns * life,
+          age = t - born
+        if (age < 0 || t > 60.9) continue
+        const { bow, stern } = filmFrame(born)
+        const from = toWorld(
+          turns % 2 ? stern : a > 0.5 ? stern : bow,
+          -18 + (a > 0.5 ? -2.5 : 1.5),
+          7 + 9 * a,
+        )
+        const out = 1 - Math.exp(-age * 1.5)
+        p.position.set(
+          from.x + b * 3 * out - 0.8 * age,
+          Math.max(1, from.y) + (4 + 8 * a) * out,
+          c * 11 * (0.7 + 0.4 * out),
+        )
+        p.scale.setScalar(2.4 + 8 * out)
+        p.color.setHex(0x39434f)
+        p.opacity = 0.34 * Math.min(1, age * 4) * (1 - age / life) ** 1.2 * (1 - fadeAt(59.6, 60.9, t))
+      } else continue
+      p.rotation = b * 3 + t * 0.15 * c
+      p.visible = p.opacity > 0.004
+    }
+    ventCloud.show()
+  }
+  return function particles(t: number, film: boolean, iceX: number, iceZ = 0, dusk = false) {
+    berg.visible = film ? t < 24 : iceX > 0
+    if (berg.visible) freezeNow()
+    berg.position.set(iceX, 0, iceZ)
+    berg.material.userData.film.set(film ? fadeAt(13.3, 14, t) : 0, film && t >= 16 ? 1 : 0)
+    signals(t, film)
+    breath(t, film)
+    smokeTone.setHex(film ? 0x0d1119 : dusk ? 0x5f5159 : 0x5d5751)
     const stop = film ? clamp((t - 15) / 9) : 0
     smoke.forEach(({ p, phase, off }, i) => {
       const a = (t / 12 + phase) % 1,
         x = [40, 15, -10][i % 3]
-      p.position.set(x - 108 * a, 43 + 13 * a + 2 * off * a, off * (2 + 6 * a) + a * 12)
-      p.scale.setScalar(7 + 25 * a)
-      p.material.opacity = 0.139 * (1 - a) * (1 - stop)
-      p.visible = p.material.opacity > 0.003
+      // Leaves the open rim narrow, bends over in the wind of the ship's own
+      // speed and spreads into a long, thinning trail.
+      const rise = 1 - Math.exp(-a * 9)
+      {
+        p.position.set(
+          x - 0.6 - (film ? 250 : 190) * a,
+          42.4 + 6 * rise + 16 * a + 2.6 * off * rise + 2.2 * Math.sin(a * 21 + i) * a,
+          off * (0.7 + 9 * a) + a * 12,
+        )
+        p.scale.setScalar((5.4 + 4.5 * rise + 17 * a) * (0.8 + 0.4 * phase))
+        p.rotation = off * 9 + a * 2.2 * off
+      }
+      p.color.copy(smokeTone)
+      p.opacity = (film ? 0.6 : 0.5) * fadeAt(0, 0.012, a) * (1 - a) ** 1.7 * (1 - stop)
+      p.visible = p.opacity > 0.003
     })
+    smoke.show()
     // A compact, wind-sheared plume at each actual water contact. Opacity
     // decays before the cycle wraps, avoiding strings of stationary sprites.
     const collision = t < 21
     const contact = collision
       ? iceX
-      : t < 52
-        ? Math.max(44, 118 - 6.77 * (t - 41))
-        : t < 55.9
+      : t < 51
+        ? Math.max(44, 118 - 6.77 * (t - 40))
+        : t < 54.9
           ? 22
           : t < 61
             ? -18
             : -28 - Math.min(33, 5.42 * (t - 61))
-    const active =
-      film &&
-      (collision
+    const active = !film
+      ? 0
+      : collision
         ? fadeAt(12.4, 13, t) * (1 - fadeAt(18.9, 19.71, t))
-        : fadeAt(39.81, 46, t) * (1 - fadeAt(69.4, 72.6, t)))
-    steam.forEach(({ p, phase, off }, i) => {
-      p.visible = !!active
-      if (!active) return
+        : fadeAt(38.81, 45, t) * (1 - fadeAt(71.8, 75, t))
+    // With the engines stopped the boilers blew off through the pipes on the
+    // funnels, loud enough to drown out speech on deck.
+    const blow = film ? fadeAt(20.6, 22.4, t) * (1 - fadeAt(32, 38.2, t)) : 0
+    steam.forEach(({ p, phase, turn, off }, i) => {
+      p.visible = !!active || blow > 0
+      if (!p.visible) return
+      p.color.setHex(blow > 0 ? 0x54606e : 0x39444d)
+      if (blow > 0) {
+        // Most of the puffs are young: a tight jet leaves the pipe itself.
+        const age = ((t * 0.24 + turn) % 1) ** 1.9
+        const mouth = toWorld(filmFrame(t).bow, [36.1, 11.1, -13.9][i % 3], 42.2)
+        p.position.set(
+          mouth.x - 34 * age ** 1.5 + off * 2.6 * age,
+          mouth.y + 33 * age ** 0.62 + off * age * 4,
+          off * (0.12 + 4.7 * age) + 15 * age * age,
+        )
+        // Drawn out along the jet at the pipe, round once it has slowed down.
+        const wide = 0.5 + 5.6 * age ** 0.55 + 15 * age,
+          jet = Math.exp(-age * 28)
+        p.scale.set(wide, wide * (1 + 2.1 * jet), 1)
+        p.rotation = (off * 3 + age) * (1 - jet)
+        p.opacity = (2.3 * blow * Math.min(1, age * 400) * (1 - age) ** 1.1) / (wide + 0.35) ** 0.8
+        return
+      }
       const a = (t * (collision ? 0.811 : 0.49) + phase) % 1
       const s = i % 2 ? -1 : 1
       const drift = 0.58 + a * 0.52
-      const spread = collision ? 4 : t < 55 ? 9 : 13
-      const lift = t > 55.8 && t < 59 ? 5.7 : t < 51 ? 2.21 : 3.74
+      const spread = collision ? 4 : t < 54 ? 9 : 13
+      const lift = t > 54.8 && t < 58 ? 5.7 : t < 50 ? 2.21 : 3.74
       const z = collision
-        ? 13.4 + off
-        : t < 51
+        ? iceZ + off
+        : t < 50
           ? s * (13.6 + phase)
-          : t < 55.7
-            ? (t < 53 ? -17 : 15) + off * 5
+          : t < 54.7
+            ? (t < 52 ? -17 : 15) + off * 5
             : t < 66
               ? s * (12.6 + Math.sin(i))
               : s * (5.3 + 6 * phase)
@@ -272,8 +521,9 @@ export function effects(scene: T.Scene) {
         z + s * a * 2.41,
       )
       p.scale.set((3.7 + 4.29 * a) * (1 + phase * 0.47), 1.71 + 3.87 * a, 1)
-      p.material.rotation = 0.38 * off
-      p.material.opacity = (collision ? 0.085 : 0.058) * active * Math.sin(pi * a) ** 1.6
+      p.rotation = 0.38 * off
+      p.opacity = (collision ? 0.085 : 0.058) * active * Math.sin(pi * a) ** 1.6
     })
+    steam.show()
   }
 }

@@ -119,7 +119,9 @@ export class Foley {
       air = s?.breeze ?? 0
     const stop = id === 'film' ? 1 - clamp((t - 12) / 10) : 1
     const wind = (open ? (wet ? 0.56 : 1.13) : 0.032 + 0.592 * air) * (1 + 0.16 * Math.sin(t * 0.44))
-    this.wind.gain.setTargetAtTime(paused ? 0 : wind, now, 0.29)
+    // In the film the night is calm: wind and waves leave room for the ship.
+    const calm = id === 'film' ? 0.42 : 1
+    this.wind.gain.setTargetAtTime(paused ? 0 : wind * calm, now, 0.29)
     this.motor.gain.setTargetAtTime(
       paused ? 0 : (hot ? 0.194 * transmission : open ? 0.019 : 0.034 + 0.106 * machinery) * stop,
       now,
@@ -137,7 +139,7 @@ export class Foley {
         : wet
           ? 2.27
           : open
-            ? 1.14
+            ? 1.14 * calm
             : s?.pool
               ? 0.83
               : quiet

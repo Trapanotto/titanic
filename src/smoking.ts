@@ -1,3 +1,4 @@
+import { props } from './clutterProps.ts'
 import * as T from 'three'
 import { Craft, pi, half, sides, lit, dayglass, type Tick } from './craft.ts'
 import type { Floor } from './walk.ts'
@@ -48,9 +49,22 @@ export function smokingRoom(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p:
         i === 1 || i === 3 ? 'light' : 'glass',
         Math.floor(i / 2) + 3,
       )
+      // The window ledges serve as one long shelf for whoever stands about.
+      const at = front + (i + 0.5) * w,
+        ledge = s * (casing + 0.17)
+      if (i === 0) {
+        k.merge(props.whiskyPair(), ledge, 1.062, at + 0.22, s * half)
+        k.merge(props.ashtray(), ledge, 1.062, at - 0.2, 0.4)
+      } else if (i === 2) k.merge(props.book(), ledge, 1.062, at + 0.12 * s, s * half + 0.2, 0.8)
+      else if (i === 4) {
+        k.merge(props.ashtray(), ledge, 1.062, at + 0.26, 1.2)
+        k.merge(props.whisky(), ledge, 1.062, at + 0.05, 0)
+        k.merge(props.gloves(), ledge, 1.062, at - 0.24, s * half, 0.7)
+      }
     }
   }
-  for (let i = -1; i <= 1; i++) panel(k, i * ((2 * casing) / 3), front, pi, (casing * 2) / 3, H, 'glass', i + 4)
+  for (let i = -1; i <= 1; i++)
+    panel(k, i * ((2 * casing) / 3), front, pi, (casing * 2) / 3, H, 'glass', i + 4)
   f.add(0, (front + L) / 2, 2 * casing + 0.214, L - front + 0.211)
 
   // Angled cheeks of all four bays, straight front and central spandrels.
@@ -145,7 +159,8 @@ export function smokingRoom(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p:
     for (const s of sides) chandelier(k, s * 2.722, H, z, 4)
   }
   const sky: T.PointLight[] = []
-  for (const s of sides) for (const t of sides) sky.push(lit(root, s * 6.294, 2.894, t * 5, 10, 8.91, 0xffdeaf))
+  for (const s of sides)
+    for (const t of sides) sky.push(lit(root, s * 6.294, 2.894, t * 5, 10, 8.91, 0xffdeaf))
   lit(root, 0, 3.117, -3.714, 12.232, 9.7, 0xffd395)
   lit(root, 0, 2.967, -6.673, 3.826, 5.461, 0xffae69)
   ticks.push(() => {
@@ -154,10 +169,10 @@ export function smokingRoom(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p:
     for (const mat of panes) mat.emissiveIntensity = 0.771 - night * 0.599
   })
   smokingFurniture(k, f)
-  const who = company(root, ticks, undefined, f)
-  who(-0.574, -1.51, 'guest', 1.29)
+  const who = company(root, ticks, undefined, f, 'dinner')
+  who(-0.574, -1.51, 'guest', 1.29, 0, 0, 'cigar')
   who(0.612, -1.282, 'guest', -1.847)
-  who(0.32, -7.374, 'steward', half, W * 0.4)
-  who(5.304, 4.059, 'guest', -0.927)
+  who(0.32, -7.374, 'steward', half, W * 0.4, 0, 'tray')
+  who(5.304, 4.059, 'guest', -0.927, 0, 0, 'cigar')
   who(4.755, 5.041, 'guest', 2.529)
 }

@@ -66,7 +66,8 @@ function hopper(k: Craft, x: number, seed: number) {
   for (const s of sides) {
     k.box(ribs, x + s * 0.577, 1.036, 0.207, 0.089, 2.062, 0.125)
     k.box(iron, x + s * 0.546, 0.24, 0.32, 0.06, 0.439, 0.588, 0, 0.319)
-    for (let j = 0; j < 9; j++) k.tube(iron, x + s * 0.577, 0.121 + 0.22 * j, 0.28, 0.022, 0.031, 1, 8, 0, half)
+    for (let j = 0; j < 9; j++)
+      k.tube(iron, x + s * 0.577, 0.121 + 0.22 * j, 0.28, 0.022, 0.031, 1, 8, 0, half)
   }
   k.ring(brass, x, 1.457, 0.231, 0.077, 0.019)
   k.box(iron, x, 0.059, 0.32, 1.114, 0.077, 0.642, 0, 0.1)
@@ -169,7 +170,7 @@ function wall(k: Craft, f: Floor, q: Section, side: number) {
       k.box(ribs, x, h - 0.013, z + j, r * 2, 0.026, 0.086)
     }
     k.box(iron, 0, H / 2 + 1.12, z + depth / 2, 2 * w, H - 2.24, depth)
-    if (i === 7) k.box(enamel('FIREMEN', true), x, 2.072, z - 0.26, 1.087, 0.218, 0.041, pi)
+    if (i === 7) k.box(enamel('FIREMEN'), x, 2.072, z - 0.26, 1.087, 0.218, 0.041, pi)
     // A separate gang entrance preserves access from the longitudinal walk.
     const end = q.hall
     if (i === 7) k.box(iron, 0, 0.833, end + 0.051, r * 2, 1.69, 0.105)
@@ -248,7 +249,7 @@ function crowns(k: Craft, root: T.Group, q: Section) {
         z = Z + s * 0.469
       k.rod(iron, [x, y + 0.182, z], [x, H, z], 0.022)
       lantern(k, x, y, z, j % 2 === 0)
-      lit(root, x, y - 0.204, z, 14, 7.61, j % 2 === 0 ? 0xffc58a : 0xc5deff)
+      lit(root, x, y - 0.204, z, 14, 7.61, j % 2 === 0 ? 0xffc58a : 0xe3dfd6)
     }
     const width = q.width
     k.box('15/6/4', s * (width + 0.081), H / 2, (q.fore + q.aft) / 2, 0.162, H, q.fore - q.aft + 0.25)
@@ -261,7 +262,7 @@ function crowns(k: Craft, root: T.Group, q: Section) {
       k.rod(h === 2.16 ? copper : iron, [x, h, q.aft], [x, h, q.fore], 0.056, 12)
       for (let z = q.aft + 0.79; z < q.fore; z += 1.91) k.tube(brass, x, h, z, 0.082, 0.055, 1, 12, 0, half)
     }
-    for (const y of [2.67, 5.313, 7.265]) lit(root, s * (q.bank + 0.789), y, 0, 7.77, 6.6, 0xe0e8ff)
+    for (const y of [2.67, 5.313, 7.265]) lit(root, s * (q.bank + 0.789), y, 0, 7.77, 6.6, 0xe6dfd3)
   }
   const auxiliary = [1, 2, 4].includes(q.n),
     emergency = [2, 3, 5].includes(q.n)
@@ -296,9 +297,9 @@ export function stokeholdRoom(k: Craft, f: Floor, root: T.Group, ticks: Tick[], 
   q.centres.forEach((x, i) => scotch(k, root, ticks, x, single, i))
   const worker = company(root, ticks, undefined, f)
   if (!single) {
-    worker(q.n === 6 ? 4.74 : q.n % 2 ? 8.45 : 4.25, 5.21, 'worker', 2.45)
-    worker(q.n === 6 ? -7.318 : q.n % 2 ? -4.25 : -8.72, -5.26, 'worker', 0.41)
-  } else worker(7.961, 3.35, 'worker', 2.45)
+    worker(q.n === 6 ? 4.74 : q.n % 2 ? 8.45 : 4.25, 5.21, 'worker', 2.45, 0, 0, 'shovel')
+    worker(q.n === 6 ? -7.318 : q.n % 2 ? -4.25 : -8.72, -5.26, 'worker', 0.41, 0, 0, 'shovel')
+  } else worker(7.961, 3.35, 'worker', 2.45, 0, 0, 'shovel')
   for (const side of sides) {
     const t = throat(side < 0 ? q.n : q.n + 1)
     const z = side < 0 ? aft + 0.42 : fore - 0.426

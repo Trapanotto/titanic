@@ -99,7 +99,14 @@ export function trellis(floor = false) {
             a.stroke()
           }
         for (let m = 0; m < 8; m++)
-          oval(x + 18 * Math.cos((m * pi) / 4), y + 18 * Math.sin((m * pi) / 4), 14, 6, (m * pi) / 4, '#f5d5a4')
+          oval(
+            x + 18 * Math.cos((m * pi) / 4),
+            y + 18 * Math.sin((m * pi) / 4),
+            14,
+            6,
+            (m * pi) / 4,
+            '#f5d5a4',
+          )
         oval(x, y, 11, 11, 0, '#ac6649')
       }
     }
@@ -209,8 +216,8 @@ function setting() {
     k.put(
       turn(
         [
-          0, 0, 0.036, 0.001, 0.036, 0.004, 0.005, 0.007, 0.004, 0.069, 0.028, 0.079, 0.04, 0.103, 0.033, 0.154,
-          0.03, 0.154, 0.036, 0.105, 0.022, 0.087, 0, 0.082,
+          0, 0, 0.036, 0.001, 0.036, 0.004, 0.005, 0.007, 0.004, 0.069, 0.028, 0.079, 0.04, 0.103, 0.033,
+          0.154, 0.03, 0.154, 0.036, 0.105, 0.022, 0.087, 0, 0.082,
         ],
         16,
       ),
@@ -218,7 +225,8 @@ function setting() {
       [x, 0.754, z],
     )
     k.ring(silver, x, 0.908, z, 0.032, 0.00095, half)
-    if (s > 0) k.put(turn([0, 0, 0.024, 0.006, 0.036, 0.023, 0.034, 0.043, 0, 0.044]), 0x702734, [x, 0.838, z])
+    if (s > 0)
+      k.put(turn([0, 0, 0.024, 0.006, 0.036, 0.023, 0.034, 0.043, 0, 0.044]), 0x702734, [x, 0.838, z])
   }
   return k
 }
@@ -226,8 +234,8 @@ function lamp() {
   const k = new Craft()
   k.put(
     turn([
-      0.074, 0, 0.074, 0.011, 0.05, 0.02, 0.027, 0.026, 0.021, 0.056, 0.035, 0.074, 0.015, 0.092, 0.009, 0.237,
-      0.021, 0.248, 0.021, 0.26, 0.037, 0.278, 0.004, 0.281,
+      0.074, 0, 0.074, 0.011, 0.05, 0.02, 0.027, 0.026, 0.021, 0.056, 0.035, 0.074, 0.015, 0.092, 0.009,
+      0.237, 0.021, 0.248, 0.021, 0.26, 0.037, 0.278, 0.004, 0.281,
     ]),
     gilt,
     [0, 0.752, 0],
@@ -293,20 +301,22 @@ export function ritzTables(k: Craft, f: Floor, root: T.Group, ticks: Tick[]) {
     const angle = n === 2 ? (x < 0 && Math.abs(z) > 6 ? 0 : half) : n === 4 ? pi / 4 : n === 3 ? pi : pi / n
     k.shade(x, z, r * 3.9)
     k.tube(mahogany, x, 0.36, z, 0.102, 0.72)
-    k.tube(mahogany, x, 0.707, z, r, 0.053)
+    // Inside the pleats of the cloth, which draw in below the edge.
+    k.tube(mahogany, x, 0.707, z, r * 0.96, 0.053)
     k.put(cloth, 0xf5e9d9, [x, 0.175, z], [r, 0.566, r])
     k.merge(shade, x, 0.0, z)
     posy(k, x + (n === 2 ? 0 : 0.146), 0.752, z + (n === 2 ? 0.137 : 0))
     let w = r * 1.08,
       d = w
     for (let i = 0; i < n; i++) {
-      const a = angle + (2 * pi * i) / n,
+      const pushed = Math.sin(x * 7.1 + z * 3.7 + i * 2.3),
+        a = angle + (2 * pi * i) / n + 0.05 * pushed,
         u = Math.sin(a),
         v = Math.cos(a),
-        l = r + 0.196
+        l = r + 0.196 + 0.05 * Math.max(0, pushed)
       w = Math.max(w, Math.abs(l * u) + 0.221)
       d = Math.max(d, Math.abs(l * v) + 0.221)
-      k.merge(seat, x + l * u, 0, z + l * v, a)
+      k.merge(seat, x + l * u, 0, z + l * v, a + 0.14 * Math.sin(pushed * 9))
       k.merge(plate, x + (r - 0.151) * u, 0, z + (r - 0.151) * v, a)
       const person = { x: x + l * u, z: z + l * v, yaw: a, pitch: -0.639 }
       k.seats.push(person)

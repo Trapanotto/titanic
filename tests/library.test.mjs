@@ -36,7 +36,8 @@ test('central aisle reaches the bookcase from the C-deck door and all eight writ
   }
   const L = place('library').length / 2
   assert.equal(p.x, 0)
-  assert.equal(p.z, L - 1.12)
+  // Visitors start inside the room. The door is behind them.
+  walk(0, L - 1.12)
   walk(0, -L + 1.113)
   for (const side of [-1, 1]) {
     walk(0, 4.988)
@@ -66,7 +67,7 @@ test('only the chosen book opens and the steward follows the unobstructed aisle'
   const seats = f.seats.filter((a) => a.pitch < -0.5)
   assert.equal(covers.length, 4)
   assert.equal(seats.length, 4)
-  const actors = root.children.filter((o) => o.userData.role)
+  const actors = root.children.filter((o) => o.userData.role && !o.userData.seated)
   let low = 100,
     high = -100,
     frame = 0
@@ -99,6 +100,8 @@ test('every seat in the second-class library has a selectable clear approach', (
   const { root, f } = library()
   const unreachable = []
   for (const seat of f.seats) {
+    // Another guest sits there.
+    if (seat.taken) continue
     let found = false
     for (let a = 0; a < 72 && !found; a++) {
       const yaw = (a * Math.PI) / 36

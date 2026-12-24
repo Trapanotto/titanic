@@ -7,7 +7,11 @@ test('Joinery, deck boards and carpet share a filtered detail map and one shader
   const sample = (tile) => {
     const mat = new MeshStandardMaterial()
     surface(mat, tile)
-    const shader = { uniforms: {}, fragmentShader: ShaderLib.standard.fragmentShader }
+    const shader = {
+      uniforms: {},
+      fragmentShader: ShaderLib.standard.fragmentShader,
+      vertexShader: ShaderLib.standard.vertexShader,
+    }
     mat.onBeforeCompile(shader)
     assert.match(shader.fragmentShader, /perturbNormalArb\(-vViewPosition/)
     assert.match(shader.fragmentShader, /texture2D\(finishDetail/)

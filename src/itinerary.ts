@@ -129,6 +129,8 @@ export function itinerary(
     ]
   }
   if (district === 'promenade') {
+    // Those who have found their place at the rail keep it.
+    if (!walk) return [first(Infinity, 'talk')]
     const dir = (id % 2 ? 1 : -1) * side
     const lane = Math.abs(x) < 21 ? 11.94 : 10.61
     return [

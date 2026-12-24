@@ -46,6 +46,33 @@ test('both sides of the promenades join around the after end of each deckhouse',
     )
   }
 })
+test('the foremast can be reached and climbed, and the nest gives a view both ways', () => {
+  walk('fore', null, [
+    [106, 0.58],
+    [106, 4.83],
+    [100.4, 4.83],
+    [100.4, 4],
+    [92, 4],
+    [91, 0],
+  ])
+  const deck = weatherDeck('fore')
+  const [up] = deck.ladders,
+    nest = up.destination
+  assert.ok(deck.clear(up.x, up.z))
+  assert.ok(nest.clear(nest.spawn.x, nest.spawn.z))
+  assert.equal(nest.ladders[0].destination, deck)
+  const p = { ...nest.spawn }
+  for (const [x, z] of [
+    [88.3, 0.66],
+    [86.98, 0.66],
+  ])
+    nest.move(p, x - p.x, z - p.z)
+  assert.ok(p.x < 87)
+  // Nobody falls out.
+  nest.move(p, -9, 0)
+  nest.move(p, 0, 9)
+  assert.ok(Math.hypot(p.x - 87.58, p.z) < 1.1)
+})
 test('both marked companionways can be reached past the deck fittings directly from the respective spawn point', () => {
   walk('stern', null, [
     [-111, 0],

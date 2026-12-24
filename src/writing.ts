@@ -1,3 +1,4 @@
+import { print } from './wallThings.ts'
 import * as T from 'three'
 import {
   Craft,
@@ -135,7 +136,10 @@ function wall(
           a.box(gold, cx - 0.026 * s, cy + 0.021 * q, 0.045, 0.128, 0.008, 0.009)
           a.box(gold, cx + 0.015 * s, cy - 0.025 * q, 0.045, 0.008, 0.138, 0.009)
         }
-    if (lamps && j % 2 === 1 && !(yaw === half && Math.abs(z - u) < 2.19)) sconce(a, u, 2.007, 0.078)
+    if (yaw === half && Math.abs(z - u) < 2.19) continue
+    if (lamps && j % 2 === 1) sconce(a, u, 2.007, 0.078)
+    // Between the sconces hang a few small sea pieces.
+    else if (w > 0.9) print(a, u, 2.02, 0.052, j % 4 === 2)
   }
   for (const [y, h0, d] of [
     [0.056, 0.112, 0.077],
@@ -332,14 +336,16 @@ function hearth(k: Craft, f: Floor, root: T.Group, ticks: Tick[], x: number) {
   head.rotation.y = half
   for (const [seconds, w, len, initial] of [
     [60, 0.003, 0.136, 0],
-    [3600, 0.009, 0.111, 12],
-    [43200, 0.014, 0.077, 15.2],
+    [3600, 0.009, 0.111, 8],
+    [43200, 0.014, 0.077, 10 + 8 / 60],
   ]) {
     const pointer = group(head, 0, 0, 0.542 - w)
     const b = new Craft()
     b.box(w < 0.005 ? 0x9d2122 : metal, 0, len / 2, 0, w, len, 0.005)
     b.bake(pointer)
-    ticks.push((t) => (pointer.rotation.z = -2 * pi * (initial / (seconds === 43200 ? 12 : 60) + t / seconds)))
+    ticks.push(
+      (t) => (pointer.rotation.z = -2 * pi * (initial / (seconds === 43200 ? 12 : 60) + t / seconds)),
+    )
   }
   a.glass(0, 2.613, 0.293, 1.11, 1.183)
   a.put(frame, cream, [0, 2.613, 0.321])
@@ -557,13 +563,14 @@ function shell(k: Craft, f: Floor, W: number, L: number, H: number) {
   ])
     wall(k, (a + b) / 2, L, pi, b - a, H, Math.max(1, Math.round((b - a) / 1.35)))
   for (const s of sides) {
-    k.box(cream, s * 0.636, 1.091, L - 0.065, 0.152, 2.181, 0.162)
-    k.box(gold, s * 0.621, 1.137, L - 0.153, 0.022, 2.167, 0.016)
+    // Deep enough to stop the mouldings of the wall on either side.
+    k.box(cream, s * 0.636, 1.091, L - 0.1, 0.152, 2.181, 0.232)
+    k.box(gold, s * 0.621, 1.137, L - 0.221, 0.022, 2.167, 0.016)
   }
   k.box(cream, 0, (H + 2.1) / 2, L - 0.032, 1.123, H - 2.1, 0.084)
   k.box('5', 0, 2.441, L - 0.083, 1.052, 0.479, 0.024)
-  k.box(ivory, 0, 2.128, L - 0.089, 1.531, 0.05, 0.171)
-  k.box(ivory, 0, 2.738, L - 0.083, 1.541, 0.084, 0.176)
+  k.box(ivory, 0, 2.128, L - 0.124, 1.531, 0.05, 0.241)
+  k.box(ivory, 0, 2.738, L - 0.124, 1.541, 0.084, 0.258)
   for (let i = -2; i <= 2; i++) k.box(gold, i * 0.162, 2.44, L - 0.104, 0.011, 0.439, 0.016)
   for (const [lo, hi] of [
     [rear, -4.173],
@@ -629,5 +636,5 @@ export function writingRoom(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p:
   who(-5.126, 3.012, 'lady', 2.049)
   // Keep the centre aisle clear between the armchair and the writing tables
   // even when the steward stops to inspect the far end of the table.
-  who(-0.46, 1.024, 'steward', 0, 1.913)
+  who(-0.46, 1.024, 'steward', 0, 1.913, 0, 'tray')
 }

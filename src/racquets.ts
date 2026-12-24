@@ -1,6 +1,7 @@
-import { Craft, brass, red, coal, clamp, sides, pi, half, cream } from './craft.ts'
+import { Craft, brass, red, rng, clamp, sides, pi, half, cream } from './craft.ts'
 import type { Floor } from './walk.ts'
 import { enamel, hangingLamp } from './yard.ts'
+import { planks } from './storeFittings.ts'
 import { levels } from './catalog.ts'
 
 export const squashExitZ = 8.06
@@ -14,7 +15,7 @@ export const galleryRise = levels[6] - levels[7]
 const surface = 0xede1cf
 // A separate return behind the squash court permits walking from one level
 // to the other without placing steps or railings on the playing surface.
-function racket() {
+export function racket() {
   const a = new Craft()
   const rim = (t: number): [number, number, number] => [0.105 * Math.sin(t), 0.465 + 0.13 * Math.cos(t), 0]
   for (let i = 0; i < 30; i++) a.rod('0', rim((i * pi) / 15), rim(((i + 1) * pi) / 15), 0.009)
@@ -36,7 +37,8 @@ export function racquets(k: Craft, f: Floor, W: number, L: number, H: number) {
     y = galleryRise
   const wide = W + 1.51,
     middle = (W - 1.51) / 2
-  f.spawn = squashEntrance(7)
+  // Out of the lobby, with the whole court and its front wall in view.
+  f.spawn = { x: -1.92, z: 3.42, yaw: -0.36, pitch: 0.06 }
   f.region = [-W + 0.178, W - 0.178, -L + 0.182, squashExitZ - 0.169]
   f.height = (x, z) => (z >= turn ? y * clamp((x + flight) / (2 * flight)) : z >= L && x > -1.51 ? y : 0)
   f.add(middle, L, wide, 0.146)
@@ -52,11 +54,43 @@ export function racquets(k: Craft, f: Floor, W: number, L: number, H: number) {
     k.box(red, s * (W - 0.828), 0.012, 1.826, 1.694, 0.008, 0.038)
     for (const side of sides) k.box(red, s * (W - 0.828) + side * 0.814, 0.011, 1.424, 0.037, 0.011, 0.821)
   }
-  k.ball(coal, 0.41, 0.024, -1.155, 0.024)
   // A low solid wall fronts the spectators' gallery, with a screened
   // passage to the lower door at the left-hand side of the court.
   k.box(surface, middle, y / 2, L, wide, y, 0.139)
   k.box(surface, -1.51, H / 2, (L + turn) / 2, 0.109, H, turn - L)
+  // Closely laid boards. A caulked deck would throw the ball about.
+  const boards = new Craft()
+  planks(boards, 0, 0, 2 * W - 0.01, 2 * L)
+  k.merge(boards, 0, 0.003, 0)
+  // Where balls have struck, mostly low on the front wall and at the height of a
+  // drive on the sides. Shoes have dulled the boards round the middle.
+  const strike = rng(77)
+  for (let i = 0; i < 230; i++) {
+    const front = i % 5 < 3,
+      a = strike() * 2 - 1,
+      r = 0.013 + 0.017 * strike(),
+      y = front ? 0.6 + 2.9 * strike() ** 1.7 : 0.3 + 2.4 * strike() ** 1.3,
+      tone = [0xe2d6c4, 0xd9ccba, 0xcfc2b0][Math.floor(strike() * 3)],
+      long = 1 + 1.6 * strike() ** 3
+    if (front) k.tube(tone, a * (W - 0.3), y, -L + 0.0014, r, 0.0016, 1, 9, 0, half, 0, long)
+    else {
+      const s = i % 2 ? 1 : -1
+      k.tube(
+        tone,
+        s * (W - 0.0014),
+        y,
+        -L + 0.4 + (a * 0.5 + 0.5) * (2 * L - 3.4),
+        r,
+        0.0016,
+        1,
+        9,
+        0,
+        0,
+        half,
+        long,
+      )
+    }
+  }
   const rack = racket()
   k.box('31', -1.593, 1.625, 5.325, 0.085, 0.121, 1.173)
   for (let j = -1; j <= 1; j++) {

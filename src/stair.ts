@@ -2,7 +2,7 @@ import { makeWell } from './landings.ts'
 import { foyers } from './foyer.ts'
 import { domeTrim, tracery } from './stairCarving.ts'
 import * as T from 'three'
-import { finish, Craft, brass, dark, half, pi, sides, light } from './craft.ts'
+import { finish, Craft, brass, cream, dark, half, pi, sides, light } from './craft.ts'
 import { chandelier, palm } from './furniture.ts'
 import type { Floor } from './walk.ts'
 
@@ -75,7 +75,7 @@ export function grand(k: Craft, f: Floor, W: number, L: number, H: number, root:
     }
     k.box(oak, 2.455 * s, 4.236, 3.132, 0.127, 0.107, 3.56)
   }
-  k.put(coffer, '14/.33/.33', [0, H - 1.7, 0], [1, 1, 1], [half, 0, 0])
+  k.put(coffer, cream, [0, H - 1.7, 0], [1, 1, 1], [half, 0, 0])
   k.box('2/9/3', 0, 3.14, -5.491, 2 * W, 6.74, 0.21)
   for (const s of sides) {
     k.box('2', 5.54 * s, 4.826, -5.26, 1.65, 3.18, 0.178)

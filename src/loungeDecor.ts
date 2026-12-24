@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Craft, brass, cream, finish, half, light, pi, rng, sides, type XYZ } from './craft.ts'
 import { border } from './joinery.ts'
 import { diana } from './loungeBronze.ts'
@@ -214,18 +215,40 @@ export function weave(type: number) {
 export function curve(p: XYZ[], r: number, n: number = 16, sections: number = 6) {
   return new T.TubeGeometry(new T.CatmullRomCurve3(p.map((a) => new T.Vector3(...a))), n, r, sections)
 }
-const curl = curve(
-  [
+// An acanthus stem that ends in a true volute. It swells in the middle, runs
+// out to a point and closes on a small eye.
+const curl = (() => {
+  const path: XYZ[] = [
     [0, 0, 0],
-    [0.074, 0.097, 0],
-    [0.214, 0.108, 0],
-    [0.291, 0.035, 0],
-    [0.248, -0.026, 0],
-    [0.197, 0.012, 0],
-    [0.222, 0.044, 0],
-  ],
-  0.012,
-)
+    [0.03, 0.052, 0],
+    [0.082, 0.094, 0],
+    [0.146, 0.112, 0],
+  ]
+  for (let i = 0; i <= 15; i++) {
+    const a = half - i * 0.56,
+      r = 0.074 * (1 - i / 18.5)
+    path.push([0.215 + r * Math.cos(a), 0.034 + r * Math.sin(a), 0])
+  }
+  const n = 52,
+    m = 8
+  const g = curve(path, 0.012, n, m),
+    p = g.attributes.position,
+    centre = new T.CatmullRomCurve3(path.map((a) => new T.Vector3(...a))),
+    v = new T.Vector3()
+  for (let i = 0; i <= n; i++) {
+    const t = i / n,
+      c = centre.getPointAt(t),
+      w = 0.3 + 0.85 * Math.sin(pi * Math.min(1, 0.06 + t * 0.86)) ** 0.8
+    for (let j = 0; j <= m; j++) {
+      const k = i * (m + 1) + j
+      v.fromBufferAttribute(p, k).sub(c).multiplyScalar(w).add(c)
+      p.setXYZ(k, v.x, v.y, v.z)
+    }
+  }
+  const eye = new T.SphereGeometry(0.017, 8, 6).translate(...path.at(-1)!),
+    tip = new T.SphereGeometry(0.009, 8, 6)
+  return mergeGeometries([g, eye, tip])
+})()
 const petal = new T.SphereGeometry(1, 7, 5)
 export function crest(k: Craft, x: number, y: number, z: number, w = 1) {
   for (const s of sides) k.put(curl, gold, [x, y, z], [s * w, w, s * w])
@@ -297,13 +320,7 @@ function musicPanel(k: Craft, x: number, w: number) {
   lyre(k, x, 2.144, 0.086, r)
   for (const d of sides) {
     for (const s of sides)
-      k.put(
-        curl,
-        rim,
-        [x + s * w * 0.081, 2.11 + d * 0.847, 0.044],
-        [w * 0.974 * s, d, s * d],
-        [0, 0, 0.15 * d * s],
-      )
+      k.put(curl, rim, [x, 2.11 + d * 0.847, 0.044], [w * 0.68 * s, w * 0.68 * d, s * d], [0, 0, 0.1 * d * s])
     k.put(petal, rim, [x + d * w * 0.304, 2.801, 0.041], [0.016, 0.124, 0.014])
     k.put(petal, brass, [x + d * w * 0.304, 1.432, 0.041], [0.024, 0.081, 0.017])
   }
@@ -341,7 +358,8 @@ export function panelling(k: Craft, w: number, n: number, full = true) {
     border(k, x, 2.115, 0.019, dx - 0.145, 2.262, walnut, 0.031)
     border(k, x, 2.115, 0.035, dx - 0.172, 2.235, rim, 0.016)
     crest(k, x, 3.187, 0.047, Math.min(1.31, dx * 1.18))
-    for (const s of sides) k.put(curl, rim, [x, 0.996, 0.047], [s, s, 1], [0, 0, s * 0.052])
+    for (const s of sides) k.put(curl, rim, [x, 0.984, 0.047], [s * 0.8, 0.8, s])
+    k.put(petal, rim, [x, 0.994, 0.05], [0.02, 0.026, 0.016])
   }
 }
 const mount = sides.map((s) =>
@@ -557,12 +575,13 @@ export function shelves(k: Craft, width: number, seed: number) {
   }
 }
 
-const heater = new T.MeshBasicMaterial({ color: new T.Color(1.4, 0.22, 0.058) })
 export function chimneypiece(k: Craft) {
   panelling(k, 3.215, 1, false)
   lookingGlass(k, 1.954, 1.379)
   k.box('36', 0, 0.052, 0.377, 2.573, 0.104, 0.758)
-  k.box(0x271916, 0, 0.502, 0.221, 1.684, 0.831, 0.403)
+  // Sooty firebrick at the back of the opening, see loungeFire.ts.
+  k.box(0x15100e, 0, 0.502, 0.07, 1.684, 0.831, 0.1)
+  k.box(0x1a1411, 0, 0.11, 0.27, 1.5, 0.02, 0.32)
   for (const [y, w, h, d] of [
     [0.925, 2.077, 0.111, 0.405],
     [1.058, 2.25, 0.171, 0.428],
@@ -587,11 +606,15 @@ export function chimneypiece(k: Craft) {
   }
   crest(k, 0, 0.978, 0.437, 1.48)
   border(k, 0, 0.501, 0.447, 1.41, 0.756, bronze, 0.044)
-  for (let j = 0; j < 7; j++) {
-    k.box(heater, 0, 0.233 + j * 0.087, 0.436, 1.271, 0.024, 0.017)
-    k.box(brass, 0, 0.214 + j * 0.087, 0.469, 1.314, 0.011, 0.015)
+  // Basket grate: two rails, upright bars and a pair of brass finials.
+  for (const y of [0.19, 0.36]) k.rod(0x231a15, [-0.52, y, 0.43], [0.52, y, 0.43], 0.013, 8)
+  for (let j = -7; j <= 7; j++) k.rod(0x231a15, [j * 0.07, 0.14, 0.43], [j * 0.07, 0.375, 0.43], 0.008, 7)
+  for (const s of sides) {
+    k.rod(0x231a15, [s * 0.52, 0.1, 0.43], [s * 0.52, 0.44, 0.43], 0.017, 8)
+    k.rod(0x231a15, [s * 0.52, 0.19, 0.43], [s * 0.52, 0.19, 0.14], 0.013, 8)
+    k.rod(0x231a15, [s * 0.52, 0.36, 0.43], [s * 0.52, 0.36, 0.14], 0.013, 8)
+    k.ball(gold, s * 0.52, 0.465, 0.43, 0.028, 0.036, 0.028)
   }
-  for (let j = -12; j <= 12; j++) k.rod(0x271913, [j * 0.054, 0.121, 0.47], [j * 0.054, 0.871, 0.47], 0.009)
   for (const s of sides) {
     k.tube(brass, s * 0.656, 0.33, 0.647, 0.023, 0.476)
     k.ball(gold, s * 0.656, 0.567, 0.647, 0.04, 0.056, 0.04)

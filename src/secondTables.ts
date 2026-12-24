@@ -1,5 +1,8 @@
 import * as T from 'three'
+import { foliage, leaves, petalMaterial, rose } from './botany.ts'
 import { Craft, brass, half, pi, sides, rng, type XYZ } from './craft.ts'
+import { props } from './clutterProps.ts'
+import { crystal } from './crystal.ts'
 import { pattern } from './secondPatterns.ts'
 import type { Floor } from './walk.ts'
 
@@ -16,14 +19,6 @@ const mahogany = new T.MeshStandardMaterial({ color: 0x57271a, roughness: 0.276 
   carving = 0x844332,
   iron = 0x27211d,
   silver = new T.MeshStandardMaterial({ color: 0xf4ede5, metalness: 0.826, roughness: 0.177 }),
-  goblet = new T.MeshStandardMaterial({
-    color: 0xb2c7ce,
-    metalness: 0.52,
-    roughness: 0.106,
-    transparent: true,
-    opacity: 0.59,
-    depthWrite: false,
-  }),
   china = new T.MeshStandardMaterial({ color: 0xfffdf7, roughness: 0.29 }),
   satin = new T.MeshStandardMaterial({ color: 0xf8f3e8, side: T.DoubleSide, roughness: 0.963 }),
   small = new T.SphereGeometry(1, 7, 5)
@@ -199,7 +194,8 @@ function armchair() {
   a.put(back, mahogany, [0, 0.024, 0.038], [1, 1, 1], [0.175, 0, 0])
   a.tube(mahogany, 0, 0.879, 0.203, 0.021, 0.225, 1, 10, 0, 0, half)
   a.box(mahogany, 0, 0.633, 0.163, 0.023, 0.455, 0.024, 0, 0.122)
-  a.seats.push({ x: 0, z: 0, yaw: 0, pitch: -0.398 })
+  // Forward of the pierced back, or coat tails show through it.
+  a.seats.push({ x: 0, z: -0.085, yaw: 0, pitch: -0.398 })
   return a
 }
 const glass = profile(
@@ -214,7 +210,7 @@ const glass = profile(
     [0.035, 0.143],
     [0.032, 0.15],
   ],
-  14,
+  20,
 )
 const rim = new T.RingGeometry(0.031, 0.033, 14).rotateX(-half)
 export const plate = (() => {
@@ -280,7 +276,8 @@ const fold = (() => {
     )
   }
   const tri = []
-  for (let k = 0; k < 42; k += 3) for (let j = k; j < k + 2; j++) tri.push(j, j + 3, j + 1, j + 3, j + 4, j + 1)
+  for (let k = 0; k < 42; k += 3)
+    for (let j = k; j < k + 2; j++) tri.push(j, j + 3, j + 1, j + 3, j + 4, j + 1)
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setIndex(tri)
   g.computeVertexNormals()
@@ -316,6 +313,7 @@ const lily = (() => {
   g.computeVertexNormals()
   return g
 })()
+for (const g of [fold, lily]) g.userData.napkin = true
 function placeSetting(fan: boolean) {
   const a = new Craft()
   a.shade(0, 0, 0.425, 0.401, 0.0018)
@@ -326,7 +324,7 @@ function placeSetting(fan: boolean) {
   else a.put(lily, satin, [0, 0, 0])
   a.put(small, satin, [0, 0.033, -0.004], [0.054, 0.026, 0.039])
   a.tube(silver, 0, 0.044, -0.006, 0.054, 0.019, 1, 14, 0, 0, 0, 0.783)
-  a.put(glass, goblet, [0.135, 0, -0.154])
+  a.put(glass, crystal, [0.135, 0, -0.154])
   a.put(rim, silver, [0.135, 0.151, -0.154])
   a.shade(0.135, -0.154, 0.11, 0.094, 0.003)
   for (const x of [-0.194, -0.156, 0.159, 0.195]) {
@@ -346,24 +344,10 @@ function placeSetting(fan: boolean) {
   return a
 }
 
-const petal = (() => {
-  const g = new T.PlaneGeometry(1, 1, 4, 3)
-  const v = g.getAttribute('position')
-  for (let i = 0; i < v.count; i++) {
-    const t = 0.5 + v.getY(i),
-      u = 2 * v.getX(i)
-    v.setXYZ(
-      i,
-      u * 0.022 * Math.sin(t * 1.96),
-      t * 0.04 - 0.023 - 0.009 * u * u * t,
-      t * 0.029 - 0.009 * u * u - 0.005 * Math.sin(4 * t),
-    )
-  }
-  g.computeVertexNormals()
-  return g
-})()
-const pink = new T.MeshStandardMaterial({ side: T.DoubleSide, color: 0xe48e85 }),
-  red = new T.MeshStandardMaterial({ side: T.DoubleSide, color: 0xa91d32 })
+const petal = rose(9, 4, 4),
+  roseLeaf = leaves(4),
+  pink = petalMaterial(0xf59d92),
+  red = petalMaterial(0xc02439)
 const bud = profile(
   [
     [0.041, 0.003],
@@ -401,13 +385,14 @@ function flowers() {
       x = Math.cos(angle) * 0.015 * i,
       z = Math.sin(angle) * 0.015 * i
     a.rod(0x31502b, [0, 0.158, 0], [x, y, z], 0.002, 4)
-    a.put(small, 0x466340, [x * 0.74, y - 0.034, z * 0.74], [0.017, 0.041, 0.007], [0.86, angle, 0])
-    for (let j = 0; j < 8; j++) {
-      const phi = j * 2.4 + angle,
-        scale = 1 - 0.055 * j
-      a.put(petal, i % 3 === 0 ? pink : red, [x, y, z], [scale, 1, scale], [0.26 - 0.148 * j, phi, 0.174])
-    }
-    a.put(small, 0xddaa54, [x, y + 0.012, z], [0.012, 0.009, 0.012])
+    a.put(roseLeaf, foliage, [x * 0.6, y - 0.04, z * 0.6], [0.062, 0.062, 0.062], [0.2, angle + 1, 0])
+    a.put(
+      petal,
+      i % 3 === 0 ? pink : red,
+      [x, y - 0.014, z],
+      [0.036, 0.037, 0.036],
+      [0.1 + 0.09 * i, pi / 2 - angle, 0],
+    )
   }
   return a
 }
@@ -426,22 +411,33 @@ function cruet() {
   a.tube(silver, 0, 0.125, 0, 0.018, 0.009, 1, 10)
   return a
 }
-const cloth = new T.PlaneGeometry(1, 1, 92, 4)
-{
-  const v = cloth.getAttribute('position')
+// `folds`: the short ends take fewer, broader folds. Squeezed into their width,
+// those of the long sides gave the hem a saw-tooth edge.
+function drape(folds: number, columns: number) {
+  const g = new T.PlaneGeometry(1, 1, columns, 4),
+    v = g.getAttribute('position')
   for (let i = 0; i < v.count; i++) {
     const x = v.getX(i),
       t = 0.5 - v.getY(i),
-      wave = Math.sin(x * 89 + 0.6 * t) + 0.65 * Math.sin(x * 174 + t * 0.25) + Math.sin(x * 41)
+      wave =
+        Math.sin(x * 89 * folds + 0.6 * t) +
+        0.3 * Math.sin(x * 131 * folds + t * 0.25) +
+        Math.sin(x * 41 * folds)
     v.setXYZ(
       i,
       x,
-      -t * (1 + 0.023 * wave + 0.071 * Math.cos(x * 22)),
-      0.042 * wave * t * t * (1 - Math.pow(x * 2, 14)),
+      // The long sides stop above the laps and fall to full length at the corners.
+      -t *
+        (1 + (folds === 1 ? 0.95 * Math.abs(x * 2) ** 26 : 0)) *
+        (1 + 0.004 * wave + 0.016 * Math.cos(x * 22 * folds)),
+      0.015 * wave * t * t * (1 - Math.pow(x * 2, 14)),
     )
   }
-  cloth.computeVertexNormals()
+  g.computeVertexNormals()
+  return g
 }
+const cloth = drape(1, 180),
+  endCloth = drape(0.2, 48)
 export function tables(k: Craft, f: Floor) {
   const chair = armchair(),
     fan = placeSetting(true),
@@ -460,17 +456,51 @@ export function tables(k: Craft, f: Floor) {
           w = x1 - x0,
           n = outside ? 9 : short ? 6 : 8,
           step = (w - (head ? 0.329 : 0)) / n
+        // The steward starts clearing at the far end.
+        const back = z < -4 !== (s > 0 && outside)
         const a = new Craft()
         a.shade(0, 0, w * 1.345, 2.607)
         a.box('2', 0, 0.721, 0, w - 0.036, 0.068, 0.874)
         a.box(pattern('napery'), 0, 0.761, 0, w, 0.012, 0.91)
         for (const d of sides) {
-          a.put(cloth, pattern('napery'), [0, 0.765, d * 0.453], [w, 0.295, 0.433], [0, d < 0 ? pi : 0, 0])
-          a.put(cloth, pattern('napery'), [d * w * 0.5, 0.765, 0], [0.915, 0.29, 0.274], [0, d * half, 0])
+          a.put(cloth, pattern('napery'), [0, 0.765, d * 0.453], [w, 0.15, 0.433], [0, d < 0 ? pi : 0, 0])
+          a.put(endCloth, pattern('napery'), [d * w * 0.5, 0.765, 0], [0.915, 0.29, 0.274], [0, d * half, 0])
           for (let i = 0; i < n; i++) {
             const x = (i + 0.5) * step - w * 0.5,
               yaw = d < 0 ? pi : 0
-            a.merge(chair, x, 0, d * 0.691, yaw + (0.5 - random()) * 0.115)
+            // Some places are cleared, some never laid. Whoever got up there has
+            // left the chair as it stood.
+            const laid = random(),
+              left = laid < (back ? 0.62 : 0.3)
+            a.merge(
+              chair,
+              x,
+              0,
+              d * (0.691 + (left ? 0.05 + 0.17 * random() : 0)),
+              yaw + (0.5 - random()) * (left ? 1.1 : 0.14),
+            )
+            if (left) {
+              // What is left of the meal, until the steward comes round.
+              const trace = Math.floor(random() * 7),
+                things = [
+                  ['mealDone'],
+                  ['napkin', 'crumbs'],
+                  ['tea', 'crumbs'],
+                  ['mealHalf'],
+                  ['crumbs'],
+                  ['napkin'],
+                  [],
+                ][trace]
+              for (const [j, thing] of things.entries())
+                a.merge(
+                  props[thing](),
+                  x + (j ? 0.12 : 0) + (random() - 0.5) * 0.08,
+                  0.767,
+                  d * (0.25 + 0.05 * random()),
+                  yaw + (thing.startsWith('meal') ? 0 : random() * 6),
+                )
+              continue
+            }
             a.merge(random() > 0.54 ? fan : lilyFold, x, 0.767, d * 0.259, yaw + (0.5 - random()) * 0.072)
           }
         }

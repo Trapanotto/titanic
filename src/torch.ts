@@ -1,136 +1,125 @@
 import * as T from 'three'
-import { Craft, brass, light, pi, sides, type Finish } from './craft.ts'
+import { Craft, brass, light, pi, sides } from './craft.ts'
+import { onPhone } from './assets.ts'
+import { aside } from './aside.ts'
+import { bearer } from './bearer.ts'
+import type { Casting } from './sculpt.ts'
 
-// Cast winged torchbearer on a carved oak newel. The continuous profiles
-// vary both radii and the centre, including the tilt of the shoulders.
-const bronze = new T.MeshStandardMaterial({ color: 0x59412b, metalness: 0.54, roughness: 0.44 })
+// Cast winged torchbearer on a carved oak newel, modelled in one piece like
+// the wax for a lost-wax bronze.
+const bronze = new T.MeshStandardMaterial({
+  color: 0xffffff,
+  vertexColors: true,
+  metalness: 0.5,
+  roughness: 0.4,
+  side: T.DoubleSide,
+})
 const edge = new T.MeshStandardMaterial({ color: 0x996536, metalness: 0.61, roughness: 0.4 })
-const hair = new T.MeshStandardMaterial({ color: 0x412e21, metalness: 0.48, roughness: 0.53 })
-type Section = [number, number, number, number, number]
-function casting(k: Craft, m: Finish, sections: Section[], pleats = 0) {
-  const count = 36,
-    p: number[] = [],
-    faces: number[] = []
-  for (let j = 0; j < sections.length; j++) {
-    const [x, y, z, r, d] = sections[j]
-    for (let i = 0; i < count; i++) {
-      const t = (i * 2 * pi) / count,
-        h = 1 + pleats * Math.sin(t * 9 + j * 0.319)
-      p.push(x + r * Math.cos(t) * h, y, z + d * Math.sin(t) * h)
-      if (j === 0) continue
-      const a = j * count + i,
-        b = j * count + ((i + 1) % count)
-      faces.push(a - count, a, b, b, b - count, a - count)
-    }
-  }
+const deep = new T.Color(0x1f2a1f),
+  high = new T.Color(0xa87446)
+const { sin, cos, max, min } = Math
+
+// Overlapping feathers with a raised quill, fanned along the wing.
+function plumage() {
+  const pos: number[] = [],
+    color: number[] = [],
+    index: number[] = []
+  const c = new T.Color()
+  const arm = (t: number) =>
+    t < 0.5
+      ? [0.05 + 0.1 * t, 0.62 + 0.16 * t, -0.07 - 0.07 * t]
+      : [0.015 + 0.17 * t, 0.6 + 0.2 * t, -0.085 - 0.04 * t]
+  for (const s of sides)
+    for (const [layer, n, long, wide] of [
+      [0, 11, 0.215, 0.021],
+      [1, 10, 0.14, 0.019],
+      [2, 9, 0.08, 0.017],
+    ])
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1),
+          [ax, ay, az] = arm(0.12 + 0.88 * t)
+        const a = -1.25 + 2.35 * t ** 1.15 + layer * 0.05,
+          length = long * (0.62 + 0.38 * sin(pi * (0.2 + 0.6 * t)))
+        const rows = 9,
+          cols = 6,
+          start = pos.length / 3
+        for (let j = 0; j <= rows; j++)
+          for (let k = 0; k <= cols; k++) {
+            const v = j / rows,
+              u = (k / cols) * 2 - 1
+            const w = wide * Math.sqrt(max(0, 1 - max(0, (v - 0.62) / 0.38) ** 2.3)) * (0.7 + 0.5 * v)
+            const along = v * length,
+              bend = a + 0.28 * v * v
+            const x = ax + cos(bend) * along - sin(bend) * u * w,
+              y = ay + sin(bend) * along + cos(bend) * u * w
+            const quill = 0.003 * Math.exp(-u * u * 30),
+              barb = 0.0007 * sin((v * 26 + Math.abs(u) * 5) * 2)
+            const z =
+              az +
+              0.006 +
+              layer * 0.0085 +
+              quill +
+              barb -
+              0.005 * u * u -
+              0.05 * v * v * (0.4 + t) +
+              (i % 2) * 0.002
+            pos.push(s * x, y, z)
+            c.copy(deep).lerp(
+              high,
+              min(1, (0.28 + 0.6 * v + 0.3 * Math.exp(-u * u * 20)) * (1 - 0.45 * u * u)),
+            )
+            color.push(c.r, c.g, c.b)
+            if (!j || !k) continue
+            const q = start + j * (cols + 1) + k,
+              p = q - cols - 1
+            if (s > 0) index.push(p - 1, p, q, p - 1, q, q - 1)
+            else index.push(p - 1, q, p, p - 1, q - 1, q)
+          }
+      }
   const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
-  g.setIndex(faces)
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
+  g.setIndex(index)
   g.computeVertexNormals()
-  k.put(g, m, [0, 0, 0])
+  return g
 }
+
+const tones = () => ({
+  deep: [deep.r, deep.g, deep.b] as const,
+  high: [high.r, high.g, high.b] as const,
+  // A phone shows less of it.
+  grain: onPhone() ? 1.4 : 1,
+})
+let modelled: Casting[] | undefined
+export async function modelAhead() {
+  modelled = await aside<Casting[]>('bearer', tones())
+}
+function solid({ position, normal, color, index }: Casting) {
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.BufferAttribute(position, 3))
+  g.setAttribute('normal', new T.BufferAttribute(normal, 3))
+  g.setAttribute('color', new T.BufferAttribute(color, 3))
+  g.setIndex(new T.BufferAttribute(index, 1))
+  return g
+}
+
 function figure() {
   const k = new Craft()
-  k.tube(bronze, 0, 0.026, 0, 0.157, 0.052, 0.87, 36)
+  const [torso, head] = modelled ?? bearer(tones())
+  modelled = undefined
+  k.tube(edge, 0, 0.026, 0, 0.157, 0.052, 0.87, 36)
   k.tube(edge, 0, 0.063, 0, 0.132, 0.026, 1, 36)
-  for (const s of sides) {
-    const x = s * 0.058
-    k.ball(bronze, x, 0.095, 0.041, 0.04, 0.027, 0.081)
-    casting(k, bronze, [
-      [x, 0.093, 0.006, 0.031, 0.043],
-      [x, 0.146, -0.015, 0.028, 0.038],
-      [x, 0.215, -0.023, 0.043, 0.052],
-      [x, 0.272, 0, 0.047, 0.048],
-      [x, 0.306, 0.032, 0.049, 0.052],
-      [x, 0.383, 0.006, 0.069, 0.065],
-      [x, 0.435, -0.013, 0.058, 0.049],
-    ])
-    for (let i = 0; i < 9; i++) {
-      // Layered, tapering feathers fan out behind each shoulder.
-      const a = i / 8
-      const tip = 0.738 + 0.16 * a
-      const out = 0.19 + 0.089 * a - 0.031 * Math.sin(pi * a)
-      const z = -0.132 - 0.104 * a
-      casting(k, i % 3 ? bronze : edge, [
-        [0.069 * s, 0.526 + 0.063 * a, -0.019, 0.003, 0.003],
-        [0.136 * s, 0.631 + 0.044 * a, -0.074 - 0.066 * a, 0.042, 0.033],
-        [s * out * 0.925, tip - 0.069, z + 0.023, 0.03, 0.027],
-        [s * out, tip, z, 0.002, 0.003],
-      ])
-    }
-  }
-  casting(k, bronze, [
-    [0, 0.372, 0.012, 0.103, 0.074],
-    [-0.013, 0.426, 0, 0.119, 0.079],
-    [-0.025, 0.498, 0.011, 0.096, 0.07],
-    [-0.01, 0.57, 0, 0.122, 0.081],
-    [0, 0.622, -0.005, 0.142, 0.077],
-    [0.012, 0.648, 0, 0.116, 0.065],
-    [0.013, 0.664, 0, 0.052, 0.051],
-    [0.012, 0.717, 0, 0.046, 0.044],
-  ])
-  casting(
-    k,
-    edge,
-    [
-      [0.008, 0.283, 0.016, 0.139, 0.091],
-      [0.006, 0.304, 0.017, 0.143, 0.093],
-      [-0.007, 0.386, 0.002, 0.139, 0.097],
-      [-0.023, 0.454, 0, 0.114, 0.093],
-      [-0.025, 0.489, 0, 0.099, 0.082],
-    ],
-    0.082,
-  )
-  for (let j = 0; j < 4; j++)
-    k.rod(edge, [-0.128, 0.609 + 0.012 * j, -0.023], [0.071, 0.446 + 0.017 * j, 0.078], 0.018)
-  // One arm supports the lamp, the other gathers the robe at the hip.
-  casting(k, bronze, [
-    [0.108, 0.576, 0, 0.047, 0.046],
-    [0.117, 0.619, 0, 0.062, 0.052],
-    [0.152, 0.674, 0.011, 0.046, 0.039],
-    [0.173, 0.727, 0.034, 0.033, 0.037],
-    [0.186, 0.774, 0.065, 0.036, 0.039],
-    [0.197, 0.824, 0.105, 0.027, 0.029],
-  ])
-  k.ball(bronze, 0.199, 0.835, 0.109, 0.034, 0.041, 0.033)
-  k.rod(bronze, [-0.114, 0.615, 0], [-0.187, 0.496, 0.009], 0.044, 16)
-  k.ball(bronze, -0.186, 0.496, 0.009, 0.044)
-  k.rod(bronze, [-0.186, 0.496, 0.009], [-0.108, 0.407, 0.09], 0.033, 16)
-  k.ball(bronze, -0.101, 0.398, 0.092, 0.033, 0.041, 0.029)
-  const head = new Craft()
-  casting(head, bronze, [
-    [0, -0.089, 0.042, 0.024, 0.025],
-    [0, -0.067, 0.021, 0.069, 0.069],
-    [0, -0.025, 0.009, 0.087, 0.085],
-    [0, 0.013, 0, 0.088, 0.087],
-    [0, 0.056, -0.004, 0.079, 0.076],
-    [0, 0.087, 0, 0.058, 0.052],
-    [0, 0.101, 0, 0.016, 0.021],
-  ])
-  for (const s of sides) {
-    head.ball(bronze, 0.087 * s, -0.012, -0.001, 0.017, 0.026, 0.015)
-    head.ball(hair, 0.034 * s, -0.004, 0.085, 0.016, 0.004, 0.004)
-    head.rod(edge, [s * 0.018, 0.007, 0.087], [s * 0.056, 0.009, 0.07], 0.006)
-  }
-  head.ball(bronze, 0, -0.021, 0.094, 0.012, 0.023, 0.011)
-  head.ball(hair, 0, -0.047, 0.083, 0.017, 0.004, 0.005)
-  for (let j = 0; j < 4; j++)
-    for (let i = 0; i < 13; i++) {
-      const a = ((i + j * 0.45) * 2 * pi) / 13
-      const h = 0.049 + 0.023 * j - (1 - Math.sin(a)) * 0.042
-      const r = 0.089 - 0.004 * j * j
-      head.ball(hair, r * Math.cos(a), h, r * Math.sin(a), 0.029, 0.032, 0.031)
-    }
-  head.ball(hair, 0, 0.084, 0, 0.066, 0.047, 0.059)
-  k.merge(head, 0.022, 0.761, 0.003, 0.361)
+  k.put(solid(torso), bronze, [0, 0, 0])
+  k.put(plumage(), bronze, [0, 0, 0])
+  k.put(solid(head), bronze, [0.022, 0.79, 0.003], [1, 1, 1], [0.06, 0.361, 0.05])
   const x = 0.199,
     z = 0.119
-  k.tube(brass, x, 0.906, z, 0.018, 0.239, 1, 18)
+  k.tube(brass, x, 0.906, z, 0.013, 0.239, 1, 18)
   k.tube(edge, x, 0.989, z, 0.051, 0.063, 1.67, 24)
   k.ball(light, x, 1.077, z, 0.073, 0.125, 0.073)
   for (let i = 0; i < 8; i++) {
     const a = (i * pi) / 4
-    k.rod(edge, [x, 0.955, z], [x + 0.081 * Math.cos(a), 1.054, z + 0.081 * Math.sin(a)], 0.009)
+    k.rod(edge, [x, 0.955, z], [x + 0.081 * cos(a), 1.054, z + 0.081 * sin(a)], 0.009)
   }
   return k
 }

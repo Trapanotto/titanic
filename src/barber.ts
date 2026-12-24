@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { cast } from './cast.ts'
 import { clamp, costumes, pi, rng, sides, type XYZ } from './craft.ts'
+import { flesh } from './flesh.ts'
 import { scalp } from './scalp.ts'
 
 // The painted root is registered to the exact piece of skin it grows
@@ -48,12 +49,17 @@ combed.onBeforeCompile = (shader) => {
     float band=comb(a*.049+flow.y*1.2);
     float lift=.66+.34*cos(flow.y*11.6+sin(.039*a+flow.y*9.3));
     float cover=smoothstep(.091,.912,root.z+filaments*.638+tuft*.314+band*.12);
-    diffuseColor.rgb*=max(.34,.955+filaments+.46*tuft+.285*band)*(.85+.21*lift);
+    // White and fair hair shines through. Dark gaps between its strands look painted.
+    float pale=smoothstep(.12,.5,dot(diffuseColor.rgb,vec3(.3,.5,.2)));
+    float streaks=filaments+.74*tuft+.36*band;
+    diffuseColor.rgb*=max(.34,.955+streaks*(1.-.72*pale))*(.85+.21*lift);
     if(root.z<.999){
       // Mix in linear light instead of cutting an aliased outline out
       // of the scalp. No alpha blending or per-strand sorting.
       vec3 base=textureLod(portraits,root.xy,1.).rgb;
-      vec3 umber=base*vec3(.93,.804,.742);
+      // The sitter may have had darker hair there than this person.
+      // Right at the edge the skin itself shows, or the cut looks like a cap.
+      vec3 umber=max(base*vec3(.93,.804,.742),diffuseColor.rgb*.66*smoothstep(.02,.4,root.z+.12*filaments));
       diffuseColor.rgb=mix(umber,diffuseColor.rgb,cover);
     }
     `,
@@ -68,9 +74,18 @@ combed.onBeforeCompile = (shader) => {
       .replace(
         '#include <opaque_fragment>',
         `
-    #if NUM_DIR_LIGHTS > 0
     vec3 along=dFdx(vViewPosition)*dFdy(a)-dFdy(vViewPosition)*dFdx(a);
     along*=inversesqrt(max(1e-12,dot(along,along)));
+    // Each triangle is flat. Its smoothed normal hides the rows in the shine.
+    along=normalize(along-normal*dot(along,normal)+vec3(1e-5));
+    // Lamps and windows all round leave a soft ring of light on the strands.
+    // Without it black hair in a room is a flat shape.
+    vec3 over=normalize(normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)*1.3+normalize(vViewPosition));
+    float ring=dot(along,over)+.05+.16*tuft;
+    ring=exp(-ring*ring*15.)*max(0.,.55+(1.1*filaments+.8*tuft)*(1.-.6*pale));
+    vec3 around=reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.004));
+    outgoingLight+=around*(diffuseColor.rgb*.9+.034)*ring*cover;
+    #if NUM_DIR_LIGHTS > 0
     vec3 H=normalize(directionalLights[0].direction+normalize(vViewPosition));
     float t=dot(along,H)+.11+.12*tuft;
     float gloss=exp(-t*t*38.)*(.48+.35*filaments+.24*lift);
@@ -81,16 +96,39 @@ combed.onBeforeCompile = (shader) => {
       `,
       )
 }
+// Outline of a head of hair without a hat, as the distance from its axis in
+// millimetres: widest at `at`, closing over the crown and drawn in to the nape.
+type Outline = { most: number; at: number; under: number; nape?: number }
+const short: Outline[] = [
+  { most: 101, at: 166, under: 0.002 },
+  { most: 83, at: 150, under: 0.0032 },
+  { most: 106, at: 136, under: 0.0044, nape: 0.024 },
+]
+const upswept: Outline[] = [
+  { most: 98, at: 204, under: 0.0052 },
+  { most: 88, at: 162, under: 0.0034 },
+  { most: 113, at: 146, under: 0.0052 },
+]
+function reach(o: Outline, y: number, top: number) {
+  if (y < o.at) return o.most - o.under * (o.at - y) ** 2 - (o.nape ?? 0) * Math.max(0, o.at - 34 - y) ** 2
+  return o.most * Math.sqrt(Math.max(0, 1 - ((y - o.at) / (top - o.at)) ** 2))
+}
 export function coiffure(identity: number, skin: T.BufferGeometry) {
   const member = cast[identity],
     lady = member.coat === 1
   const tone = new T.Color(member.hair)
+  const fair = 0.55 * T.MathUtils.smoothstep(tone.r * 0.3 + tone.g * 0.59 + tone.b * 0.11, 0.06, 0.32)
   const bare = member.hat === 'bare'
+  const nape = flesh(identity).multiplyScalar(0.92)
   const random = rng(717 + identity * 543)
   const side = identity % 3 === 0 ? -1 : 1
   const wave = 1.9 + random() * 1.6
   const radius = 84 * (1 + ((member.brow ?? 1) - 1) * 0.47) + (lady ? 9 : 0) + (member.face === 5 ? 4 : 0)
-  const top = bare ? 227 : lady ? 229 : 218
+  const cropped = bare && !lady
+  const top = cropped ? 224 : bare ? 241 : lady ? 229 : 218
+  // Where the comb drew the parting, in millimetres from the middle.
+  const seam = 27 * side
+  const outline = !lady ? short : bare ? upswept : null
   const pos: number[] = [],
     uv: number[] = [],
     rgb: number[] = [],
@@ -106,11 +144,17 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
     coverage = 1,
     tU = 0,
     tV = 0,
+    // How much of the scalp shows between the clipped hairs.
+    bald = 0,
   ) {
     pos.push(x * 0.001, y * 0.001, z * 0.001)
     uv.push(u, v)
     roots.push(tU, tV, coverage)
-    rgb.push(tone.r * value, tone.g * value, tone.b * value)
+    rgb.push(
+      T.MathUtils.lerp(tone.r * value, nape.r, bald),
+      T.MathUtils.lerp(tone.g * value, nape.g, bald),
+      T.MathUtils.lerp(tone.b * value, nape.b, bald),
+    )
   }
   function join(n: number, i: number, j: number) {
     if (!(i && j)) return
@@ -143,38 +187,120 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
         0.38 * Math.cos(q * 17 - 3 * v) +
         0.2 * Math.sin(q * 27 + 6 * v)
       const division = front * Math.exp(-(((q - part) * 12) ** 2))
-      const swell = (lady ? 4.9 : wave) * ripple - division * 5
+      const swell = (lady ? 4.9 : wave) * ripple - division * (cropped ? 2 : 5)
       const start = Math.asin(clamp((root.y - 116) / (top - 116), -0.92, 0.916))
       const b = start + (pi * 0.5 - start) * v
       const r = Math.cos(b)
       const path = (b - start) * 104
-      const volume = T.MathUtils.smoothstep(path, 2, lady ? 36 : 42)
+      const yy0 = 116 + Math.sin(b) * (top - 116)
+      // Short hair lies close at the nape and fills out only above the occiput.
+      const napeward = lady
+        ? 0
+        : T.MathUtils.smoothstep(back, 0.1, 0.6) * (1 - T.MathUtils.smoothstep(yy0, 78, 142))
+      const volume = T.MathUtils.smoothstep(path, 2, lady ? 36 : 42) * (1 - 0.92 * napeward)
       const fullness = (lady ? 5 : bare ? 4 : 0) * Math.max(0, 1 - v * 2.6)
       const yy = 116 + Math.sin(b) * (top - 116) + swell * r * 0.61 * volume
       // A second sample along the same azimuth prevents the temple or
       // occipital ridge emerging through the hair, even on a wide head.
-      const under = yy < 189 ? sample(j % n, yy) : null
-      const floor = under?.u ? Math.hypot(under.x, under.z + 5) + Math.min(6.2, path * 0.32) - 0.24 : 0
-      const shell = r * (radius + swell + fullness + front * (lady ? 44 : 53) + back * 23)
-      const R = floor === 0 ? shell : T.MathUtils.lerp(floor, Math.max(shell, floor), volume)
+      const under = yy < (cropped ? 214 : 189) ? sample(j % n, yy) : null
+      const floor = under?.u
+        ? Math.hypot(under.x, under.z + 5) +
+          Math.min(6.2 - 4 * napeward, path * (0.32 - 0.22 * napeward)) -
+          0.24 +
+          // The skull has a sharp ridge here that falls between two rows of hair.
+          (outline
+            ? (lady ? 9 : 5.6) *
+              back *
+              Math.exp(-(((yy - 101) / (lady ? 19 : 27)) ** 2)) *
+              T.MathUtils.smoothstep(path, 4, lady ? 16 : 34)
+            : 0)
+        : 0
+      let shell = r * (radius + swell + fullness + front * (lady ? 44 : 53) + back * 23)
+      let filled = volume
+      if (outline) {
+        // Between brow, temple and occiput the outline follows an ellipse.
+        const long = reach(outline[c > 0 ? 0 : 2], yy, top) + 0.02,
+          wide = reach(outline[1], yy, top) + 0.02
+        shell =
+          1 / Math.hypot(c / long, s / wide) +
+          (lady ? 3.1 * ripple - 4 * division : 0.9 * ripple) * Math.min(1, r * 1.6)
+        filled = T.MathUtils.smoothstep(path, 0, lady ? 27 + 26 * front : 15)
+      }
+      let R =
+        floor === 0
+          ? shell
+          : T.MathUtils.lerp(
+              floor,
+              Math.max(shell, floor * (1 - 0.6 * T.MathUtils.smoothstep(yy, 192, 213))),
+              filled,
+            )
+      // Clipped short, the hair runs out on the neck. Follow its surface, which rises
+      // into the skull here, and stay a hair's breadth outside of it.
+      if (!lady && i && back > 0 && yy < 112) {
+        const nuchal = 73 + (bare ? 22 : 27) * T.MathUtils.smoothstep(yy, 5, 83)
+        const lift = 2.2 * T.MathUtils.smoothstep(yy, 57, 84) - 0.6
+        R = Math.max(R, 1 / Math.hypot(c / (nuchal + lift), s / (62 + lift)))
+      }
       const azimuth = Math.hypot(root.x, root.z + 5)
       const xx = (R * root.x) / azimuth - 4 * side * v * T.MathUtils.smoothstep(yy, 176, 203)
       const rear = (R * (root.z + 5)) / azimuth - 5
-      const tuck = T.MathUtils.smoothstep(back, 0.66, 0.985) * T.MathUtils.smoothstep(path, 0, 7.2)
+      const tuck =
+        T.MathUtils.smoothstep(back, 0.66, 0.985) *
+        T.MathUtils.smoothstep(path, 0, 7.2) *
+        (lady && !bare ? 1 : 0)
       const nape = -(73 + 33 * T.MathUtils.smoothstep(yy, 51, 92)) * back
       const zz = T.MathUtils.lerp(rear, Math.min(rear, nape), tuck)
-      const f = q * 286 + 6.1 * Math.sin(7 * q + v * 6.5) + 2.78 * Math.sin(19 * q + v * 9)
-      point(
-        xx,
-        yy,
-        zz,
-        f,
-        v,
-        0.764 + 0.121 * ripple - 0.29 * division,
-        clamp(path / (12.8 + back * 3.7)),
-        under?.u || root.u,
-        under?.v || root.v,
+      let f = q * 470 + 6.1 * Math.sin(7 * q + v * 6.5) + 2.78 * Math.sin(19 * q + v * 9)
+      let x = xx,
+        y = yy,
+        shade = 0.764 + 0.121 * ripple - 0.29 * division,
+        cover = clamp(path / (12.8 + back * 3.7 + (bare ? 9 * front : 0)))
+      // At the nape it does not thin out to bare skin but to stubble.
+      const stubble = lady ? 0 : 0.86 * T.MathUtils.smoothstep(back, 0.3, 0.62)
+      if (cropped) {
+        // Brilliantine and a side parting. On top the strands run across and
+        // slightly back from the parting, at the sides down and behind the ear.
+        const above = T.MathUtils.smoothstep(yy, 176, 203)
+        const off = (xx - seam) * -side
+        const drawn = T.MathUtils.smoothstep(zz, -84, 18) * above
+        const groove = Math.exp(-((off / 2.3) ** 2)) * drawn
+        const sweep =
+          off > 0 ? Math.exp(-(((off - 19) / 21) ** 2)) : 0.32 * Math.exp(-(((off + 11) / 9) ** 2))
+        y += (3.6 * sweep * (0.72 + 0.28 * front) - 1.3 * groove) * drawn
+        x += side * -1.4 * sweep * drawn
+        const across = 0.62 * zz + 0.86 * Math.abs(off) + 4.5 * Math.sin(off * 0.045 + spring)
+        // From the crown it falls to the nape, combed back a little at the sides.
+        const down = 92 * Math.abs(a) + 0.5 * (yy - 140) * (1 - 0.8 * T.MathUtils.smoothstep(back, 0.4, 1))
+        f =
+          7.2 *
+            T.MathUtils.lerp(
+              down,
+              across,
+              // The strands turn over a hand's breadth, not in one row.
+              T.MathUtils.smoothstep(zz, -84, 18) * T.MathUtils.smoothstep(yy, 138, 214),
+            ) +
+          3 * Math.sin(yy * 0.09 + zz * 0.06)
+        const clump = Math.sin(f * 0.08 + spring) * 0.6 + Math.sin(f * 0.039 + 1.7 * spring) * 0.4
+        y += 0.95 * clump * above
+        shade = 0.84 + 0.2 * clump + 0.1 * sweep * drawn - 0.3 * groove - 0.13 * (1 - above)
+        // Scalp shows through along the parting and thins towards the edges.
+        cover = Math.min(clamp(path / (13.5 + back * 30 + 8 * s ** 6)), 1 - 0.4 * groove)
+      }
+      // Clippers leave no line: from the collar up the hair grows longer over
+      // three fingers' breadth, and the lower edge runs out unevenly.
+      const ragged = 24 + 5.4 * Math.sin(a * 23 + spring) + 3.6 * Math.sin(a * 41 + 2 * spring)
+      cover = Math.max(
+        cover,
+        stubble *
+          T.MathUtils.smoothstep(path, 2, ragged + 6) *
+          (cropped ? 0.42 + 0.58 * T.MathUtils.smoothstep(path, 16, 60) : 1),
       )
+      // On fair and grey heads the same shadow would draw black stripes.
+      shade = T.MathUtils.lerp(shade, 0.8, fair)
+      const bald = lady
+        ? 0
+        : T.MathUtils.smoothstep(back, -0.02, 0.3) * (1 - T.MathUtils.smoothstep(path, 6, ragged + 22)) ** 1.3
+      point(x, y, zz, f, v, shade, cover, under?.u || root.u, under?.v || root.v, bald)
       join(n, i, j)
     }
   // Sample the newly fitted surface for loose hairs. Their tips remain
@@ -197,6 +323,7 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
   }
   // Round under the nape and fill the rolled chignon. Each strand is
   // anchored to a solid mass, including when seen from behind.
+  const knot = bare ? { w: 47, h: 41, d: 36, y: 121, z: -112 } : { w: 57, h: 49, d: 43, y: 103, z: -113 }
   if (lady) {
     for (let i = 0; i <= 18; i++)
       for (let j = 0; j <= 42; j++) {
@@ -204,9 +331,9 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
           b = pi * (i / 18 - 0.5),
           r = Math.cos(b)
         point(
-          57 * r * Math.sin(a),
-          103 + 49 * Math.sin(b),
-          -113 + 43 * r * Math.cos(a),
+          knot.w * r * Math.sin(a),
+          knot.y + knot.h * Math.sin(b),
+          knot.z + knot.d * r * Math.cos(a),
           a * 252 + b * 32,
           b,
           0.59 + 0.11 * Math.sin(a * 13 + b),
@@ -239,14 +366,16 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
           pointAt.z,
           shift + q * width * 2.2 + 2.28 * Math.sin(t * 6.3 + 0.05 * shift),
           t,
-          light * (0.74 + 0.26 * h) * (0.56 + 0.44 * w),
+          // A single hair has no shaded edge. It would read as an ink stroke.
+          width < 0.2 ? light * 1.15 : light * (0.74 + 0.26 * h) * (0.56 + 0.44 * w),
         )
         join(count, i, j)
       }
     }
   }
 
-  for (let i = 0; i < 202; i++) {
+  // Single hairs along a short, brushed front would only flicker.
+  for (let i = 0; i < (cropped ? 46 : bare ? 120 : 202); i++) {
     const j = i < 166 ? n * 0.25 + random() * n * 0.5 : random() * n
     const a = (2 * pi * j) / n - pi
     const turn = Math.abs(a) < 1.11 ? Math.tanh((a - part) * 4.5) : Math.sign(a)
@@ -303,31 +432,12 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
           const t = k / 8,
             b = a + t * 1.36
           p.push([
-            s * (56 - 40 * t) * Math.sin(b),
-            103 + (51 - 34 * t) * Math.cos(b),
-            -109 - 48 * Math.sin(t * 2.23),
+            s * (knot.w - 1 - 0.7 * knot.w * t) * Math.sin(b),
+            knot.y + (knot.h + 2 - 0.69 * knot.h * t) * Math.cos(b),
+            knot.z + 4 - 1.12 * knot.d * Math.sin(t * 2.23),
           ])
         }
         lock(p, 13.4, 6, 0.71 + random() * 0.21)
-      }
-      for (let j = 0; j < 13; j++) {
-        const d = random() * 3.4
-        const z = 23 + random() * 1.8
-        const h = random() * 5
-        lock(
-          [
-            [s * 74, 139, z + 8],
-            [s * (79 + d), 129, z + 6],
-            [s * (81 + d), 116 + h, z + 4],
-            [s * (79 + d), 111 + h, z + 9],
-            [s * 77, 107 + h, z + 14],
-            [s * 72, 105 + h, z + 11],
-          ],
-          0.094 + random() * 0.196,
-          0.18,
-          0.56 + random() * 0.5,
-          10,
-        )
       }
     }
   const g = new T.BufferGeometry()
@@ -338,6 +448,8 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
   g.setIndex(idx)
   g.computeVertexNormals()
   const hair = new T.Mesh(g, combed)
-  hair.castShadow = hair.receiveShadow = true
+  hair.receiveShadow = true
+  // The head below casts the same shadow. A short cut would only stipple it.
+  hair.castShadow = !cropped
   return hair
 }

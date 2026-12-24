@@ -39,6 +39,12 @@ function swag(k: Craft, x: number, y: number, z: number, w: number) {
     k.tube(gilt, x + w * s, y + 0.048, z, 0.019, 0.115, 0.45, 8)
   }
 }
+const cornice = (h: number) => [
+  [h - 0.334, 0.073, 0.168],
+  [h - 0.228, 0.175, 0.145],
+  [h - 0.132, 0.07, 0.203],
+  [h - 0.06, 0.079, 0.253],
+]
 // Construct walls on local XY with the finished surface facing +Z.
 export function panel(k: Craft, x: number, w: number, h: number, white = false, mirror = false) {
   const wood = white ? '3' : walnut,
@@ -61,13 +67,23 @@ export function panel(k: Craft, x: number, w: number, h: number, white = false, 
     [0.09, 0.18, 0.149],
     [0.811, 0.078, 0.154],
     [0.883, 0.042, 0.182],
-    [h - 0.334, 0.073, 0.168],
-    [h - 0.228, 0.175, 0.145],
-    [h - 0.132, 0.07, 0.203],
-    [h - 0.06, 0.079, 0.253],
+    ...cornice(h),
   ]) {
     k.box(dark, x, y, t / 2, w, d, t)
     k.box(gilt, x, y + d * 0.36, t, w, 0.012, 0.016)
+  }
+}
+// The wall above a doorway, with the cornice of its neighbours carried across.
+export function overdoor(k: Craft, w: number, from: number, h: number) {
+  k.box(walnut, 0, (from + h) / 2, 0.043, w, h - from, 0.086)
+  const top = h - 0.39
+  if (top - from > 0.2) {
+    trim(k, 0, (from + top) / 2, 0.1, w - 0.3, top - from - 0.12, '1', 0.05)
+    trim(k, 0, (from + top) / 2, 0.13, w - 0.3, top - from - 0.12, gilt, 0.012)
+  }
+  for (const [y, d, t] of cornice(h)) {
+    k.box('1', 0, y, t / 2, w, d, t)
+    k.box(gilt, 0, y + d * 0.36, t, w, 0.012, 0.016)
   }
 }
 export function suiteWall(k: Craft, a: number, b: number, h: number, white = false, mirror = -1) {

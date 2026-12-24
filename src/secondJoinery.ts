@@ -1,3 +1,4 @@
+import { plasterCeiling } from './ceilings.ts'
 import * as T from 'three'
 import { Craft, half, sides, pi, brass, cream, dayglass, light, lit } from './craft.ts'
 import { border } from './joinery.ts'
@@ -106,14 +107,14 @@ function cornice(a: Craft, w: number, H: number) {
   }
 }
 function raised(a: Craft, x: number, y: number, z: number, w: number, h: number) {
-  a.box(oak, x, y, z, w, h, 0.045)
+  a.box(rail, x, y, z, w, h, 0.045)
   border(a, x, y, z + 0.02, w, h, shadow, 0.012)
   border(a, x, y, z + 0.032, w - 0.036, h - 0.036, edge, 0.024)
   border(a, x, y, z + 0.044, w - 0.07, h - 0.07, cut, 0.018)
   a.box(rail, x, y, z + 0.031, w - 0.128, h - 0.114, 0.025)
 }
 function dado(a: Craft, w: number) {
-  a.box(oak, 0, 0.506, 0.023, w, 1.014, 0.062)
+  a.box(rail, 0, 0.506, 0.023, w, 1.014, 0.062)
   a.box(cut, 0, 0.081, 0.071, w, 0.162, 0.113)
   a.box(edge, 0, 0.189, 0.079, w, 0.038, 0.073)
   a.box(rail, 0, 0.68, 0.086, w, 0.073, 0.122)
@@ -122,7 +123,7 @@ function dado(a: Craft, w: number) {
 }
 function section(a: Craft, x: number, w: number, H: number) {
   const b = new Craft()
-  b.box(oak, 0, H / 2, -0.043, w, H, 0.12)
+  b.box(rail, 0, H / 2, -0.043, w, H, 0.12)
   dado(b, w)
   raised(b, 0, 1.704, 0.054, w - 0.179, 1.664)
   b.box(rail, w * 0.5 - 0.033, 1.667, 0.069, 0.059, 1.839, 0.105)
@@ -144,7 +145,7 @@ const windowShape = (() => {
 })()
 function windowPair(w: number, H: number) {
   const a = new Craft()
-  a.box(oak, 0, H / 2, -0.046, w, H, 0.128)
+  a.box(rail, 0, H / 2, -0.046, w, H, 0.128)
   dado(a, w)
   for (const s of sides) {
     const x = 0.511 * s
@@ -183,7 +184,7 @@ function windowPair(w: number, H: number) {
   }
   for (const x of [-1, 1]) {
     const d = (w - 2.18) / 2
-    a.box(oak, x * (1.09 + d / 2), 1.66, 0.061, d, 1.913, 0.083)
+    a.box(rail, x * (1.09 + d / 2), 1.66, 0.061, d, 1.913, 0.083)
     raised(a, x * (1.09 + d / 2), 1.705, 0.091, d - 0.069, 1.627)
   }
   a.box(oak, 0, 1.053, 0.104, 2.204, 0.086, 0.177)
@@ -192,7 +193,7 @@ function windowPair(w: number, H: number) {
   return a
 }
 function entrance(a: Craft, H: number) {
-  a.box(oak, 0, 1.021, 0.021, 1.096, 2.038, 0.105)
+  a.box(rail, 0, 1.021, 0.021, 1.096, 2.038, 0.105)
   for (const s of sides) {
     a.box(rail, s * 0.606, 1.034, 0.074, 0.112, 2.075, 0.127)
     a.box(edge, s * 0.648, 1.034, 0.139, 0.017, 2.075, 0.032)
@@ -200,7 +201,8 @@ function entrance(a: Craft, H: number) {
     raised(a, 0.229 * s, 0.467, 0.083, 0.382, 0.606)
   }
   for (const y of [0.244, 1.026, 1.855]) a.tube(brass, -0.539, y, 0.119, 0.014, 0.146)
-  a.box(oak, 0, (H + 2.04) * 0.5, 0.042, 1.216, H - 2.04, 0.101)
+  // Meets the wall on either side, or daylight shows through the joints.
+  a.box(rail, 0, (H + 2.04) * 0.5, 0.042, 1.36, H - 2.04, 0.101)
   a.box(rail, 0, 2.109, 0.099, 1.393, 0.158, 0.127)
   a.box(edge, 0, 2.184, 0.112, 1.437, 0.022, 0.171)
   a.box(enamel('D DECK'), 0, 2.362, 0.113, 0.792, 0.188, 0.04)
@@ -241,7 +243,7 @@ function sideboard(k: Craft, f: Floor, H: number) {
   cornice(a, 2.12, H)
   k.merge(a, 0, 0, rear, pi)
   const b = new Craft()
-  b.box(oak, 0, H * 0.5, -0.053, 2.12, H, 0.19)
+  b.box(rail, 0, H * 0.5, -0.053, 2.12, H, 0.19)
   b.box('0/2/1', 0, 0.542, 0.181, 2.166, 1.084, 0.574)
   b.box(rail, 0, 0.054, 0.201, 2.234, 0.109, 0.575)
   for (let i = 0; i < 4; i++) {
@@ -383,12 +385,29 @@ function lighting(k: Craft, f: Floor, root: T.Group, L: number, H: number) {
     }
   }
   for (const x of [-11.739, -3.913, 3.913, 11.739])
-    for (const z of [-6.178, 6.178]) lit(root, x, 2.467, z, 5.18, 12.1, 0xffdfc5)
+    for (const z of [-6.178, 6.178]) lit(root, x, 2.06, z, 5.18, 12.1, 0xffdfc5)
 }
 
 export function hall(k: Craft, f: Floor, root: T.Group, W: number, L: number, H: number) {
   k.box(pattern('linoleum'), 0, -0.064, 0, 2 * W, 0.128, 2 * L)
-  k.box(pattern('ceiling'), 0, H + 0.048, 0, 2 * W, 0.096, 2 * L)
+  // White boarded panels between the deck beams, lit by the lamps under them.
+  const at: [number, number][] = []
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (i || j >= 0) at.push([i * 3.913, j * 3.089])
+  k.box(
+    plasterCeiling('panels', 2 * W, 2 * L, [1.3, 1.03], { at, drop: 0.42, base: 0.7, power: 0.9 }),
+    0,
+    H + 0.048,
+    0,
+    2 * W,
+    0.096,
+    2 * L,
+  )
+  for (let j = -4; j <= 3; j++) {
+    const z = (j + 0.5) * 3.089
+    if (Math.abs(z) > L - 0.2) continue
+    k.box(cream, 0, H - 0.06, z, 2 * W, 0.13, 0.17)
+    k.box(cream, 0, H - 0.128, z, 2 * W, 0.018, 0.26)
+  }
   fittings(k, f, W, L, H)
   lighting(k, f, root, L, H)
 }

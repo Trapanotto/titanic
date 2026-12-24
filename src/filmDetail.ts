@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { light, ports } from './craft.ts'
 import { cast } from './cast.ts'
+import { filmBatches } from './filmBatches.ts'
 
 // In the two long shots before the evacuation an adult is only 6–12
 // pixels tall. Instance the silhouettes together, following the actual
@@ -55,7 +56,12 @@ function distantPassengers(board: T.Group) {
 // illuminated windows, lifeboats, funnels and flooding in that reflection.
 // Layer 1 holds detail seen by the movie camera. Layer 2 holds fine
 // hardware which falls below a pixel in the wide tracking shots.
-export function filmDetail(ship: T.Group, passengers: T.Group, camera: T.PerspectiveCamera) {
+export function filmDetail(
+  ship: T.Group,
+  passengers: T.Group,
+  camera: T.PerspectiveCamera,
+  still: T.Object3D[] = [],
+) {
   const parts: [T.Mesh, number, number][] = []
   const m = new T.Matrix4()
   function trim(mesh: T.InstancedMesh) {
@@ -90,18 +96,47 @@ export function filmDetail(ship: T.Group, passengers: T.Group, camera: T.Perspec
   })
   for (const person of passengers.children)
     person.traverse((node) => {
-      if (node instanceof T.Mesh && !(node instanceof T.InstancedMesh))
+      // The shadows at their feet are repeated pieces as well.
+      if (node instanceof T.Mesh && node.layers.mask === 1)
         parts.push([node, node.layers.mask, person.userData.role ? 4 : 2])
     })
+  const film = new Map(parts.map(([mesh, , mask]) => [mesh, mask]))
+  const swaps = still.map((parent) => filmBatches(parent, (mesh) => film.get(mesh) ?? mesh.layers.mask))
   const showPeople = distantPassengers(passengers)
   let active = false
   const original = camera.layers.mask
-  return (enabled: boolean, far = false) => {
+  // An adult is drawn as a silhouette below a fiftieth of the picture's height.
+  const people = passengers.children.filter((n) => n.userData.role)
+  const eye = new T.Vector3(),
+    at = new T.Vector3()
+  function distant() {
+    if (!passengers.visible) return false
+    passengers.updateWorldMatrix(true, false)
+    eye.copy(camera.position)
+    passengers.worldToLocal(eye)
+    let near = Infinity
+    for (const { position } of people) near = Math.min(near, at.copy(position).distanceToSquared(eye))
+    return 1.75 / (Math.sqrt(near) * 2 * Math.tan((camera.fov * Math.PI) / 360)) < 0.02
+  }
+  const layers = (enabled: boolean, silhouettes = false) => {
+    const far = enabled && silhouettes && distant()
     if (enabled !== active) {
       for (const [mesh, saved, film] of parts) mesh.layers.mask = enabled ? film : saved
+      for (const swap of swaps) swap(enabled)
       active = enabled
     }
-    showPeople(enabled && far && passengers.visible)
+    showPeople(far)
     camera.layers.mask = enabled ? original | (far ? 10 : 6) : original
+    return far
   }
+  // The view of the whole ship keeps every fitting. Only its passengers become
+  // silhouettes as long as they are as small as in the film.
+  layers.crowd = () => {
+    const far = distant()
+    showPeople(far)
+    camera.layers.mask = far ? original | 8 : original
+    if (far) for (const person of people) person.visible = false
+    return far
+  }
+  return layers
 }

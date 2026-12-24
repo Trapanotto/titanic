@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { light, type Craft } from './craft.ts'
+import { paintOf } from './joining.ts'
+import { tintOf } from './lobbies.ts'
 
 // Outside a shadow map Three treats every object as fully sunlit. In the
 // long, enclosed passages let the window light taper to zero instead.
@@ -56,8 +58,13 @@ function fixedLight(source: T.MeshStandardMaterial, deck: number) {
   if (cached) return cached
   const m = source.clone()
   m.shadowSide = T.DoubleSide
+  const { finish, tile } = source.userData
+  const tint = tintOf(deck, finish === 'boiserie' ? finish : tile)
+  if (tint) m.color.multiply(new T.Color(...tint))
   const hook = source.onBeforeCompile
-  m.customProgramCacheKey = () => source.customProgramCacheKey() + '-corridor-v3'
+  m.userData.finish =
+    'corridor ' + deck + ' ' + (paintOf(source) ? (source.userData.finish ?? '') : source.uuid)
+  m.customProgramCacheKey = () => source.customProgramCacheKey() + '-corridor-v4'
   m.onBeforeCompile = (shader, renderer) => {
     hook.call(m, shader, renderer)
     shader.uniforms.lampPositions = { value: lamps.get(deck) }
@@ -66,7 +73,11 @@ function fixedLight(source: T.MeshStandardMaterial, deck: number) {
       shader.vertexShader.replace(
         '#include <project_vertex>',
         `
-     vec4 shipPoint = modelMatrix * instanceMatrix * vec4(transformed, 1.);
+     vec4 shipPoint = vec4(transformed, 1.);
+     #ifdef USE_INSTANCING
+     shipPoint = instanceMatrix * shipPoint;
+     #endif
+     shipPoint = modelMatrix * shipPoint;
      passagePoint = shipPoint.xyz - vec3(0.,modelMatrix[3].y,0.);
      #include <project_vertex>`,
       )
@@ -102,10 +113,14 @@ function fixedLight(source: T.MeshStandardMaterial, deck: number) {
        warm+=1.22*pools(pHall,flatNormal,row+.5)*smoothstep(6.3,7.76,abs(pHall.z));
      float shaft=abs(pHall.x+53.)<abs(pHall.x-30.)?-53.:30.;
      float land=pHall.x-shaft;
-     if(abs(land)<5.1 && abs(pHall.z)<5.4){
+     // Out over the passage the landing's lamps fade away. They used to stop in
+     // a straight line across its ceiling and beam.
+     float over=abs(pHall.z);
+     if(abs(land)<5.1 && over<7.2){
+       float reach=(1.-smoothstep(4.9,7.2,over))*mix(1.,1.-smoothstep(3.2,5.1,abs(land)),smoothstep(4.6,5.3,over));
        float downlight=fixture(vec3(-land,2.11-pHall.y,sign(pHall.z)*3.78-pHall.z),flatNormal);
        float sconce=fixture(vec3(sign(land)*4.51-land,1.87-pHall.y,.92-mod(pHall.z+.92,1.84)),flatNormal);
-       warm+=downlight+.49*sconce;
+       warm+=(downlight+.49*sconce)*reach;
      }
      reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.96,1.094,.458)*warm;
    `,

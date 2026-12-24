@@ -49,7 +49,10 @@ export function chair(k: Craft, x: number, z: number, yaw: number, color: Finish
   }
   a.box(frame, 0, 0.378, 0, w, 0.079, 0.46)
   a.put(cushion, wide ? '34/2/2' : color, [0, 0.441, 0], [w, 0.114, 0.47])
-  a.box(frame, 0, 0.73, -0.245, w, 0.436, 0.083, 0, -0.136)
+  // Rails and slats, with the padding set between them.
+  a.box(frame, 0, 0.905, -0.268, w * 0.98, 0.085, 0.05, 0, -0.136)
+  a.box(frame, 0, 0.555, -0.221, w * 0.94, 0.06, 0.042, 0, -0.136)
+  for (let i = -2; i <= 2; i++) a.box(frame, i * w * 0.17, 0.73, -0.252, 0.034, 0.32, 0.018, 0, -0.136)
   a.put(cushion, wide ? '34/2/2' : color, [0, 0.728, -0.208], [w - 0.061, 0.365, 0.108], [-0.136, 0, 0])
   a.ball(frame, 0, 0.94, -0.277, w * 0.54, 0.056, 0.051)
   a.shade(0, 0, w * 1.84, 1.12)

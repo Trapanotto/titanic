@@ -44,7 +44,7 @@ try {
       const ctx = new OfflineAudioContext(2, 36000, 48000)
       const mix = ctx.createGain()
       mix.connect(ctx.destination)
-      trainingBeat({ ctx, mix, enabled: true }, kind, 1.54, 1.64, 0.99)
+      trainingBeat({ ctx, mix, effectBus: mix, ambientBus: mix, enabled: true }, kind, 1.54, 1.64, 0.99)
       const audio = await ctx.startRendering()
       levels.push([0, 1].map((ch) => audio.getChannelData(ch).reduce((a, b) => Math.max(a, Math.abs(b)), 0)))
     }
@@ -80,6 +80,8 @@ try {
       [nearX, nearZ],
       { timeout: 5600 },
     )
+    // Somebody walking past may have made the visitor step aside a little.
+    const from = await p.evaluate(() => ({ ...qa.world.state.view }))
     await p.keyboard.press('r')
     await action('rise')
     const chosen = await p.evaluate(() => qa.world.state.view)
@@ -94,7 +96,7 @@ try {
     await p.keyboard.press('r')
     await action('sit')
     const back = await p.evaluate(() => qa.world.state.view)
-    assert.ok(Math.hypot(x - back.x, z - back.z) < 0.012, id)
+    assert.ok(Math.hypot(from.x - back.x, from.z - back.z) < 0.012, id)
   }
   await p.evaluate(() => (qa.world.state.night = true))
   await move(0.051, 5.479, 0.124, -0.103)

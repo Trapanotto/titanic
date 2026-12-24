@@ -1,11 +1,12 @@
 import * as T from 'three'
+import { panels, plasterCeiling } from './ceilings.ts'
 import { Craft, half, pi, sides, lit, brass, cream, type Tick } from './craft.ts'
 import type { Place } from './catalog.ts'
 import type { Floor } from './walk.ts'
 import { company } from './company.ts'
 import { ritzGalley } from './ritzGalley.ts'
 import { gilt, trellis, posy, ritzTables } from './ritzTable.ts'
-import { bronze, electrolier, portWindows, sharedWall, suiteWall, trim } from './ritzWall.ts'
+import { bronze, electrolier, portWindows, overdoor, sharedWall, suiteWall, trim } from './ritzWall.ts'
 import { lobbyDoor, lobbyDepth, portBay } from './mealDoors.ts'
 
 function buffet(k: Craft, f: Floor, L: number) {
@@ -43,7 +44,7 @@ function buffet(k: Craft, f: Floor, L: number) {
 function vestibule(k: Craft, f: Floor, root: T.Group, ticks: Tick[], W: number, L: number, H: number) {
   const hall = 14.18
   k.box('10/6/5', 0, -0.061, L + lobbyDepth * 0.5, W * 2, 0.122, lobbyDepth)
-  k.box('14/6/4', 0, H + 0.061, L + lobbyDepth * 0.5, W * 2, 0.122, lobbyDepth)
+  k.box(panels(W * 2, lobbyDepth), 0, H + 0.061, L + lobbyDepth * 0.5, W * 2, 0.122, lobbyDepth)
   for (const s of sides) {
     const a = new Craft()
     suiteWall(a, -lobbyDepth / 2, lobbyDepth / 2, H, true, 5)
@@ -112,14 +113,26 @@ export function ritz(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place)
     X = W + portBay
   f.region = [-W + 0.135, X - 0.265, -L + 0.142, lobbyDoor - 0.081]
   f.add((X + W) / 2, L + lobbyDepth / 2, X - W, lobbyDepth)
-  f.spawn = { x: 0.07, z: L - 1.128, yaw: -0.211, pitch: -0.113 }
+  f.spawn = { x: 0.07, z: L - 2.7, yaw: -0.211, pitch: -0.113 }
   k.box(trellis(true), portBay * 0.5, -0.064, 0, W + X, 0.128, 2 * L)
-  k.box('14/7/7', portBay * 0.5, H + 0.059, 0, W + X, 0.118, 2 * L)
+  const roses = [-4.251, 2.641, 7.799].flatMap((x) =>
+    [-4.025, 4.025].map((z): [number, number] => [x - portBay / 2, z]),
+  )
+  k.box(
+    plasterCeiling('strapwork', W + X, 2 * L, 2.3, { at: roses, drop: 0.62, base: 0.66, power: 1.1 }),
+    portBay * 0.5,
+    H + 0.059,
+    0,
+    W + X,
+    0.118,
+    2 * L,
+  )
   sharedWall(k, root, W, L, H)
   portWindows(k, X, L, H)
   const front = new Craft()
   suiteWall(front, -X, -1.15, H, false, 4)
   suiteWall(front, 1.15, W, H)
+  overdoor(front, 2.32, 2.3, H)
   k.merge(front, 0, 0, L, pi)
   const rear = new Craft()
   suiteWall(rear, -W, X, H, false, 4)
@@ -138,12 +151,17 @@ export function ritz(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place)
       electrolier(k, x, z, H)
       lit(root, x, H - 0.687, z, 6.9, 8.54, 0xffd8aa)
     }
-    k.box(cream, x, H - 0.045, 0, 0.121, 0.093, 2 * L)
+    // The girder stops at each ceiling rose instead of cutting through it.
+    for (const [z, length] of [
+      [0, 2 * (4.025 - 0.54)],
+      ...sides.map((s) => [(s * (L + 4.025 + 0.54)) / 2, L - 4.025 - 0.54]),
+    ])
+      k.box(cream, x, H - 0.045, z, 0.121, 0.093, length)
   }
   buffet(k, f, L)
   ritzTables(k, f, root, ticks)
   vestibule(k, f, root, ticks, W, L, H)
-  const person = company(root, ticks, undefined, f)
+  const person = company(root, ticks, undefined, f, 'dinner')
   person(4.986, 0.36, 'steward', 0, 5.74)
   person(0.497, 16.414, 'steward', pi, 1.84)
   person(-2.585, 16.105, 'lady', -0.417)

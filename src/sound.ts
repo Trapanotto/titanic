@@ -1,6 +1,8 @@
 import { Foley, type Listener } from './foley.ts'
 import { rng, clamp } from './craft.ts'
 import { fadeAt } from './sequence.ts'
+import { strike } from './bell.ts'
+import { FilmSound } from './filmSound.ts'
 import { morsePulses } from './morse.ts'
 export class Sound {
   enabled = true
@@ -26,7 +28,7 @@ export class Sound {
   draught?: GainNode
   flue?: StereoPannerNode
   lastFoot = 0
-  lastFilm = 0
+  film?: FilmSound
   wake() {
     if (!this.enabled) return
     if (this.ctx) {
@@ -119,7 +121,8 @@ export class Sound {
     this.carrier?.stop()
     this.carrier = undefined
   }
-  morse(message: string) {
+  // Each station has its note; the buzz is the spark behind it.
+  morse(message: string, hz = 731, force = 0.18) {
     this.stopMorse()
     const c = this.ctx
     if (!c || !this.enabled) return
@@ -127,13 +130,14 @@ export class Sound {
     if (!pulses.length) return
     const osc = (this.carrier = c.createOscillator())
     const volume = c.createGain()
-    osc.frequency.value = 731
+    osc.frequency.value = hz
+    if (hz !== 731) osc.type = 'triangle'
     osc.connect(volume).connect(this.effectBus!)
     const t = c.currentTime
     for (const [start, end] of pulses) {
       volume.gain.setValueAtTime(0, t + start)
-      volume.gain.linearRampToValueAtTime(0.18, t + start + 0.006)
-      volume.gain.setValueAtTime(0.18, t + end - 0.006)
+      volume.gain.linearRampToValueAtTime(force, t + start + 0.006)
+      volume.gain.setValueAtTime(force, t + end - 0.006)
       volume.gain.linearRampToValueAtTime(0, t + end)
     }
     osc.onended = () => {
@@ -141,6 +145,50 @@ export class Sound {
     }
     osc.start(t)
     osc.stop(t + pulses.at(-1)![1])
+  }
+  // Up on the mast the wind sings in the stays.
+  aloft = 0
+  // A purr is breath cut into some twenty-five beats a second, in and out. A
+  // happy dog pants.
+  creature(kind: 'dog' | 'cat' | 'top') {
+    if (!this.enabled || !this.ctx || !this.buffer) return
+    const c = this.ctx,
+      purring = kind === 'cat',
+      length = purring ? 6.4 : 3.2,
+      source = c.createBufferSource(),
+      filter = c.createBiquadFilter(),
+      volume = c.createGain()
+    source.buffer = this.buffer
+    source.loop = true
+    filter.type = purring ? 'lowpass' : 'bandpass'
+    filter.frequency.value = purring ? 210 : 1450
+    filter.Q.value = purring ? 0.8 : 0.7
+    const rate = 200,
+      curve = new Float32Array(Math.round(length * rate))
+    for (let i = 0; i < curve.length; i++) {
+      const t = i / rate,
+        ends = Math.min(1, t * 2, (length - t) * 1.4)
+      if (kind === 'top') {
+        // The hum of wood on wood, sinking as it slows.
+        curve[i] = 0.034 * Math.max(0, ends) * (1 - t / length) * (0.8 + 0.2 * Math.sin(t * 57))
+        continue
+      }
+      const breath = purring ? 0.62 + 0.38 * Math.sin(t * 4.1) : Math.max(0, Math.sin(t * 13)) ** 1.6
+      const beat = purring ? Math.max(0, Math.sin(2 * Math.PI * (25 + 2 * Math.sin(t * 4.1)) * t)) ** 2 : 1
+      curve[i] = Math.max(0, ends) * breath * beat * (purring ? 0.62 : 0.05)
+    }
+    volume.gain.setValueCurveAtTime(curve, c.currentTime + 0.02, length)
+    source
+      .connect(filter)
+      .connect(volume)
+      .connect(this.effectBus ?? c.destination)
+    source.start(c.currentTime, 1.3, length + 0.1)
+  }
+  bell(strokes = 1, force = 0.9) {
+    this.wake()
+    if (!this.ctx || !this.enabled) return
+    for (let i = 0; i < strokes; i++)
+      strike(this.ctx, this.effectBus!, this.ctx.currentTime + 0.02 + i * 0.62, force)
   }
   update(id: string, t: number, moving: boolean, paused: boolean, listener?: Listener) {
     const c = this.ctx
@@ -175,35 +223,34 @@ export class Sound {
       c.currentTime,
       0.049,
     )
-    this.sea!.gain.setTargetAtTime(run * (open ? 0.134 : hot ? 0.142 : 0.034) * swell, c.currentTime, 0.22)
-    this.wind!.gain.setTargetAtTime(run * (open ? 0.022 : hot ? 0.021 : 0.005) * swell, c.currentTime, 0.19)
-    this.motor!.gain.setTargetAtTime(
-      run * (hot ? 0.043 : 0.008) * (film ? 1 - fadeAt(15, 19, t) : 1),
+    this.sea!.gain.setTargetAtTime(
+      run * (film ? 0.07 : open ? 0.134 : hot ? 0.142 : 0.034) * swell,
+      c.currentTime,
+      0.22,
+    )
+    this.wind!.gain.setTargetAtTime(
+      run * (open ? 0.022 * (1 + 2.6 * this.aloft) : hot ? 0.021 : 0.005) * swell,
       c.currentTime,
       0.19,
     )
+    this.motor!.gain.setTargetAtTime(
+      run * (hot ? 0.043 : film ? 0.024 : 0.008) * (film ? 1 - fadeAt(15, 19, t) : 1),
+      c.currentTime,
+      0.19,
+    )
+    if (film) (this.film ??= new FilmSound(c, this.buffer!, this.effectBus!)).update(t, c.currentTime, paused)
+    else if (this.film) {
+      this.film.leave(c.currentTime)
+      this.film = undefined
+    }
     if (paused) return
     if (moving && !this.samples?.buffers.has('wood') && c.currentTime - this.lastFoot > 0.435) {
       this.tone(hot ? 1760 : 585, 97, 0.255, 0.206, true)
       this.lastFoot = c.currentTime
     }
     if (film) {
-      if (t < this.lastFilm) this.lastFilm = 0
-      for (const at of [5.15, 5.77, 6.38, 12, 13.1, 15, 38, 49.84, 52.14, 54.8, 56.14, 60.6, 66]) {
-        if (at > this.lastFilm && at <= t) {
-          if (at < 10) {
-            this.tone(883, 879, 0.218, 1.64)
-            this.tone(1529, 1519, 0.103, 1.23)
-          } else {
-            this.tone(93, 28, 0.57, 3.67)
-            this.tone(2856, 87, 0.88, 4.16, true)
-            this.tone(134, 42, 0.238, 2.32)
-          }
-        }
-      }
-      this.lastFilm = t
       this.wind!.gain.setTargetAtTime(
-        0.04 + 0.082 * clamp((t - 39) / 20) * (1 - fadeAt(64, 70, t)),
+        0.014 + 0.03 * clamp((t - 38) / 20) * (1 - fadeAt(64, 70, t)),
         c.currentTime,
         0.15,
       )

@@ -274,7 +274,7 @@ function ceiling(k: Craft, W: number, L: number, H: number) {
   }
   k.box(chalk, beam, H - 0.118, 0, 0.151, 0.236, L * 2)
   k.box(cream, beam, H - 0.251, 0, 0.188, 0.029, L * 2)
-  k.box(sage, beam, H - 0.271, 0, 0.163, 0.013, L * 2)
+  k.box(chalk, beam, H - 0.271, 0, 0.121, 0.013, L * 2)
 }
 function pantry(k: Craft) {
   k.box('20/2/1', 0, 0.433, 0.208, 1.311, 0.837, 0.411)
@@ -326,7 +326,8 @@ function endWall(k: Craft, W: number, H: number, entrance: boolean) {
       frame(k, s * 0.246, 0.523, 0.121, 0.403, 0.844, 0.034, 0x935c36)
     }
     k.box(chalk, 0, 2.083, 0.096, 1.1, 0.086, 0.123)
-    k.tube(dayglass, 0, 1.496, 0.124, 0.21, 0.014, 1, 40, 0, half)
+    // The lobby lies behind it, not the sea: ground glass with lamplight on it.
+    k.tube(0xd9c7a0, 0, 1.496, 0.124, 0.21, 0.014, 1, 40, 0, half)
     for (const r of [0.218, 0.254]) k.ring(brass, 0, 1.496, 0.144, r, 0.016)
     for (let i = 0; i < 16; i++)
       k.ball(0x9e7138, 0.236 * Math.cos((i * pi) / 8), 1.496 + 0.236 * Math.sin((i * pi) / 8), 0.151, 0.007)

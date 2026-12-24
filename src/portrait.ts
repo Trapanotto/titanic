@@ -3,6 +3,7 @@ import { cast } from './cast.ts'
 import { complexion, features, expression } from './expression.ts'
 import { details } from './profile.ts'
 import { roundProfile } from './jaw.ts'
+import { onPhone } from './assets.ts'
 import { spectacles, hat } from './outfitter.ts'
 import { bonnet } from './millinery.ts'
 import landmarks from './landmarks.json' with { type: 'json' }
@@ -157,8 +158,9 @@ export function portrait(head: T.Group, identity: number, distant = false) {
   if (distant) {
     // The silhouette is still a solid articulated model beyond the close-up range.
     const k = new Craft()
-    const hair = member.hair
-    k.ball(hair, 0, 0.119, -0.031, 0.083, 0.109, 0.094)
+    // A ball for the hair passes on a phone. On a large screen it looks like a bathing cap.
+    if (onPhone()) k.ball(member.hair, 0, 0.119, -0.031, 0.083, 0.109, 0.094)
+    else details(head, identity, face(identity, false))
     if (member.hat !== 'bare') {
       const c = member.hatTone ?? [0x211d1c, 0xa3845e, 0, 0x141829, 0x4c4238, 0xdac29a][id]
       k.tube(

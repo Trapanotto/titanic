@@ -3,7 +3,7 @@ const meetings: Record<string, Encounter> = {
   officer: {
     name: 'Offizier',
     opening: 'Eine klare Sicht heute. Von der Brücke aus können Sie bis über den Bug sehen.',
-    answer: 'Wo wird das Schiff gesteuert?',
+    answer: 'Zur Kommandobrücke',
     target: 'bridge',
   },
   guest: {
@@ -34,7 +34,7 @@ const meetings: Record<string, Encounter> = {
     target: 'engine',
   },
 }
-export function encounter(id: string, role: string, night: boolean) {
+export function encounter(id: string, role: string, night: boolean, evening = false) {
   if (role === 'reader')
     return id === 'promenade'
       ? {
@@ -52,6 +52,33 @@ export function encounter(id: string, role: string, night: boolean) {
           answer: 'Zum Schreibzimmer',
           target: 'writing',
         }
+  if (role === 'musician')
+    return {
+      name: 'Musiker der Bordkapelle',
+      opening:
+        'Das Liederbuch der Reederei hat mehr als dreihundert Nummern, und wir sollen jede auf Zuruf spielen. Der Flügel ist gerade frei. Setzen Sie sich, dann machen wir solange Pause.',
+      answer: '',
+      target: '',
+    }
+  if (evening && ['boat', 'fore', 'promenade'].includes(id) && ['lady', 'guest'].includes(role))
+    return {
+      name: meetings[role].name,
+      opening:
+        'Sehen Sie nur, die Sonne steht genau über unserem Weg. So ruhig soll das Meer hier selten sein. Unten rufen sie gleich zum Abendessen.',
+      answer: 'Zum Speisesaal',
+      target: 'dining',
+    }
+  if (id === 'nest')
+    return {
+      name: 'Matrose im Ausguck',
+      opening: evening
+        ? 'Jetzt blendet sie noch, in einer halben Stunde ist es stockdunkel. Dann heißt es starren, bis einem die Augen tränen.'
+        : night
+          ? 'Kein Mond, kein Wind, nicht einmal Brandung. Ein Eisberg wäre heute Nacht erst zu sehen, wenn er die Sterne verdeckt. Ein Fernglas hat man uns nicht mitgegeben.'
+          : 'Zwei Stunden Wache, dann werden wir abgelöst. Der Kasten für das Fernglas ist leer, es fehlt seit Southampton. Schauen Sie sich um: weiter oben kommt an Bord niemand hin.',
+      answer: '',
+      target: '',
+    }
   if (id === 'writing' && role === 'steward')
     return {
       name: 'Steward',

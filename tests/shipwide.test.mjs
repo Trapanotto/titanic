@@ -23,7 +23,7 @@ globalThis.document = {
 }
 await materials()
 
-test('No free-standing islands remain on the 88 fitted plans', () => {
+test('No free-standing islands remain on the 89 fitted plans', () => {
   const failures = []
   for (const chart of charts) {
     const parts = components(chartFloor(chart))
@@ -31,7 +31,7 @@ test('No free-standing islands remain on the 88 fitted plans', () => {
   }
   assert.deepEqual(failures, [])
 })
-test('The directed walking graph spans all 88 plans including both sides of every gallery', () => {
+test('The directed walking graph spans all 89 plans including both sides of every gallery', () => {
   const floors = new Map(charts.map((c) => [chartFloor(c), c]))
   const graph = new Map(charts.map((c) => [c, new Set()]))
   const where = (id, tier = 0, compartment) =>
@@ -80,7 +80,7 @@ test('The directed walking graph spans all 88 plans including both sides of ever
     }
   for (const [f, c] of floors)
     for (const l of f.ladders) {
-      assert.ok(f.clear(l.x, l.z) && l.destination.clear(l.x, l.z), c.title)
+      assert.ok(f.clear(l.x, l.z) && l.destination.clear(l.other ?? l.x, l.z), c.title)
       assert.ok(l.destination.ladders.some((v) => v.destination === f))
       link(c, floors.get(l.destination))
     }
@@ -126,5 +126,5 @@ test('The directed walking graph spans all 88 plans including both sides of ever
     )
     pairs += seen.size - 1
   }
-  assert.equal(pairs, 7656)
+  assert.equal(pairs, 7832)
 })

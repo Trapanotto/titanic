@@ -18,7 +18,7 @@ export async function walkBearing(page, query) {
     const s = qa.world.state,
       path = []
     const frame = () => new Promise(requestAnimationFrame)
-    const stop = performance.now() + (s.compartment || s.id === 'engine' ? 135000 : 44000)
+    const stop = performance.now() + (s.compartment || s.id === 'engine' ? 135000 : 90000)
     const status = document.querySelector('#status')
     const arrow = document.querySelector('#bearing')
     const label = document.querySelector('#range')

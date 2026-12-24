@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { plasterCeiling } from './ceilings.ts'
 import { Craft, cream, light, brass, rng, pi, half, sides, lit, dayglass, type Tick } from './craft.ts'
 import { palm, bouquet } from './botany.ts'
 import { caneChair, teaParty, steam } from './receptionFurniture.ts'
@@ -13,8 +14,8 @@ leaf.setAttribute(
   new T.Float32BufferAttribute(
     [
       0, 0, 0.16, -0.18, 0.49, 0, -0.61, 0.35, 0.11, -0.41, 0.01, 0, -0.81, -0.31, 0.13, -0.314, -0.369, 0, 0,
-      -0.977, 0.263, 0.326, -0.396, 0, 0.76, -0.307, 0.085, 0.433, 0.018, 0, 0.637, 0.384, 0.107, 0.226, 0.524,
-      0,
+      -0.977, 0.263, 0.326, -0.396, 0, 0.76, -0.307, 0.085, 0.433, 0.018, 0, 0.637, 0.384, 0.107, 0.226,
+      0.524, 0,
     ],
     3,
   ),
@@ -124,6 +125,23 @@ function trellis(k: Craft, x: number, z: number, width: number, H: number, yaw: 
   }
   k.merge(a, x, 0, z, yaw)
 }
+// Closes the wall above an opening with the same treillage as beside it.
+function overdoor(k: Craft, x: number, z: number, width: number, from: number, H: number, yaw: number) {
+  const a = new Craft(),
+    h = H - from,
+    n = Math.round(width / 0.155)
+  a.box(back, 0, from + h / 2, -0.046, width, h, 0.09)
+  for (let j = 0; j <= n; j++) a.box(sage, (j / n - 0.5) * width, from + h / 2, 0.018, 0.022, h, 0.036)
+  for (let j = 0; j < 20; j++) {
+    const y = ((j + 0.16) * H) / 20
+    if (y > from + 0.08) a.box(sage, 0, y, 0.037, width, 0.027, 0.027)
+  }
+  for (const y of [from + 0.034, H - 0.272, H - 0.149]) {
+    a.box(green, 0, y, 0.082, width, 0.067, 0.071)
+    a.box(white, 0, y + 0.033, 0.114, width, 0.013, 0.012)
+  }
+  k.merge(a, x, 0, z, yaw)
+}
 function lights(k: Craft, x: number, z: number, h: number) {
   k.tube(brass, x, h - 0.194, z, 0.027, 0.384)
   k.tube(green, x, h - 0.366, z, 0.182, 0.066, 1.34)
@@ -196,11 +214,19 @@ export function palmCourts(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: 
   const aft = -L - 2.82,
     mist = new Craft()
   f.region = [-outer, outer, aft + 0.12, L - 0.02]
-  f.spawn = { x: 4.95, z: L - 1.153, yaw: -0.32, pitch: -0.108 }
+  f.spawn = { x: 4.95, z: L - 2.6, yaw: -0.32, pitch: -0.108 }
   // The space between the courts is a casing. Both courts open astern.
   f.add(0, 0, inner * 2 + 0.173, L * 2 + 0.181)
   k.box('10/14/2', 0, -0.093, (aft - L) / 2, 2 * outer, 0.186, -L - aft)
-  k.box('14/13/2', 0, H + 0.092, (aft - L) / 2, 2 * outer, 0.184, -L - aft)
+  k.box(
+    plasterCeiling('boards', 2 * outer, -L - aft, 0.16),
+    0,
+    H + 0.092,
+    (aft - L) / 2,
+    2 * outer,
+    0.184,
+    -L - aft,
+  )
   k.box(cream, 0, H / 2, -L, 2 * inner, H, 0.17)
   // Exterior side of the casing. Recessed ventilator louvres, deck
   // fittings and rails keep the return passage clear at shoulder height.
@@ -267,7 +293,7 @@ export function palmCourts(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: 
   for (const s of sides) {
     const middle = (outer + inner) / 2
     k.box('10/5/6', s * middle, -0.096, 0, p.width, 0.192, L * 2)
-    k.box('14/4/5', s * middle, H + 0.084, 0, p.width, 0.168, L * 2)
+    k.box(plasterCeiling('boards', p.width, L * 2, 0.16), s * middle, H + 0.084, 0, p.width, 0.168, L * 2)
     k.box(dayglass, s * (outer + 0.183), 1.421, (aft - L) / 2, 0.062, 4.962, 3.583)
     k.box(dayglass, s * (outer - 0.51), 1.484, -L, 1.229, 3.996, 0.055)
     for (let j = -3; j <= 3; j++) {
@@ -301,6 +327,7 @@ export function palmCourts(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: 
     ])
       trellis(k, s * (a + b) * 0.5, L, b - a, H, pi, 209 + s + Math.round(a))
     k.box(white, s * 4.95, 2.941, L, 2 * sideDoor, 0.82, 0.107)
+    overdoor(k, s * 4.95, L - 0.055, 2 * sideDoor, s > 0 ? 2.55 : 2.531, H, pi)
     if (s > 0) k.box(green, 4.95, 2.321, L, 1.143, 0.457, 0.115)
     for (const [a, b] of [
       [inner, 5.631],
@@ -310,6 +337,7 @@ export function palmCourts(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: 
       f.add(s * (a + b) * 0.5, -L, b - a + 0.106, 0.28)
     }
     k.box(white, s * 6.796, H - 0.406, -L, 2.371, 0.823, 0.196)
+    overdoor(k, s * 6.796, -L + 0.1, 2.25, H - 0.818, H, 0)
     k.box(enamel('VERANDAH CAFE'), s * 6.796, H - 0.543, -L - 0.111, 1.927, 0.294, 0.045, pi)
     for (const x of [5.631, 7.961]) {
       k.box(green, s * x, 1.304, -L, 0.122, 2.63, 0.249)
@@ -323,8 +351,8 @@ export function palmCourts(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: 
       palm(k, s * 9.021, z, 0.91)
       f.add(s * 9.021, z, 0.65, 0.65)
     }
-    const glow = lit(root, s * 9.36, 2.212, 0, 9.6, 7.82, 0xd4edff)
-    ticks.push(() => (glow.intensity = dayglass.uniforms.night.value ? 0.1 : 9.6))
+    const glow = lit(root, s * 9.36, 2.212, 0, 6.2, 7.82, 0xd4edff)
+    ticks.push(() => (glow.intensity = dayglass.uniforms.night.value ? 0.1 : 6.2))
     teaParty(k, f, s * 8.737, 0, s > 0 ? 5 : 2, mist)
     smallTable(k, f, s * 4.201, -2.711, s, 4 + s)
     smallTable(k, f, s * 4.148, 0.353, s, 5 + s)

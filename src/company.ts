@@ -1,21 +1,36 @@
-import { cast, casting } from './cast.ts'
+import { cast, casting, type Company } from './cast.ts'
 import { planted } from './gait.ts'
-import { dress } from './tailoring.ts'
+import { dress, stature } from './tailoring.ts'
+import { bearing, equip, stanceNamed, type Stance } from './carried.ts'
+import { restHand } from './seated.ts'
 import { exchangeAt, pulse } from './dailyLife.ts'
 import * as T from 'three'
+import { onPhone } from './assets.ts'
 import { Craft, dayglass, group, pi, clamp, type Tick } from './craft.ts'
 import { traffic, type Site } from './errands.ts'
 export { moveAmong } from './errands.ts'
-export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?: Site) {
+// On a small screen buttons and fingers are lost sooner.
+const sharp = onPhone() ? 0.5 : 1
+// Each room begins with somebody else, else the same steward greets everywhere.
+let rooms = 0
+export function company(
+  root: T.Object3D,
+  ticks: Tick[],
+  eye?: T.Vector3,
+  site?: Site,
+  kind: Company = false,
+) {
   const assign = traffic(site, eye)
   const choose = casting(
+    root,
     site === 'weather'
       ? 0
       : typeof site === 'function'
         ? 2
         : site
-          ? Math.round(site.region[1] * 25 + site.region[3] * 8)
-          : 1,
+          ? Math.abs(Math.round(site.region[1] * 25 + site.region[3] * 8))
+          : ++rooms,
+    kind,
   )
   let index = 0
   return function person(
@@ -25,27 +40,37 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
     yaw: number,
     walk = 0,
     y = 0,
+    // How the hands are held, see carried.ts. Otherwise by turns.
+    stance?: string | Stance,
+    // Somebody in particular instead of the next in the cast.
+    someone?: number,
   ) {
     const id = index++,
       g = group(root, x, y, z)
-    const identity = choose(role)
+    const identity = someone ?? choose(role)
     const member = cast[identity],
       model = member.coat
     g.userData.identity = identity
     g.userData.role = role
-    g.scale.setScalar((model === 1 ? 0.957 : 1) + 0.022 * Math.sin(id * 23))
+    const small = member.child ?? 1
+    g.scale.setScalar(((model === 1 ? 0.957 : 1) + 0.022 * Math.sin(id * 23)) * small)
     const near = group(g),
       far = group(g)
     const full = dress(near, model, false, identity)
     const reduced = eye ? dress(far, model, true, identity) : full
     far.visible = false
-    const build = member.build ?? 1
+    const hold = stance ? stanceNamed(stance) : bearing(role, id + Math.round(Math.abs(x * 3 + z)), walk > 0)
+    equip(near, full.base, hold)
+    if (eye) equip(far, reduced.base, hold)
+    const { build, crown: grown } = stature(identity),
+      // A child's head is nearly as big as its mother's.
+      crown = grown * (1 + (1 - small) * 0.85)
     for (const body of eye ? [full, reduced] : [full]) {
       body.base.scale.set(build, 1, 1 + (build - 1) * 0.9)
       body.head.scale.set(
-        (1 + 0.017 * Math.sin(id * 1.719)) / build,
-        1 + 0.014 * Math.cos(id * 1.251),
-        1 / body.base.scale.z,
+        (crown * (1 + 0.017 * Math.sin(id * 1.719))) / build,
+        crown * (1 + 0.014 * Math.cos(id * 1.251)),
+        crown / body.base.scale.z,
       )
     }
     let attention = 0,
@@ -91,12 +116,14 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
     g.userData.travel = traveler.state
     const footRotation = new T.Euler()
     const orientation = new T.Quaternion()
+    const spot = new T.Vector3(),
+      kept = [new T.Quaternion(), new T.Quaternion(), new T.Quaternion()]
     ticks.push((t, dt) => {
       const { body, feet, gait, counter, cycle, cushion, look, gesture } = traveler.advance(dt)
       if (site === 'weather') g.userData.stridePhase = cycle
       const steps = planted(body, feet, g.scale.x, counter, cushion)
       g.rotation.y = body.yaw
-      const distant = eye && g.position.distanceToSquared(eye) > (far.visible ? 12 ** 2 : 15 ** 2)
+      const distant = eye && g.position.distanceToSquared(eye) > ((far.visible ? 12 : 15) * sharp) ** 2
       near.visible = !distant
       far.visible = !!distant
       const { base, head, joints, skirt, drape, blink } = distant ? reduced : full
@@ -114,7 +141,7 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
             (traveler.state.hold === Infinity ? clamp(0.4 + 0.91 * Math.cos(beat * 0.598)) : 1)
           : 0
       const lookout = duty === 'lookout' ? cue : 0
-      const mate = duty === 'talk' || duty === 'listen' ? traveler.partner() : undefined
+      const mate = !member.child && (duty === 'talk' || duty === 'listen') ? traveler.partner() : undefined
       const exchange = mate && exchangeAt(t, id, mate.id, body.x + mate.start.x)
       const speaking = exchange ? cue * exchange.voice : 0
       const listen = exchange ? cue * (1 - exchange.voice) : 0
@@ -139,7 +166,9 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
         listen * 0.046 * answer +
         response * 0.136 +
         speaking * 0.042 * Math.sin(3.31 * beat) -
-        lookout * 0.091
+        lookout * 0.091 +
+        // What a boy finds worth watching goes on near the floor.
+        (member.child ? 0.4 + 0.08 * Math.sin(beat * 0.4) : 0) * free
 
       const greeting = contact > 0.15 && contact < 1.24 ? Math.sin(((contact - 0.15) / 1.09) * pi) ** 2 : 0
       blink(
@@ -190,6 +219,7 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
         const swing = s * (cycle + 0.147 * counter)
         const bend = 0.088 * gait + 0.142 * Math.max(0, s * (cycle + 0.36 * counter))
         arm.rotation.x = -reach * swing + 0.147 * gait - 0.026 + 0.022 * breathe - 0.208 * carrying
+        arm.rotation.y = elbow.rotation.z = 0
         arm.rotation.z =
           s *
           (0.054 +
@@ -242,6 +272,37 @@ export function company(root: T.Object3D, ticks: Tick[], eye?: T.Vector3, site?:
           elbow.rotation.x -= check * (1.33 - formal * 0.35)
           elbow.rotation.y += check * (0.57 - formal * 0.41)
           wrist.rotation.y += check * 1.17
+        }
+        const grip = s < 0 ? hold.right : hold.left
+        if (grip) {
+          // Free hands still point, wave and look at the watch.
+          // From behind the back the way to the front would lead through the coat.
+          const behind = grip.at[2] < 0
+          const shading = s < 0 ? horizon : 0
+          const busy = behind ? shading : Math.max(signal * 1.7, s < 0 ? check : 0, shading, inspect * 1.2)
+          const weight = grip.firm ? 1 : 1 - clamp(busy)
+          if (weight > 0.001) {
+            const bones = [arm, elbow, wrist]
+            for (let i = 0; i < 3; i++) kept[i].copy(bones[i].quaternion)
+            const [out, up, ahead] = grip.at
+            if (hold.still && grip.firm) spot.set(s * out, up + 0.93, ahead)
+            else
+              spot
+                .set(s * out, up, ahead)
+                .applyQuaternion(base.quaternion)
+                .add(base.position)
+            restHand(
+              { s, arm, elbow, wrist },
+              base,
+              spot,
+              grip.inward,
+              grip.pitch - 0.02 * breathe,
+              grip.roll,
+              grip.pole,
+            )
+            if (weight < 1) for (let i = 0; i < 3; i++) bones[i].quaternion.slerp(kept[i], 1 - weight)
+            if (fingers) fingers[0] += ((grip.curl ?? 0.3) - fingers[0]) * weight
+          }
         }
       }
       if (skirt) {

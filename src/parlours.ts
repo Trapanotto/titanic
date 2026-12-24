@@ -69,7 +69,7 @@ export function suiteView(c: Room, look = '') {
   if (c.area === 'boarding') return { x: 24, z: s * 8.21, yaw, pitch: -0.129 }
   if (c.area === 'salon' && look === 'spiegel')
     return { x: 21.42, z: s * 6.48, yaw: -Math.PI / 2, pitch: -0.075 }
-  if (c.area === 'salon') return { x: 20.55, z: 4.53 * s, yaw: yaw + s * 0.45, pitch: -0.185 }
+  if (c.area === 'salon') return { x: 21.05, z: 5.03 * s, yaw: yaw + s * 0.35, pitch: -0.185 }
   if (c.number) return { x: c.x, z: 4.42 * s, yaw: yaw - s * 0.116, pitch: -0.183 }
   if (c.area === 'bath') return { x: service, z: 7.34 * s, yaw: yaw + s * 0.68, pitch: -0.37 }
   if (c.area === 'passage') return { x: service, z: walkline * s, yaw: Math.PI / 2, pitch: -0.125 }
@@ -164,7 +164,8 @@ function hiddenBy(eye: Eye, pane: MirrorPane, partitions: Strip[]) {
   return false
 }
 export function suitePlan(f: Floor, s: number) {
-  for (const [a, z, b, w] of partitions()) f.add((a + b) / 2, (s * (z + w)) / 2, b - a || 0.104, w - z || 0.104)
+  for (const [a, z, b, w] of partitions())
+    f.add((a + b) / 2, (s * (z + w)) / 2, b - a || 0.104, w - z || 0.104)
   // Two doglegs in the public corridor leave the promenade its full breadth.
   f.add((turnFore + turnAft) / 2, s * 1.46, turnFore - turnAft, 0.118)
   f.add(turnAft, s * 3.13, 0.118, 3.34)

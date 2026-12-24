@@ -1,12 +1,19 @@
 import * as T from 'three'
 import { fabric } from './cast.ts'
 import { costumes, pi, clamp } from './craft.ts'
-import { woven } from './weave.ts'
+import { nap, napInSun, woven } from './weave.ts'
 const material = new T.MeshStandardMaterial({
   map: costumes[3],
   roughness: 0.86,
 })
-const tailored = woven(material.clone(), true)
+material.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <lights_fragment_end>', napInSun)
+    .replace('#include <map_fragment>', '\nvec3 c=texture2D(map,vMapUv).rgb;' + nap)
+}
+const close = material.clone()
+close.onBeforeCompile = material.onBeforeCompile
+const tailored = woven(close, true)
 const known = new Map<number, T.BufferGeometry>()
 export function sleeve(arm: T.Group, id: number, s: number, distant = false, tint?: number) {
   const key = (distant ? 100 : 0) + id * 2 + (s + 1) / 2
@@ -81,9 +88,12 @@ export function sleeve(arm: T.Group, id: number, s: number, distant = false, tin
               (lady ? pleat + 0.009 * Math.exp(-(((v - 0.135) / 0.101) ** 2)) : 0) +
               seam) +
           roll
-        const reduction = id === 4 ? 1 - 0.389 * clamp((v - 0.74) / 0.216) : lady ? 0.924 : 1
+        // A gentleman's sleeve is cut close: full at the seam, slim above the elbow.
+        const slim = lady ? 1 : 1 - 0.13 * Math.exp(-(((v - 0.3) / 0.22) ** 2))
+        const reduction = slim * (id === 4 ? 1 - 0.389 * clamp((v - 0.74) / 0.216) : lady ? 0.924 : 1)
         const armWidth = shapeAt.x * reduction
-        const armDepth = shapeAt.y * (id === 4 ? 1 - 0.284 * clamp((v - 0.76) / 0.223) : lady ? 0.929 : 1)
+        const armDepth =
+          shapeAt.y * slim * (id === 4 ? 1 - 0.284 * clamp((v - 0.76) / 0.223) : lady ? 0.929 : 1)
         pos.push(s * shapeAt.z + delta * (armWidth + extra), y, Math.cos(a) * (armDepth + extra))
         // Turn the photographed panel around the outside of the sleeve.
         // The front and profile retain their own grain on the exposed arm.

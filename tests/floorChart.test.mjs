@@ -19,9 +19,9 @@ globalThis.document = {
   },
 }
 await materials()
-test('88 location choices use 88 floor plans and distinguish each boiler room and gallery', () => {
-  assert.equal(new Set(charts.map(chartFloor)).size, 88)
-  assert.equal(charts.length, 88)
+test('89 location choices use 89 floor plans and distinguish each boiler room and gallery', () => {
+  assert.equal(new Set(charts.map(chartFloor)).size, 89)
+  assert.equal(charts.length, 89)
   const failures = []
   for (const sheet of charts) {
     const f = chartFloor(sheet)

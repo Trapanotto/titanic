@@ -7,8 +7,8 @@ const dial = new T.CircleGeometry(0.105, 48)
 const fuel = new T.DodecahedronGeometry(1, 0)
 const grate = new T.MeshStandardMaterial({ color: 0x261c16, metalness: 0.63, roughness: 0.52 })
 const blush = new T.MeshStandardMaterial({ color: 0xff9132, emissive: 0xf44104, emissiveIntensity: 1.1 })
-const volume = new T.BoxGeometry(1.27, 0.768, 0.38)
-const flame = new T.ShaderMaterial({
+export const volume = new T.BoxGeometry(1.27, 0.768, 0.38)
+export const flame = new T.ShaderMaterial({
   uniforms: { clock: { value: 0 } },
   transparent: true,
   depthWrite: false,
@@ -135,7 +135,12 @@ export function chimneypiece(k: Craft, root: T.Group, ticks: Tick[], z: number) 
     )
   }
   for (let j = 0; j < 4; j++)
-    a.rod(j === 3 ? bronze : grate, [-0.61, 0.142 + 0.074 * j, 0.628], [0.61, 0.142 + 0.074 * j, 0.628], 0.017)
+    a.rod(
+      j === 3 ? bronze : grate,
+      [-0.61, 0.142 + 0.074 * j, 0.628],
+      [0.61, 0.142 + 0.074 * j, 0.628],
+      0.017,
+    )
   for (const s of sides) {
     pilaster(a, 1.171 * s, 1.461, 0.228, 1.64, 0.081)
     a.box(short, s * 1.172, 3.208, 0.179, 0.289, 0.172, 0.095)

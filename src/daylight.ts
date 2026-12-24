@@ -10,14 +10,16 @@ type Light = [x: number, y: number, z: number, radius: number, power: number]
 const apertures: Record<string, Light> = {
   lounge: [79, 22, -42, 16, 19],
   writing: [33, 24, -86, 15, 17],
-  veranda: [81, 24, -38, 16, 16],
+  veranda: [81, 24, -38, 16, 13.5],
   smoking: [81, 24, -38, 16, 14],
   bridge: [32, 31, -94, 18, 11],
   gym: [-84, 32, -41, 11, 13],
   library: [87, 23, -35, 15, 17],
   second: [87, 23, -35, 18, 15],
   dining: [81, 18, -44, 25, 20],
-  reception: [-81, 18, 44, 17, 20],
+  // Wide enough for the flight down to E deck. Beyond its shadow map the sun
+  // would shine through every wall.
+  reception: [-81, 18, 44, 24, 20],
   restaurant: [87, 20, -42, 24, 16],
   paris: [-87, 25, -37, 13, 15],
   stairs: [31, 89, 25, 12, 6.8],
@@ -28,6 +30,10 @@ const apertures: Record<string, Light> = {
   bath: [83, 28, -30, 15, 16],
   third: [83, 22, -37, 22, 19],
 }
+
+// Sea air holds less dust than a carpeted saloon. Two walls of windows would
+// otherwise veil the company in front of them.
+const dust: Record<string, number> = { veranda: 0.4 }
 
 const lightDir = new T.Vector3()
 // Direct sun is confined to glazed decks. Inboard A-deck rooms receive
@@ -44,6 +50,7 @@ export function passageSun(
   const side = room?.side ?? (p.z < 0 ? -1 : 1)
   const target = sun.target.position
   sun.castShadow = true
+  sun.userData.dust = 1
   sun.color.set(0xffd398)
   const strength = haze ? 0.34 : 1
   if (room && source === 'skylight') {
@@ -70,5 +77,6 @@ export function windowSun(id: string, room: T.Group, sun: T.DirectionalLight, ha
   sun.intensity = power * (haze ? 0.34 : 1)
   sun.color.set(0xffd398)
   sun.castShadow = true
+  sun.userData.dust = dust[id] ?? 1
   return radius
 }

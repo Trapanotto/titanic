@@ -44,15 +44,23 @@ try {
     let scene = null
     try {
       w.renderer.render = (a) => {
-        scene = a
+        if (a.isScene && a.children.length > 3) scene = a
       }
       s.paused = false
       const now = performance.now()
       w.render(now)
-      const people = []
+      // The company is dressed a few people at a time.
+      for (let i = 1; i <= 60; i++) w.render(now + 16 * i)
+      const everyone = []
       scene.traverseVisible((o) => {
-        if (o.userData.travel && o.parent.position.z === 0) people.push(o)
+        if (o.userData.travel) everyone.push(o)
       })
+      // The other rooms stand in the same scene. Ours is where that steward walks.
+      const home = everyone.find(
+        ({ userData, position: q }) =>
+          userData.role === 'steward' && Math.hypot(q.x - 0.41, q.z + 5.84) < 0.3 && Math.abs(q.y) < 1,
+      )?.parent
+      const people = everyone.filter((o) => o.parent === home)
       const actors = people.map((p) => [
         p.userData.role,
         +p.position.x.toFixed(2),
@@ -93,6 +101,8 @@ try {
       const accessible = (x, z) => pts.has(Math.round(x / grid) + N * Math.round(z / grid))
       const bad = []
       for (const seat of f.seats) {
+        // Somebody already sits here.
+        if (seat.taken) continue
         let found = false
         for (let i = 0; i < 64 && !found; i++) {
           for (let j = 5; j <= 18; j++) {
@@ -159,7 +169,7 @@ try {
       const ctx = new OfflineAudioContext(2, 24000, 48000),
         mix = ctx.createGain()
       mix.connect(ctx.destination)
-      hearthSound({ enabled: !mute, ctx, mix }, { x, z, yaw: 0 })
+      hearthSound({ enabled: !mute, ctx, mix, ambientBus: mix }, { x, z, yaw: 0 })
       const data = await ctx.startRendering()
       return [0, 1].map((i) => Math.sqrt(data.getChannelData(i).reduce((a, b) => a + b * b, 0)))
     }

@@ -43,6 +43,11 @@ try {
           if (id !== qa.world.state.id) await qa.go(id)
           qa.world.state.night = night
           Object.assign(qa.world.state.view, { x, z, yaw, pitch })
+          // On a busy computer the lights take their time to change.
+          const picture = () => new Promise(requestAnimationFrame)
+          await picture()
+          await picture()
+          while (qa.world.fitting) await picture()
         },
         { id, x, z, yaw, pitch, night },
       )

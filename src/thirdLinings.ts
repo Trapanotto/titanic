@@ -1,17 +1,20 @@
 import * as T from 'three'
+import { hourTurn, minuteTurn } from './shipTime.ts'
 import { Craft, brass, dayglass, pi, half, sides, lit, clamp, type XYZ } from './craft.ts'
+import { floorLight, type Glow } from './floorLight.ts'
 import { aperture, collar } from './lightOpenings.ts'
+import { hang, line, notice, pegs, stone } from './thirdWalls.ts'
 import { enamel } from './yard.ts'
 import type { Floor } from './walk.ts'
 
-const ivory = 0xeee9db,
-  white = 0xfffcee,
+const ivory = 0xf0e6cf,
+  white = 0xfff6e2,
   bead = 0xd5ccb5,
   ochre = 0x896c4b,
   base = 0x473225
 const pin = new T.SphereGeometry(1, 6, 4)
 const wire = new T.MeshStandardMaterial({ color: 0x6e6455, roughness: 0.37, metalness: 0.67 })
-const floorMat = new T.MeshStandardMaterial({ color: 0x685142, roughness: 0.43 })
+const floorMat = new T.MeshStandardMaterial({ color: 0x7d5339, roughness: 0.5 })
 floorMat.onBeforeCompile = (s) => {
   s.vertexShader =
     'varying vec2 deck;\n' +
@@ -32,11 +35,22 @@ floorMat.onBeforeCompile = (s) => {
     float aa=max(.0003,fwidth(seam));
     float speck=fract(sin(dot(floor(deck*490.),vec2(12.3,47.1)))*3873.54)-.5;
     float wear=.04*sin(deck.x*4.7+sin(deck.y*3.94))+.012*sin(deck.y*185.+deck.x*33.);
+    // Trodden pale along the gangways and between the rows, darker by the walls.
+    vec2 away=abs(deck-vec2(14.097,15.24));
+    float patchy=.5+.25*sin(deck.x*1.9+2.*sin(deck.y*.83))+.25*sin(deck.y*2.3+1.7*sin(deck.x*1.31));
+    float path=exp(-pow((away.x-3.75)/.52,2.));
+    float row=min(min(abs(away.y-3.18),abs(away.y-5.785)),min(abs(away.y-8.43),abs(away.y-11.11)));
+    path=max(path,.62*exp(-pow(row/.3,2.))*step(3.2,away.x));
+    path=max(path,.8*exp(-pow((away.y-13.94)/.45,2.)));
+    path*=.55+.45*patchy;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.345,.235),.78*path);
+    float scuff=smoothstep(.985,1.,sin(deck.x*31.+9.*sin(deck.y*2.1))*sin(deck.y*3.7+5.*sin(deck.x*1.7)));
+    wear-=.16*scuff+.1*smoothstep(13.3,14.,away.x);
     diffuseColor.rgb*=.95+wear+speck*.136-.33*(1.-smoothstep(.0004,.0013+aa,seam))*(1.-smoothstep(.001,.012,aa));
     `,
     )
 }
-const glassGlow = new T.MeshBasicMaterial({ map: null, color: new T.Color(1.92, 1.31, 0.69) })
+const glassGlow = new T.MeshBasicMaterial({ map: null, color: new T.Color(2.1, 1.3, 0.6) })
 const ring = new T.TorusGeometry(1, 0.048, 5, 20)
 function rivet(k: Craft, p: XYZ, r = 0.013) {
   k.put(pin, ivory, p, [r, r, r])
@@ -61,6 +75,23 @@ function lamp(k: Craft, x: number, h: number, z: number) {
     )
   }
 }
+// Brass-cased cable below the beams, clipped to each flange. A short branch
+// climbs to every lamp.
+function conduit(k: Craft, x: number, H: number, d: number, L: number) {
+  const u = x - Math.sign(x) * 0.19,
+    y = H - 0.142
+  k.rod(wire, [u, y, d * 0.12], [u, y, d * (L - 0.12)], 0.013, 8)
+  for (let j = 1; j <= 20; j++) {
+    k.box(brass, u, H - 0.129, d * j * 0.73, 0.075, 0.006, 0.022)
+    k.box(brass, u, H - 0.146, d * j * 0.73, 0.035, 0.024, 0.02)
+  }
+  for (const z of lampRows) {
+    const at = d * (z + 0.573)
+    k.tube(wire, u, y, at, 0.03, 0.034, 1, 12)
+    k.rod(wire, [u, y, at], [x, H - 0.045, at], 0.011, 6)
+  }
+}
+const lampRows = [1.88, 4.48, 7.09, 9.77, 12.45]
 function porthole(k: Craft, x: number, z: number) {
   const a = new Craft()
   a.put(aperture(0.822, 0.815, 0, 0.266), bead, [0, 1.623, 0.016], [1, 1, 0.067])
@@ -179,12 +210,19 @@ function casing(k: Craft, f: Floor, z: number, span: number, H: number) {
   for (const s of sides) {
     const x = (s * w) / 2
     k.box(white, x, H * 0.5, z, 0.047, H, span)
+    k.box(stone, x, 0.62, z, 0.055, 0.93, span)
+    k.box(line, x, 1.098, z, 0.061, 0.026, span)
     for (const y of [0.132, H - 0.154]) k.box(y < 1 ? base : bead, x, y, z, 0.123, 0.182, span)
     const count = Math.round(span / 1.22)
     for (let i = 0; i <= count; i++) {
       const a = z + span * (i / count - 0.5)
       k.box(ivory, x, H * 0.5, a, 0.116, H, 0.079)
       for (let j = 0; j < 15; j++) rivet(k, [x + s * 0.061, 0.22 + 0.151 * j, a], 0.014)
+      if (i === count) continue
+      const bay = a + (span / count) * 0.5,
+        out = x + s * 0.024
+      if (i % 2) pegs(k, i * 5 + s, out, 1.87, bay, s * half)
+      else notice(k, i / 2 + (s > 0 ? 0 : 2), out, 1.72, bay, s * half)
     }
     k.box(bead, 0, 0.127, z + (s * span) / 2, w, 0.208, 0.082)
     for (let i = -1; i <= 1; i++) {
@@ -214,6 +252,8 @@ function crossBulkhead(k: Craft, f: Floor, W: number, H: number) {
     for (const d of sides) {
       k.box(base, x, 0.078, d * 0.097, w, 0.149, 0.036)
       k.box(bead, x, H - 0.081, d * 0.097, w, 0.16, 0.036)
+      k.box(stone, x, 0.62, d * 0.086, w, 0.93, 0.014)
+      k.box(line, x, 1.098, d * 0.088, w, 0.026, 0.018)
       const n = Math.ceil(w / 1.217)
       for (let j = 1; j < n; j++) {
         const at = x + w * (j / n - 0.5)
@@ -260,6 +300,16 @@ function crossBulkhead(k: Craft, f: Floor, W: number, H: number) {
   }
 }
 
+// Last of all, when the tables stand.
+export function lampPools(f: Floor, root: T.Group, W: number, L: number) {
+  const lamps: Glow[] = sides.flatMap((s) =>
+    sides.flatMap((d) =>
+      lampRows.flatMap((z) => [3.84, 6.641, 10.742, 13.235].map((x): Glow => [x * s, d * (z + 0.573), 1.05])),
+    ),
+  )
+  floorLight(root, f, W, L, lamps, { dusk: 0.55, peak: 1.5, warm: [1.05, 1, 0.92] })
+}
+
 export function boundaries(k: Craft, f: Floor, root: T.Group, W: number, L: number, H: number) {
   k.box(floorMat, 0, -0.062, 0, W * 2, 0.124, L * 2)
   const u = stairHalf
@@ -268,6 +318,11 @@ export function boundaries(k: Craft, f: Floor, root: T.Group, W: number, L: numb
     k.box(ivory, 0, H / 2, s * L, 2 * W, H, 0.124)
     k.box(base, 0, 0.073, s * (L - 0.079), 2 * W, 0.146, 0.048)
     k.box(base, s * (W - 0.065), 0.079, 0, 0.061, 0.158, 2 * L)
+    // Painted to the height of a chair back in a colour that takes a knock.
+    k.box(stone, s * (W - 0.045), 0.62, 0, 0.02, 0.93, 2 * L)
+    k.box(line, s * (W - 0.047), 1.098, 0, 0.024, 0.026, 2 * L)
+    k.box(stone, 0, 0.62, s * (L - 0.066), 2 * W, 0.93, 0.02)
+    k.box(line, 0, 1.098, s * (L - 0.068), 2 * W, 0.026, 0.024)
     k.box(bead, s * (W - 0.075), H - 0.109, 0, 0.097, 0.217, 2 * L)
     for (let j = 0; j < 20; j++) {
       const z = L * ((j + 0.5) / 10 - 1)
@@ -279,16 +334,13 @@ export function boundaries(k: Craft, f: Floor, root: T.Group, W: number, L: numb
       for (let i = 0; i < 13; i++) rivet(k, [s * (W - 0.185), 0.209 + 0.164 * i, r])
     }
     for (const d of sides) {
-      for (const z of [1.88, 4.48, 7.09, 9.77, 12.45]) {
+      for (const z of lampRows) {
         const u = d * z
         for (const x of [3.84, 6.641, 10.742, 13.235]) lamp(k, x * s, H - 0.009, u + 0.573 * d)
-        for (const x of [6.641, 10.742])
-          k.rod(wire, [x * s, H - 0.048, u - 0.691], [x * s, H - 0.048, u + 0.741], 0.009, 6)
       }
-      for (const x of [3.84, 6.641, 10.742, 13.235])
-        k.rod(wire, [x * s, H - 0.053, d * 0.15], [x * s, H - 0.053, d * (L - 0.12)], 0.016, 8)
+      for (const x of [3.84, 6.641, 10.742, 13.235]) conduit(k, x * s, H, d, L)
       for (const z of [1.88, 7.09, 12.45])
-        lit(root, s * (z === 7.09 ? 10.742 : 6.641), H - 0.367, d * (z + 0.573), 3.903, 9.8, 0xffdfaf)
+        lit(root, s * (z === 7.09 ? 10.742 : 4.9), H - 0.56, d * (z + 0.573), 9, 11, 0xffc083)
     }
   }
   k.box(white, 0, H + 0.066, (foot + L + 0.113) * 0.5, 2 * u, 0.132, L - foot - 0.113)
@@ -319,12 +371,15 @@ export function boundaries(k: Craft, f: Floor, root: T.Group, W: number, L: numb
           k.tube(wire, at, 1.75, z - s * 0.033, 0.03, 0.021, 1, 12, 0, half)
           k.rod(brass, [at, 1.75, z - s * 0.038], [at, 1.791, z - s * 0.119], 0.012)
           k.ball(brass, at, 1.791, z - s * 0.119, 0.019)
+          hang(k, j + Math.round(x) * 3 + q + s, at, 1.776, z - s * 0.1, s > 0 ? pi : 0)
         }
       }
+      for (const [i, x] of [4.52, 9.68].entries())
+        notice(k, i + q + s + 2, q * x, 1.72, s * (L - 0.062), s > 0 ? pi : 0)
     }
   threshold(k, L - 0.042, 0, 'F  DECK')
   lamp(k, 0, H - 0.009, L - 1.57)
-  lit(root, 0, H - 0.4, L - 1.57, 2.75, 4.4, 0xffd6a8)
+  lit(root, 0, H - 0.4, L - 1.57, 5.5, 6, 0xffc083)
   stair(k, f, root, H)
   crossBulkhead(k, f, W, H)
   casing(k, f, 7.201, 8.88, H)
@@ -353,8 +408,8 @@ export function saloonClock(k: Craft, root: T.Group, ticks: import('./craft.ts')
     )
   }
   for (const [r, speed, offset] of [
-    [0.188, 43200, 8 / 12 + 0.25 / 12],
-    [0.257, 3600, 0.25],
+    [0.188, 43200, hourTurn() / (2 * pi)],
+    [0.257, 3600, minuteTurn() / (2 * pi)],
     [0.289, 60, 0.0],
   ]) {
     const g = new T.Group(),

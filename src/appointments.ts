@@ -1,4 +1,5 @@
 import { basin } from './basin.ts'
+import { hang } from './foyer.ts'
 import { Craft, cream, brass, light, half, sides, pi, dark, red } from './craft.ts'
 
 export function appointments(
@@ -85,7 +86,10 @@ export function appointments(
   // Reading lamp, retainer and hooks for outerwear
   const lampX = -s * (W - 0.217)
   k.box(brass, -s * (W - 0.069), 1.637, -2.937, 0.055, 0.664, 0.797)
-  k.box('12', -s * (W - 0.102), 1.637, -2.937, 0.026, 0.604, 0.742)
+  // Not every cabin has the same view of the same evening.
+  const choice = (n * 7 + 3) % 5
+  if (choice > 3) k.box('12', -s * (W - 0.102), 1.637, -2.937, 0.026, 0.604, 0.742)
+  else hang(k, choice, -s * (W - 0.116), 1.637, -2.937, s * half, 0.742, 0.604)
   k.rod(brass, [-s * (W - 0.064), 1.457, -2.19], [lampX, 1.457, -2.19], 0.023)
   k.tube(brass, lampX, 1.586, -2.19, 0.018, 0.281)
   k.tube(n % 2 ? '33' : '26', lampX, 1.788, -2.19, 0.151, 0.249, 0.66, 28)

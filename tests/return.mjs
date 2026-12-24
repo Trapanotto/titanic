@@ -19,6 +19,10 @@ try {
   const shot = (name) => page.screenshot({ path: 'qa-runs/session-' + name + '.jpg', quality: 93 })
   await page.goto(new URL('?test&raum=promenade', process.env.URL || 'http://127.0.0.1:5188/').href)
   await page.click('#home.sailing [data-action=tour]')
+  // The strollers keep their own hours. The reader in the deck chair stays.
+  await page.evaluate(() => {
+    Object.assign(qa.world.state.view, { x: -12.75, z: -10.6, yaw: -1.57, pitch: -0.2 })
+  })
   await page.waitForSelector('#meet:visible')
   await page.keyboard.press('r')
   await page.waitForSelector('#speech:visible')

@@ -47,8 +47,9 @@ try {
         Object.assign(s.view, { x, z, yaw, pitch })
         const now = performance.now()
         try {
+          // The final pass draws only a screen-filling mesh, not the ship.
           w.renderer.render = (a) => {
-            scene = a
+            if (a.isScene) scene = a
           }
           w.render(now)
           for (let i = 1; i <= seconds * 30; i++) w.render(now + (i * 1000) / 30)
@@ -106,7 +107,7 @@ try {
           s.paused = false
           s.high = false
           w.renderer.render = (a) => {
-            scene = a
+            if (a.isScene) scene = a
           }
           w.render(performance.now())
         } finally {

@@ -25,6 +25,8 @@ test('all 394 revolving chairs can be selected individually from the connected a
   let heads = 0
   for (const s of f.seats) {
     if (Math.abs(Math.sin(s.yaw)) > 0.95) heads++
+    // Another guest sits there.
+    if (s.taken) continue
     assert.ok(!f.clear(s.x, s.z))
     let selectable = false
     for (let d = 0.585; d <= 1.09; d += 0.095) {
@@ -42,19 +44,21 @@ test('all 394 revolving chairs can be selected individually from the connected a
 test('a full circuit reaches both window runs and both sides of the central buffet, in either direction', () => {
   const root = new Group(),
     f = interior(root, place('second'), []),
+    aisle = place('second').length / 2 - 1.12,
     pos = { ...f.spawn }
   const go = (x, z) => {
     f.move(pos, x - pos.x, z - pos.z)
     assert.ok(Math.hypot(x - pos.x, z - pos.z) < 1e-6, JSON.stringify({ x, z, pos }))
   }
+  go(0, aisle)
   for (const sign of [-1, 1]) {
     const outer = 13.413 * sign,
       inner = 1.812 * sign
-    go(outer, f.spawn.z)
+    go(outer, aisle)
     go(outer, -9.713)
     go(-outer, -9.713)
-    go(-outer, f.spawn.z)
-    go(0, f.spawn.z)
+    go(-outer, aisle)
+    go(0, aisle)
     go(0, -3.12)
     go(inner, -3.12)
     go(inner, -9.762)
@@ -67,7 +71,7 @@ test('a full circuit reaches both window runs and both sides of the central buff
       go(-outer, z)
       go(0, z)
     }
-    go(0, f.spawn.z)
+    go(0, aisle)
   }
   for (const [x, z] of [
     [2.229, 6.24],

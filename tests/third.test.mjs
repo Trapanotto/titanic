@@ -32,6 +32,8 @@ test('Both saloons, all aisles and the E landing form one component', () => {
   assert.equal(thirdPlan().length, 20)
   assert.equal(f.seats.length, 473)
   for (const s of f.seats) {
+    // Another guest sits there.
+    if (s.taken) continue
     const found = Array.from({ length: 12 }, (_, i) => ({
       ...s,
       z: s.z + Math.cos(s.yaw) * (0.556 + i * 0.017),
@@ -47,6 +49,8 @@ test('Walk all aisles, both bulkhead passages and up to E and back', () => {
   }
   const bottom = thirdDoor(6),
     top = thirdDoor(5)
+  // Visitors start a few steps in, beside the tables.
+  to(p.x, 13.94)
   to(bottom.x, bottom.z)
   assert.equal(thirdDeckAt(p), 6)
   to(0, 13.94)

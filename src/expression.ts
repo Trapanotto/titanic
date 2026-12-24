@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { cast } from './cast.ts'
+import { lift, sideSkin } from './flesh.ts'
 import { faceDetails } from './faceDetails.ts'
 import { costumes, clamp } from './craft.ts'
 
@@ -59,16 +60,6 @@ const lips = [
   [415, 324],
 ]
 const skins = new Map<number, T.MeshStandardMaterial>()
-// Portrait swatches behind the cheekbones, registered separately on the
-// two sides to avoid dragging a few pixels of sideburn across the nape.
-const sideSkin = [
-  [145, 376, 275],
-  [670, 888, 279],
-  [1175, 1404, 277],
-  [158, 390, 781],
-  [663, 889, 772],
-  [1178, 1407, 773],
-]
 export function complexion(identity: number) {
   if (skins.has(identity)) return skins.get(identity)!
   const m = cast[identity]
@@ -82,7 +73,8 @@ export function complexion(identity: number) {
       value: new T.Color(m.complexion ?? 0xfff9f4),
     }
     shader.uniforms.irisTone = {
-      value: m.iris ? new T.Color(m.iris) : new T.Color(0),
+      // Most brown and grey eyes come with the portrait. The others would all match.
+      value: new T.Color(m.iris ?? [0, 0x4f3118, 0x6b5a30, 0x3e2614, 0x6f8a95][identity % 5]),
     }
     shader.uniforms.browTone = {
       value: new T.Color(m.hair).lerp(new T.Color(0x372421), m.face === 5 ? 0.43 : 0.48),
@@ -131,9 +123,9 @@ export function complexion(identity: number) {
     float shadow=.49+.51*smoothstep(.69,1.34,ear);
     skin=mix(skin,tissue*shadow,.975*side);
   }
-  skin*=undertone;
+  skin*=undertone*${lift.toFixed(2)};
   float tissue=smoothstep(.033,.18,skin.r);
-  skin+=vec3(.018,.008,.006)*tissue;
+  skin+=vec3(.023,.010,.008)*tissue;
   float cornea=0.;
   vec2 lensNormal=vec2(0.);
   vec2 face=vec2(abs(anatomy.x),anatomy.y);
@@ -174,7 +166,7 @@ export function complexion(identity: number) {
     vec2 pupil=xy-gaze.xy*vec2(10.2,7.8);
     float r=length(pupil);
     vec2 rim=patchUV.z<-.5 ? patchUV.xy : vec2(.5,.5-xy.y/25.);
-    vec3 globe=mix(vec3(.333,.303,.293),vec3(.218,.109,.098),smoothstep(11.,33.,abs(xy.x)));
+    vec3 globe=mix(vec3(.36,.335,.32),vec3(.218,.109,.098),smoothstep(11.,33.,abs(xy.x)));
     // Retain the photographed tear ducts and capillaries at the
     // corners, stopping short of the iris in the source photograph.
     float outer=smoothstep(17.4,24.8,abs((vMapUv.x-vSocket.x)*1536.));
@@ -187,7 +179,7 @@ export function complexion(identity: number) {
     iris*=1.+detail*(.144*cos(angle*43.+.18*r)+.089*cos(angle*27.-.32*r));
     float collarette=1.-smoothstep(.24,2.23,abs(r-7.62-.49*sin(angle*17.)));
     iris+=detail*collarette*vec3(.036,.019,.004);
-    vec3 shade=mix(vec3(.006,.0045,.0035),iris*1.18,smoothstep(5.66,7.09,r));
+    vec3 shade=mix(vec3(.006,.0045,.0035),iris*1.42,smoothstep(5.66,7.09,r));
     shade*=1.-.69*smoothstep(10.,14.,r);
     shade=mix(shade,globe,smoothstep(13.1,15.8,r));
     lensNormal=(xy-gaze.xy*vec2(4.,3.))/37.;
@@ -195,13 +187,13 @@ export function complexion(identity: number) {
     vec2 view=normalize(transpose(normalMatrix)*(isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition))).xy;
     vec2 reflected=pupil-view*10.+gaze.xy*vec2(3.7,2.1);
     float light=length(reflected-vec2(-4.2,3.1));
-    float catchlight=1.-smoothstep(.56,2.14,light);
-    shade*=.29+.68*smoothstep(-.04,.52,rim.y);
+    float catchlight=1.-smoothstep(.85,2.75,light);
+    shade*=.4+.57*smoothstep(-.04,.46,rim.y);
     shade*=1.-.29*smoothstep(.73,.98,rim.y);
     vec2 skyDelta=(reflected-vec2(.4,5.))/vec2(10.,5.9);
     shade+=vec3(.031,.046,.068)*(1.-smoothstep(.33,1.28,length(skyDelta)));
     float moisture=1.-smoothstep(.018,.092,abs(rim.y-.936));
-    shade+=vec3(.94,1.05,1.14)*catchlight+.112*(1.-smoothstep(.28,1.52,length(reflected-vec2(5.,-3.))));
+    shade+=vec3(1.5,1.6,1.66)*catchlight+.112*(1.-smoothstep(.28,1.52,length(reflected-vec2(5.,-3.))));
     shade+=moisture*vec3(.094,.083,.071)*detail;
     cornea=(1.-smoothstep(28.,34.,abs(xy.x)))*(1.-smoothstep(.77,1.,gaze.z));
     skin=mix(skin,shade,cornea);
@@ -374,7 +366,8 @@ export function expression(face: T.Mesh, id: number, identity = id) {
       return 1 - openness * openness * (3 - 2 * openness)
     }
     m[0] = Math.max(
-      0.054 + 0.032 * Math.sin(t * 1.73 + phase) + 0.042 * interest,
+      // A little below the photographed pose: awake, not drowsy.
+      -0.17 + 0.032 * Math.sin(t * 1.73 + phase) + 0.03 * interest,
       blink(gap),
       cycle % 4 === 0 ? blink(gap - 0.327) : 0,
     )
@@ -396,7 +389,7 @@ export function expression(face: T.Mesh, id: number, identity = id) {
     m[1] = clamp(
       (id === 4 ? 0.087 : 0.127) + (0.38 + 0.305 * Math.sin(2.13 * t + phase)) * interest + 0.54 * smile,
     )
-    m[0] = clamp(m[0] + 0.14 * Math.max(0, -lookY) + 0.108 * m[1] * m[1])
+    m[0] = clamp(m[0] + 0.1 * Math.max(0, -lookY) + 0.108 * m[1] * m[1], -0.2)
     m[2] =
       (0.33 + 0.22 * Math.sin(t * 2.733 + phase)) * interest +
       0.115 * Math.sin(1.16 * t + phase) +

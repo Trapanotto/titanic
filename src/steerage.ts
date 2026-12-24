@@ -40,9 +40,15 @@ export function steerage(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Pl
       station(k, f, s * (W - 0.33), z, -s * half, false, j === 1)
     }
   }
-  const person = company(root, ticks, undefined, f)
-  person(-4.813, 4.996, 'lady', half)
-  person(4.945, -4.378, 'guest', half)
-  person(-2.714, -2.401, 'guest', pi)
+  const person = company(root, ticks, undefined, f, 'plain')
+  // Families and mates who share a cabin, talking or waiting for the gong.
+  person(-4.813, 4.996, 'lady', half, 0, 0, 'folded')
+  person(-3.72, 5.02, 'guest', -half, 0, 0, 'behind')
+  person(4.945, -4.378, 'guest', half, 0, 0, 'crossed')
+  person(-2.714, -2.401, 'guest', pi, 0, 0, 'paper')
+  person(2.9, 0.35, 'lady', 0.35, 0, 0, 'bundle')
+  person(3.2, 1.3, 'lady', -2.8, 0, 0, 'folded')
+  person(-3.9, 1.75, 'lady', 0.6, 0, 0, 'folded')
+  person(4.0, 6.3, 'guest', -half, 0, 0, 'behind')
   person(0.159, -1.918, 'steward', pi, 5.799)
 }

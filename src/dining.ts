@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { hourTurn, minuteTurn } from './shipTime.ts'
+import { plasterCeiling } from './ceilings.ts'
 import {
   Craft,
   brass,
@@ -16,10 +18,12 @@ import {
 } from './craft.ts'
 import { keyboard } from './salonWaltz.ts'
 import { printedMenu } from './menuCard.ts'
+import { foliage, leaves, petalMaterial, rose as blossom } from './botany.ts'
 import { company } from './company.ts'
 import { receptionDoor } from './receptionDoor.ts'
 import { border } from './joinery.ts'
 import { bouquet } from './botany.ts'
+import { crystal } from './crystal.ts'
 import type { Floor } from './walk.ts'
 import type { Place } from './catalog.ts'
 
@@ -72,15 +76,6 @@ const paint = 0xfff9e9,
   leather = new T.MeshStandardMaterial({ color: 0x173e33, roughness: 0.42 }),
   silver = new T.MeshStandardMaterial({ color: 0xebe7df, roughness: 0.16, metalness: 0.88 }),
   china = new T.MeshStandardMaterial({ color: 0xfffefa, roughness: 0.225 }),
-  crystal = new T.MeshStandardMaterial({
-    color: 0x9fb1bf,
-    roughness: 0.09,
-    metalness: 0.66,
-    opacity: 0.61,
-    transparent: true,
-    depthWrite: false,
-    envMapIntensity: 1.25,
-  }),
   fabric = new T.MeshStandardMaterial({ color: 0xfffaf1, roughness: 0.95, side: T.DoubleSide }),
   satin = new T.MeshStandardMaterial({ color: 0xf9edda, roughness: 0.79, side: T.DoubleSide }),
   small = new T.SphereGeometry(1, 8, 5)
@@ -90,17 +85,20 @@ function turned(profile: number[][], n = 12) {
     n,
   )
 }
-const glass = turned([
-    [0, 0],
-    [0.028, 0.001],
-    [0.026, 0.005],
-    [0.0035, 0.011],
-    [0.0035, 0.076],
-    [0.024, 0.084],
-    [0.033, 0.101],
-    [0.031, 0.148],
-    [0.028, 0.156],
-  ]),
+const glass = turned(
+    [
+      [0, 0],
+      [0.028, 0.001],
+      [0.026, 0.005],
+      [0.0035, 0.011],
+      [0.0035, 0.076],
+      [0.024, 0.084],
+      [0.033, 0.101],
+      [0.031, 0.148],
+      [0.028, 0.156],
+    ],
+    20,
+  ),
   plate = turned(
     [
       [0.14, 0.018],
@@ -173,40 +171,9 @@ function upholstery() {
   g.computeVertexNormals()
   return g
 }
-function bloom() {
-  // Scalloped overlapping petals in three whorls around a tight centre.
-  const xyz: number[] = [],
-    idx: number[] = []
-  for (let l = 0; l < 3; l++) {
-    const n = 6 - l,
-      spread = 1.03 - 0.273 * l
-    for (let i = 0; i < n; i++) {
-      const q = (2 * pi * i) / n + l * 0.91,
-        start = xyz.length / 3
-      xyz.push(0, -0.6, 0)
-      for (let j = -1; j <= 1; j++) {
-        const angle = q + (1.32 * pi * j) / n
-        for (const t of [0, 1]) {
-          const r = spread * (t ? 0.96 - 0.043 * j * j : 0.588)
-          xyz.push(Math.sin(angle) * r, t ? 0.428 + l * 0.306 - 0.122 * j * j : 0.171 * l, Math.cos(angle) * r)
-        }
-        if (j > -1) {
-          const m = start + 3 + 2 * j
-          idx.push(start, m - 2, m, m - 2, m - 1, m, m, m - 1, m + 1)
-        }
-      }
-    }
-  }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  return g
-}
-const petalMaterials = [0x991334, 0xfff1e4, 0xe39289].map(
-  (color) => new T.MeshStandardMaterial({ color, roughness: 0.88, side: T.DoubleSide }),
-)
-const rose = bloom(),
+const petalMaterials = [0xb81d3c, 0xfff1e0, 0xf5a295].map(petalMaterial)
+const sprig = leaves(4)
+const rose = blossom(9, 4, 4),
   padded = upholstery(),
   foot = turned(
     [
@@ -240,6 +207,7 @@ function polishedWood() {
   return chairWood
 }
 const fan = folds()
+fan.userData.napkin = true
 function setting() {
   const a = new Craft(),
     wood = polishedWood()
@@ -301,14 +269,18 @@ function cloth(t: Table) {
   const pos: number[] = [],
     idx: number[] = []
   const round = t.shape === 'round' || t.shape === 'oval'
-  for (let j = 0; j <= 64; j++) {
-    const a = (j * pi) / 32,
+  const n = 192
+  for (let j = 0; j <= n; j++) {
+    const a = (j * 2 * pi) / n,
       x = Math.sin(a),
       z = Math.cos(a),
       r = round ? 1 : 1 / Math.max(Math.abs(x), Math.abs(z))
+    // Short over the laps of those who sit there, long where the corner of the
+    // cloth hangs free. Knees used to poke through it.
+    const corner = round ? 0.35 : ((r - 1) / (Math.SQRT2 - 1)) ** 5
     for (let q = 0; q < 3; q++) {
-      const d = q === 0 ? 0 : q === 1 ? 0.012 : 0.019 + 0.014 * Math.sin(17 * a),
-        h = q === 0 ? 0.78 : q === 1 ? 0.761 : 0.572 - 0.2 * (r - 1) + 0.011 * Math.cos(11 * a)
+      const d = q === 0 ? 0 : q === 1 ? 0.012 : 0.019 + (0.007 + 0.012 * corner) * Math.sin(16 * a),
+        h = q === 0 ? 0.78 : q === 1 ? 0.761 : 0.65 - 0.13 * corner + 0.006 * Math.cos(12 * a)
       pos.push(x * (t.w * 0.5 * r + d), h, z * (t.d * 0.5 * r + d))
       const i = j * 3 + q
       if (j && q) idx.push(i - 4, i - 3, i, i - 4, i, i - 1)
@@ -339,8 +311,16 @@ function lay(k: Craft, f: Floor, t: Table, seat: Craft, index: number) {
   a.shade(0, 0, w + 1.46, D + 1.15)
   f.add(x, z, w + 0.95, D)
   function place(px: number, pz: number, yaw: number) {
-    const pull = (random() - 0.4) * 0.042
-    a.merge(seat, px + Math.sin(yaw) * pull, 0, pz + Math.cos(yaw) * pull, yaw + (random() - 0.5) * 0.06)
+    // Most chairs stand as the stewards left them, a few as the guests did.
+    const loose = Math.sin(px * 91.7 + pz * 57.3 + index * 7.9) > 0.68 ? 1 : 0,
+      pull = (random() - 0.4) * 0.042 + 0.1 * loose
+    a.merge(
+      seat,
+      px + Math.sin(yaw) * pull,
+      0,
+      pz + Math.cos(yaw) * pull,
+      yaw + (random() - 0.5) * (0.06 + 0.52 * loose),
+    )
   }
   if (shape === 'round') {
     for (let i = 0; i < 8; i++) {
@@ -375,10 +355,10 @@ function lay(k: Craft, f: Floor, t: Table, seat: Craft, index: number) {
         rose,
         petalMaterials[j % 2 ? 1 : index % 3 ? 0 : 2],
         [tx, ty, tz],
-        [0.053, 0.055, 0.053],
+        [0.057, 0.058, 0.057],
         [0.917 - random() * 0.49, r, 0.11],
       )
-      a.put(small, 0x496542, [tx, ty - 0.037, tz], [0.061, 0.009, 0.02], [0.32, r + half, 0.33])
+      a.put(sprig, foliage, [tx * 0.6, ty - 0.055, tz * 0.6], [0.088, 0.088, 0.088], [0.2, r + 0.7, 0])
     }
     for (const s of sides) {
       a.put(tumbler, silver, [0, 0.78, 0.154 * s], [0.68, 0.61, 0.68])
@@ -674,7 +654,13 @@ function sconce(k: Craft, x: number, z: number, H: number) {
 
 function saloon(k: Craft, f: Floor, W: number, L: number, H: number) {
   k.box(linoleum(), 0, -0.06, 0, 2 * W, 0.12, 2 * L)
-  k.box('14/11/13', 0, H + 0.05, 0, 2 * W, 0.1, 2 * L)
+  const bowls = sides.flatMap((s) =>
+    [0, 1, 2, 3, 4, 5].flatMap((i) =>
+      [3.78, 6.24, 10.653].map((x): [number, number] => [s * x, (i - 2.5) * 5.326]),
+    ),
+  )
+  for (const z of [-7.989, -2.663, 2.663, 7.989]) bowls.push([0, z])
+  k.box(plasterCeiling('strapwork', 2 * W, 2 * L, 2.663, { at: bowls }), 0, H + 0.05, 0, 2 * W, 0.1, 2 * L)
   bays(k, W, L, H)
   for (const s of sides) {
     const wall = new Craft()
@@ -794,14 +780,17 @@ function mantleClock(k: Craft, root: T.Group, ticks: Tick[], z: number, yaw: num
   k.merge(a, 0, y, z, yaw)
   ticks.push((t) => {
     hands.rotation.z = (-t * pi) / 30
-    minute.rotation.z = -pi - (t * pi) / 1800
-    hour.rotation.z = -1.25 * pi - (t * pi) / 21600
+    minute.rotation.z = -minuteTurn(t)
+    hour.rotation.z = -hourTurn(t)
   })
 }
 
 export function dining(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place) {
   f.spawn.x = 3.78
-  f.spawn.pitch = -0.084
+  // Clear of the swinging leaf, with the length of the saloon ahead.
+  f.spawn.z = p.length / 2 - 2.62
+  f.spawn.yaw = -0.36
+  f.spawn.pitch = -0.05
   const { width, length, height } = p
   saloon(k, f, width / 2, length / 2, height)
   const seat = setting()
@@ -817,8 +806,8 @@ export function dining(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Plac
   for (const s of sides) {
     for (const z of [-12.57, -1.36, 12.57]) lit(root, s * 5.72, 2.435, z, 5.641, 11.2, 0xffdeb3)
   }
-  const who = company(root, ticks, undefined, f)
-  who(-3.842, 0, 'steward', 0, 13.08)
+  const who = company(root, ticks, undefined, f, 'dinner')
+  who(-3.842, 0, 'steward', 0, 13.08, 0, 'tray')
   who(3.842, -1, 'steward', pi, 10.81)
   who(7.27, -0.155, 'guest', -1.11)
   who(6.444, 0.256, 'lady', 2.29)

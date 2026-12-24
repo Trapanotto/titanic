@@ -33,7 +33,11 @@ export function scalp(geometry: T.BufferGeometry, identity: number, count: numbe
   const member = cast[identity]
   const high = member.face === 5 ? 2 : member.face === 1 ? -6 : -3
   const shape = identity * 0.826
-  function sample(j: number, height?: number): Root {
+  // Without a hat the whole hairline shows: a taller forehead that recedes at
+  // the temples, and sideburns down to the middle of the ear.
+  const cropped = member.hat === 'bare' && member.coat !== 1 ? 1 : 0
+  const upswept = member.hat === 'bare' && member.coat === 1 ? 1 : 0
+  function sample(j: number, height?: number, edge = false): Root {
     const a = (2 * pi * j) / count - pi,
       cs = Math.cos(a),
       sn = Math.sin(a)
@@ -45,8 +49,12 @@ export function scalp(geometry: T.BufferGeometry, identity: number, count: numbe
         10 * cs * cs +
         high * bump(0.87, 0.26) +
         5.1 * bump(0.74, 0.143) -
-        15.8 * bump(0.357, 0.139) +
+        (15.8 + 17 * cropped) * bump(0.357, cropped ? 0.105 : 0.139) +
         21 * bump(0.116, 0.179) +
+        upswept * 15 * bump(1, 0.42) +
+        cropped * (8 * bump(1, 0.24) + 14 * bump(0.71, 0.13)) -
+        // Round the ear and down behind it, not straight across to the nape.
+        cropped * 17 * bump(-0.44, 0.27) +
         1.29 * Math.cos(12 * a - shape) +
         0.71 * Math.sin(18 * a + 0.527) +
         3.1 * Math.sin(4 * a + shape) * cs
@@ -84,6 +92,9 @@ export function scalp(geometry: T.BufferGeometry, identity: number, count: numbe
       root.u = uv.getX(a) * u + uv.getX(b) * v + uv.getX(c) * w
       root.v = uv.getY(a) * u + uv.getY(b) * v + uv.getY(c) * w
     }
+    // The skin ends just below this height on a low forehead. Start on its edge.
+    if (furthest === -Infinity && height === undefined) return sample(j, hairline - 0.6, true)
+    if (furthest === -Infinity && edge && hairline > 100) return sample(j, hairline - 0.6, true)
     return root
   }
   return { roots: Array.from({ length: count }, (_, j) => sample(j)), sample }

@@ -59,7 +59,10 @@ test('The Café Parisien steward can serve the length of the aisle, leaving room
 test('every seat in the Café Parisien has a selectable clear approach', () => {
   const { root, f } = cafe()
   const unreachable = []
-  for (const seat of f.seats) {
+  // Some are taken. Most must be free for the visitor.
+  const free = f.seats.filter((seat) => !seat.taken)
+  assert.ok(free.length > 44)
+  for (const seat of free) {
     let found = false
     for (let a = 0; a < 72 && !found; a++) {
       const yaw = (a * Math.PI) / 36

@@ -189,7 +189,8 @@ function weights(k: Craft, f: Floor) {
       a.tube(brass, x, 2.418, q * 0.434, 0.024, 0.077, 1, 12, 0, 0, half)
       a.rod(0x604122, [x, 2.491, q * 0.434], [x, 2.053, q * 0.119], 0.007)
       a.rod(0x604122, [x, 2.416, q * 0.506], [x, 1.153, q * 0.513], 0.007)
-      for (const dir of sides) a.rod(nickel, [x, 1.153, q * 0.513], [x + dir * 0.076, 1.041, q * 0.513], 0.007)
+      for (const dir of sides)
+        a.rod(nickel, [x, 1.153, q * 0.513], [x + dir * 0.076, 1.041, q * 0.513], 0.007)
       a.rod(mahogany, [x - 0.076, 1.041, q * 0.513], [x + 0.076, 1.041, q * 0.513], 0.016)
       for (let j = 0; j < 12; j++) a.box(iron, x, 0.173 + 0.047 * j, q * 0.119, 0.149, 0.04, 0.129)
     }
@@ -257,6 +258,6 @@ export function gym(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place) 
   chairs(k, f)
   trainer(k, f)
   const who = company(root, ticks, undefined, f)
-  who(-0.381, -3.249, 'steward', -0.281)
+  who(-0.381, -3.249, 'steward', -0.281, 0, 0, 'cloth')
   f.spawn.pitch = -0.119
 }

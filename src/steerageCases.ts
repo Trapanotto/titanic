@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Craft, brass, cream, dark, half, sides, pi } from './craft.ts'
 import type { Floor } from './walk.ts'
 import { luggage } from './joinery.ts'
+import { hang } from './thirdWalls.ts'
 const hide = new T.MeshStandardMaterial({ color: 0x72472e, roughness: 0.547 })
 const buckles = new T.MeshStandardMaterial({ color: 0x8f7548, metalness: 0.57, roughness: 0.36 })
 const button = new T.SphereGeometry(0.006, 6, 5)
@@ -81,6 +82,8 @@ export function pegs(k: Craft, x: number, z: number, d: number) {
     a.rod(brass, [u, 1.642, 0.1], [u, 1.682, 0.185], 0.009)
     a.ball(brass, u, 1.682, 0.185, 0.015)
   }
+  // Jackets and caps on some of the hooks.
+  for (let i = -2; i <= 2; i++) hang(a, Math.abs(Math.round(x * 3 + z * 5)) + i + 2, i * 0.171, 1.64, 0.1, 0)
   const hat = new Craft()
   hat.tube(0x564332, 0, 0.061, 0, 0.119, 0.127, 0.901, 24, 0, 0, 0, 1.122)
   hat.tube(0x282622, 0, 0.033, 0, 0.122, 0.042, 0.964, 24, 0, 0, 0, 1.117)

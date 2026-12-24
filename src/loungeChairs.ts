@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { Craft, brass, cream, dark, half, pi, sides } from './craft.ts'
+import { Craft, brass, cream, dark, half, pi, sides, tiles } from './craft.ts'
 import { bouquet } from './botany.ts'
 import type { Floor } from './walk.ts'
 import { crest, curve, gold, moulding, rim, walnut, weave } from './loungeDecor.ts'
@@ -226,6 +226,18 @@ function tea(k: Craft, angle: number) {
   k.tube(porcelain, 0, 0.008, 0.211, 0.08, 0.012, 1.22)
   k.ring(gold, 0, 0.015, 0.211, 0.094, 0.002, half)
 }
+// Waxed, not varnished: the blurred mirror image of the ceiling lay on the table
+// like damp patches.
+let waxed: T.MeshStandardMaterial | undefined
+function tabletop() {
+  waxed ??= new T.MeshStandardMaterial({
+    map: tiles[31],
+    color: 0xb08a72,
+    roughness: 0.62,
+    envMapIntensity: 0.12,
+  })
+  return waxed
+}
 const paper = new Map<string, T.MeshStandardMaterial>()
 function print(s: string) {
   const cached = paper.get(s)
@@ -336,7 +348,7 @@ function occasional(k: Craft, r: number, d: number, style: Top, angle: number, s
       [gold, 0.011, 0.659, 0.9],
       [moulding, 0.031, 0.703, 0.977],
       [rim, 0.011, 0.718, 1.008],
-      ['1', 0.021, 0.731, 1],
+      [tabletop(), 0.021, 0.731, 1],
     ] as const)
       k.tube(mat, 0, y, 0, r * w, h, 1, 48, 0, 0, 0, d / r)
   }
@@ -352,6 +364,8 @@ export function conversation(k: Craft, f: Floor) {
   chairs.forEach((armchair, i) => fauteuil(armchair, i === 2, i === 1 ? 2 : 1))
   let n = 0
   function seat(x: number, z: number, yaw: number, sofa = false) {
+    // Armchairs are pushed about all day.
+    if (!sofa) yaw += 0.16 * Math.sin(n * 2.4 + 0.7)
     k.merge(chairs[sofa ? 2 : n++ % 2], x, 0, z, yaw)
     if (sofa) {
       for (let j = -1; j <= 1; j++) {

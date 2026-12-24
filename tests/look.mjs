@@ -21,11 +21,16 @@ const lock = (captured) =>
 const shot = (name) => page.screenshot({ path: 'qa-runs/look-' + name + '.jpg', quality: 94 })
 try {
   const url = new URL(process.env.URL || 'http://127.0.0.1:5188/')
+  url.searchParams.set('test', '')
   url.searchParams.set('raum', 'promenade')
   await page.goto(url.href, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('#home.sailing')
   await page.click('#home [data-action=tour]')
   await lock(true)
+  // The strollers keep their own hours. The reader in the deck chair stays.
+  await page.evaluate(() => {
+    Object.assign(qa.world.state.view, { x: -12.75, z: -10.6, yaw: -1.57, pitch: -0.2 })
+  })
   await page.waitForSelector('#meet:visible')
   await page.keyboard.press('r')
   await page.waitForSelector('#speech:visible')
