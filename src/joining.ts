@@ -130,7 +130,7 @@ export type Piece = {
 }
 
 // Plain numbers of an attribute. Asking it for one after the other is slow.
-function numbers(a: T.BufferAttribute | T.InterleavedBufferAttribute, width: number) {
+export function numbers(a: T.BufferAttribute | T.InterleavedBufferAttribute, width: number) {
   if (!('isInterleavedBufferAttribute' in a) && !a.normalized && a.itemSize === width) return a.array
   const list = new Float32Array(a.count * width)
   for (let i = 0; i < a.count; i++) for (let c = 0; c < width; c++) list[i * width + c] = a.getComponent(i, c)

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { origins, wardrobe } from './cast.ts'
 import { castSolid } from './stableShadow.ts'
 import { jointed } from './temporal.ts'
-import { handOver, paintOf, sharedPaint, type Paint } from './joining.ts'
+import { handOver, numbers, paintOf, sharedPaint, type Paint } from './joining.ts'
 
 // A person is tailored from some thirty separate pieces: a jacket, sleeves,
 // hands, shoes, buttons. Here those that share a finish become one mesh. Each
@@ -42,31 +42,54 @@ function sew(parts: Part[], tinted: boolean, slots: number[], frames?: T.Matrix4
   parts.forEach(({ mesh, paint, dyed }, part) => {
     const { geometry: g, material } = mesh,
       { position: p, normal: q, color: c, skinIndex, skinWeight } = g.attributes,
-      count = p.count
+      count = p.count,
+      at = numbers(p, 3),
+      up = numbers(q, 3),
+      corner = g.index?.array,
+      more = extra.map(({ name, size }) => g.attributes[name] && numbers(g.attributes[name], size))
     const tint = tinted ? (material as T.MeshStandardMaterial).color : undefined
     for (let copy = 0; copy < copies[part]; copy++) {
       if (mesh instanceof T.InstancedMesh) m.fromArray(mesh.instanceMatrix.array, copy * 16)
       else m.identity()
       if (frames) m.premultiply(frames[part])
       turn.getNormalMatrix(m)
-      if (g.index) for (let i = 0; i < g.index.count; i++) index.push(o + g.index.getX(i))
+      if (g.index) for (let i = 0; i < corner!.length; i++) index.push(o + corner![i])
       else for (let i = 0; i < count; i++) index.push(o + i)
+      const e = m.elements,
+        r = turn.elements
       for (let i = 0; i < count; i++, o++) {
-        v.fromBufferAttribute(p, i)
-        const skinned = frames && mesh instanceof T.SkinnedMesh
-        if (skinned) mesh.applyBoneTransform(i, v)
-        w.copy(v)
-        v.applyMatrix4(m).toArray(position, o * 3)
-        v.fromBufferAttribute(q, i)
-        if (skinned) {
+        if (frames && mesh instanceof T.SkinnedMesh) {
+          v.fromBufferAttribute(p, i)
+          mesh.applyBoneTransform(i, v)
+          w.copy(v)
+          v.applyMatrix4(m).toArray(position, o * 3)
+          v.fromBufferAttribute(q, i)
           v.multiplyScalar(0.01).add(u.fromBufferAttribute(p, i))
           mesh.applyBoneTransform(i, v)
           v.sub(w)
+          v.applyMatrix3(turn).normalize()
+          normal[o * 4] = v.x * 32767
+          normal[o * 4 + 1] = v.y * 32767
+          normal[o * 4 + 2] = v.z * 32767
+        } else {
+          // The same written out. This runs for every point of every person.
+          const x = at[i * 3],
+            y = at[i * 3 + 1],
+            z = at[i * 3 + 2]
+          position[o * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]
+          position[o * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]
+          position[o * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]
+          const a = up[i * 3],
+            b = up[i * 3 + 1],
+            c = up[i * 3 + 2]
+          const nx = r[0] * a + r[3] * b + r[6] * c,
+            ny = r[1] * a + r[4] * b + r[7] * c,
+            nz = r[2] * a + r[5] * b + r[8] * c
+          const long = 32767 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1)
+          normal[o * 4] = nx * long
+          normal[o * 4 + 1] = ny * long
+          normal[o * 4 + 2] = nz * long
         }
-        v.applyMatrix3(turn).normalize()
-        normal[o * 4] = v.x * 32767
-        normal[o * 4 + 1] = v.y * 32767
-        normal[o * 4 + 2] = v.z * 32767
         if (skinIndex && mesh instanceof T.SkinnedMesh) {
           let rest = 255
           for (let k = 3; k >= 0; k--) {
@@ -78,10 +101,11 @@ function sew(parts: Part[], tinted: boolean, slots: number[], frames?: T.Matrix4
           bone[o * 4] = slots[part]
           weight[o * 4] = 255
         }
-        for (const { name, size, data } of extra) {
-          const a = g.attributes[name]
-          if (!a) continue
-          for (let k = 0; k < size; k++) data[o * size + k] = a.getComponent(i, k)
+        for (let j = 0; j < extra.length; j++) {
+          const { name, size, data } = extra[j],
+            from = more[j]
+          if (!from) continue
+          for (let k = 0; k < size; k++) data[o * size + k] = from[i * size + k]
           if (name === 'uv' && paint) {
             data[o * 2] *= paint.u
             data[o * 2 + 1] *= paint.v
