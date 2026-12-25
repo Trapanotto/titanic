@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { scattering, screenVertex } from './scattering.ts'
+import { onPhone } from './assets.ts'
+import { sharpShare } from './sharpness.ts'
 import { reportSurfaces } from './surfaces.ts'
 import { combine, occlusion, reflections, type ScreenState } from './screenLight.ts'
 import { adaptation, glow } from './glow.ts'
@@ -68,6 +70,7 @@ export function simpleOutput(renderer: T.WebGLRenderer, samples = 0) {
 //   shadows and reflections > light shafts > temporal anti-aliasing > shutter
 //   > lens glow > eye > lens, colour, film.
 export function optics(renderer: T.WebGLRenderer) {
+  const phone = onPhone()
   function sheet(samples: number) {
     const frame = new T.WebGLRenderTarget(1, 1, {
       type: T.HalfFloatType,
@@ -211,9 +214,9 @@ export function optics(renderer: T.WebGLRenderer) {
     if (fixed) size.copy(fixed)
     else renderer.getDrawingBufferSize(size)
     const { x: width, y: height } = size
-    // Under load the scene is drawn smaller. The history keeps full size, so
-    // successive pictures still add up to nearly the full detail.
-    const scale = level === 2 ? 0.75 : 1
+    // Under heavy load a dense screen gets a smaller scene. The history keeps
+    // full size, so successive pictures still add up to nearly the full detail.
+    const scale = fixed ? 1 : sharpShare(renderer.getPixelRatio(), level, true, phone)
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale))
     const frame = frames[level ? 1 : 0]

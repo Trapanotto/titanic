@@ -40,6 +40,7 @@ import { audio, init } from './voyage.ts'
 import { onPhone } from './assets.ts'
 import { touchControls, touchHelp } from './touch.ts'
 import './touch.css'
+import { graphicsTime, weakGraphics } from './strength.ts'
 import { preferences, readLocal, saveLocal, checkpoint, savedView, type SavedView } from './preferences.ts'
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as E
@@ -53,7 +54,14 @@ audio.enabled = controls.sound
 const transcript: { name: string; opening: string }[] = []
 const journal = new Journal(readLocal('journal'))
 let wet = false
+// In Auto a weak device draws the simple picture. The verdict from an earlier
+// walk holds for two weeks, or until someone picks a quality.
+const verdict = Number(readLocal('weak')) || 0
+let weak = Date.now() - verdict < 12096e5 && verdict <= Date.now()
+const rich = () => controls.high && !(controls.adaptive && weak)
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
+// Tests decide for themselves, however busy the machine is.
+const judging = !qa || new URLSearchParams(location.search).has('weak')
 let world: Awaited<ReturnType<typeof init>> | undefined
 let route: Navigator | undefined
 const telegram = new Telegram()
@@ -233,8 +241,8 @@ function apply() {
   $('speech').style.setProperty('--reading-size', String(controls.textSize))
   if (world) {
     redraw = true
-    const resize = world.state.high !== controls.high
-    Object.assign(world.state, controls)
+    const resize = world.state.high !== rich()
+    Object.assign(world.state, controls, { high: rich() })
     if (resize) world.resize()
   }
   actionButtons(
@@ -754,7 +762,7 @@ function settings() {
     $('ev').textContent = controls.exposure.toFixed(1).replace('.', ',') + ' EV'
     $('textSample').style.fontSize = controls.textSize + 'em'
     for (const id of ['shafts', 'sharpness', 'lens', 'vignette', 'motionBlur'])
-      $<HTMLInputElement>(id).disabled = !controls.high
+      $<HTMLInputElement>(id).disabled = !rich()
   }
   options()
   for (const id of sliders) {
@@ -779,6 +787,8 @@ function settings() {
     const value = $<HTMLSelectElement>('quality').value
     controls.high = value !== '0'
     controls.adaptive = value === '1'
+    weak = false
+    saveLocal('weak', 0)
     options()
     apply()
   }
@@ -835,7 +845,11 @@ async function loadShip() {
   if (world) return world
   if (!starting) {
     progress(2, 'Bilder und Himmel')
-    starting = init(canvas, () => back(true), progress, controls.high, titleReady)
+    if (judging && rich()) {
+      const dots = Math.min(devicePixelRatio, 1.65) ** 2 * innerWidth * innerHeight
+      weak = weakGraphics(graphicsTime(), dots)
+    }
+    starting = init(canvas, () => back(true), progress, rich(), titleReady)
   }
   try {
     const ready = await starting
@@ -1753,6 +1767,13 @@ function loop(now: number) {
     else if (world) {
       world.present(now, redraw && onTour() && dialog.open)
       redraw = false
+      // Not in the middle of the film: new programs would hold it up.
+      if (judging && !weak && active !== 'film' && world.overtaxed) {
+        weak = true
+        saveLocal('weak', Date.now())
+        apply()
+        notice('Bild für dieses Gerät vereinfacht · Ändern mit L')
+      }
       $('fitting').classList.toggle('show', world.fitting)
       if (world.fitting)
         $('fitting').lastElementChild!.textContent =

@@ -18,6 +18,9 @@ export type Sitting = {
   // sit down and write.
   desks?: number
 }
+// Up to this many metres the guests at table are drawn in full detail.
+const closeUp = { reach: 6 }
+export const seatDetail = (high: boolean) => (closeUp.reach = onPhone() ? 2.4 : high ? 6 : 3)
 // Dyes over the few cuts and cloths there are, so that nobody meets a double.
 const dyes = [
   [
@@ -156,11 +159,11 @@ export function diners(
     angles = new T.Euler(0, 0, 0, 'YXZ'),
     at = new T.Vector3(),
     size = new T.Vector3()
-  const small = onPhone(),
-    limit = small ? 2.4 : 6
+  const small = onPhone()
   let odd = 0
   ticks.push((t) => {
     if (small && ++odd % 2) return
+    const limit = closeUp.reach
     for (const { own, near, far } of sets) {
       let n = 0,
         f = 0

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { openingOnScreen } from './openings.ts'
 import { gateStyle, hingeDepth, leafModel, type GateStyle } from './gateLeaf.ts'
 import { GateSwing, pin } from './gateSwing.ts'
 import { onPhone } from './assets.ts'
@@ -147,6 +148,7 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene, share = () =
   }
   scene.add(screen)
   const swing = new GateSwing()
+  let unseen = false
   let deckDoor = false
   const size = new T.Vector2()
   const crop = new T.Vector4()
@@ -164,7 +166,7 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene, share = () =
     previousGate = '',
     lastTurn = -1
   const toClip = new T.Matrix4(),
-    corner = new T.Vector4()
+    corners = [0, 1, 2, 3].map(() => new T.Vector4())
   // On the exterior side the main camera draws the solid leaf and its rim.
   // The remote camera only needs rays passing through the centre of the
   // bore. Seen from the hall the remote camera also draws the leaf itself.
@@ -183,39 +185,26 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene, share = () =
     eye.updateMatrixWorld()
     source.updateWorldMatrix(true, false)
     toClip.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(source.matrixWorld)
-    let left = 1,
-      right = -1,
-      bottom = 1,
-      top = -1,
-      behind = 0
     const glazed = closedPorthole(link)
     const radius = glazed ? 0.265 : 0.55
     const dx = radius * Math.cos(f.yaw),
       dz = -radius * Math.sin(f.yaw)
     const x = f.x + (glazed ? hingeDepth * Math.sin(f.yaw) : 0)
     const z = f.z + (glazed ? hingeDepth * Math.cos(f.yaw) : 0)
-    for (const side of [-1, 1]) {
-      for (const h of glazed ? [1.498 - radius, 1.498 + radius] : [0, 2.04]) {
-        corner.set(x + side * dx, y + h, z + side * dz, 1).applyMatrix4(toClip)
-        if (corner.w <= 0.0001) {
-          behind++
-          continue
-        }
-        const u = T.MathUtils.clamp(corner.x / corner.w, -1, 1),
-          v = T.MathUtils.clamp(corner.y / corner.w, -1, 1)
-        left = Math.min(left, u)
-        right = Math.max(right, u)
-        bottom = Math.min(bottom, v)
-        top = Math.max(top, v)
-      }
-    }
-    if (behind === 4) return false
-    if (behind) crop.set(0, 0, 1, 1)
-    else {
-      if (left >= right || bottom >= top) return false
-      crop.set((left + 1) / 2, (bottom + 1) / 2, (right - left) / 2, (top - bottom) / 2)
-    }
-    return true
+    const [low, high] = glazed ? [1.498 - radius, 1.498 + radius] : [0, 2.04]
+    for (const [i, side, h] of [
+      [0, -1, low],
+      [1, 1, low],
+      [2, 1, high],
+      [3, -1, high],
+    ])
+      corners[i].set(x + side * dx, y + h, z + side * dz, 1).applyMatrix4(toClip)
+    unseen = !openingOnScreen(corners, crop)
+    if (!unseen) return true
+    // Right beside the visitor. The room beyond goes on living and is made
+    // ready, although there is nothing of it to draw.
+    crop.set(0, 0, 1, 1)
+    return corners.some((c) => c.w > 0.0001) && corners.some((c) => c.w <= 0.0001)
   }
   function mount(link: Gateway, room: T.Group, y: number) {
     const { gate, fromHall, there, here } = link
@@ -244,9 +233,15 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene, share = () =
     height: number,
     time = 0,
     night = false,
+    // Also draw what is out of sight, to have its programs built.
+    rehearse = false,
   ) {
     const { here, there, fromHall } = link
     const hinge = fromHall ? mount(link, dest, height) : leaf(link.gate)
+    if (unseen && !rehearse) {
+      jamb.visible = hinge.visible = !fromHall
+      return
+    }
     const normal = new T.Vector3(Math.sin(there.yaw), 0, Math.cos(there.yaw))
     const center = dest.localToWorld(new T.Vector3(there.x, height, there.z))
     normal.transformDirection(dest.matrixWorld)

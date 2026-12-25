@@ -4,6 +4,7 @@ import { place } from './catalog.ts'
 import { interior } from './rooms.ts'
 import { wellY } from './landings.ts'
 import { visibleRails } from './foyer.ts'
+import { saloonSight } from './saloonSight.ts'
 import { diningAxis, diningSpan, stairOpening, bathAxis, bathSpan } from './saloonDoors.ts'
 import type { Floor } from './walk.ts'
 import type { Walker } from './passages.ts'
@@ -142,6 +143,18 @@ export function buildSalons(root: T.Group, ticks: Tick[]) {
   connectFloors(stairFloor, rooms.reception.floor, rooms.dining.floor, rooms.pool.floor, rooms.bath.floor)
   const doors = sides.map((s) => doorLeaves(rooms.reception.node, s * diningAxis))
   const inLobby = new T.Vector3()
+  // Both in the coordinates of the whole model.
+  const sight = saloonSight(
+    { dining: rooms.dining, reception: rooms.reception, stairs: rooms.stairs },
+    sides.map((s) => ({
+      x: axes.reception.x + s * diningAxis,
+      z: axes.reception.z + lobby,
+      half: diningSpan,
+      base: dHeight,
+      height: 2.6,
+    })),
+    { x: axes.reception.x, z: axes.reception.z - lobby, half: stairOpening, base: dHeight, height: 4.6 },
+  )
   // Keep the original light rig attached to each visible room. Its power
   // never depends on where the visitor is standing.
   function present(id: string, camera: T.PerspectiveCamera, dt: number) {
@@ -174,5 +187,5 @@ export function buildSalons(root: T.Group, ticks: Tick[]) {
     Object.assign(p, mapped)
     return { id: dest, node, floor: landing }
   }
-  return { rooms, present, cross }
+  return { rooms, present, cross, sight }
 }

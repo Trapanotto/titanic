@@ -317,7 +317,7 @@ export function windowViews(
     }
     if (!groups[0].length && !groups[1].length) return
     renderer.getDrawingBufferSize(resolution)
-    const scale = Math.min(1, (high ? 1600 : 864) / Math.max(resolution.x, resolution.y))
+    const scale = Math.min(1, 1600 / Math.max(resolution.x, resolution.y))
     const width = Math.max(1, Math.round(resolution.x * scale)),
       height = Math.max(1, Math.round(resolution.y * scale))
     const prev = renderer.getRenderTarget(),
@@ -449,9 +449,11 @@ export function windowViews(
               : pixels > 178
                 ? 256
                 : 128
-          : pixels > 300
-            ? 384
-            : 144
+          : pixels > 600
+            ? 768
+            : pixels > 300
+              ? 512
+              : 256
         // The off-axis projection depends only on eye position, never
         // on head rotation. Retain the last image of a still interior.
         const night = dayglass.uniforms.night.value

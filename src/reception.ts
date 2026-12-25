@@ -415,13 +415,14 @@ export function reception(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: P
     f.add(s * 1.797, 0.892, 0.755, 0.766)
     for (const d of sides) {
       const x = s * 9.668,
-        z = d * 7.474
-      palm(k, x, z, d === 1 ? 1.122 : 1.234)
+        z = d * 7.15
+      // Small enough to keep the fronds out of the wall, and of the saloon beyond.
+      palm(k, x, z, d === 1 ? 1.04 : 1)
       f.add(x, z, 0.658, 0.658)
     }
     if (s < 0) {
-      palm(k, s * 5.385, 7.457, 1.267)
-      f.add(s * 5.385, 7.457, 0.638, 0.638)
+      palm(k, s * 5.385, 7.2, 1.04)
+      f.add(s * 5.385, 7.2, 0.638, 0.638)
     }
     for (const q of [0, 1])
       for (let i = 0; i < 4; i++) {

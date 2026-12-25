@@ -58,6 +58,8 @@ import { programsReady, submitOnly, submitPicture } from './shaderQueue.ts'
 import { Floor } from './walk.ts'
 import { lookingGlass } from './glass.ts'
 import { optics, simpleOutput } from './lens.ts'
+import { seatDetail } from './diners.ts'
+import { pixelRatio, sharpShare } from './sharpness.ts'
 import { universalSurfaces } from './surfaces.ts'
 import { thinOut } from './thinning.ts'
 import { lightProbes } from './probes.ts'
@@ -160,7 +162,7 @@ export async function init(
   // Tile-based phone graphics smooth edges almost for free.
   const phone = onPhone()
   if (phone) lampList(renderer)
-  const simple = simpleOutput(renderer, phone ? 4 : 0)
+  const simple = simpleOutput(renderer, phone ? 4 : 2)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(64, 1, 0.055, 5400)
   const studio = new RoomEnvironment()
@@ -315,8 +317,8 @@ export async function init(
     floor: new Floor(1, 1),
     sensitivity: 1,
   }
-  // Under load a phone draws fewer pixels, behind a door as well.
-  const share = () => (phone && !state.high ? [1, 0.8, 0.62][state.loadLevel] : 1)
+  // Under load a dense screen gets fewer pixels, behind a door as well.
+  const share = () => (state.high ? 1 : sharpShare(renderer.getPixelRatio(), state.loadLevel, false, phone))
   // A canvas of a new size starts out black. When the quality changes, it waits
   // for the new programs together with the last picture.
   let dressed = '',
@@ -324,9 +326,10 @@ export async function init(
   const dress = () => `${state.night}/${state.high}`
   function resize() {
     renderer.shadowMap.enabled = state.high
+    seatDetail(state.high)
     resizing = !!state.id && !!dressed && dress() !== dressed && !document.hidden
     if (resizing) return
-    renderer.setPixelRatio(Math.min(devicePixelRatio, state.high ? 1.65 : phone ? 1.5 : 0.84))
+    renderer.setPixelRatio(pixelRatio(devicePixelRatio, state.high, phone))
     renderer.setSize(innerWidth, Math.max(1, innerHeight), false)
     camera.aspect = innerWidth / Math.max(innerHeight, 1)
     camera.updateProjectionMatrix()
@@ -1211,8 +1214,9 @@ export async function init(
     const film = id === 'film',
       night = state.night || film,
       dusk = night && state.evening && !film
-    if (!preview)
-      state.loadLevel = budget.update(now, (state.high || phone) && state.adaptive && id !== 'orbit')
+    // Choosing the full picture again gives it a fresh chance.
+    if (!state.high) budget.overtaxed = false
+    if (!preview) state.loadLevel = budget.update(now, (!state.high || state.adaptive) && id !== 'orbit')
     state.time += dt
     if (film) state.filmTime += dt
     const t = film ? state.filmTime : state.time
@@ -1616,7 +1620,16 @@ export async function init(
           const undo = doorShadow(link.gate.key, t, door.moving())
           try {
             const paint = () =>
-              door.paint(link, room, state.floor.height(link.here.x, link.here.z), node, h, t, night)
+              door.paint(
+                link,
+                room,
+                state.floor.height(link.here.x, link.here.z),
+                node,
+                h,
+                t,
+                night,
+                submitting || !ready,
+              )
             if (submitting) pieces.fit(next.root)
             if (ready) paint()
             else {
@@ -1674,7 +1687,9 @@ export async function init(
               ? probes.room
               : probes.sky(night, dusk),
       )
+    const sight = tour && !photo && !submitting && salons && 'sight' in salons ? salons.sight : undefined
     onePose(() => {
+      sight?.narrow(id, camera)
       if (state.high)
         grade(
           scene,
@@ -1687,6 +1702,7 @@ export async function init(
           film ? halves : undefined,
         )
       else simple(scene, camera, share())
+      sight?.restore()
     })
     if (preview) return
     if (photo) return audio.update(id, t, false, true)
@@ -2035,6 +2051,10 @@ export async function init(
     // A new place is being fitted out and the last picture still stands.
     get fitting() {
       return !!fitting
+    },
+    // Even the reduced full picture is too much for this device.
+    get overtaxed() {
+      return state.high && state.adaptive && budget.overtaxed
     },
     start,
     resize,
