@@ -232,7 +232,8 @@ export function statue(root: T.Object3D) {
   )
   for (const { material, tinted, list } of kinds.values())
     shapes.push({
-      material,
+      // Heads in a crowd have their own material, for the same reason as in likeness.ts.
+      material: material.customProgramCacheKey().startsWith('likeness') ? atRest(material) : material,
       cloth: list.some(({ dyed }) => dyed) || !!origins.get(list[0].mesh.material),
       geometry: sew(
         list,

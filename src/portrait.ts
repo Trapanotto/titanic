@@ -182,15 +182,22 @@ export function portrait(head: T.Group, identity: number, distant = false) {
     k.bake(head)
     return () => {}
   }
-  // Small accessories share rigid geometry across all copies of a character.
+  details(head, identity, surface.geometry)
+  head.add(headwear(identity))
+  return expression(surface, member.face, identity)
+}
+// Small accessories share rigid geometry across all copies of a character.
+export function headwear(identity: number, [ex, ey, ez] = [0.0755, 0.0665, 0.021]) {
+  const member = cast[identity],
+    id = member.coat
   if (!hats.has(identity)) {
     const k = new Craft(),
       lady = id === 1
     const colour = [0x211d1c, 0xc1a477, 0x1a1514, 0x121b2a, 0x4b3e32, 0xd5b384][id]
     if (lady) {
       for (const s of sides) {
-        k.ball(0xeee4c4, s * 0.0755, 0.0665, 0.021, 0.0048)
-        k.ball(brass, s * 0.0755, 0.0725, 0.021, 0.0022)
+        k.ball(0xeee4c4, s * ex, ey, ez, 0.0048)
+        k.ball(brass, s * ex, ey + 0.006, ez, 0.0022)
       }
     }
     if (member.glasses) spectacles(k, member)
@@ -220,7 +227,5 @@ export function portrait(head: T.Group, identity: number, distant = false) {
     if (lady && member.hat !== 'bare') bonnet(g, member)
     hats.set(identity, g)
   }
-  details(head, identity, surface.geometry)
-  head.add(hats.get(identity)!.clone())
-  return expression(surface, member.face, identity)
+  return hats.get(identity)!.clone()
 }

@@ -10,6 +10,7 @@ import { sleeve } from './sleeves.ts'
 import { nap, napInSun, woven } from './weave.ts'
 import { leatherShoes } from './cobbler.ts'
 import { portrait, coordinate } from './portrait.ts'
+import { distantLikeness, hasLikeness, likeness } from './likeness.ts'
 import { group, pi, sides, costumes } from './craft.ts'
 // Each garment is a pair of curved half-surfaces. Rings encode axial position,
 // breadth, depth, then the position and half width in the costume photographs.
@@ -254,8 +255,13 @@ export function dress(root: T.Group, id: number, distant = false, identity = id)
     return m
   }
   const chin = [101, 121, 96, 99, 91, 96][id]
-  const blink = portrait(head, identity, distant)
-  if (!distant) neck(base, head, identity)
+  const real = hasLikeness(identity)
+  const blink = !real
+    ? portrait(head, identity, distant)
+    : distant
+      ? distantLikeness(head, identity)
+      : likeness(base, head, identity)
+  if (!distant && !real) neck(base, head, identity)
   const shoulders = lady ? 145 : 121,
     hem = [279, 308, 281, 342, 256, 342][id]
   form(

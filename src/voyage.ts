@@ -9,6 +9,7 @@ import { drawAhead, floorLight } from './ceilings.ts'
 import { freezeAhead } from './iceberg.ts'
 import { modelAhead } from './torch.ts'
 import { onPhone, skyPicture, unpackSky, watchDownload } from './assets.ts'
+import { likenesses } from './likeness.ts'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { climb, ladderAt } from './catwalk.ts'
 import { Lookout, aloft, nest } from './crowsNest.ts'
@@ -121,7 +122,7 @@ export async function init(
   // Carving, castings, stucco and ice are worked out beside the page.
   const carved = Promise.all([carveAhead(), modelAhead(), drawAhead()])
   void freezeAhead()
-  const [small] = await Promise.all([skyPicture(true), materials()])
+  const [small] = await Promise.all([skyPicture(true), materials(), likenesses(!high || onPhone())])
   watchDownload(undefined)
   // The rest is not in the title picture and must not hold it up.
   const landing = landingPictures()
