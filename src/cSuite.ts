@@ -19,6 +19,7 @@ import {
 import { cFurniture } from './cSuiteFurniture.ts'
 import type { Room } from './manifest.ts'
 import type { Floor } from './walk.ts'
+import { doorkeeper } from './doorkeeper.ts'
 import type { Walker } from './passages.ts'
 
 export function cCorridor(k: Craft, s: number) {
@@ -276,7 +277,15 @@ export function cInterior(k: Craft, s: number, off: Set<string>, taps: Set<strin
   arch(k, wcC, s * 11.673, 0.892, half)
 }
 export function cDoors(root: T.Group, s: number) {
-  const doors: { node: T.Group; x: number; z: number; rest: number; swing: number; u: number }[] = []
+  const doors: {
+    node: T.Group
+    x: number
+    z: number
+    rest: number
+    swing: number
+    u: number
+    wide: number
+  }[] = []
   function add(x: number, z: number, w: number, turned: boolean, sign: number) {
     const hinge = z === linenC ? -1 : 1
     const node = group(root, x - (turned ? 0 : w / 2), 0, s * (z - (turned ? (hinge * w) / 2 : 0)))
@@ -287,7 +296,15 @@ export function cDoors(root: T.Group, s: number) {
     }
     handle(a, w - 0.085)
     a.bake(node)
-    doors.push({ node, x, z, rest: turned ? -half * s * hinge : 0, swing: sign * half * s * hinge, u: 0 })
+    doors.push({
+      node,
+      x,
+      z,
+      rest: turned ? -half * s * hinge : 0,
+      swing: sign * half * s * hinge,
+      u: 0,
+      wide: w,
+    })
   }
   add(aftCore, linenC, 0.828, true, 1)
   add(foreCore, linenC, 0.828, true, -1)
@@ -295,12 +312,15 @@ export function cDoors(root: T.Group, s: number) {
   add(wcC, 11.673, 0.823, true, 1)
   let first = true
   return (p: Walker, dt: number) => {
-    for (const d of doors) {
+    for (const [i, d] of doors.entries()) {
+      const id = 'c-suite/' + s + '/' + i
       const visible =
         Math.abs(p.x - d.x) < (d.rest ? 1.619 : 0.727) && Math.abs(p.z * s - d.z) < (d.rest ? 0.697 : 1.462)
-      const target = visible ? 1 : 0
+      const target = visible && doorkeeper.may(id) ? 1 : 0
+      if (!visible) doorkeeper.forget(id)
       d.u = first ? target : d.u + clamp(target - d.u, -dt * 3.414, dt * 5.181)
       d.node.rotation.y = d.rest + d.swing * d.u
+      doorkeeper.report({ id, x: d.x, z: s * d.z, yaw: d.rest ? half : 0, half: d.wide / 2 }, d.u)
     }
     first = false
     return 0

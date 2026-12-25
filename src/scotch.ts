@@ -78,7 +78,7 @@ function create(root: T.Group, ticks: Tick[]): Battery {
     const old = moving.phase
     moving.phase = T.MathUtils.clamp(old + dt * (moving === unit.selected ? 1.364 : -1.828), 0, 1)
     if (old !== moving.phase) set(unit.mouths.indexOf(moving), moving.base, moving.phase)
-    light(t, T.MathUtils.smoothstep(moving.phase, 0.141, 0.854), moving.base)
+    light(t, root.userData.cold ? 0 : T.MathUtils.smoothstep(moving.phase, 0.141, 0.854), moving.base)
     if (moving.phase === 0) moving = undefined
   })
   return unit

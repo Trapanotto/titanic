@@ -3,6 +3,7 @@ import { gateStyle, hingeDepth } from './gateLeaf.ts'
 import type { Gateway } from './gateways.ts'
 import type { Walker } from './passages.ts'
 import type { Floor } from './walk.ts'
+import { doorkeeper } from './doorkeeper.ts'
 
 const limit = Math.PI * 0.515
 // How far an open leaf and the visitor's shoulder extend into the room.
@@ -36,6 +37,9 @@ export class GateSwing {
   get turn() {
     return smooth(this.position)
   }
+  belongs(link: Gateway) {
+    return this.same(link)
+  }
   private same(link: Gateway) {
     const f = link.fromHall ? link.there : link.here
     return this.gate === link.gate && this.room?.x === f.x && this.room.z === f.z && this.room.yaw === f.yaw
@@ -45,6 +49,7 @@ export class GateSwing {
     const distance = Math.abs(depth)
     const near = Math.abs(side)
     if (!this.same(link)) {
+      if (this.gate && this.gate !== link.gate) doorkeeper.forget(this.gate.key)
       this.gate = link.gate
       this.room = link.fromHall ? link.there : link.here
       this.position = this.hold = 0
@@ -65,15 +70,22 @@ export class GateSwing {
     const approaching = near < 0.91 && distance < 2.427 && facing > 0.28
     const inPassage = near < 0.727 && distance < 1.523
     const pastShoulder = this.position > 0.43 && near < 0.932 && distance < 1.734
-    if (approaching || inPassage || pastShoulder) this.hold = 0.179
+    const { key } = link.gate
+    const allowed = doorkeeper.may(key)
+    if (allowed && (approaching || inPassage || pastShoulder)) this.hold = 0.179
     else this.hold = Math.max(0, this.hold - dt)
     const forward = this.hold > 0
-    const guard = smooth((1.076 - near) / 0.373) * smooth((2.039 - distance) / 0.642)
+    // A door opened by hand takes its time. The visitor waits in front of it.
+    const guard = !doorkeeper.automatic
+      ? 0
+      : smooth((1.076 - near) / 0.373) * smooth((2.039 - distance) / 0.642)
     const fade = Math.min(1, (2.91 - distance) / 0.35, (1.443 - near) / 0.421)
+    const before = this.position
     this.position = Math.max(
       guard,
       Math.min(Math.max(0, fade), this.position + dt * (forward ? 2.19 : -1.89)),
     )
+    if (fade <= 0 || (before > 0 && this.position === 0)) doorkeeper.forget(key)
     // A closed porthole still needs the camera in the adjacent room.
     return this.turn > 0.0001 || gateStyle(link.gate) !== 'salon'
   }

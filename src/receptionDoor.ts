@@ -13,7 +13,7 @@ export function receptionDoor(k: Craft, x: number, z: number, title: string, yaw
     const mid = 0.574 * sign
     if (!shared) {
       a.box(cream, mid, 1.183, 0.032, 1.143, 2.342, 0.052)
-      a.box('29', mid, 0.406, 0.061, 0.884, 0.511, 0.016)
+      a.box(cream, mid, 0.406, 0.061, 0.884, 0.511, 0.016)
       border(a, mid, 0.406, 0.081, 0.91, 0.54, ivory, 0.036)
       border(a, mid, 0.406, 0.072, 0.841, 0.472, brass, 0.012)
       a.box('5', mid, 1.509, 0.063, 0.902, 1.438, 0.012)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { doorkeeper } from './doorkeeper.ts'
 import { cutAtDoor, cropView } from './doorView.ts'
 import { deckSun, saveSun, shadowSpan, auxiliaryShadow } from './stableShadow.ts'
 import { sashZ } from './insidePane.ts'
@@ -72,7 +73,9 @@ function buildView(bay: Bay, state: Fixtures, env: T.Texture | null) {
     })
   } else if (bay.id.startsWith('hall')) {
     const hall = passage(root, bay.deck, state.off, new Set(), state.taps, state.extra, true)
+    doorkeeper.elsewhere = true
     hall.update(bay.deck, { x: 0, z: bay.side * 6, yaw: Math.PI / 2, pitch: 0 }, 0)
+    doorkeeper.elsewhere = false
   } else {
     interior(root, place(bay.id), updates)
     if (bay.id === 'stairs') visibleRails(root, bay.inside.y)

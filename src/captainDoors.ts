@@ -2,6 +2,7 @@ import type { Group } from 'three'
 import { brass, clamp, Craft, cube, group, half, sides, type Finish } from './craft.ts'
 import { layouts, type Room } from './manifest.ts'
 import type { Floor, Rect } from './walk.ts'
+import { doorkeeper } from './doorkeeper.ts'
 
 // Inboard and outboard rooms have opposite local axes. The first room in
 // each pair carries the hinges on its local +X jamb, nearest the passage.
@@ -96,12 +97,16 @@ function hingedLeaf(link: Link, base: Group, floor: Floor, model: Craft) {
   const sweep: Rect[] = Array.from({ length: 9 }, () => [0, 0, 0, 0])
   let phase = 0,
     moving = false,
-    near = false
+    near = false,
+    byHand = false
   floor.blocks.push(rest)
-  function pose(next: number) {
+  function pose(next: number, passable = false) {
     phase = next
     const angle = half * phase * phase * (3 - 2 * phase)
     leaf.rotation.y = angle - dir * half
+    // Opened by hand, the leaf never stands in the way of the guidance. The
+    // doorkeeper stops the visitor instead.
+    if (passable) return cover(half, [rest])
     // The collision boxes follow the leaf's angle, including at low frame
     // rates. On reaching a jamb collapse them into one so the navigator
     // sees the newly passable opening and invalidates its distance field.
@@ -111,7 +116,9 @@ function hingedLeaf(link: Link, base: Group, floor: Floor, model: Craft) {
       else floor.blocks.splice(floor.blocks.indexOf(sweep[0]), sweep.length, rest)
       moving = turning
     }
-    const boxes = turning ? sweep : [rest]
+    cover(angle, turning ? sweep : [rest])
+  }
+  function cover(angle: number, boxes: Rect[]) {
     const dx = (dir * Math.sin(angle) * 1.106) / boxes.length,
       dz = (dir * Math.cos(angle) * 1.106) / boxes.length
     for (const [i, rect] of boxes.entries()) {
@@ -125,6 +132,18 @@ function hingedLeaf(link: Link, base: Group, floor: Floor, model: Craft) {
   }
   pose(0)
   return (active: Link | undefined, p: { x: number; z: number }, dt: number) => {
+    const id = host.key + '/inner'
+    if (!doorkeeper.automatic) {
+      if (active !== link) doorkeeper.forget(id)
+      const before = phase
+      const next = clamp(phase + dt * (active === link && doorkeeper.may(id) ? 3.48 : -1.98))
+      leaf.visible = active === link || next > 0
+      if (active === link) doorkeeper.report({ id, x: link.x, z: link.z, yaw: half, half: radius }, next)
+      if (next !== before || !byHand) pose(next, true)
+      byHand = true
+      return next !== before
+    }
+    byHand = false
     const entering = active === link
     const next = clamp(phase + dt * (entering ? 3.48 : -1.98))
     // On a direct room start there is no approach. Normal walking always

@@ -26,7 +26,9 @@ export const forwardLanding = stairTrunks[1] + trunkHalfLength
 export const stairDoor = forwardLanding + 1.5
 export const squashDoor = forwardLanding + 13.5
 export const mailDoor = 57.5
-// The four funnel axes above the centreline, as fitted on the boat deck.
-export const funnelAxes = [44, 19, -6, -31]
-export const overCasing = (x: number, width: number) =>
-  funnelAxes.some((centre) => centre >= x - width / 2 && centre < x + width / 2)
+// The four funnel axes above the centreline, measured on the rigging plan. On the
+// boat deck the captain's inner rooms take the place of the first casing: the
+// real ones lay beside it in a wider house.
+export const funnelAxes = [58.4, 23, -12.6, -48.1]
+export const overCasing = (x: number, width: number, deck = 1) =>
+  funnelAxes.slice(deck ? 0 : 1).some((centre) => centre >= x - width / 2 && centre < x + width / 2)

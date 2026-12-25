@@ -32,9 +32,9 @@ test('the section reproduces the 850 foot table, and the plant doors lie inside 
 
 test('funnel axes remain clear down to D and access to stacked rooms lines up', () => {
   assert.deepEqual(funnelAxes, funnels)
-  for (const deck of layouts.slice(0, 5))
+  for (const [d, deck] of layouts.slice(0, 5).entries())
     for (const c of deck)
-      if (c.kind && c.dir !== c.side && overCasing(c.x, c.w)) assert.equal(c.kind, 'casing', c.key)
+      if (c.kind && c.dir !== c.side && overCasing(c.x, c.w, d)) assert.equal(c.kind, 'casing', c.key)
   for (const [target, n] of [
     ['stairs', 7],
     ['third', 2],

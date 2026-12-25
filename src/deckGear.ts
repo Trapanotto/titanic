@@ -74,7 +74,7 @@ function bell(inside: boolean) {
 }
 const outer = bell(false),
   inner = bell(true)
-const throat = new T.MeshStandardMaterial({ color: 0xa64a3a, roughness: 0.62, vertexColors: true })
+const throat = new T.MeshStandardMaterial({ color: 0xe4e2da, roughness: 0.62, vertexColors: true })
 // `trunk` is the height of the straight part below the bend.
 export function cowl(k: Craft, x: number, y: number, z: number, r: number, trunk: number, yaw = 0) {
   k.tube(cream, x, y + trunk / 2, z, r, trunk, 1, 32)
@@ -158,6 +158,14 @@ const gable = new T.ExtrudeGeometry(
 )
   .translate(0, 0, -0.5)
   .rotateY(Math.PI / 2)
+// Mushroom ventilator: a trunk under a domed cap.
+export function mushroom(k: Craft, x: number, y: number, z: number, h: number) {
+  k.tube(cream, x, y + h / 2, z, 0.42, h, 1, 28)
+  k.tube(cream, x, y + 0.06, z, 0.52, 0.12, 1, 28)
+  k.tube(dark, x, y + h + 0.06, z, 0.36, 0.14, 1, 24)
+  k.ball(cream, x, y + h + 0.13, z, 0.68, 0.24, 0.68)
+  k.tube(cream, x, y + h + 0.1, z, 0.68, 0.07, 1, 32)
+}
 // Pitched skylight with rows of hinged leaves over a public room.
 export function skylight(k: Craft, x: number, y: number, z: number, w: number, d: number) {
   const a = new Craft(),
@@ -170,32 +178,32 @@ export function skylight(k: Craft, x: number, y: number, z: number, w: number, d
   for (const s of sides) {
     a.box(glazing, 0, 0.62 + rise / 2, (s * d) / 4, w - 0.06, 0.05, long, 0, s * slope)
     for (let i = 0; i <= n; i++)
-      a.box(wood, -w / 2 + (i * w) / n, 0.66 + rise / 2, (s * d) / 4, 0.085, 0.075, long, 0, s * slope)
+      a.box(cream, -w / 2 + (i * w) / n, 0.66 + rise / 2, (s * d) / 4, 0.085, 0.075, long, 0, s * slope)
     for (const v of [0.03, 0.5])
-      a.box(wood, 0, 0.665 + rise * (1 - v), (s * d * v) / 2, w, 0.07, 0.08, 0, s * slope)
-    a.box(wood, 0, 0.68, (s * d) / 2 - s * 0.03, w, 0.08, 0.1, 0, s * slope)
+      a.box(cream, 0, 0.665 + rise * (1 - v), (s * d * v) / 2, w, 0.07, 0.08, 0, s * slope)
+    a.box(cream, 0, 0.68, (s * d) / 2 - s * 0.03, w, 0.08, 0.1, 0, s * slope)
     for (let i = 0; i < n; i++)
       porthole(a, -w / 2 + ((i + 0.5) * w) / n, 0.32, s * (d / 2 + 0.02), s > 0 ? 0 : pi)
     a.put(gable, cream, [(s * w) / 2 - s * 0.03, 0.62, 0], [0.06, rise + 0.02, d - 0.03])
     // Bargeboards along the slope, on the outer face of the gable.
     for (const e of sides)
-      a.box(wood, s * (w / 2 + 0.02), 0.645 + rise / 2, (e * d) / 4, 0.05, 0.1, long + 0.05, 0, e * slope)
+      a.box(cream, s * (w / 2 + 0.02), 0.645 + rise / 2, (e * d) / 4, 0.05, 0.1, long + 0.05, 0, e * slope)
   }
-  a.box(wood, 0, 0.7 + rise, 0, w + 0.08, 0.09, 0.16)
+  a.box(cream, 0, 0.7 + rise, 0, w + 0.08, 0.09, 0.16)
   k.merge(a, x, y, z)
 }
 
 // Everything on the roof between the funnels. `y` is the sheathing.
 const houses: [x: number, z: number, w: number, h: number, d: number, door: number][] = [
-  [59.5, 0, 6.4, 1.9, 4.4, -1],
+  [48.4, 0, 5.6, 1.9, 4.4, -1],
   [-1.2, 0, 3.4, 1.85, 3.6, 1],
-  [-43.5, 0, 6.2, 1.95, 4.6, -1],
+  [-38.4, 0, 6.2, 1.95, 4.6, -1],
   [-65.8, 0, 4.2, 1.9, 3.8, 1],
 ]
 const lights: [x: number, w: number, d: number][] = [
-  [51.8, 4.4, 3.4],
+  [41, 3.6, 3.4],
   [6.6, 9, 5],
-  [-54.6, 9.5, 5],
+  [-58.4, 8.6, 5],
 ]
 export function roofGear(k: Craft, y: number, from: number, to: number, funnels: number[]) {
   const here = (x: number) => x > from && x < to
@@ -472,11 +480,12 @@ export function forecastle(k: Craft) {
       [93, 2.15],
       [99, 1.75],
     ])
-      cowl(k, x, deckHeight(x, 5), s * 5, 0.5, h)
+      mushroom(k, x, deckHeight(x, 5), s * 5, h * 0.5)
   }
   const crane = new Craft()
   raiseCrane(crane)
-  k.merge(crane, ...deck(124.6, 0), -0.3)
+  // At sea the jib was stowed pointing aft.
+  k.merge(crane, ...deck(124.6, 0), pi)
   // Jack staff on the stem.
   const [sx, sy] = deck(133.4, 0)
   k.rod('0', [sx, sy, 0], [sx + 0.7, sy + 5.2, 0], 0.045, 10)

@@ -18,7 +18,7 @@ const additions: Partial<Record<number, Entry[]>> = {
     [1, funnelAxes[1], 'casing', 'Kesselschacht · Steuerbord'],
   ],
   3: [
-    [-1, -75, 'barber', 'Friseursalon der ersten Klasse'],
+    [-1, -27, 'barber', 'Friseursalon der ersten Klasse'],
     [-1, -87, 'work', 'Ladewinde der achteren Luke'],
     [1, -84, 'cargo', 'Tauwerk und Kabel der achteren Luke'],
     [1, 90, 'work', 'Verholwinde im Vorschiff'],
@@ -93,7 +93,7 @@ export function lowerRooms(deck: number, cells: Room[]) {
         !c.target &&
         !c.number &&
         !c.area &&
-        (deck > 4 || kind === 'casing' || c.dir === c.side || !overCasing(c.x, c.w)),
+        (deck > 4 || kind === 'casing' || c.dir === c.side || !overCasing(c.x, c.w, deck)),
     )
     const score = (c: Room) => Math.abs(c.x - x) + ((c.dir === c.side) === outer ? 0 : 3)
     const room = candidates.sort((a, b) => score(a) - score(b))[0]

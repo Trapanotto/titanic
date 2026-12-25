@@ -31,16 +31,16 @@ export const workingLamps: [x: number, y: number, z: number][] = [
   [-102.24, 14.87, 0.863],
   [96.24, 14.74, -0.863],
 ]
-// Slatted teak, back to back, on cast-iron ends.
+// Slatted teak, back to back, on bare bronze ends.
 function bench(k: Craft, x: number, y: number, z: number) {
   const a = new Craft()
   for (const d of [-1.05, 0, 1.05]) {
-    a.box(0x26292b, d, 0.21, 0, 0.05, 0.42, 0.09)
-    a.box(0x26292b, d, 0.03, 0, 0.055, 0.06, 1.02)
-    a.box(0x26292b, d, 0.41, 0, 0.05, 0.05, 1.02)
+    a.box(0x6e4f2c, d, 0.21, 0, 0.05, 0.42, 0.09)
+    a.box(0x6e4f2c, d, 0.03, 0, 0.055, 0.06, 1.02)
+    a.box(0x6e4f2c, d, 0.41, 0, 0.05, 0.05, 1.02)
     for (const s of sides) {
-      a.rod(0x26292b, [d, 0.03, s * 0.47], [d, 0.41, s * 0.34], 0.022, 6)
-      a.rod(0x26292b, [d, 0.41, s * 0.05], [d, 0.95, s * 0.15], 0.022, 6)
+      a.rod(0x6e4f2c, [d, 0.03, s * 0.47], [d, 0.41, s * 0.34], 0.022, 6)
+      a.rod(0x6e4f2c, [d, 0.41, s * 0.05], [d, 0.95, s * 0.15], 0.022, 6)
     }
   }
   for (const s of sides) {

@@ -39,7 +39,7 @@ export const night: Signal[] = [
     code: 'CQD MGY',
     ...own,
     send: 'CQD senden',
-    text: 'An alle: Hier Titanic. Wir sind mit einem Eisberg zusammengestoßen und brauchen sofort Hilfe. 41° 46′ Nord, 50° 14′ West.',
+    text: 'An alle: Hier Titanic. Wir sind mit einem Eisberg zusammengestoßen und brauchen sofort Hilfe. 41° 44′ Nord, 50° 24′ West.',
   },
   {
     time: '0.25 Uhr',
@@ -48,6 +48,14 @@ export const night: Signal[] = [
     hz: 548,
     force: 0.13,
     text: 'Wissen Sie, dass Cape Race Nachrichten für Sie hat? … Eisberg? Wir wenden und kommen, so schnell wir können. 58 Meilen.',
+  },
+  {
+    time: '0.25 Uhr',
+    from: 'Titanic · MGY',
+    code: 'CQD MGY',
+    ...own,
+    send: 'Position berichtigen',
+    text: 'Berichtigte Position: 41° 46′ Nord, 50° 14′ West. Bitte sofort kommen, wir sind mit einem Eisberg zusammengestoßen.',
   },
   {
     time: '0.45 Uhr',

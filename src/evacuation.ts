@@ -38,10 +38,10 @@ const nearest = ['9', '13']
 const cut = (t: number) => shots.findLastIndex((s) => s[0] <= t)
 // Where and when a funnel or the stern strikes the sea.
 const blows = [
-  [50.45, 33, -19],
-  [52.8, 24, 16],
-  [56.8, -5, -17],
-  [59.85, -32, 16],
+  [50.45, 47, -19],
+  [52.8, 28, 16],
+  [56.8, -12, -17],
+  [59.85, -49, 16],
 ]
 export type Lifeboat = { g: T.Group; x: number; s: number; r: T.Group }
 export type Collapsible = Lifeboat & { id: string; y: number; z: number }
@@ -292,6 +292,9 @@ function lean(turn: number) {
     size: Math.hypot(out, up) / Math.hypot(inboard, above),
   }
 }
+// Numbers 1 and 2 hung swung out over the side for the whole voyage, ready for a
+// man overboard. How far they are turned out while nobody needs them.
+const ready = (id: string) => (id === '1' || id === '2' ? 0.74 : 0)
 export function evacuation(ship: T.Group, B: number, boats: Lifeboat[], collapsibles: Collapsible[]) {
   const { ropes, attach } = cableKit(ship)
   const swingArm = fleet(ship, jib(), boats.length * 2),
@@ -321,7 +324,7 @@ export function evacuation(ship: T.Group, B: number, boats: Lifeboat[], collapsi
     }
   }
   const place = new T.Matrix4()
-  for (const [i, boat] of boats.entries()) davit(i, boat, 0)
+  for (const [i, boat] of boats.entries()) davit(i, boat, ready(String(boatId(boat.x, boat.s))))
   const rolling = new T.Vector3(),
     anchor = new T.Vector3(),
     base = new T.Vector3(),
@@ -346,7 +349,8 @@ export function evacuation(ship: T.Group, B: number, boats: Lifeboat[], collapsi
   return (time: number | null) => {
     const t = time ?? 0
     ropes.count = blades.count = 0
-    ropes.visible = blades.visible = time !== null
+    ropes.visible = true
+    blades.visible = time !== null
     const close: { g: T.Object3D; stroke: number }[] = []
     for (const [i, boat] of all.entries()) {
       const { g, r, x, s } = boat
@@ -355,21 +359,40 @@ export function evacuation(ship: T.Group, B: number, boats: Lifeboat[], collapsi
       const loose = id === 'A' || id === 'B'
       if (time === null) {
         if (g.parent !== r) r.add(g)
-        g.position.set(x, folded?.y ?? B + 0.82, folded?.z ?? s * 11.68)
+        const out = folded ? 0 : ready(id)
+        g.position.set(
+          x,
+          folded?.y ?? B + 0.82 + Math.sin(out * pi) * 0.4,
+          folded?.z ?? s * (11.68 + 4.673 * out),
+        )
         g.rotation.set(0, 0, 0)
         if (folded) g.scale.y = loose ? 0.55 : 0.302
         g.children[0].visible = false
+        if (g.userData.cover) g.userData.cover.visible = true
         r.updateWorldMatrix(true, false)
-        if (!folded) davit(i, boat, 0)
+        if (!folded) davit(i, boat, out)
+        if (out) {
+          const head = lean(out)
+          for (const d of sides)
+            for (const h of sides) {
+              anchor.set(x + 4 * d, B + axle + head.up, s * (10.05 + head.out + h * 0.041))
+              tie.set(3.947 * d * g.scale.x, 0.992 * g.scale.y, h * 0.041).add(g.position)
+              attach(r.localToWorld(anchor), r.localToWorld(tie))
+            }
+        }
         continue
       }
       if (g.parent !== ship) ship.add(g)
       const t0 = loose ? 48 : launch[id]
-      const turn = fadeAt(t0, t0 + 1.44, t)
+      const turn = folded
+        ? fadeAt(t0, t0 + 1.44, t)
+        : T.MathUtils.lerp(ready(id), 1, fadeAt(t0, t0 + 1.44, t))
       const drop = fadeAt(t0 + 1.31, t0 + (loose ? 3.02 : 5.04), t)
       const away = Math.max(0, t - t0 - (loose ? 2.66 : 4.99))
       const swing = fadeAt(t0 - 1.06, t0 + 0.06, t)
       g.children[0].visible = !loose && t > Math.max(21, t0 - 1.73)
+      // Stripped off before the boat is swung out.
+      if (g.userData.cover) g.userData.cover.visible = t < Math.max(20.4, t0 - 2.6)
       if (folded) g.scale.y = T.MathUtils.lerp(loose ? 0.55 : 0.302, 0.821, fadeAt(t0 - 1.31, t0 - 0.15, t))
       const height = folded ? T.MathUtils.lerp(folded.y, B + 0.816, swing) : B + 0.82
       const startZ = folded ? T.MathUtils.lerp(folded.z, s * 11.68, swing) : s * 11.68
@@ -414,7 +437,7 @@ export function evacuation(ship: T.Group, B: number, boats: Lifeboat[], collapsi
       // Unhooked, the falls swing back under the davits and hang there. They are
       // hauled up by the next shot.
       const freed = t - t0 - 5.04
-      if (t > t0 - 0.29 && (freed < 0 || cut(t) === cut(t0 + 5.04))) {
+      if ((t > t0 - 0.29 || (!folded && ready(id))) && (freed < 0 || cut(t) === cut(t0 + 5.04))) {
         for (const d of sides)
           for (const h of sides) {
             anchor.set(x + 4 * d, B + axle + head.up, s * (10.05 + head.out + h * 0.041))

@@ -1,8 +1,9 @@
+import { pineapple } from './foyer.ts'
 import { makeWell } from './landings.ts'
 import { foyers } from './foyer.ts'
 import { domeTrim, tracery } from './stairCarving.ts'
 import * as T from 'three'
-import { finish, Craft, brass, cream, dark, half, pi, sides, light } from './craft.ts'
+import { finish, Craft, brass, cream, dark, half, pi, sides } from './craft.ts'
 import { chandelier, palm } from './furniture.ts'
 import type { Floor } from './walk.ts'
 
@@ -53,7 +54,7 @@ export function grand(k: Craft, f: Floor, W: number, L: number, H: number, root:
         k.box('22', x, y1 + 0.61, 1.37 + edge * 0.172, 0.264, 0.625, 0.02)
       }
       k.box(oak, x, y1 + 1.156, 1.37, 0.43, 0.114, 0.43)
-      k.ball(brass, x, y1 + 1.31, 1.37, 0.135)
+      pineapple(k, x, y1 + 1.21, 1.37, 1.15)
     }
     k.box('11/2/7', s * 5.48, 3.195, -1.99, 1.4, 0.23, 6.64)
     k.box(oak, s * 4.758, 1.68, -1.95, 0.18, 3.38, 6.6)
@@ -109,12 +110,5 @@ export function grand(k: Craft, f: Floor, W: number, L: number, H: number, root:
     }
   k.tube(brass, 0, H - 0.45, -0.67, 0.04, 1.42)
   chandelier(k, 0, H - 1, -0.67, 1.95)
-  for (const s of sides)
-    for (const z of [1.43, -4.2]) {
-      const x = s * (z > 0 ? 2.45 : 3.64),
-        base = z > 0 ? 1.31 : 1.65
-      k.tube(brass, x, base + 0.38, z, 0.049, 0.76)
-      k.ball(light, x, base + 0.83, z, 0.146, 0.236, 0.146)
-    }
   // Collision patches for all floors are defined in landings.ts.
 }

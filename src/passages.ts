@@ -1,9 +1,11 @@
+import { flooring } from './floors.ts'
 import * as T from 'three'
 import { panels } from './ceilings.ts'
 import { aftC, foreC, cPlan } from './cSuitePlan.ts'
 import { cDoors, cCorridor, cInterior } from './cSuite.ts'
 import { cObscured, obscured, onHall, suitePlan, turnAft, turnFore } from './parlours.ts'
 import { suiteMotion } from './sashes.ts'
+import { doorkeeper } from './doorkeeper.ts'
 import { suiteCorridor, suiteInterior } from './suite.ts'
 import { Floor } from './walk.ts'
 import { sideFloor, sidePassage } from './sidePassages.ts'
@@ -22,7 +24,7 @@ import { bunk } from './pullman.ts'
 import { fittings as furnitureOptions } from './lodging.ts'
 import { beforeDoor, strew, strewSuite } from './strew.ts'
 import { fit, roomSide, roomLining } from './fitout.ts'
-import { characters, lobby, lobbyFloor } from './lobbies.ts'
+import { lobby, lobbyFloor } from './lobbies.ts'
 import { enamel } from './yard.ts'
 import { fuse } from './fuse.ts'
 import { wellKept, wornWall } from './wallThings.ts'
@@ -283,7 +285,8 @@ export function roomWalls(c: Room, closedLeaf?: Craft) {
     a.box(trim, s * 0.603, 1.072, 0, 0.103, 2.15, 0.233)
     for (const h of [0.091, 0.803])
       a.box(
-        h < 0.5 ? trim : brass,
+        // A painted dado moulding in first class, brass on the working decks.
+        h < 0.5 ? trim : rich ? cream : brass,
         s * (0.572 + width / 2),
         h,
         0.056,
@@ -312,7 +315,7 @@ export function roomWalls(c: Room, closedLeaf?: Craft) {
     gateLeaf(a, c)
   } else if (!c.area) {
     const scale = depthScale(c)
-    const lining = roomLining(kind)
+    const lining = roomLining(kind, c.title)
     const source = lightSource(c)
     const back = lining ?? (rich ? '3/3/1' : panel)
     if (source === 'window' || source === 'porthole') {
@@ -344,8 +347,9 @@ export function roomWalls(c: Room, closedLeaf?: Craft) {
 // staircase lobby, at one height. Where no cabin adjoins, it returns to the wall.
 function lobbyRail(k: Craft, d: number, mid: number, s: number) {
   const y = 0.839,
-    x = mid + 4.767 * s
-  k.box('20', mid + 4.921 * s, y, 0, 0.03, 0.1, 9.6)
+    x = mid + 4.767 * s,
+    bare = d < 5
+  if (!bare) k.box('20', mid + 4.921 * s, y, 0, 0.03, 0.1, 9.6)
   for (const e of sides) {
     const next = layouts[d].find(
       (c) =>
@@ -357,10 +361,12 @@ function lobbyRail(k: Craft, d: number, mid: number, s: number) {
     const end = next ? next.z + e * 0.163 : e * 4.66
     // Corner post over the raw ends of the two walls.
     if (next) k.box(d < 5 ? cream : 0x83817c, mid + 4.995 * s, 1.28, next.z, 0.17, 2.54, 0.112)
+    if (bare) continue
     k.rod('20', [x, y, 0], [x, y, end], 0.034, 12)
     k.ball('20', x, y, end, 0.034)
     k.rod('20', [x, y, end], [next ? next.x - (s * next.w) / 2 : mid + 4.93 * s, y, end], 0.034, 12)
   }
+  if (bare) return
   for (let i = -5; i <= 5; i += 2) {
     const z = i * 0.8
     k.rod(brass, [mid + 4.91 * s, 0.789, z], [x, 0.836, z], 0.018, 8)
@@ -375,7 +381,10 @@ function shell(root: T.Group, d: number) {
   // Paint and brass without a texture, put together in fuse.ts.
   const plain = new Craft()
   const panel = rich ? '3' : '16',
-    ground = rich ? characters[d].carpet : d > 6 ? '24' : '10/4/1'
+    // Linoleum tiles in first class, teak on the working passage of E deck and
+    // reddish composition on F.
+    ground = (n: number) =>
+      rich ? flooring('passage', n, 2.4) : d > 6 ? '24' : d === 6 ? flooring('composition', n, 2.4) : '10/4/1'
   for (const s of sides) {
     k.box(rich ? '3/19/1' : panel, s * end, 1.3, 0, 0.15, 2.6, 23.48)
     const z = s * 6
@@ -396,7 +405,7 @@ function shell(root: T.Group, d: number) {
         // Hung where the beams allowed it, not ruled out with a pair of compasses.
         const u = lampBeside(x + n / 2 + (n === 4 ? lampShift(d, Math.round(x / 4), s) : 0), first)
         lamps.push(u)
-        k.box(ground, x + n / 2, -0.046, z, n, 0.1, 2.4)
+        k.box(ground(n), x + n / 2, -0.046, z, n, 0.1, 2.4)
         k.box(rich ? panels(n, 2.53, 2) : cream, x + n / 2, 2.603, z, n, 0.116, 2.53)
         k.tube(brass, u, 2.476, z, 0.192, 0.161)
         // Here and there a bulb has gone. The walls darken with it, see indexLights.
@@ -405,8 +414,9 @@ function shell(root: T.Group, d: number) {
         k.ball(dead ? opal : light, u, 2.36, z, 0.149, 0.112, 0.149)
         rose(k, u, z, rich)
         for (const a of sides) {
-          k.box(brass, x + n / 2, 0.01, z + a * 0.91, n, 0.013, 0.024)
-          k.box(trim, x + n / 2, 2.42, z + a * 1.099, n, 0.198, 0.18)
+          if (!rich) k.box(brass, x + n / 2, 0.01, z + a * 0.91, n, 0.013, 0.024)
+          // White like the walls in first class.
+          k.box(rich ? cream : trim, x + n / 2, 2.42, z + a * 1.099, n, 0.198, 0.18)
           if (rich) {
             // Plaster cornice: a cove, a fillet and a gilt bead under the ceiling.
             k.rod(cream, [x, 2.523, z + a * 0.99], [x + n, 2.523, z + a * 0.99], 0.034, 10)
@@ -429,9 +439,10 @@ function shell(root: T.Group, d: number) {
   for (const mid of trunks) {
     lobby(k, mid, d)
     for (const s of sides) {
-      k.box(rich ? '3/6/1' : panel, mid + 5 * s, 1.3, 0, 0.14, 2.6, 9.6)
+      // All of its thickness is on the lobby's side. Next door it would hide the lining of a cabin.
+      k.box(rich ? '3/6/1' : panel, mid + 4.965 * s, 1.3, 0, 0.07, 2.6, 9.6)
       // The whole relief would be squeezed into the narrow ends of this wall.
-      if (rich) for (const e of sides) k.box(cream, mid + 5 * s, 1.3, e * 4.795, 0.156, 2.6, 0.026)
+      if (rich) for (const e of sides) k.box(cream, mid + 4.961 * s, 1.3, e * 4.795, 0.078, 2.6, 0.026)
       for (const h of [0.11, 2.39]) k.box(trim, mid + 4.91 * s, h, 0, 0.112, 0.126, 9.61)
       lobbyRail(k, d, mid, s)
       for (let i = -2; i <= 2; i++) {
@@ -639,7 +650,18 @@ export function passage(
     const depth = current ? (p.z - current.z) * current.dir : 0
     const towardsExit = current && Math.cos(p.yaw) * current.dir > 0.32
     const swing = !current || depth < 1.16 || (towardsExit && depth < 1.94)
-    const swinging = leaves.update(swing ? requested : undefined, p.z, dt)
+    const byHand = !doorkeeper.automatic
+    const wanted = byHand
+      ? requested && doorkeeper.may(requested.key) && !exterior && requested
+      : swing && requested
+    const swinging = leaves.update(wanted || undefined, byHand ? Infinity : p.z, dt)
+    if (byHand && !exterior && !doorkeeper.elsewhere) {
+      for (const [c, { phase }] of leaves.doors) {
+        if (c !== requested) doorkeeper.forget(c.key)
+        if (Math.abs(c.x - p.x) < 1.4 && Math.abs(c.z - p.z) < 2.4)
+          doorkeeper.report({ id: c.key, x: c.x, z: c.z, yaw: 0, half: 0.56 }, phase)
+      }
+    }
     // Keep the last furnishings visible until the closing leaf covers the opening.
     const near: Room | undefined = requested ?? (last && leaves.doors.get(last)?.phase ? last : undefined)
     last = near

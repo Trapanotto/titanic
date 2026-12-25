@@ -1,5 +1,7 @@
 # Historische Arbeitsgrundlage
 
+Was beim Vergleich des ganzen Schiffs falsch war, berichtigt wurde oder offen ist, steht im [Abgleich mit den Quellen](ABGLEICH.md).
+
 Die Vorlagen und Modellentscheidungen für die [Kommandobrücke](BRUECKE.md), den [Gymnastikraum](GYMNASTIK.md), den [Salon der ersten Klasse](SALON.md), das [Lese- und Schreibzimmer](SCHREIBZIMMER.md), den [Rauchsalon](RAUCHSALON.md), die [beiden Verandacafés](VERANDA.md) und die [Bibliothek der zweiten Klasse](BIBLIOTHEK.md) sind in den Raumdokumentationen verlinkt. Maßangaben und Wege orientieren sich an den publizierten Beschreibungen und Plänen. Farben, Möblierung und Anschlüsse an die durchgehenden Gänge enthalten eigene Entwurfsentscheidungen.
 
 Die ergänzenden Belege für die [vordere Freitreppe und die Aufzüge](FREITREPPE.md), den [Empfang](EMPFANG.md), den [Speisesaal](SPEISESAAL.md), das [Schwimmbad](SCHWIMMBAD.md) und das [türkische Bad](BÄDER.md) stehen bei den jeweiligen Grundrissen und Modellentscheidungen. [Bild- und Tonquellen des Empfangs](public/credits/reception.txt) umfassen auch die Klavieraufnahmen für den Speisesaal.

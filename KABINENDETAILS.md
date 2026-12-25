@@ -7,8 +7,8 @@ Die [White-Star-Broschüre für Olympic und Titanic, Tafel der Vierbettkabine](h
 ## Umsetzung
 
 - Die Standardkabinen der dritten Klasse erhalten hölzerne Kojenwände, einen hängenden Waschtisch und einen funktionsfähigen Spiegel. Bei einem Bullauge liegt der Spiegel seitlich. Die dritte Klasse behält die bisherige Vierbettaufteilung. Zweibettkabinen werden durch diesen Bausatz nicht neu zugeordnet.
-- Die zweite Klasse und die Mannschaftsquartiere erhalten profilierte Bettgestelle und eine Keramikgarnitur mit geformtem Krug. Die Schranktüren der zweiten Klasse tragen schmale Beschläge außerhalb des Spiegelfelds.
-- In der ersten Klasse und den Offizierskabinen ergänzen gedrechselte Spindeln, ein Fußläufer mit Besatz, Schrankbeschläge und verzierte Schreibtische die Einrichtung. Die Sofadetails werden beim Umbau zur Koje zusammen mit den Armlehnen ausgeblendet.
+- Die zweite Klasse hat profilierte Bettgestelle, einen Boden aus Linoleum und einen Waschschrank aus Mahagoni mit klappbarem Becken und eigenem Spiegel (`src/foldingBasin.ts`). In den Mannschaftsquartieren stehen verzinkte Kojen und eine Keramikgarnitur mit geformtem Krug. Die Schranktüren der zweiten Klasse tragen schmale Beschläge außerhalb des Spiegelfelds.
+- In der ersten Klasse und den Offizierskabinen ergänzen gedrechselte Spindeln, ein Fußläufer mit Besatz, Schrankbeschläge und verzierte Schreibtische die Einrichtung. Die Sofadetails werden beim Umbau zur Koje zusammen mit den Armlehnen ausgeblendet. Die Offizierskabinen sind weiß getäfelt.
 - Kissen und Decken haben einen räumlichen Stoffverlauf. Die Reisegepäckstücke und die Muster der Textilien variieren nach Koje und Kabine. Die Muster wurden im Projekt erzeugt. Farben und Gepäckverteilung sind gestalterische Entscheidungen.
 - Die Standardszenen aus `fitout.ts` teilen sich Fassungen für die Deckenlampen und Beschläge an vorhandenen Bullaugen. Eigenständige große Salons und Sonderräume verwenden weiterhin ihre eigenen Leuchten.
 

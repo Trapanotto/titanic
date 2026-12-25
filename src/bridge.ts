@@ -428,4 +428,6 @@ export function bridge(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Plac
   who(3.541, 0.191, 'officer', pi + 0.34)
   who(-6.258, 0.194, 'officer', half, 2.14)
   who(11.819, 0.591, 'officer', pi - 0.696)
+  // The standby quartermaster beside the wheel in the wheelhouse.
+  who(-1.72, L + 2.3, 'officer', 0.25)
 }

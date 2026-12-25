@@ -63,15 +63,15 @@ test('the foremast can be reached and climbed, and the nest gives a view both wa
   assert.equal(nest.ladders[0].destination, deck)
   const p = { ...nest.spawn }
   for (const [x, z] of [
-    [88.3, 0.66],
-    [86.98, 0.66],
+    [88.7, 0.66],
+    [87.38, 0.66],
   ])
     nest.move(p, x - p.x, z - p.z)
-  assert.ok(p.x < 87)
+  assert.ok(p.x < 87.4)
   // Nobody falls out.
   nest.move(p, -9, 0)
   nest.move(p, 0, 9)
-  assert.ok(Math.hypot(p.x - 87.58, p.z) < 1.1)
+  assert.ok(Math.hypot(p.x - 87.98, p.z) < 1.1)
 })
 test('both marked companionways can be reached past the deck fittings directly from the respective spawn point', () => {
   walk('stern', null, [

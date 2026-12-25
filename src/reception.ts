@@ -26,7 +26,7 @@ function panelling(k: Craft, x: number, z: number, width: number, yaw: number) {
     pitch = width / n
   for (let i = 0; i < n; i++) {
     const u = (i + 0.5) * pitch - width / 2
-    a.box('29', u, 1.753, 0.016, pitch - 0.158, 1.639, 0.022)
+    a.box(cream, u, 1.753, 0.016, pitch - 0.158, 1.639, 0.022)
     for (const [h, y] of [
       [0.467, 0.437],
       [1.696, 1.762],
@@ -332,7 +332,7 @@ function hanging(k: Craft, ticks: Tick[]) {
       k.tube(brass, s * (w / 2 + 0.04), yy, face + 0.153, 0.044, 0.021, 1, 8, 0, half)
     }
     const x = s * 2.048
-    k.box('29', x, 1.888, face + 0.033, 0.488, 1.688, 0.03)
+    k.box(cream, x, 1.888, face + 0.033, 0.488, 1.688, 0.03)
     border(k, x, 1.888, face + 0.062, 0.532, 1.728, ivory, 0.044)
     k.ring(ivory, x, 2.593, face + 0.073, 0.241, 0.034)
     k.tube(brass, x, 1.972, face + 0.074, 0.118, 0.066, 1, 16, 0, half)
@@ -388,13 +388,13 @@ export function reception(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: P
   const jamb = gangway + 1.34
   panelling(k, (W + jamb) / 2, L - 0.104, W - jamb, pi)
   k.box(cream, 0, H - 0.14, L, 2 * stairOpening, 0.28, 0.31)
-  k.box('29/7/1', 0, H - 0.179, L, 2 * stairOpening, 0.161, 0.35)
+  k.box(ivory, 0, H - 0.179, L, 2 * stairOpening, 0.161, 0.35)
   for (const h of [H - 0.272, H - 0.139]) k.box(ivory, 0, h, L, 2 * stairOpening, 0.035, 0.367)
   for (const s of sides) {
     const x = s * (stairOpening + 0.079)
     k.box(ivory, x, H / 2, L, 0.192, H, 0.371)
     for (const h of [0.133, 0.925, H - 0.362, H - 0.253]) k.box(ivory, x, h, L, 0.293, 0.078, 0.426)
-    k.box('29', x, 1.834, L, 0.206, 1.64, 0.374)
+    k.box(cream, x, 1.834, L, 0.206, 1.64, 0.374)
     for (const i of sides) k.box(bronze, x + i * 0.092, 1.48, L, 0.018, 2.756, 0.386)
   }
   k.box(cream, 0, H / 2, (-L + face) / 2, casing * 2, H, L + face)

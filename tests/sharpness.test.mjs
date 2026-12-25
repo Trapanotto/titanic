@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { pixelRatio, sharpShare } from '../src/sharpness.ts'
+import { pixelRatio, sharpShare, Pace } from '../src/sharpness.ts'
 import { weakGraphics } from '../src/strength.ts'
 import { FrameBudget } from '../src/frameBudget.ts'
 
@@ -37,4 +37,44 @@ test('only lasting strain marks a device as overtaxed', () => {
   assert.equal(budget.overtaxed, false)
   frames(100, 40)
   assert.equal(budget.overtaxed, true)
+})
+
+test('each quality step draws at least as many pixels as the one below', () => {
+  for (const phone of [false, true])
+    for (const screen of [1, 1.25, 1.5, 2, 3]) {
+      const steps = [1, 2, 3].map((tier) => pixelRatio(screen, true, phone, tier))
+      assert.ok(steps[0] <= steps[1] && steps[1] <= steps[2], steps + '')
+      assert.ok(steps[0] >= Math.min(screen, 1), 'never softer than the page')
+    }
+  assert.equal(pixelRatio(2, true, false, 3), 2)
+})
+
+test('a limited frame rate is kept on screens of any beat', () => {
+  for (const [screen, rate, expected] of [
+    [60, 0, 60],
+    [60, 60, 60],
+    [59.94, 60, 59.94],
+    [60, 30, 30],
+    [120, 60, 60],
+    [120, 30, 30],
+    [144, 60, 60],
+    [165, 30, 30],
+  ]) {
+    const pace = new Pace()
+    let drawn = 0
+    // A little jitter, as the browser has it.
+    for (let i = 0; i < screen * 10; i++)
+      drawn += pace.ready(1000 + (i * 1000) / screen + (i % 3) * 0.3, rate)
+    assert.ok(Math.abs(drawn / 10 - expected) < 1.5, `${screen} Hz, ${rate}: ${drawn / 10}`)
+  }
+})
+
+test('thirty pictures per second on request are not taken for strain', () => {
+  const budget = new FrameBudget()
+  let time = 1200
+  for (let i = 0; i < 400; i++) budget.update((time += 1000 / 30), true, 2)
+  assert.equal(budget.level, 0)
+  assert.equal(budget.overtaxed, false)
+  for (let i = 0; i < 80; i++) budget.update((time += 55), true, 2)
+  assert.ok(budget.level > 0)
 })

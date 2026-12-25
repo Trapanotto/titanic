@@ -33,6 +33,9 @@ import {
   rng,
 } from './craft.ts'
 import {
+  boatCover,
+  boatPlates,
+  hatch,
   shipBoat,
   buoy,
   deckFittings,
@@ -40,7 +43,6 @@ import {
   chock,
   windlass,
   winch,
-  cover,
   companion,
   passageDoor,
   hawser,
@@ -50,7 +52,7 @@ import { levels } from './catalog.ts'
 import { fadeAt, filmFrame } from './sequence.ts'
 
 export const split = -18,
-  funnels = [44, 19, -6, -31],
+  funnels = [58.4, 23, -12.6, -48.1],
   B = levels[0]
 // Coordinates on the bulkhead. The yaw points into the ship. Both the
 // modeled threshold and route planner refer to this inventory.
@@ -120,6 +122,33 @@ const windscreen = new T.MeshStandardMaterial({
   opacity: 0.135,
   depthWrite: false,
 })
+// The Marconi aerial: four wires between spreaders, slung from mast to mast on
+// ropes. The leads to the wireless room come down just before the second funnel.
+function aerial(k: Craft) {
+  const lie = [-3.05, -1.22, 1.22, 3.05],
+    fore = 79,
+    after = -38,
+    high = 56.5
+  const y = (x: number) => {
+    const u = (x - after) / (fore - after)
+    return high - 4 * 1.7 * u * (1 - u)
+  }
+  for (const [x, away] of [
+    [fore, mastX(58, 89)],
+    [after, mastX(58, -96)],
+  ]) {
+    k.rod('0', [x, high, -3.25], [x, high, 3.25], 0.045, 10)
+    const eye = x + Math.sign(away - x) * 2.6
+    for (const z of lie) k.rod(coal, [x, high, z], [eye, high + 0.05, 0], 0.012, 5)
+    k.rod(0xb9a27a, [eye, high + 0.05, 0], [away, 58, 0], 0.022, 6)
+  }
+  for (const [i, z] of lie.entries()) {
+    for (let x = after; x < fore - 0.1; x += 9) k.rod(coal, [x, y(x), z], [x + 9, y(x + 9), z], 0.014, 5)
+    for (const x of [after + 0.5, fore - 0.5]) k.tube(0x8c5a3c, x, y(x), z, 0.05, 0.3, 1, 8, 0, 0, half)
+    k.rod(coal, [31, y(31), z], [44.4, B + 6.2, (i - 1.5) * 0.3], 0.012, 5)
+  }
+  k.box(cream, 44.6, B + 4.6, 0, 0.25, 3.1, 0.25)
+}
 const foreWindlasses = [
   [98.35, 2.31],
   [102, 2.96],
@@ -155,10 +184,12 @@ function portholes(kit: Craft, start: number, end: number) {
         kit.ring(brass, x, y, s * (z + 0.082), r, 0.023, lean, a)
       }
 }
+// Oiled teak, a light golden brown.
+const oiled = 0xb88a55
 function rail(k: Craft, a: number, b: number, y: number, z: number) {
   for (let i = 0; i < 4; i++)
     k.box(
-      i === 3 ? '20' : cream,
+      i === 3 ? oiled : cream,
       (a + b) / 2,
       y + 0.26 * (i + 1),
       z,
@@ -238,7 +269,7 @@ function house(
         8,
       )
     } else for (let x = a + 1.1; x < b - 0.7; x += spacing) deckWindow(k, x, y + 1.63, (s * w) / 2, yaw)
-    k.box(0x976442, (a + b) / 2, y + 0.09, s * (w / 2 + 0.035), b - a, 0.18, 0.09)
+    k.box(cream, (a + b) / 2, y + 0.09, s * (w / 2 + 0.035), b - a, 0.18, 0.09)
     k.box(cream, (a + b) / 2, y + h - 0.22, s * (w / 2 + 0.13), b - a, 0.11, 0.25)
   }
 }
@@ -248,7 +279,7 @@ function houseEnd(k: Craft) {
   const w = new Craft()
   for (const x of [-5.25, -3.5, -1.75, 0, 1.75, 3.5, 5.25]) butt(w, x, -0.03, 0.004, 0, 1.02)
   for (const x of [-3.5, 3.5]) soil(w, x, 0.18, 0.006, 7, 0.75, 0)
-  w.box(0x976442, 0, 0.09, 0.035, 14.1, 0.18, 0.09)
+  w.box(cream, 0, 0.09, 0.035, 14.1, 0.18, 0.09)
   w.rod(cream, [-7, 2.71, 0.03], [7, 2.71, 0.03], 0.02, 8)
   for (const s of sides) {
     w.box(cream, s * 4.37, 1.72, 0.054, 1.13, 0.862, 0.095)
@@ -293,7 +324,7 @@ function buff() {
       `#include <color_fragment>
       float round=atan(agePlace.z*1.39,agePlace.x);
       float streak=.5+.25*sin(round*23.+1.3*sin(round*7.))+.25*sin(round*57.+2.*sin(round*11.));
-      float soot=smoothstep(9.5+2.6*streak,16.6,agePlace.y);
+      float soot=smoothstep(6.4+2.6*streak,13.5,agePlace.y);
       float drip=smoothstep(.7,.98,streak)*smoothstep(3.,14.,agePlace.y);
       // Weather takes the brightness out of the paint, not the colour alone.
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1)))*vec3(1.16,.98,.74),.42);
@@ -303,40 +334,167 @@ function buff() {
   }
   return painted
 }
+// Measured from the builders' figures: 24 ft 6 in by 19 ft, two inches of rake to
+// the foot, the rim some 39.5 m above the water and the black 18 ft 6 in deep.
+const shaft = { a: 3.735, ratio: 0.776, long: 18.35, black: 5.64 }
+export const rake = 0.165
 function stack(root: T.Group, x: number) {
   const mount = group(root, x, B + 3, 0),
     body = group(mount)
-  body.rotation.z = 0.185
+  body.rotation.z = rake
   const k = new Craft()
-  k.tube(buff(), 0, 7.64, 0, 3.75, 16.3, 1, 60, 0, 0, 0, 0.72)
+  const { a: wide, ratio, long, black: soot } = shaft,
+    edge = long - soot
+  const oval = (r: number, y: number, h: number, m: Parameters<Craft['tube']>[0]) =>
+    k.tube(m, 0, y, 0, r, h, 1, 60, 0, 0, 0, ratio)
+  oval(wide, (edge - 0.5) / 2, edge + 0.5, buff())
   // Open at the top: the uptakes end well below the rim.
-  k.put(funnelMouth, funnelBlack, [0, 18.6, 0], [3.76, 5.7, 3.76 * 0.72])
+  k.put(funnelMouth, funnelBlack, [0, long - soot / 2, 0], [wide + 0.01, soot, (wide + 0.01) * ratio])
   // A sooty lining catches some light and shows how far down the shaft goes.
-  k.put(funnelMouth, funnelLining, [0, 18.85, 0], [3.66, 5.2, 3.66 * 0.72])
+  k.put(funnelMouth, funnelLining, [0, long - 2.6, 0], [wide - 0.09, 5.2, (wide - 0.09) * ratio])
   for (let i = 0; i < 16; i++) {
-    const a = (i * pi) / 8
-    k.tube(0x37302b, 3.6 * Math.cos(a), 18.85, 3.6 * 0.72 * Math.sin(a), 0.07, 5.1, 1, 6)
+    const a = (i * pi) / 8,
+      r = wide - 0.15
+    k.tube(0x37302b, r * Math.cos(a), long - 2.6, r * ratio * Math.sin(a), 0.07, 5.1, 1, 6)
   }
-  k.put(funnelRim, funnelLining, [0, 21.42, 0], [3.78, 3.78, 3.78 * 0.72])
-  k.tube(0x0b0b0d, 0, 16.1, 0, 3.7, 0.7, 1, 40, 0, 0, 0, 0.72)
-  k.box(0x17171a, 0, 17.3, 0, 0.12, 2, 5.2)
-  for (const u of [-1.9, 1.9]) k.ring(0x1d1c1e, u, 17.1, 0, 1.45, 0.13, half)
-  // Exhaust pipes for the boiler safety valves, clear of the after side.
-  k.tube(0x8f6237, -3.98, 10.4, 0, 0.2, 21.4, 1, 12)
-  k.tube(coal, -3.98, 21.35, 0, 0.235, 0.62, 1, 12)
-  for (let i = 0; i <= 14; i++)
-    k.tube(i >= 11 ? coal : 0xbc8047, 0, i * 1.51, 0, 3.794, 0.07, 1, 48, 0, 0, 0, 0.72)
+  k.put(funnelRim, funnelLining, [0, long, 0], [wide + 0.03, wide + 0.03, (wide + 0.03) * ratio])
+  oval(wide - 0.05, long - 5.3, 0.7, 0x0b0b0d)
+  k.box(0x17171a, 0, long - 4.1, 0, 0.12, 2, 5.2)
+  for (const u of [-1.9, 1.9]) k.ring(0x1d1c1e, u, long - 4.3, 0, 1.45, 0.13, half)
+  // The buff is one flat colour. Only the black carries two projecting bands, at
+  // its lower and its upper edge.
+  oval(wide + 0.05, edge, 0.13, coal)
+  oval(wide + 0.05, long - 0.12, 0.19, coal)
+  oval(wide + 0.09, 0, 0.2, coal)
+  // Steam pipes from the safety valves: the larger before the funnel, one abaft.
+  const colour = (from: number, to: number, x: number, r: number) => {
+    k.tube(0xb98a4c, x, (from + edge) / 2, 0, r, edge - from, 1, 14)
+    k.tube(coal, x, (edge + to) / 2, 0, r + 0.004, to - edge, 1, 14)
+    for (let y = 1.6; y < to; y += 3.2) k.tube(y < edge ? 0xb98a4c : coal, x, y, 0, r + 0.035, 0.12, 1, 14)
+  }
+  colour(-0.4, long + 0.35, wide + 0.3, 0.215)
+  colour(-0.4, long + 0.2, -wide - 0.27, 0.19)
+  // Three bells of the whistle on their shelf before the black.
+  const w = wide + 0.62,
+    y = edge - 1.3
+  k.box(dark, w, y, 0, 0.7, 0.07, 1.5)
+  k.rod(brass, [w, y - 5, -0.42], [w, y, -0.42], 0.045, 8)
+  for (const [z, size] of [
+    [-0.46, 0.8],
+    [0, 1],
+    [0.46, 0.8],
+  ]) {
+    k.tube(brass, w, y + 0.22 * size, z, 0.1 * size, 0.36 * size, 1, 14)
+    k.tube(brass, w, y + 0.78 * size, z, 0.15 * size, 0.62 * size, 1, 16)
+    k.ball(brass, w, y + 1.1 * size, z, 0.15 * size, 0.1 * size, 0.15 * size)
+  }
+  // Six wire shrouds to a side, from the lower band to the edge of the roof.
   for (const s of sides)
-    for (const dx of [-2.8, 0, 2.8]) {
-      k.rod(0x9b663a, [dx, -0.75, s * 1.98], [dx, 20.6, s * 1.98], 0.098)
-      k.rod(coal, [dx, 15.53, s * 2.05], [dx * 2.9 + 1, -0.31 - 0.187 * (dx * 2.9 + 1), s * 6.73], 0.034)
+    for (const dx of [-3.1, -1.9, -0.65, 0.65, 1.9, 3.1]) {
+      const foot = dx * 2.6 + 0.8
+      k.rod(
+        coal,
+        [dx, edge, s * (wide * ratio * Math.sqrt(1 - (dx / wide) ** 2) + 0.05)],
+        [foot, -0.31 - rake * foot, s * 6.73],
+        0.018,
+      )
     }
-  for (const s of sides) k.rod(0x4c3828, [3.85, 0, s * 0.28], [3.85, 21.35, s * 0.28], 0.037)
-  for (let j = 0; j < 67; j++) k.rod(0x604431, [3.85, j * 0.32, -0.28], [3.85, j * 0.32, 0.28], 0.028)
+  const step = wide + 0.1,
+    aside = 0.62
+  for (const s of sides)
+    k.rod(0x4c3828, [step - 0.02, 0, aside + s * 0.2], [step - 0.02, long, aside + s * 0.2], 0.026)
+  for (let j = 0; j < long / 0.32; j++)
+    k.rod(0x604431, [step - 0.02, j * 0.32, aside - 0.2], [step - 0.02, j * 0.32, aside + 0.2], 0.016)
   k.bake(body)
   mount.userData.x = x
   return mount
 }
+// The wings are open to the sky: a bulwark in front, a rail behind and a small
+// cab with a grey roof at either end, which looks over the ship's side.
+function bridgeWings(k: Craft) {
+  for (const s of sides) {
+    // Open where the ladder from the fore deck comes up.
+    for (const [a, b] of [
+      [7, 7.28],
+      [8.72, 11.9],
+    ]) {
+      k.box(cream, 72.4, B + 0.58, (s * (a + b)) / 2, 0.07, 1.16, b - a)
+      k.box(oiled, 72.4, B + 1.19, (s * (a + b)) / 2, 0.17, 0.07, b - a)
+    }
+    // Passengers stop at the after rail.
+    const barrier = new Craft()
+    rail(barrier, 7.05, 13.65, B, 0)
+    k.merge(barrier, 66.05, 0, 0, -s * half)
+    const c = new Craft(),
+      w = 2.5,
+      d = 2.2
+    for (const u of sides)
+      for (const v of sides) c.box(cream, (u * w) / 2, 1.22, (v * d) / 2, 0.12, 2.44, 0.12)
+    for (const u of sides) c.box(cream, (u * w) / 2, 0.55, 0, 0.07, 1.1, d)
+    c.box(cream, 0, 0.55, d / 2, w, 1.1, 0.07)
+    for (const [y, t] of [
+      [1.12, 0.09],
+      [2.34, 0.2],
+    ]) {
+      for (const u of sides) c.box(y < 2 ? oiled : cream, (u * w) / 2, y, 0, 0.14, t, d)
+      c.box(y < 2 ? oiled : cream, 0, y, d / 2, w, t, 0.14)
+    }
+    for (const u of [-0.42, 0.42]) {
+      c.box(0x4d2a19, u * w * 0.98, 1.7, d / 2, 0.06, 1.1, 0.08)
+      for (const e of sides) c.box(0x4d2a19, (e * w) / 2, 1.7, u * d * 0.4, 0.08, 1.1, 0.06)
+    }
+    c.box(windscreen, w / 2, 1.7, 0, 0.02, 1.08, d - 0.1)
+    c.box(windscreen, 0, 1.7, d / 2, w - 0.1, 1.08, 0.02)
+    c.box(0x8f9290, 0, 2.5, 0, w + 0.36, 0.09, d + 0.36)
+    k.merge(c, 71.1, B, s * 13, s > 0 ? 0 : pi)
+  }
+}
+// White weather cover over the glass dome of a staircase: a curb, four sloping
+// sides with rectangular panes and a round light in the middle.
+function domeCover(k: Craft, x: number, y: number) {
+  const a = new Craft(),
+    w = 4.6,
+    top = 1.7,
+    low = 0.62,
+    high = 1.72,
+    slope = Math.atan2(high - low, w - top),
+    long = Math.hypot(high - low, w - top)
+  a.box(cream, 0, low / 2, 0, w * 2, low, w * 2)
+  a.box(cream, 0, low + 0.03, 0, w * 2 + 0.16, 0.08, w * 2 + 0.16)
+  const pane = new T.Shape([
+    new T.Vector2(-w, -long / 2),
+    new T.Vector2(w, -long / 2),
+    new T.Vector2(top, long / 2),
+    new T.Vector2(-top, long / 2),
+  ])
+  const glass = new T.ShapeGeometry(pane)
+  for (let side = 0; side < 4; side++) {
+    const face = new Craft()
+    // Built upright and laid back against the slope.
+    const lean = new T.Matrix4()
+      .makeTranslation(0, (low + high) / 2 + 0.04, (w + top) / 2)
+      .multiply(new T.Matrix4().makeRotationX(slope - half))
+    face.put(glass.clone().applyMatrix4(lean), coverGlass, [0, 0, 0])
+    const at = (u: number, v: number): XYZ => new T.Vector3(u, v, 0.02).applyMatrix4(lean).toArray() as XYZ
+    const reach = (v: number) => T.MathUtils.lerp(w, top, v / long + 0.5)
+    for (let i = -4; i <= 4; i++) {
+      const u = (i * w) / 4.5
+      const end = Math.min(long / 2, long * ((w - Math.abs(u)) / (w - top) - 0.5))
+      if (end > -long / 2 + 0.1) face.rod(cream, at(u, -long / 2), at(u, end), 0.045, 6)
+    }
+    for (const v of [-0.5, -0.17, 0.17, 0.5]) {
+      const h = v * long
+      face.rod(cream, at(-reach(h), h), at(reach(h), h), Math.abs(v) === 0.5 ? 0.08 : 0.045, 6)
+    }
+    face.rod(cream, at(w, -long / 2), at(top, long / 2), 0.08, 6)
+    a.merge(face, 0, 0, 0, side * half)
+  }
+  a.box(cream, 0, high + 0.05, 0, top * 2 + 0.1, 0.1, top * 2 + 0.1)
+  a.tube(cream, 0, high + 0.2, 0, 1.35, 0.3, 1, 40)
+  a.tube(coverGlass, 0, high + 0.36, 0, 1.22, 0.06, 0.94, 40)
+  k.merge(a, x, y, 0)
+}
+const coverGlass = new T.MeshStandardMaterial({ color: 0xb9c4c2, roughness: 0.42, side: T.DoubleSide })
 function lifeboat() {
   const k = new Craft()
   shipBoat(k)
@@ -455,25 +613,50 @@ function quoits(k: Craft, x: number, y: number, z: number, random: () => number)
 }
 // The gap in the rail, measured from the centreline to starboard.
 const mastGate = [3.35, 4.65]
+// "Dark mast", a brown between buff and rust.
+const mastPaint = 0x7a4a2e
+export const truck = 60.4
 function mast(k: Craft, x: number) {
-  // Stepped on a collar that sits on the planks.
+  // Stepped on a collar that sits on the planks. A steel pole to the hounds and a
+  // wooden topmast above them; there was no yard.
   const foot = deckHeight(x, 0),
-    low = mastX(foot, x)
-  k.rod('0', [low, foot, 0], [x - 4.2, 49, 0], 0.32, 18)
+    low = mastX(foot, x),
+    at = (y: number): XYZ => [mastX(y, x), y, 0],
+    hounds = 42.5
+  k.rod(mastPaint, [low, foot, 0], at(hounds + 1), 0.32, 18)
   k.tube(dark, low, foot + 0.05, 0, 0.46, 0.1, 1, 28)
   k.tube(cream, low, foot + 0.16, 0, 0.39, 0.16, 0.94, 28)
-  k.rod(dark, [x - 3.9, 46, 0], [x - 4.9, 53, 0], 0.125)
-  k.rod(dark, [x - 3.86, 46, -5], [x - 3.86, 46, 5], 0.15)
-  k.ball(dark, x - 4.95, 53, 0, 0.13)
+  k.rod(mastPaint, at(hounds + 0.8), at(52), 0.2, 14)
+  k.rod(mastPaint, at(52), at(truck), 0.12, 12)
+  for (const y of [hounds, hounds + 1, 52]) k.tube(dark, mastX(y, x), y, 0, y > 50 ? 0.22 : 0.37, 0.2, 1, 18)
+  k.ball(mastPaint, mastX(truck, x), truck, 0, 0.17)
   if (x > 0) {
     // The single white masthead light, in its bracket on the fore side.
     k.box(dark, x - 2.35, 37.4, 0, 0.9, 0.08, 0.6)
     k.tube(dark, x - 2.05, 37.95, 0, 0.24, 0.12, 0.7, 12)
     k.ball(light, x - 2.05, 37.68, 0, 0.17, 0.2, 0.17)
   }
-  for (const s of sides)
-    for (const dx of [-10, -6, 5, 11])
-      k.rod(coal, [x + dx, 13, s * (beam(x + dx) - 1)], [x - 3.84, 45, 0], 0.029)
+  const rail = (dx: number, s: number): XYZ => [
+    x + dx,
+    deckHeight(x + dx, 0) + 0.9,
+    s * (beam(x + dx) - 0.35),
+  ]
+  for (const s of sides) {
+    // Three shrouds, the after two rattled down for climbing.
+    const feet = [0.6, -1.7, -3.6].map((dx) => rail(dx, s))
+    for (const p of feet) k.rod(coal, p, at(hounds), 0.024)
+    const on = (p: XYZ, u: number) => p.map((v, i) => v + (at(hounds)[i] - v) * u) as XYZ
+    for (let i = 1; i < 60; i++) k.rod(coal, on(feet[1], i / 66), on(feet[2], i / 66), 0.009, 5)
+    k.rod(coal, rail(-8.5, s), at(51.8), 0.02)
+    k.rod(coal, rail(-12, s), at(59.2), 0.018)
+  }
+  // Forestays: a pair to the hounds, one to the cap and one to the truck.
+  const stay = (dx: number, z: number, y: number, r: number) =>
+    k.rod(coal, [x + dx, (x > 0 ? deckHeight(x + dx, 0) : B + 3.2) + 0.2, z], at(y), r)
+  const lead = x > 0 ? 30 : 24.6
+  for (const s of sides) stay(lead, s * 0.45, hounds, 0.026)
+  stay(lead + 1.4, 0, 52, 0.02)
+  stay(lead + 2.6, 0, 59.4, 0.018)
   if (x > 0) {
     crowsNest(k, foot)
   }
@@ -539,11 +722,10 @@ export function makeVessel(scene: T.Scene) {
     decking(B - 0.09, 0.18, 27.65)
     for (const s of sides) {
       for (const y of [15.35, B]) rail(k, left, right, y, s * 13.7)
-      for (const x of [-23.4, -7.15, 13.2, 22.5])
-        if (x > left && x < right) {
-          buoy(k, x, B + 0.71, s * 13.52, s)
-          buoy(k, x - 1.75, 16.1, s * 13.52, s)
-        }
+      // Lifebuoys hung at the bridge wings, on the docking bridge and aft, not all
+      // along the promenades.
+      for (const x of [67.4, 70.8]) if (x < right && front) buoy(k, x, B + 0.71, s * 13.52, s)
+      for (const x of [-72.6, -75.8]) if (x > left && !front) buoy(k, x, 16.1, s * 13.52, s)
       for (let x = left + 0.6; x < right; x += 2.42) {
         k.box(cream, x, 16.88, 13.63 * s, 0.125, 3.05, 0.18)
         // Up into the planking: any gap above the beam shows as a row of teeth.
@@ -566,39 +748,48 @@ export function makeVessel(scene: T.Scene) {
         const crowd = group(g)
         passengers(crowd, boatId(x, s))
         crowd.visible = false
-        lifeboat().bake(g)
+        const whole = lifeboat()
+        boatPlates(whole, String(boatId(x, s)), s)
+        whole.bake(g)
+        // The two emergency boats were the only ones kept without a cover.
+        if (x !== 61) {
+          const cloth = group(g),
+            sheet = new Craft()
+          boatCover(sheet)
+          sheet.bake(cloth)
+          g.userData.cover = cloth
+        }
         boats.push({ g, x, s, r })
         for (const d of [-4, 4]) {
           hoist(k, x + d, B, s * 10.05, s)
         }
-        for (const d of sides) chock(k, x + d * 2.8 * (x === 61 ? 0.85 : 1), B, s * 11.68)
+        if (x !== 61) for (const d of sides) chock(k, x + d * 2.8, B, s * 11.68)
+        else {
+          // A padded spar on the rail for the boat to lie against, and its gripes.
+          k.rod('0', [x - 3.3, B + 1.12, s * 13.86], [x + 3.3, B + 1.12, s * 13.86], 0.085, 12)
+          for (const d of sides)
+            k.rod(0xd9d2bf, [x + d * 1.5, B + 1.6, s * 16.25], [x + d * 1.9, B - 0.5, s * 13.85], 0.022, 6)
+        }
       }
     }
     house(k, r, folds, Math.max(-72, a), Math.min(66, b), B, 3.04, 14)
     if (a <= -72) houseEnd(k)
     if (front) {
-      house(k, r, folds, 66, 72.4, B, 3.14, 29.2, 1.4)
-      for (let z = -13; z < 14; z += 1.32) k.box(0x223341, 72.44, B + 1.78, z, 0.08, 1.38, 1.1)
+      house(k, r, folds, 66, 72.4, B, 3.14, 14, 1.4)
+      // Nine windows look ahead from the navigating bridge.
+      for (let i = -4; i <= 4; i++) {
+        k.box(0x4d2a19, 72.42, B + 1.78, i * 1.45, 0.08, 1.46, 1.2)
+        k.box(0x223341, 72.45, B + 1.78, i * 1.45, 0.08, 1.32, 1.06)
+      }
+      bridgeWings(k)
       for (const side of sides)
         for (const aft of [true, false]) collapsibles.push(canvasBoat(r, B, side, aft))
-      k.ball('6/18/4', 32, B + 3.08, 0, 5.54, 2.02, 5.54)
-      // Wrought iron ribs and rings carry the glass over the staircase.
-      const dome = (a: number, h: number): XYZ => [
-        32 + 5.58 * Math.cos(h) * Math.cos(a),
-        B + 3.08 + 2.07 * Math.sin(h),
-        5.58 * Math.cos(h) * Math.sin(a),
-      ]
-      for (let i = 0; i < 24; i++)
-        for (let j = 0; j < 6; j++) {
-          const a = (i * pi) / 12
-          k.rod(cream, dome(a, 0.04 + j * 0.25), dome(a, 0.04 + (j + 1) * 0.25), i % 3 ? 0.035 : 0.065, 6)
-          if (j % 2 === 0) k.rod(cream, dome(a, 0.1 + j * 0.22), dome(a + pi / 12, 0.1 + j * 0.22), 0.045, 6)
-        }
+      domeCover(k, 32, B + 3.08)
       for (const [x, z] of foreWindlasses)
         for (const s of sides) {
           windlass(k, x, 12.18 + sheer(x), s * z)
         }
-      cover(k, 103, 12.18 + sheer(103), 0)
+      hatch(k, 103, 12.18 + sheer(103), 0)
       for (const s of sides) {
         winch(k, 109, 12.18 + sheer(109), s * 5.15)
         winch(k, 97, 12.18 + sheer(97), s * 7.23)
@@ -610,15 +801,18 @@ export function makeVessel(scene: T.Scene) {
             k.tube(cream, 78 - i * 1.04, 12.83 + i * 1.206, s * 8 + d * 0.62, 0.037, 1.06)
         }
       }
-      for (let x = -8; x <= 8; x += 2)
-        k.tube(ports, halfLength[1] + 0.165, 16.865, x, 0.35, 0.15, 1, 22, half, half)
-      for (let x = -12; x <= 12; x += 1.8) k.tube(ports, 76.045, 13.857, x, 0.3, 0.164, 1, 22, half, half)
+      // Framed windows look forward from the cabins of A and B deck.
+      const forward = (x: number, y: number, z: number) => {
+        k.box(0x4d2a19, x, y, z, 0.1, 1.2, 0.86)
+        k.box(ports, x + 0.03, y, z, 0.1, 1.06, 0.72)
+        k.box(0x4d2a19, x + 0.06, y + 0.18, z, 0.06, 0.05, 0.74)
+      }
+      for (let i = -4; i <= 4; i++) forward(halfLength[1] + 0.1, 16.9, i * 2)
+      for (let i = -6; i <= 6; i++) forward(76.03, 13.95, i * 1.9)
       const bridgeRail = new Craft()
-      rail(bridgeRail, -13, 13, B + 3.21, 0)
+      rail(bridgeRail, -6.9, 6.9, B + 3.21, 0)
       k.merge(bridgeRail, 72.35, 0, 0, half)
-      k.box('20', 72.58, B + 1.064, 0, 0.182, 0.129, 28)
-      k.box('16/8/1', 72.564, B + 0.437, 0, 0.11, 0.874, 28)
-      k.box('20', 72.56, B + 2.548, 0, 0.137, 0.08, 28)
+      k.box(oiled, 72.58, B + 1.0, 0, 0.182, 0.09, 13.9)
       mast(k, 89)
       forecastle(k)
       for (const s of sides) {
@@ -627,9 +821,10 @@ export function makeVessel(scene: T.Scene) {
         label.height = 176
         const ctx = label.getContext('2d')!
         ctx.fillStyle = '#e5be75'
-        ctx.font = 'bold 137px Georgia'
+        // Thin letters without serifs, eighteen inches high and widely spaced.
+        ctx.font = '94px Arial, Helvetica, sans-serif'
         ctx.textAlign = 'center'
-        ctx.fillText('T I T A N I C', 512, 135)
+        for (const [i, letter] of [...'TITANIC'].entries()) ctx.fillText(letter, 512 + (i - 3) * 103, 110)
         const map = new T.CanvasTexture(label)
         map.colorSpace = T.SRGBColorSpace
         map.anisotropy = 8
@@ -699,7 +894,7 @@ export function makeVessel(scene: T.Scene) {
   }
   const wires = group(ship),
     cables = new Craft()
-  for (let i = 0; i < 4; i++) cables.rod(coal, [-100, 46, i - 1.5], [85, 46, i - 1.5], 0.027)
+  aerial(cables)
   cables.bake(wires)
   const moveBoats = evacuation(ship, B, boats, collapsibles)
   const gather = crowd(fore, aft)

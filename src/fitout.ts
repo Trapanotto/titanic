@@ -24,8 +24,14 @@ import { luggage } from './joinery.ts'
 import { props } from './clutterProps.ts'
 import { nightstand, washFront, sofaArms } from './cabinStorage.ts'
 import { workshop } from './workshops.ts'
+import { flooring } from './floors.ts'
+import { foldingBasin } from './foldingBasin.ts'
+import { galvanised } from './cabinBerths.ts'
 
-export function roomLining(kind: string) {
+export function roomLining(kind: string, title = '') {
+  // Oak in both smoking rooms, white enamel in the general room.
+  if (kind === 'mess' && title.endsWith('Klasse')) return '0'
+  if (kind === 'mess' && title.startsWith('Gemeinschaft')) return 0xe9e4d7
   if (kind === 'class2') return 0xf1e9d6
   if (kind === 'class3') return 0xe4e1d8
   if (kind.startsWith('duty-')) return kind === 'duty-club' ? '1' : 0xe9e4d7
@@ -88,7 +94,19 @@ export function fit(
     k.box(paint, 0, 2.31, -0.054, 1.12, 0.47, 0.015)
   }
   k.box(
-    ice ? '11/3/4' : first ? (number % 2 ? '30/2/3' : '9/2/3') : '10/2/3',
+    ice
+      ? '11/3/4'
+      : kind === 'officers'
+        ? flooring('plain', w - 0.11, 4.48)
+        : first
+          ? number % 2
+            ? '30/2/3'
+            : '9/2/3'
+          : kind === 'class2'
+            ? flooring('plain', w - 0.11, 4.48)
+            : ['class3', 'crew', 'crewmess', 'mess'].includes(kind)
+              ? flooring('composition', w - 0.11, 4.48)
+              : '10/2/3',
     0,
     0.011,
     -2.31,
@@ -124,7 +142,7 @@ export function fit(
           )
     }
     if (first) k.rod(brass, [-0.99, 2.4, -4.34], [0.99, 2.4, -4.34], 0.026)
-  } else if (deck < 6 && !first && kind !== 'class3' && !roomLining(kind)) {
+  } else if (deck < 6 && !first && kind !== 'class3' && !roomLining(kind, c.title)) {
     k.box('1', 0, 1.63, -4.477, 1.18, 0.83, 0.092)
     k.box('12', 0, 1.63, -4.42, 1.05, 0.71, 0.033)
   }
@@ -172,7 +190,7 @@ export function fit(
     for (const a of pair ? sides : [s]) {
       const x = a * (W - 0.53)
       const shift = first ? 0 : 0.302
-      bed(k, x, -2.28 + shift, bunk, 1, kind === 'class3')
+      bed(k, x, -2.28 + shift, bunk, 1, kind === 'class3', kind === 'crew' ? galvanised : undefined)
       bedJoinery(k, x, -2.28 + shift, kind)
       block(x, -2.28 + shift, 0.982, 2.062)
       for (const y of bunk ? [0.4, 1.39] : [0.51]) {
@@ -184,7 +202,7 @@ export function fit(
       }
     }
     if (first) {
-      appointments(k, W, s, running, lit, number, feature.pullman)
+      appointments(k, W, s, running, lit, number, feature.pullman, kind === 'officers')
       if (c.dir !== c.side || feature.skylight) {
         k.box('31', 0, 1.681, -4.392, 1.434, 0.932, 0.088)
         k.box(brass, 0, 1.681, -4.337, 1.303, 0.834, 0.026)
@@ -225,6 +243,10 @@ export function fit(
     } else if (kind === 'class3') {
       washPanel(k, !!opening)
       block(0, -4.248, 1.38, 0.456)
+    } else if (kind === 'class2') {
+      foldingBasin(k)
+      wallLinen(k)
+      block(0, -4.2, 0.72, 0.6)
     } else {
       k.box(wood, 0, 0.45, -4.114, 1.31, 0.855, 0.654)
       k.box(cream, 0, 0.923, -4.114, 1.41, 0.091, 0.68)
@@ -271,6 +293,7 @@ export function fit(
       }
     }
   } else if (kind === 'office' || kind === 'suite' || kind === 'mess') {
+    const plainMess = kind === 'mess' && roomLining(kind, c.title) !== undefined
     if (kind === 'office') bureau()
     else if (kind === 'suite') {
       const tea = new Craft()
@@ -283,9 +306,16 @@ export function fit(
       block(-W + 0.487, -0.466, 0.646, 0.649)
     } else {
       k.tube(wood, 0, 0.391, -3.719, 0.131, 0.764)
-      k.tube(cream, 0, 0.788, -3.719, 0.64, 0.072, 1, 32)
+      k.tube(plainMess ? '20' : cream, 0, 0.788, -3.719, 0.64, 0.072, 1, 32)
       for (const s of sides) {
-        chair(k, s * 0.942, -3.719, -s * half, fabric, true)
+        chair(
+          k,
+          s * 0.942,
+          -3.719,
+          -s * half,
+          c.title.includes('zweiten') ? 0x1f3a2c : plainMess ? '20' : fabric,
+          true,
+        )
         k.tube(cream, s * 0.36, 0.844, -3.719, 0.147, 0.034)
         k.tube(cream, s * 0.36, 0.915, -3.719, 0.076, 0.124)
         k.ring(cream, s * 0.449, 0.919, -3.719, 0.038, 0.01)
@@ -298,7 +328,13 @@ export function fit(
       k.box(brass, -W + 0.621, 1.112, -1.28, 0.044, 1.563, 0.716)
       k.glass(-W + 0.65, 1.112, -1.28, 0.665, 1.508, half)
     }
-    k.box('13', W - 0.2, 1.178, -1.55, 0.336, 2.31, 1.86)
+    // Teak bench along the wall instead of the bookcase.
+    if (plainMess) {
+      const seat = c.title.includes('zweiten') ? 0x1f3a2c : '20'
+      k.box('20', W - 0.24, 0.2, -1.55, 0.42, 0.4, 1.86)
+      k.box(seat, W - 0.25, 0.43, -1.55, 0.46, 0.07, 1.86)
+      k.box(seat, W - 0.05, 0.78, -1.55, 0.08, 0.6, 1.86)
+    } else k.box('13', W - 0.2, 1.178, -1.55, 0.336, 2.31, 1.86)
     block(W - 0.2, -1.55, 0.4, 1.89)
   } else if (kind === 'wash') {
     washroom(c, k, block, running)

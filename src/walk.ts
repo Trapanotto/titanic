@@ -14,6 +14,8 @@ export type Ladder = {
 }
 export class Floor {
   threshold?: Frame
+  // Closed doors. They stop the visitor, the guidance still leads through them.
+  shut?: (from: Point, x: number, z: number) => boolean
   tier = 0
   well?: Map<number, Floor>
   ladders: Ladder[] = []
@@ -59,8 +61,18 @@ export class Floor {
     for (let i = 0; i < n; i++) {
       const x = p.x + dx / n,
         z = p.z + dz / n
-      if (this.clear(x, p.z) && Math.abs(this.height(p.x, p.z) - this.height(x, p.z)) < 0.22) p.x = x
-      if (this.clear(p.x, z) && Math.abs(this.height(p.x, p.z) - this.height(p.x, z)) < 0.22) p.z = z
+      if (
+        this.clear(x, p.z) &&
+        !this.shut?.(p, x, p.z) &&
+        Math.abs(this.height(p.x, p.z) - this.height(x, p.z)) < 0.22
+      )
+        p.x = x
+      if (
+        this.clear(p.x, z) &&
+        !this.shut?.(p, p.x, z) &&
+        Math.abs(this.height(p.x, p.z) - this.height(p.x, z)) < 0.22
+      )
+        p.z = z
     }
   }
 }

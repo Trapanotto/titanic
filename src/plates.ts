@@ -8,8 +8,7 @@ const keel = -10.3,
 const plate = 9.2
 export const antifouling = 0x803426,
   black = 0x1c2229
-const line = 0xd9d5c8,
-  gilt = 0xd09339
+const gilt = 0xd09339
 
 // Four plates of a strake side by side: a double row of rivets along both laps
 // and a treble one at the butts, with the streaks that weather leaves on paint.
@@ -201,7 +200,7 @@ export const spot = (x: number, y: number, s: number): XYZ => {
   return [frame.x, y + sheer(x) * clamp(y / 9), s * frame.width]
 }
 const paintAt = (y: number) =>
-  y < 0.08 ? antifouling : y < 0.34 ? line : y < 8.72 ? black : y < 8.86 ? gilt : cream
+  y < 0.34 ? antifouling : y < 8.72 ? black : y < 8.86 ? gilt : cream
 // `rise` is the height of the rows, `bend` moves points of the finished shell.
 export function strake(
   skin: Skin,
@@ -467,8 +466,9 @@ function bladeGeometry(radius: number, hub: number, pitch: number, width: number
 }
 const bronze = new T.MeshStandardMaterial({ color: 0xa8743a, roughness: 0.36, metalness: 0.72 })
 export function propellers(k: Craft) {
-  const large = bladeGeometry(3.5, 0.62, 9.6, 2.5),
-    small = bladeGeometry(2.48, 0.42, 4.6, 1.75)
+  // The builders' own record gives the centre screw three blades and seventeen feet.
+  const large = bladeGeometry(3.58, 0.62, 9.6, 2.5),
+    small = bladeGeometry(2.59, 0.42, 4.6, 1.75)
   const hub = (r: number) =>
     new T.LatheGeometry(
       [
@@ -504,7 +504,8 @@ export function propellers(k: Craft) {
     }
   }
   k.put(little, bronze, [-116.15, shaft, 0])
-  for (let i = 0; i < 4; i++) k.put(small, bronze, [-116.2, shaft, 0], [1, 1, 1], [(i * pi) / 2 + 0.4, 0, 0])
+  for (let i = 0; i < 3; i++)
+    k.put(small, bronze, [-116.2, shaft, 0], [1, 1, 1], [(i * pi * 2) / 3 + 0.4, 0, 0])
 }
 
 // Figures of the draught in feet and the name on the counter, painted on strips
@@ -614,10 +615,14 @@ export function markings(root: T.Group, front: boolean) {
       g.fillStyle = '#e5be75'
       g.textAlign = 'center'
       g.textBaseline = 'middle'
-      g.font = 'bold 132px Georgia'
-      g.fillText('T I T A N I C', 512, 92)
-      g.font = 'bold 74px Georgia'
-      g.fillText('L I V E R P O O L', 512, 216)
+      // Eighteen and twelve inches high, thin and widely spaced.
+      const word = (text: string, size: number, step: number, y: number) => {
+        g.font = size + 'px Arial, Helvetica, sans-serif'
+        for (const [i, letter] of [...text].entries())
+          g.fillText(letter, 512 + (i - (text.length - 1) / 2) * step, y)
+      }
+      word('TITANIC', 71, 78, 92)
+      word('LIVERPOOL', 47, 52, 190)
     }),
   )
 }
@@ -710,7 +715,7 @@ export function weatherRails(k: Craft, start: number, end: number) {
     if (!next) break
     const q = (h: number): XYZ => [next.x, top + sheer(next.x) + h, next.z]
     for (const h of [0.3, 0.6]) k.rod(cream, p(h), q(h), 0.022)
-    k.rod(0x864025, p(1.02), q(1.02), 0.048)
+    k.rod(0xb88a55, p(1.02), q(1.02), 0.048)
     // The waterway closes the joint between the deck and the sheer strake.
     k.rod(cream, p(0.02), q(0.02), 0.115, 6)
   }

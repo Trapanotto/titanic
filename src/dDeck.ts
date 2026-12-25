@@ -8,6 +8,7 @@ import { saloonSight } from './saloonSight.ts'
 import { diningAxis, diningSpan, stairOpening, bathAxis, bathSpan } from './saloonDoors.ts'
 import type { Floor } from './walk.ts'
 import type { Walker } from './passages.ts'
+import { doorkeeper } from './doorkeeper.ts'
 
 const stairs = place('stairs').length / 2
 const lobby = place('reception').length / 2
@@ -63,13 +64,27 @@ function doorLeaves(root: T.Group, axis: number) {
     k.bake(body)
   }
   let phase = 0
-  return (eye: T.Vector3, dt: number) => {
+  const key = 'saloon/' + axis
+  // `local` translates into the room that the visitor is in.
+  return (eye: T.Vector3, dt: number, local?: (p: Walker) => Walker) => {
     const proximity = Math.hypot(eye.x - axis, eye.z + lobby)
-    const target = Math.abs(eye.y) < 3.6 ? clamp((5.08 - proximity) / 2.58) : 0
+    const byHand = !doorkeeper.automatic
+    const target =
+      Math.abs(eye.y) > 3.6
+        ? 0
+        : byHand
+          ? Number(proximity < 3.4 && doorkeeper.may(key))
+          : clamp((5.08 - proximity) / 2.58)
+    if (proximity > 3.4) doorkeeper.forget(key)
     const sound = phase === 0 && target > 0
     phase += clamp(target - phase, -dt * 1.12, dt * 2.73)
     // Keep the leaves ahead of a running visitor even after a long frame.
-    if (proximity < 2.2 && target === 1) phase = 1
+    if (!byHand && proximity < 2.2 && target === 1) phase = 1
+    if (local && proximity < 4)
+      doorkeeper.report(
+        { ...local({ x: axis, z: -lobby, yaw: 0, pitch: 0 }), id: key, half: diningSpan },
+        phase,
+      )
     for (const [i, h] of hinges.entries()) h.rotation.y = sides[i] * 1.553 * phase * phase * (3 - 2 * phase)
     return sound
   }
@@ -170,7 +185,13 @@ export function buildSalons(root: T.Group, ticks: Tick[]) {
     rooms.stairs.node.visible = true
     visibleRails(rooms.stairs.node, eye.y - axes.stairs.y)
     let opening = false
-    for (const update of doors) if (update(inLobby, dt)) opening = true
+    const local =
+      id === 'reception'
+        ? (p: Walker) => p
+        : id === 'dining'
+          ? (p: Walker) => localAcross('reception', id, p)
+          : undefined
+    for (const update of doors) if (update(inLobby, dt, local)) opening = true
     return opening
   }
   function cross(id: string, f: Floor, p: Walker) {

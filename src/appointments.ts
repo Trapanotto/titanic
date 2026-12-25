@@ -10,12 +10,14 @@ export function appointments(
   lit: boolean,
   n: number,
   upper: boolean,
+  // Officers had plain white panelling, no damask and no pictures.
+  plain = false,
 ) {
   const x = s * (W - 0.53)
   for (const side of sides) {
     for (let i = 0; i < 3; i++) {
       const z = -0.79 - i * 1.49
-      k.box('29', side * (W - 0.011), 1.27, z, 0.042, 2.513, 1.484)
+      k.box(plain ? 0xefebdf : '29', side * (W - 0.011), 1.27, z, 0.042, 2.513, 1.484)
       for (const dx of sides) k.box(cream, side * (W - 0.044), 1.294, z + 0.723 * dx, 0.044, 2.391, 0.044)
     }
     for (const [h, thickness] of [
@@ -26,8 +28,8 @@ export function appointments(
       [2.429, 0.087],
       [2.488, 0.096],
     ]) {
-      k.box(h === 0.933 ? brass : cream, side * (W - 0.075), h, -2.291, 0.086, thickness, 4.45)
-      k.box(h === 0.933 ? brass : cream, 0, h, -4.437, 2 * W - 0.091, thickness, 0.102)
+      k.box(h === 0.933 && !plain ? brass : cream, side * (W - 0.075), h, -2.291, 0.086, thickness, 4.45)
+      k.box(h === 0.933 && !plain ? brass : cream, 0, h, -4.437, 2 * W - 0.091, thickness, 0.102)
     }
     for (let i = 0; i < 4; i++) {
       const h = 0.741 + i * 0.069
@@ -59,7 +61,7 @@ export function appointments(
     k.box('33', u, 0.565, z, 0.022, 0.272, 0.081)
     k.rod('33', [u, 0.433, z], [u, 0.696, z], 0.015)
   }
-  if (!upper) {
+  if (!upper && !plain) {
     k.box('35', s * (W - 0.073), 1.707, -2.287, 0.058, 0.861, 0.969)
     for (const dz of sides) k.box(brass, s * (W - 0.103), 1.707, -2.287 + dz * 0.496, 0.048, 0.908, 0.026)
     for (const h of [1.268, 2.145]) k.box(brass, s * (W - 0.103), h, -2.287, 0.048, 0.026, 1)

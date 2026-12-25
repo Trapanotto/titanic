@@ -152,6 +152,8 @@ test('every doorway has a clear walking path from the cross passage through its 
     mirrors,
     523 +
       rooms.filter((r) => r.kind === 'class3' && !r.target && !r.area).length +
+      // The folding washstands of the second class have a glass of their own.
+      rooms.filter((r) => r.kind === 'class2' && !r.target && !r.area).length +
       rooms.filter((r) => r.kind === 'wash' && r.title.startsWith('Waschraum')).length +
       rooms.filter((r) => r.kind === 'barber').length * 2,
     'actual mirror panes across all cabins and public suites',

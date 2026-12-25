@@ -442,14 +442,14 @@ export function effects(scene: T.Scene) {
     const stop = film ? clamp((t - 15) / 9) : 0
     smoke.forEach(({ p, phase, off }, i) => {
       const a = (t / 12 + phase) % 1,
-        x = [40, 15, -10][i % 3]
+        x = [55.4, 20, -15.6][i % 3]
       // Leaves the open rim narrow, bends over in the wind of the ship's own
       // speed and spreads into a long, thinning trail.
       const rise = 1 - Math.exp(-a * 9)
       {
         p.position.set(
           x - 0.6 - (film ? 250 : 190) * a,
-          42.4 + 6 * rise + 16 * a + 2.6 * off * rise + 2.2 * Math.sin(a * 21 + i) * a,
+          39.8 + 6 * rise + 16 * a + 2.6 * off * rise + 2.2 * Math.sin(a * 21 + i) * a,
           off * (0.7 + 9 * a) + a * 12,
         )
         p.scale.setScalar((5.4 + 4.5 * rise + 17 * a) * (0.8 + 0.4 * phase))
@@ -468,7 +468,7 @@ export function effects(scene: T.Scene) {
       : t < 51
         ? Math.max(44, 118 - 6.77 * (t - 40))
         : t < 54.9
-          ? 22
+          ? 26
           : t < 61
             ? -18
             : -28 - Math.min(33, 5.42 * (t - 61))

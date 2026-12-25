@@ -62,11 +62,18 @@ function fixedLight(source: T.MeshStandardMaterial, deck: number) {
   const tint = tintOf(deck, finish === 'boiserie' ? finish : tile)
   if (tint) m.color.multiply(new T.Color(...tint))
   const hook = source.onBeforeCompile
+  // Gilding is recorded for the main passages of B and C deck only.
+  const plain = finish === 'boiserie' && deck !== 2 && deck !== 3
   m.userData.finish =
     'corridor ' + deck + ' ' + (paintOf(source) ? (source.userData.finish ?? '') : source.uuid)
-  m.customProgramCacheKey = () => source.customProgramCacheKey() + '-corridor-v4'
+  m.customProgramCacheKey = () => source.customProgramCacheKey() + '-corridor-v5' + (plain ? '-plain' : '')
   m.onBeforeCompile = (shader, renderer) => {
     hook.call(m, shader, renderer)
+    if (plain)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        'vec4 panel = texture2D( map, vMapUv );',
+        '$& panel.a = 0.;',
+      )
     shader.uniforms.lampPositions = { value: lamps.get(deck) }
     shader.vertexShader =
       'varying vec3 passagePoint;\n' +

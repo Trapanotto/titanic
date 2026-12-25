@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Craft, half, pi, sides, dayglass, brass, group, light, cream, type Finish } from './craft.ts'
+import { Craft, finish, half, pi, sides, dayglass, brass, group, light, cream, type Finish } from './craft.ts'
 import { cafeWindow } from './mealDoors.ts'
 import { gilt } from './ritzTable.ts'
 const pane = new T.MeshStandardMaterial({
@@ -9,7 +9,17 @@ const pane = new T.MeshStandardMaterial({
   depthWrite: false,
   roughness: 0.114,
 })
-const walnut = '2'
+// French walnut of a light fawn brown.
+let fawn: T.MeshStandardMaterial | undefined, fawnTrim: T.MeshStandardMaterial | undefined
+function walnut(trim = false) {
+  if (!fawn) {
+    fawn = (finish('0') as T.MeshStandardMaterial).clone()
+    fawn.color.setRGB(1.25, 2.3, 2.5)
+    fawnTrim = fawn.clone()
+    fawnTrim.color.setRGB(0.95, 1.6, 1.7)
+  }
+  return trim ? fawnTrim! : fawn
+}
 export function trim(
   k: Craft,
   x: number,
@@ -47,8 +57,8 @@ const cornice = (h: number) => [
 ]
 // Construct walls on local XY with the finished surface facing +Z.
 export function panel(k: Craft, x: number, w: number, h: number, white = false, mirror = false) {
-  const wood = white ? '3' : walnut,
-    dark = white ? cream : '1'
+  const wood = white ? '3' : walnut(),
+    dark = white ? cream : walnut(true)
   k.box(wood, x, h / 2, 0.043, w, h, 0.086)
   trim(k, x, 1.713, 0.105, w - 0.204, 1.403, dark, 0.073)
   trim(k, x, 1.713, 0.146, w - 0.201, 1.404)
@@ -75,7 +85,7 @@ export function panel(k: Craft, x: number, w: number, h: number, white = false, 
 }
 // The wall above a doorway, with the cornice of its neighbours carried across.
 export function overdoor(k: Craft, w: number, from: number, h: number) {
-  k.box(walnut, 0, (from + h) / 2, 0.043, w, h - from, 0.086)
+  k.box(walnut(), 0, (from + h) / 2, 0.043, w, h - from, 0.086)
   const top = h - 0.39
   if (top - from > 0.2) {
     trim(k, 0, (from + top) / 2, 0.1, w - 0.3, top - from - 0.12, '1', 0.05)
@@ -106,13 +116,13 @@ export function sharedWall(k: Craft, root: T.Group, W: number, L: number, H: num
     const r = c ? 1.31 : 0.93
     suiteWall(m, at, c - r, H)
     at = c + r
-    m.box(walnut, c, (2.16 + H) * 0.5, 0.045, r * 2, H - 2.16, 0.09)
+    m.box(walnut(), c, (2.16 + H) * 0.5, 0.045, r * 2, H - 2.16, 0.09)
     m.box('1', c, 2.196, 0.082, r * 2 + 0.056, 0.115, 0.148)
     m.box(gilt, c, 2.17, 0.164, r * 2 + 0.043, 0.016, 0.018)
     for (const h of [H - 0.067, H - 0.27]) m.box('1', c, h, 0.088, r * 2, 0.119, 0.174)
     swag(m, c, 2.34, 0.143, 0.645)
     if (!c) continue
-    m.box(walnut, c, 0.48, 0.05, 2 * r, 0.96, 0.1)
+    m.box(walnut(), c, 0.48, 0.05, 2 * r, 0.96, 0.1)
     for (const s of sides) {
       trim(m, c + s * r * 0.5, 0.45, 0.131, 1.134, 0.57)
       glazed(m, c + s * r * 0.5, 1.56, r, 1.2, 0.093)
@@ -128,7 +138,7 @@ export function sharedWall(k: Craft, root: T.Group, W: number, L: number, H: num
     const d = new Craft()
     d.box('1', 0, 0.381, 0, 0.925, 0.762, 0.061)
     for (const b of sides) {
-      d.box(walnut, 0, 0.382, b * 0.032, 0.763, 0.542, 0.035)
+      d.box(walnut(), 0, 0.382, b * 0.032, 0.763, 0.542, 0.035)
       trim(d, 0, 0.382, b * 0.054, 0.765, 0.547)
       d.box(gilt, s * 0.376, 1.032, b * 0.061, 0.025, 0.309, 0.024)
       for (const y of [0.892, 1.166]) d.box(brass, s * 0.376, y, b * 0.048, 0.039, 0.039, 0.087)
@@ -147,6 +157,7 @@ export function sharedWall(k: Craft, root: T.Group, W: number, L: number, H: num
     fraction = T.MathUtils.clamp(fraction + dt * (open ? 2.6 : -1.63), 0, 1)
     const shift = 0.465 + 0.952 * fraction * fraction * (3 - 2 * fraction)
     leaves.forEach((leaf, i) => (leaf.position.z = shift * sides[i]))
+    root.userData.ajar = fraction
     return open !== before
   }
 }

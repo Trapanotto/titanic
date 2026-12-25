@@ -271,7 +271,7 @@ export function needles(root: T.Group, ticks: Tick[]) {
     matrix = new T.Matrix4()
   const update = (t: number) => {
     for (const [i, c] of clocks.entries()) {
-      const psi = 211.5 + 1.5 * Math.sin(t * 0.241 + c.phase) + 0.49 * Math.sin(8.434 * t + c.phase)
+      const psi = root.userData.cold ? 0 : 211.5 + 1.5 * Math.sin(t * 0.241 + c.phase) + 0.49 * Math.sin(8.434 * t + c.phase)
       matrix.makeRotationZ((0.5 - psi / 300) * pi * 1.47)
       meters.setMatrixAt(i, matrix.premultiply(c.base))
     }

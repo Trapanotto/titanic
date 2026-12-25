@@ -3,6 +3,7 @@ import { MeshStandardMaterial } from 'three'
 import { Craft, half, brass, cream, sides, group, clamp } from './craft.ts'
 import { aft, fore, shell, service } from './parlours.ts'
 import { handle } from './joinery.ts'
+import { doorkeeper } from './doorkeeper.ts'
 import type { Walker } from './passages.ts'
 
 export const windowPitch = (fore - aft) / 12
@@ -53,7 +54,7 @@ export function suiteMotion(root: Group, side: number, opened: Set<string>) {
     k.bake(node)
     windows.push({ id, node, x, u: opened.has(id) ? 1 : 0 })
   }
-  const doors: { node: Group; x: number; z: number; dir: number; angle: number }[] = []
+  const doors: { node: Group; x: number; z: number; dir: number; angle: number; wide: number }[] = []
   for (const [x, z, width, dir] of [
     [12.16, 5.72, 0.85, 1],
     [service, 5.72, 0.85, 1],
@@ -71,7 +72,7 @@ export function suiteMotion(root: Group, side: number, opened: Set<string>) {
     }
     handle(k, w - 0.092)
     k.bake(node)
-    doors.push({ node, x, z, dir, angle: 0 })
+    doors.push({ node, x, z, dir, angle: 0, wide: width })
   }
   const leaves = sides.map((q) => {
     const node = group(root, fore, 0, side * 11.685 - q * 0.717)
@@ -97,15 +98,22 @@ export function suiteMotion(root: Group, side: number, opened: Set<string>) {
       const distance = Math.hypot(p.x - window.x, Math.abs(p.z) - shell)
       air = Math.max(air, amount * clamp(1.28 - distance * 0.278))
     }
-    for (const door of doors) {
+    for (const [i, door] of doors.entries()) {
+      const id = 'b-suite/' + side + '/' + i
       const dist = Math.abs(p.z) - door.z
       const approach = Math.abs(p.x - door.x) < 0.716 && Math.abs(dist) < 1.34
-      const desired = approach ? 1 : 0
+      const desired = approach && doorkeeper.may(id) ? 1 : 0
+      if (!approach) doorkeeper.forget(id)
       door.angle = first ? desired : clamp(door.angle + clamp(desired - door.angle, -dt * 3.19, dt * 4.98))
       door.node.rotation.y = side * door.dir * half * door.angle
+      doorkeeper.report({ id, x: door.x, z: side * door.z, yaw: 0, half: door.wide / 2 }, door.angle)
     }
-    const enter = Math.abs(p.x - fore) < 1.62 && Math.abs(p.z - side * 11.685) < 1.17
+    const pair = 'b-suite/' + side + '/pair'
+    const beside = Math.abs(p.x - fore) < 1.62 && Math.abs(p.z - side * 11.685) < 1.17
+    const enter = beside && doorkeeper.may(pair)
+    if (!beside) doorkeeper.forget(pair)
     wide = first ? (enter ? 1 : 0) : clamp(wide + (enter ? dt * 3.3 : -dt * 1.72))
+    doorkeeper.report({ id: pair, x: fore, z: side * 11.685, yaw: half, half: 0.717 }, wide)
     for (const { node, q } of leaves) node.rotation.y = wide * half * q
     first = false
     return air

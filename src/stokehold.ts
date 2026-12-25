@@ -294,12 +294,14 @@ export function stokeholdRoom(k: Craft, f: Floor, root: T.Group, ticks: Tick[], 
   crowns(k, root, q)
   stokeAtmosphere(root, ticks, q)
   catwalks(k, f, w, (fore - aft) / 2, false, bank, (fore + aft) / 2)
+  // The five single-ended boilers of room 1 were never lit on this voyage.
+  root.userData.cold = single
   q.centres.forEach((x, i) => scotch(k, root, ticks, x, single, i))
   const worker = company(root, ticks, undefined, f)
   if (!single) {
     worker(q.n === 6 ? 4.74 : q.n % 2 ? 8.45 : 4.25, 5.21, 'worker', 2.45, 0, 0, 'shovel')
     worker(q.n === 6 ? -7.318 : q.n % 2 ? -4.25 : -8.72, -5.26, 'worker', 0.41, 0, 0, 'shovel')
-  } else worker(7.961, 3.35, 'worker', 2.45, 0, 0, 'shovel')
+  }
   for (const side of sides) {
     const t = throat(side < 0 ? q.n : q.n + 1)
     const z = side < 0 ? aft + 0.42 : fore - 0.426

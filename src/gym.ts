@@ -200,6 +200,24 @@ function weights(k: Craft, f: Floor) {
   k.merge(a, 1.438, 0, -2.409)
   f.add(1.438, -2.409, 0.817, 1.095)
 }
+// Punching ball on its platform: a leather ball on a swivel under a round board.
+function punchingBall(k: Craft, f: Floor) {
+  const a = new Craft()
+  a.shade(0, 0, 1.3)
+  a.box(oak, 0, 0.035, 0, 0.78, 0.07, 0.78)
+  a.tube(iron, -0.3, 1.13, 0, 0.032, 2.12, 1, 16)
+  a.tube(nickel, -0.3, 0.1, 0, 0.075, 0.06, 1, 20)
+  a.rod(iron, [-0.3, 2.17, 0], [0.12, 2.17, 0], 0.028)
+  a.rod(iron, [-0.3, 1.85, 0], [-0.02, 2.17, 0], 0.016)
+  a.tube(oak, 0.1, 2.12, 0, 0.33, 0.045, 1, 40)
+  a.ring(nickel, 0.1, 2.12, 0, 0.332, 0.012, half)
+  a.ball(nickel, 0.1, 2.07, 0, 0.026)
+  a.rod(0x3a2417, [0.1, 2.07, 0], [0.1, 1.86, 0], 0.012)
+  a.ball(0x8a4f2a, 0.1, 1.68, 0, 0.115, 0.17, 0.115)
+  for (let i = 0; i < 4; i++) a.ring(0x5b3219, 0.1, 1.68, 0, 0.114, 0.003, 0, (i * pi) / 4)
+  k.merge(a, -2.02, 0, -2.85)
+  f.add(-2.02, -2.85, 0.8, 0.8)
+}
 const cane = 0xab763e
 const wicker = new T.TorusGeometry(0.347, 0.009, 6, 27, pi)
 function chairs(k: Craft, f: Floor) {
@@ -255,9 +273,10 @@ export function gym(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place) 
   shell(k, f, root, ticks, p)
   machines(k, f, root, ticks)
   weights(k, f)
+  punchingBall(k, f)
   chairs(k, f)
   trainer(k, f)
   const who = company(root, ticks, undefined, f)
-  who(-0.381, -3.249, 'steward', -0.281, 0, 0, 'cloth')
+  who(-0.381, -3.249, 'steward', -0.281, 0, 0)
   f.spawn.pitch = -0.119
 }

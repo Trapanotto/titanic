@@ -8,21 +8,18 @@ import type { Floor } from './walk.ts'
 // The passenger decks share their joinery. Colour, carpet and what stands in
 // the staircase lobbies tell a visitor on which of them he is.
 type Tint = readonly [number, number, number]
-type Character = { carpet: string; wall?: Tint; pile?: Tint; marble?: Tint; wood?: Tint }
+type Character = { marble?: Tint; wood?: Tint }
 export const characters: Character[] = [
   // Boat deck: sea air, grey-blue.
-  { carpet: '30/5/1', wall: [0.75, 0.87, 1], marble: [0.88, 0.95, 1] },
+  { marble: [0.88, 0.95, 1] },
   // A: ivory, with the red carpet of the great staircase.
-  { carpet: '8/5/1', wall: [1.03, 0.95, 0.76], marble: [1, 0.93, 0.8] },
+  { marble: [1, 0.93, 0.8] },
   // B: white and gold.
-  { carpet: '8/5/1' },
+  {},
   // C: sage green and walnut.
-  { carpet: '9/5/1', wall: [0.72, 0.85, 0.66], marble: [0.84, 0.92, 0.84], wood: [0.66, 0.62, 0.56] },
+  { marble: [0.84, 0.92, 0.84], wood: [0.66, 0.62, 0.56] },
   // D: buff and light oak, as in the reception room next door.
   {
-    carpet: '8/5/1',
-    pile: [0.62, 1.05, 0.8],
-    wall: [1, 0.83, 0.68],
     marble: [1, 0.86, 0.7],
     wood: [1.35, 1.25, 1.05],
   },
@@ -31,8 +28,8 @@ export const characters: Character[] = [
 export function tintOf(deck: number, tile: number | string | undefined): Tint | undefined {
   const c = characters[deck]
   if (!c) return
-  if (tile === 'boiserie') return c.wall
-  if (tile === 8) return c.pile
+  // White on every deck: the relief is painted ivory, this takes the yellow out.
+  if (tile === 'boiserie') return [1.02, 1.07, 1.17]
   if (tile === 11) return c.marble
   if (tile === 0 || tile === 1 || tile === 20) return c.wood
 }

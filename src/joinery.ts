@@ -44,13 +44,13 @@ export function frame(a: Craft, w: number, rich: boolean, hinge = -1) {
     ]) {
       a.box(rich ? '1' : dark, b * s, y, z, dx, h, 0.066)
     }
-    a.rod('20', [0.666 * s, 0.839, 0.163], [w * 0.5 * s, 0.839, 0.163], 0.034, 12)
+    // First class passages had no handrails.
+    if (!rich) a.rod('20', [0.666 * s, 0.839, 0.163], [w * 0.5 * s, 0.839, 0.163], 0.034, 12)
     for (const d of [-1, 1]) {
+      if (rich) continue
       const x = (b + d * (dx / 2 - 0.081)) * s
       a.rod(brass, [x, 0.79, 0.073], [x, 0.835, 0.168], 0.018, 8)
       a.tube(brass, x, 0.838, 0.163, 0.041, 0.036, 1, 12, 0, 0, half)
-      // The painted panels of the upper decks have frames of their own.
-      if (rich) continue
       for (const y of [0.29, 0.673, 1.212, 2.23]) {
         a.box(cream, s * b, y, 0.091, dx - 0.149, 0.025, 0.04)
       }

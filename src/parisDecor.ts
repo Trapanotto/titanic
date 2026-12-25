@@ -3,11 +3,12 @@ import { brass, Craft, cream, dayglass, half, light, lit, pi, rng, sides, type X
 import { coffeePot } from './parisTables.ts'
 import type { Place } from './catalog.ts'
 
-const sage = 0xb8c9a9,
-  jade = 0x769479,
-  teal = 0x4b6e5b,
+// White walls behind a white trellis. The green comes from the plants.
+const sage = 0xefe9da,
+  jade = 0xe3dcc8,
+  teal = 0xd6cdb7,
   chalk = 0xf8f0de,
-  recess = 0x819682
+  recess = 0xf1ebdc
 // All wall modules face local +Z. Clip both families of diagonals at the exact
 // stile and rail lines so they never continue into door or window apertures.
 function trellis(

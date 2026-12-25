@@ -168,7 +168,7 @@ try {
   assert.ok(result.angle > 1)
   assert.equal(result.bell, 'bell')
   assert.ok(result.moved >= 8)
-  assert.equal(result.actors, 3)
+  assert.equal(result.actors, 4)
   assert.deepEqual(result.stops, [0, 1, 2])
   assert.equal(result.collision, undefined)
   assert.ok(result.starboard > 12 && result.port < -12)

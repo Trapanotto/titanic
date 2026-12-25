@@ -310,8 +310,16 @@ export function post(k: Craft, x: number, z: number) {
     k.box(brass, x, y + 0.041, z, w + 0.007, 0.012, w + 0.007)
   }
   for (const s of sides) {
-    k.box(tiling('frieze', 0.25, 2.5), x, 1.232, z + s * 0.074, 0.105, 1.968, 0.016)
-    k.box(tiling('frieze', 0.25, 2.5), x + s * 0.074, 1.232, z, 0.016, 1.968, 0.105)
+    // Carved teak on all four faces: a sunk field with a chain of lozenges.
+    k.box('1', x, 1.232, z + s * 0.071, 0.105, 1.968, 0.012)
+    k.box('1', x + s * 0.071, 1.232, z, 0.012, 1.968, 0.105)
+    for (let j = 0; j < 12; j++) {
+      const y = 0.33 + j * 0.164
+      k.box(teak, x, y, z + s * 0.077, 0.066, 0.066, 0.02, 0, 0, pi / 4)
+      k.box(teak, x + s * 0.077, y, z, 0.02, 0.066, 0.066, 0, pi / 4)
+      k.ball(teak, x, y + 0.082, z + s * 0.078, 0.014)
+      k.ball(teak, x + s * 0.078, y + 0.082, z, 0.014)
+    }
     for (const q of sides) k.tube(brass, x + 0.071 * s, 1.228, z + 0.071 * q, 0.009, 2.014, 1, 6)
   }
 }

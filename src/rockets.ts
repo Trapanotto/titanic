@@ -5,7 +5,8 @@ import { toWorld } from './whitewater.ts'
 
 // The distress signals from the starboard bridge wing: a shell that climbs,
 // bursts with a loud report and throws out white stars that sink slowly. One
-// table drives the sparks, the light on the ship and the sound.
+// table drives the sparks, the light on the ship and the sound. There were about
+// eight, the last before collapsible C left. The film shows every other one.
 type Rocket = { launch: number; burst: number; x: number; y: number; z: number }
 const climb = 1.9
 export const lasting = 5
@@ -14,11 +15,12 @@ export const lasting = 5
 export const rockets: Rocket[] = [
   [23.3, -9, 45, 8],
   [29.6, -4, 58, 12],
-  [36.1, -5, 32, 9],
-  [43.2, 4, 52, 10],
+  [35, -5, 32, 9],
+  [40, 4, 52, 10],
 ].map(([launch, x, y, z]) => ({ launch, burst: launch + climb, x, y, z }))
 
-const flying = (t: number) => rockets.find((r) => t >= r.launch && t < r.burst + lasting)
+// The next one takes over from the dying stars of the last.
+const flying = (t: number) => rockets.filter((r) => t >= r.launch && t < r.burst + lasting).at(-1)
 // Where the burst hangs, for the light it throws.
 export function burstAt(t: number, to: T.Vector3) {
   const r = flying(t)

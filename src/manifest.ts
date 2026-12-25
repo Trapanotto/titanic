@@ -51,7 +51,7 @@ export const berths = [0, 34, 97, 148, 100, 180, 188, 93, 0, 0]
 const gates: Record<string, [number, number]> = {
   bridge: [65, -1],
   wireless: [40, -1],
-  gym: [23, 1],
+  gym: [19.8, 1],
   stairs: [stairDoor, 1],
   writing: [19, -1],
   lounge: [4, 1],
@@ -79,12 +79,7 @@ const gates: Record<string, [number, number]> = {
 }
 // Order points are longitudinal metres. Keep factual counts separate from generative placement.
 const sections: string[][] = [
-  [
-    '62|office|Kartenraum',
-    '43|wash|Offiziersbad|Waschraum',
-    '-55|office|Eingang der zweiten Klasse',
-    '45|mess|Offiziersmesse',
-  ],
+  ['62|office|Kartenraum', '43|wash|Offiziersbad|Waschraum', '-55|office|Eingang der zweiten Klasse'],
   [
     '42|wash|Badezimmer|Waschraum|Toiletten',
     '-28|office|Achteres Treppenhaus',
@@ -271,7 +266,7 @@ export function deckPlan(deck: number) {
   })
   // Boiler and ventilation casings occupy both sides of the centreline.
   // Reserve their cells before ordinary rooms, even on unnumbered decks.
-  const space = available.filter((c) => deck > 4 || c.dir === c.side || !overCasing(c.x, c.w))
+  const space = available.filter((c) => deck > 4 || c.dir === c.side || !overCasing(c.x, c.w, deck))
   function assign(
     x: number,
     kind: string,
@@ -320,6 +315,7 @@ export function deckPlan(deck: number) {
     assign(55.79, 'officers', 'Vierter Offizier', 1, '', true)
     assign(48.82, 'officers', 'Fünfter Offizier', -1, '', true)
     assign(47.38, 'officers', 'Sechster Offizier', -1, '', 'inner')
+    assign(45.3, 'mess', 'Offiziersmesse', 1, '', true)
     assign(40, 'officers', 'Funkerkabine', 1)
     assign(37, 'electric', 'Funkmaschinenraum', -1, '', 'inner')
     // Keep the glazed return around the stair head clear. Place the
@@ -369,8 +365,13 @@ export function deckPlan(deck: number) {
       assign(x, 'class' + category, 'Kabine · ' + category + '. Klasse', side).number = ++serial
   }
   if (deck === 4) {
-    cabins(38, 2, -84)
-    cabins(12, 3, -107)
+    // Second class abaft its saloon, third class from there to the stern. The
+    // third class rooms are placed first but carry the higher numbers.
+    serial += 38
+    cabins(12, 3, -118)
+    serial -= 50
+    cabins(38, 2, -76)
+    serial += 12
   } else if (deck === 5) {
     cabins(19, 2, -59, 1)
     cabins(75, 3, 78)

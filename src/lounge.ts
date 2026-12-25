@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { loungeFire } from './loungeFire.ts'
-import { Craft, brass, cream, dayglass, half, light, lit, pi, sides, type Tick } from './craft.ts'
+import { Craft,
+  finish, brass, cream, dayglass, half, light, lit, pi, sides, type Tick } from './craft.ts'
 import type { Place } from './catalog.ts'
 import { company } from './company.ts'
 import type { Floor } from './walk.ts'
@@ -225,6 +226,13 @@ function plasterMotif(k: Craft) {
   a.put(floret, gold, [0, 3.536, 1.794], [0.029, 0.021, 0.047])
   for (let j = 0; j < 18; j++) k.merge(a, 0, 0, 0, (j * pi) / 9)
 }
+const ivory = 0xfff6e2
+let white: T.MeshStandardMaterial | undefined
+function relief() {
+  return (white ??= Object.assign((finish('14') as T.MeshStandardMaterial).clone(), {
+    color: new T.Color(1.5, 1.45, 1.35),
+  }))
+}
 function plaster(k: Craft, root: T.Group, p: Place) {
   const plasterPlane = new T.Matrix4().makeRotationX(half)
   const H = p.height,
@@ -233,8 +241,9 @@ function plaster(k: Craft, root: T.Group, p: Place) {
   for (const s of sides) {
     for (const z of [-6.377, -0.165]) fluted(k, s * shaft, z, H)
     for (const [d, h, y, mat] of [
-      [0.276, 0.224, 0.11, walnut],
-      [0.319, 0.059, 0.146, moulding],
+      // The ceiling was white with gilt ornament, beams and all.
+      [0.276, 0.224, 0.11, ivory],
+      [0.319, 0.059, 0.146, ivory],
       [0.348, 0.018, 0.098, gold],
       [0.354, 0.012, 0.051, rim],
     ] as const) {
@@ -248,7 +257,7 @@ function plaster(k: Craft, root: T.Group, p: Place) {
     ]) {
       for (const z of [-7.597, -3.043, 3.043, 7.597]) {
         const depth = Math.abs(z) < 4 ? 5.36 : 2.24
-        a.box('14', x, z, 0.009, w, depth, 0.017)
+        a.box(ivory, x, z, 0.009, w, depth, 0.017)
         border(a, x, z, 0.031, w, depth, gold, 0.036)
         border(a, x, z, 0.038, w - 0.114, depth - 0.114, cream, 0.034)
       }
@@ -260,15 +269,15 @@ function plaster(k: Craft, root: T.Group, p: Place) {
   }
   for (const z of [-6.377, -0.165, start]) {
     for (const [h, y, d, mat] of [
-      [0.19, 0.109, 0.208, walnut],
-      [0.076, 0.123, 0.276, moulding],
+      [0.19, 0.109, 0.208, ivory],
+      [0.076, 0.123, 0.276, ivory],
       [0.026, 0.067, 0.306, gold],
     ] as const)
       k.box(mat, 0, H - y, z, 11.72, h, d)
   }
-  k.box('14', 0, H - 0.007, -3.27, 5.805, 0.014, 5.762)
-  k.box('14', 0, H - 0.011, -7.689, 5.782, 0.019, 2.21)
-  k.box('14', 0, H - 0.011, 1.152, 5.782, 0.019, 2.182)
+  k.box(relief(), 0, H - 0.007, -3.27, 5.805, 0.014, 5.762)
+  k.box(ivory, 0, H - 0.011, -7.689, 5.782, 0.019, 2.21)
+  k.box(ivory, 0, H - 0.011, 1.152, 5.782, 0.019, 2.182)
   const ceiling = new Craft()
   for (const [r, y, h, mat] of [
     [2.693, 3.705, 0.041, gold],
@@ -312,7 +321,7 @@ export function lounge(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Plac
   const hearth = new Craft()
   chimneypiece(hearth)
   k.merge(hearth, 0, 0, -L + 0.093)
-  loungeFire(root, ticks, -L + 0.093)
+  loungeFire(root, -L + 0.093)
   f.add(0, -L + 0.432, 2.42, 0.886)
   for (const s of sides) {
     entrance(k, f, s, L)

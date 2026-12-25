@@ -258,6 +258,7 @@ export function revolving(k: Craft, root: T.Group, ticks: Tick[], x: number, z: 
     const v = root.userData.tourView
     const open = v && Math.abs(v.x - x) < 2.46 && Math.abs(v.z - z) < 2.9
     amount = clamp(amount + (open ? 1 : -1) * dt * 1.38)
+    root.userData.ajar = amount
     const target = amount * amount * (3 - 2 * amount) * half
     for (const rotor of rotors) rotor.rotation.y = target
   })

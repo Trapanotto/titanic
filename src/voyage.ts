@@ -57,6 +57,9 @@ import { deckLamps } from './deckLamps.ts'
 import { programsReady, submitOnly, submitPicture } from './shaderQueue.ts'
 import { Floor } from './walk.ts'
 import { lookingGlass } from './glass.ts'
+import { squeeze } from './squeeze.ts'
+import { roomShade } from './roomShade.ts'
+import { doorkeeper } from './doorkeeper.ts'
 import { optics, simpleOutput } from './lens.ts'
 import { seatDetail } from './diners.ts'
 import { pixelRatio, sharpShare } from './sharpness.ts'
@@ -141,6 +144,15 @@ export async function init(
   // Reading the driver's log of every program costs seconds at the start.
   // Tests keep the logs, and with them a report of any shader error.
   renderer.debug.checkShaderErrors = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
+  const packing = squeeze(renderer)
+  if (report) {
+    const tell = report
+    // Packing at every step keeps the peak low while the ship is loading.
+    report = (value, stage, detail) => {
+      packing.work()
+      tell(value, stage, detail)
+    }
+  }
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.08
   renderer.shadowMap.enabled = true
@@ -170,6 +182,8 @@ export async function init(
   studio.dispose()
   probes.paint(panorama, daylight)
   scene.environment = probes.live
+  // Views through a doorway bring light of their own.
+  const shade = roomShade(renderer, scene, () => scene.environment === probes.live)
   const reflect = lookingGlass(renderer, scene)
   const door = doorView(renderer, scene, () => share())
   const sun = new T.DirectionalLight(0xffe9c6, 3.4),
@@ -243,7 +257,7 @@ export async function init(
     [105.7, -3.7, 'worker', 2.3, 0],
     [116.4, 4.6, 'worker', half, 2],
     // The lookout in the crow's nest.
-    [87.66, -0.66, 'worker', half, 0, 'folded', nest.y],
+    [nest.x + 0.08, -0.66, 'worker', half, 0, 'folded', nest.y],
   ] as const) {
     const add = x < 0 ? steerage : hands
     add(x, z, role, yaw, walk, height ?? deckHeight(x, z), stance)
@@ -296,6 +310,8 @@ export async function init(
     haze: 0,
     high,
     adaptive: true,
+    tier: 2,
+    rate: 0,
     loadLevel: 0,
     exposure: 0,
     movement: 1,
@@ -324,12 +340,22 @@ export async function init(
   let dressed = '',
     resizing = false
   const dress = () => `${state.night}/${state.high}`
+  // Ultra draws the shadows twice as fine.
+  function shadows() {
+    const side = state.high && state.tier > 2 ? 4096 : state.high && state.tier < 2 ? 1536 : 2048
+    if (sun.shadow.mapSize.x === side) return
+    sun.shadow.mapSize.set(side, side)
+    sun.shadow.map?.dispose()
+    sun.shadow.map = null
+    sun.shadow.needsUpdate = true
+  }
   function resize() {
     renderer.shadowMap.enabled = state.high
+    shadows()
     seatDetail(state.high)
     resizing = !!state.id && !!dressed && dress() !== dressed && !document.hidden
     if (resizing) return
-    renderer.setPixelRatio(pixelRatio(devicePixelRatio, state.high, phone))
+    renderer.setPixelRatio(pixelRatio(devicePixelRatio, state.high, phone, state.tier))
     renderer.setSize(innerWidth, Math.max(1, innerHeight), false)
     camera.aspect = innerWidth / Math.max(innerHeight, 1)
     camera.updateProjectionMatrix()
@@ -479,6 +505,7 @@ export async function init(
     handheld.reset()
     camera.clearViewOffset()
     state.keys.clear()
+    doorkeeper.leave()
     lastGate = undefined
     if (id === 'suite') {
       id = hallId(2)
@@ -597,6 +624,13 @@ export async function init(
     const a = state.action
     if (!a) return
     const p = state.view
+    if (['enter', 'through', 'passage', 'door'].includes(a.kind)) {
+      const shut = doorkeeper.ahead(p, 3)
+      if (shut) {
+        doorkeeper.ask(shut.id)
+        audio.samples?.play('door-02', 0.3)
+      }
+    }
     if (state.id === 'cabin' && (a.kind === 'tap' || a.kind === 'berth')) {
       room.userData[a.kind] = !room.userData[a.kind]
       room.userData.refresh()
@@ -866,6 +900,7 @@ export async function init(
     }
     const link = entrance()
     f.threshold = link?.here
+    f.shut = (from, x, z) => doorkeeper.blocks(from, x, z)
     if (pool) {
       p.x = clamp(p.x + dx * 0.5, -1.66, 1.66)
       p.z = clamp(p.z + dz * 0.5, -4.13, 4.13)
@@ -925,7 +960,7 @@ export async function init(
     )
     if (doorway && dt > 0) {
       if (Math.hypot(doorway.x - p.x, doorway.z - p.z) < 0.001) doorway = doorway.next
-      else if (!walking) doorway = undefined
+      else if (!walking && !doorkeeper.opening) doorway = undefined
     }
     if (link) {
       const { depth, side } = doorOffset(link.here, p)
@@ -1065,6 +1100,7 @@ export async function init(
     owed = 0
   }
   function arrival(t: number, reducedMotion = false) {
+    packing.work()
     clearSky()
     renderer.toneMappingExposure = 1.08
     if (state.id !== 'orbit') start('orbit')
@@ -1200,6 +1236,7 @@ export async function init(
   }
   // Draws at once, whatever is still missing.
   function render(now: number, preview = false) {
+    packing.work()
     clearSky()
     const { photo } = state
     const step = preview ? 0 : clamp((now - last) * 0.001, 0, 0.166),
@@ -1216,7 +1253,16 @@ export async function init(
       dusk = night && state.evening && !film
     // Choosing the full picture again gives it a fresh chance.
     if (!state.high) budget.overtaxed = false
-    if (!preview) state.loadLevel = budget.update(now, (!state.high || state.adaptive) && id !== 'orbit')
+    if (!preview) {
+      const middle = state.high && !state.adaptive && state.tier < 2
+      state.loadLevel = budget.update(
+        now,
+        (!state.high || state.adaptive || middle) && id !== 'orbit',
+        state.rate === 30 ? 2 : 1,
+      )
+      // Mittel does without the costliest effects from the start.
+      if (middle) state.loadLevel = Math.max(1, state.loadLevel)
+    }
     state.time += dt
     if (film) state.filmTime += dt
     const t = film ? state.filmTime : state.time
@@ -1293,6 +1339,7 @@ export async function init(
     audio.aloft += ((lookout ? 1 : 0) - audio.aloft) * Math.min(1, dt * 1.5)
     if (!film && id !== 'orbit') {
       const p = state.view
+      doorkeeper.begin()
       const context = network?.update(hallDeck(state.id), p, dt)
       if (context?.current !== state.current && !(context?.current?.area && state.current?.area))
         audio.samples?.play(context?.current ? 'door-01' : 'door-02', 0.46)
@@ -1376,6 +1423,10 @@ export async function init(
             kind: 'tap',
             label: 'Wasserhahn ' + (network.taps.has(c.key) ? 'zudrehen' : 'aufdrehen'),
           }
+      }
+      if (!a || a.kind === 'light' || a.kind === 'tap') {
+        const shut = doorkeeper.ahead(p)
+        if (shut) a = { kind: 'door', target: shut.id, label: 'Tür öffnen' }
       }
       if ((!a || (a.kind === 'light' && p.pitch < -0.26)) && !seat && !swim) {
         const chair = state.floor.seatAt(p)
@@ -1548,6 +1599,12 @@ export async function init(
     if (id === 'smoking') hearthSound(audio, state.view)
     if (!film) {
       const link = entrance(true)
+      const near = entrance()
+      if (near)
+        doorkeeper.report(
+          { ...near.here, id: near.gate.key, half: 0.55 },
+          near.gate === link?.gate ? door.ajar(near) : 0,
+        )
       if (
         link &&
         door.aperture(link, state.view, doorFitted(link) === false ? 0 : dt) &&
@@ -1555,6 +1612,7 @@ export async function init(
       ) {
         const next = destination(link)
         const { to, there } = link
+        doorkeeper.elsewhere = true
         const ready = submitting || doorFitted(link)
         const mapped = across(link.here, there, state.view)
         next.network?.update(
@@ -1661,6 +1719,7 @@ export async function init(
           dayglass.uniforms.heightOffset.value = oldHeight
           next.root.visible = false
           building.visible = true
+          doorkeeper.elsewhere = false
         }
       }
     }
@@ -1671,6 +1730,17 @@ export async function init(
     // Keep full resolution, redraw on any swing and on every 60 Hz frame.
     if (film) sun.shadow.autoUpdate = false
     else refreshDeckShadow(id, t, !inside && tour && !door.moving(), state.loadLevel ? 0.031 : 0.011)
+    if (!submitting)
+      shade.update(
+        camera.position,
+        state.floor.height(state.view.x, state.view.z),
+        id + (state.current?.key ?? ''),
+        // A device that cannot keep up needs the time more.
+        inside && !photo && !swim && !(budget.overtaxed && !state.high),
+        dt,
+        // The full picture has contact shadows of its own.
+        state.high,
+      )
     if (!submitting)
       probes.update(
         camera.position,
@@ -2039,7 +2109,9 @@ export async function init(
     renderer,
     () =>
       state.high
-        ? [0.0014, 0.002, 0.003][state.loadLevel]
+        ? state.tier > 2
+          ? 0.0009
+          : [0.0014, 0.002, 0.003][state.loadLevel]
         : phone
           ? [0.007, 0.009, 0.012][state.loadLevel]
           : 0.004,
@@ -2048,6 +2120,7 @@ export async function init(
   last = performance.now()
   return {
     state,
+    shade,
     // A new place is being fitted out and the last picture still stands.
     get fitting() {
       return !!fitting
@@ -2063,6 +2136,7 @@ export async function init(
     photograph,
     arrival,
     renderer,
+    packing,
     use,
     jump,
     takeLift,

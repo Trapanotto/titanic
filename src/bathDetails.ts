@@ -9,8 +9,9 @@ function openingTimes() {
   if (notice) return notice
   const c = document.createElement('canvas')
   c.width = 704
-  c.height = 933
+  c.height = 936
   const a = c.getContext('2d')!
+  a.scale(1, 936 / 933)
   a.fillStyle = '#efe5c9'
   a.fillRect(0, 0, 704, 933)
   for (const d of [19, 24, 33]) {

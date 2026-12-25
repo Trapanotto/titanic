@@ -1,3 +1,4 @@
+import { flooring } from './floors.ts'
 import * as T from 'three'
 import { panels, plasterCeiling } from './ceilings.ts'
 import { Craft, half, pi, sides, lit, brass, cream, type Tick } from './craft.ts'
@@ -43,7 +44,9 @@ function buffet(k: Craft, f: Floor, L: number) {
 }
 function vestibule(k: Craft, f: Floor, root: T.Group, ticks: Tick[], W: number, L: number, H: number) {
   const hall = 14.18
-  k.box('10/6/5', 0, -0.061, L + lobbyDepth * 0.5, W * 2, 0.122, lobbyDepth)
+  k.box(flooring('passage', W * 2, lobbyDepth), 0, -0.061, L + lobbyDepth * 0.5, W * 2, 0.122, lobbyDepth)
+  // A large rug on the linoleum. Its colour is not recorded.
+  k.box(trellis(true), 0, 0.004, L + lobbyDepth * 0.5, W * 1.3, 0.008, lobbyDepth * 0.62)
   k.box(panels(W * 2, lobbyDepth), 0, H + 0.061, L + lobbyDepth * 0.5, W * 2, 0.122, lobbyDepth)
   for (const s of sides) {
     const a = new Craft()

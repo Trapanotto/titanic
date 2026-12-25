@@ -38,6 +38,12 @@ export function preferences(raw: unknown, reducedMotion: boolean, phone = false)
     // Phones start with the light picture. The settings offer the full one.
     high: !phone,
     adaptive: true,
+    // 1 Mittel, 2 Hoch, 3 Ultra. Niedrig is `high: false`.
+    tier: 2,
+    // Pictures per second at most, 0 for as many as the screen shows.
+    rate: 0,
+    // Doors open with R, or by themselves for whoever finds that easier.
+    selfOpening: false,
     night: false,
     // Sunset, with the lamps already lit: only together with night.
     evening: false,
@@ -56,7 +62,7 @@ export function preferences(raw: unknown, reducedMotion: boolean, phone = false)
     readingTime: 1,
     sound: true,
   }
-  for (const key of ['high', 'adaptive', 'night', 'evening', 'shafts', 'sound'] as const) {
+  for (const key of ['high', 'adaptive', 'selfOpening', 'night', 'evening', 'shafts', 'sound'] as const) {
     if (typeof value[key] === 'boolean') result[key] = value[key]
   }
   for (const key of Object.keys(limits) as (keyof typeof limits)[]) {
@@ -71,6 +77,9 @@ export function preferences(raw: unknown, reducedMotion: boolean, phone = false)
     )
       result[key] = n
   }
+  if ([1, 2, 3].includes(value.tier as number)) result.tier = value.tier as number
+  if ([30, 60].includes(value.rate as number)) result.rate = value.rate as number
+  if (result.adaptive) result.tier = 2
   result.evening &&= result.night
   return result
 }

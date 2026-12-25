@@ -7,7 +7,7 @@ import { gangX } from './saloonDoors.ts'
 import { aExits, doorOffset, insideDoor, type Frame } from './aDoors.ts'
 import { isFlight, deckOnStairs } from './landings.ts'
 import { squashEntrance, squashExitZ } from './racquets.ts'
-import { gateStyle } from './gateLeaf.ts'
+import { deckDoorDepth, gateStyle } from './gateLeaf.ts'
 import { navigationDoor, wheelGate, wheelPort, wheelStarboard } from './wheelhousePlan.ts'
 import type { Walker } from './passages.ts'
 import type { Floor } from './walk.ts'
@@ -22,7 +22,7 @@ export function gateFrames(gate: Room) {
   if (id === 'bridge') rooms = [wheelPort]
   else if (outdoor.has(id)) {
     const door = outsideDoor(id, gate)!
-    rooms = [{ ...door, ...insideDoor(door, 0.332) }]
+    rooms = [{ ...door, ...insideDoor(door, deckDoorDepth) }]
   } else if (a.length) rooms = a.map((q) => ({ ...q, ...insideDoor(q, 0.188) }))
   else if (id === 'mail') rooms = [mailDoor(gate.deck)]
   else if (id === 'third') rooms = [thirdDoor(gate.deck)]

@@ -62,3 +62,14 @@ test('Window and door crops preserve full-resolution screen pixels', () => {
   assert.equal(cropView(camera, target, 40, 40, 40, 40), false)
   target.dispose()
 })
+
+test('quality steps and frame rate survive a reload, unknown ones do not', () => {
+  const steps = preferences({ high: true, adaptive: false, tier: 3, rate: 30 }, false)
+  assert.deepEqual([steps.tier, steps.rate], [3, 30])
+  // Automatic always starts from the same step.
+  assert.equal(preferences({ adaptive: true, tier: 3 }, false).tier, 2)
+  const odd = preferences({ adaptive: false, tier: 9, rate: 47 }, false)
+  assert.deepEqual([odd.tier, odd.rate], [2, 0])
+  // What was saved as "Maximal" before there were steps is now "Hoch".
+  assert.equal(preferences({ high: true, adaptive: false }, false).tier, 2)
+})

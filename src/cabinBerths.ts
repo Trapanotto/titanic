@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Craft, brass, cream, half, pi, sides } from './craft.ts'
+import { Craft, brass, cream, half, pi, sides, type Finish } from './craft.ts'
 import { cabinKit, turn } from './cabinKit.ts'
 import { hangingTowel } from './cabinLinen.ts'
 import { chinaBasin } from './basin.ts'
@@ -28,7 +28,8 @@ const post = turn(
   10,
 )
 
-function rails(k: Craft, bunk: boolean) {
+export const galvanised = 0x9aa0a0
+function rails(k: Craft, bunk: boolean, metal: Finish = brass) {
   for (const q of sides) {
     const x = q * 0.461
     for (const t of sides) {
@@ -36,8 +37,8 @@ function rails(k: Craft, bunk: boolean) {
       for (const h of bunk
         ? [0.053, 0.315, 0.721, 1.303, 1.723, 1.791]
         : [0.057, 0.403, 0.581, 0.844, 1.021]) {
-        k.tube(brass, x, h, z, 0.036, 0.035, 1, 12)
-        k.tube(0x6f4826, x, h - 0.019, z, 0.033, 0.006, 1, 12)
+        k.tube(metal, x, h, z, 0.036, 0.035, 1, 12)
+        k.tube(metal === brass ? 0x6f4826 : 0x6d7272, x, h - 0.019, z, 0.033, 0.006, 1, 12)
       }
     }
   }
@@ -45,12 +46,12 @@ function rails(k: Craft, bunk: boolean) {
   // high headboard. The spindle rail below lies inside the bedposts.
   for (const y of bunk ? [0.4, 1.39] : [0.51]) {
     const z = 0.971
-    k.rod(brass, [-0.452, y + 0.099, z], [0.452, y + 0.099, z], 0.014)
-    for (let i = -5; i <= 5; i++) k.put(post, brass, [i * 0.076, y + 0.098, z])
+    k.rod(metal, [-0.452, y + 0.099, z], [0.452, y + 0.099, z], 0.014)
+    for (let i = -5; i <= 5; i++) k.put(post, metal, [i * 0.076, y + 0.098, z])
     for (const q of sides) {
-      k.box(bunk ? 0x51483c : 0x5f3022, q * 0.466, y - 0.027, 0, 0.039, 0.19, 1.88)
-      for (const t of sides) k.box(brass, q * 0.487, y - 0.027, t * 0.879, 0.006, 0.156, 0.043)
-      for (const t of sides) k.box(brass, q * 0.484, y - 0.027 + t * 0.074, 0, 0.004, 0.005, 1.83)
+      k.box(metal !== brass ? metal : bunk ? 0x51483c : 0x5f3022, q * 0.466, y - 0.027, 0, 0.039, 0.19, 1.88)
+      for (const t of sides) k.box(metal, q * 0.487, y - 0.027, t * 0.879, 0.006, 0.156, 0.043)
+      for (const t of sides) k.box(metal, q * 0.484, y - 0.027 + t * 0.074, 0, 0.004, 0.005, 1.83)
     }
   }
 }
@@ -93,11 +94,12 @@ function timberBerth(k: Craft) {
 }
 
 export function bedJoinery(k: Craft, x: number, z: number, kind: string) {
-  const style = kind === 'class3' ? 'boxed' : kind === 'class2' || kind === 'crew' ? 'bunk' : 'single'
+  const style =
+    kind === 'class3' ? 'boxed' : kind === 'crew' ? 'steel' : kind === 'class2' ? 'bunk' : 'single'
   k.merge(
     cabinKit('frame-' + style, (a) => {
       if (style === 'boxed') timberBerth(a)
-      else rails(a, style === 'bunk')
+      else rails(a, style !== 'single', style === 'steel' ? galvanised : brass)
     }),
     x,
     0,

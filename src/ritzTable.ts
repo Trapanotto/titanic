@@ -72,10 +72,13 @@ export function trellis(floor = false) {
   const c = document.createElement('canvas')
   c.width = c.height = 512
   const a = c.getContext('2d')!
-  a.fillStyle = floor ? '#a5574e' : '#d7b48e'
+  a.fillStyle = floor ? '#c98f8a' : '#d7b48e'
   a.fillRect(0, 0, 512, 512)
+  // Old rose, tone on tone: the pattern of the carpet stays close to its ground.
+  const soft = (colour: string, share = 0.24) =>
+    floor ? '#' + new T.Color('#c98f8a').lerp(new T.Color(colour), share).getHexString() : colour
   function oval(x: number, y: number, w: number, h: number, angle: number, colour: string) {
-    a.fillStyle = colour
+    a.fillStyle = soft(colour)
     a.beginPath()
     a.ellipse(x, y, w, h, angle, 0, pi * 2)
     a.fill()
@@ -91,7 +94,7 @@ export function trellis(floor = false) {
             ['#efd197', 6],
             ['#b88259', 2],
           ] as const) {
-            a.strokeStyle = colour
+            a.strokeStyle = soft(colour, 0.16)
             a.lineWidth = width
             a.beginPath()
             a.moveTo(x, y)

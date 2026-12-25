@@ -3,7 +3,7 @@ import { openingOnScreen } from './openings.ts'
 import { gateStyle, hingeDepth, leafModel, type GateStyle } from './gateLeaf.ts'
 import { GateSwing, pin } from './gateSwing.ts'
 import { onPhone } from './assets.ts'
-import { Craft, brass } from './craft.ts'
+import { Craft, brass, cream } from './craft.ts'
 import type { Gateway } from './gateways.ts'
 
 // Restrict both the frustum and rasterization to the opening. The viewport
@@ -113,27 +113,36 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene, share = () =
   // The hinge must tie into the jamb even at a shallow viewing angle. Baked
   // like all other joinery, the posts take the grain and the shadows of the
   // room. As plain meshes they used to stand in full sun inside the walls.
-  const casing = new Craft()
-  for (const side of [-1, 1]) {
-    const x = (d: number) => 0.55 + side * d
-    casing.box('20', x(0.58), 1.02, -0.055, 0.073, 2.04, 0.195)
-    // A moulded architrave: outer fillet, ovolo, quirk and a bronze bead.
-    casing.box('1', x(0.604), 1.045, 0.047, 0.052, 2.09, 0.022)
-    casing.rod('20', [x(0.624), 0, 0.055], [x(0.624), 2.11, 0.055], 0.015, 10)
-    casing.rod('1', [x(0.592), 0.17, 0.056], [x(0.592), 2.08, 0.056], 0.009, 8)
-    casing.rod(brass, [x(0.561), 0.17, 0.043], [x(0.561), 2.04, 0.043], 0.005, 6)
-    casing.box('20', x(0.598), 0.084, 0.054, 0.098, 0.168, 0.036)
-  }
-  // Close the top of the rebate all the way up to the clipping plane.
-  // With a closed glazed leaf this strip is especially visible from below.
-  casing.box('20', 0.55, 2.057, -0.055, 1.156, 0.06, 0.195)
-  casing.box('1', 0.55, 2.079, 0.047, 1.26, 0.052, 0.022)
-  casing.rod('20', [-0.075, 2.108, 0.055], [1.175, 2.108, 0.055], 0.015, 10)
-  casing.rod(brass, [-0.011, 2.038, 0.043], [1.111, 2.038, 0.043], 0.005, 6)
-  // Hardwood sill with a brass nosing, from room floor to passage carpet.
-  casing.box('1', 0.55, 0.004, -0.158, 1.1, 0.02, 0.2)
-  casing.box(brass, 0.55, 0.008, -0.09, 1.1, 0.016, 0.022)
-  casing.bake(jamb)
+  const casings = [false, true].map((outside) => {
+    // White like the deckhouse on the outside of the ship, without any brass.
+    const casing = new Craft(),
+      post = outside ? cream : '20',
+      trim = outside ? cream : '1',
+      bead = outside ? cream : brass
+    for (const side of [-1, 1]) {
+      const x = (d: number) => 0.55 + side * d
+      casing.box(post, x(0.58), 1.02, -0.055, 0.073, 2.04, 0.195)
+      // A moulded architrave: outer fillet, ovolo, quirk and a bronze bead.
+      casing.box(trim, x(0.604), 1.045, 0.047, 0.052, 2.09, 0.022)
+      casing.rod(post, [x(0.624), 0, 0.055], [x(0.624), 2.11, 0.055], 0.015, 10)
+      casing.rod(trim, [x(0.592), 0.17, 0.056], [x(0.592), 2.08, 0.056], 0.009, 8)
+      casing.rod(bead, [x(0.561), 0.17, 0.043], [x(0.561), 2.04, 0.043], 0.005, 6)
+      casing.box(post, x(0.598), 0.084, 0.054, 0.098, 0.168, 0.036)
+    }
+    // Close the top of the rebate all the way up to the clipping plane.
+    // With a closed glazed leaf this strip is especially visible from below.
+    casing.box(post, 0.55, 2.057, -0.055, 1.156, 0.06, 0.195)
+    casing.box(trim, 0.55, 2.079, 0.047, 1.26, 0.052, 0.022)
+    casing.rod(post, [-0.075, 2.108, 0.055], [1.175, 2.108, 0.055], 0.015, 10)
+    casing.rod(bead, [-0.011, 2.038, 0.043], [1.111, 2.038, 0.043], 0.005, 6)
+    // Hardwood sill with a brass nosing, from room floor to passage carpet.
+    casing.box(trim, 0.55, 0.004, -0.158, 1.1, 0.02, 0.2)
+    casing.box(brass, 0.55, 0.008, -0.09, 1.1, 0.016, 0.022)
+    const node = new T.Group()
+    casing.bake(node)
+    jamb.add(node)
+    return node
+  })
   jamb.visible = false
   scene.add(jamb)
   const leaves = new Map<GateStyle | 'bridge', T.Group>()
@@ -217,6 +226,9 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene, share = () =
     jamb.quaternion.copy(hinge.quaternion)
     jamb.rotateY((fromHall ? there : here).yaw)
     hinge.rotateY(pose.yaw)
+    const outside = gateStyle(gate) === 'deck'
+    casings[0].visible = !outside
+    casings[1].visible = outside
     hinge.userData.open = swing.turn
     return hinge
   }
@@ -304,6 +316,8 @@ export function doorView(renderer: T.WebGLRenderer, scene: T.Scene, share = () =
   return {
     camera,
     closedPorthole,
+    // How far this door stands open.
+    ajar: (link: Gateway) => (swing.belongs(link) ? swing.turn : 0),
     moving: () => swing.turn > 0 && swing.turn < 1,
     prime(eye: T.PerspectiveCamera, style: GateStyle = 'deck') {
       allocate()

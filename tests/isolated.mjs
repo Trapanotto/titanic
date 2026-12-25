@@ -20,6 +20,7 @@ const suites = [
   'ladders',
   'through',
   'doorways',
+  'doorHandles',
   'wheelhouseWalk',
   'officers',
   'sightlines',

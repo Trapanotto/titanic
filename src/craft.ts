@@ -87,13 +87,33 @@ export const dayglass = new T.ShaderMaterial({
 const mats = new Map<string, T.Material>()
 export const costumes = [new T.Texture(), new T.Texture(), new T.Texture(), new T.Texture()]
 export const tiles: T.CanvasTexture[] = []
+// The officer's jacket was painted with a captain's four gold rows. On watch the
+// lace was black and the officers of the watch had one row: lay plain cloth from
+// higher up the sleeve over each cuff and draw a single dark band on it.
+function watchCoat(img: ImageBitmap | HTMLImageElement) {
+  const c = document.createElement('canvas'),
+    g = c.getContext('2d')!
+  c.width = img.width
+  c.height = img.height
+  g.drawImage(img, 0, 0)
+  const u = img.width / 1536
+  for (const [from, to, w] of [
+    [30, 0, 104],
+    [412, 432, 80],
+  ]) {
+    g.drawImage(img, from * u, 798 * u, 78 * u, 100 * u, to * u, 902 * u, w * u, 122 * u)
+    g.fillStyle = '#07080c'
+    g.fillRect(to * u, 962 * u, w * u, 13 * u)
+  }
+  return c
+}
 export async function materials() {
   const [atelier, yard, front, back, portraits, coats, trims, cabinet] = await Promise.all(
     (['atelier', 'yard', 'cast', 'backs', 'portraits', 'coats', 'trims', 'cabinet'] as const).map((name) =>
       picture(`${name}.webp`),
     ),
   )
-  for (const [i, img] of [front, back, portraits, coats].entries()) {
+  for (const [i, img] of [front, back, portraits, watchCoat(coats)].entries()) {
     const t = costumes[i]
     t.image = img
     t.anisotropy = 8
@@ -105,7 +125,8 @@ export async function materials() {
       size = img.width / n
     for (let i = 0; i < n * n; i++) {
       const c = document.createElement('canvas')
-      c.width = c.height = Math.floor(size - 4)
+      // Whole blocks of four pixels, see squeeze.ts.
+      c.width = c.height = Math.floor((size - 4) / 4) * 4
       c.getContext('2d')!.drawImage(
         img,
         (i % n) * size + 2,

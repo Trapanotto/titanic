@@ -4,6 +4,7 @@ import { Craft, group, brass, sides, type Tick } from './craft.ts'
 import { interior } from './rooms.ts'
 import { across, aExits, openings, doorOffset } from './aDoors.ts'
 import type { Floor } from './walk.ts'
+import { doorkeeper } from './doorkeeper.ts'
 import type { Walker } from './passages.ts'
 
 function expose(id: string, f: Floor) {
@@ -75,18 +76,19 @@ export function aSuite(root: T.Group, ticks: Tick[], first: string) {
     const node = rooms[id].node
     camera.position.applyQuaternion(node.quaternion).add(node.position)
     camera.rotation.y += node.rotation.y
+    if (base === 'lounge') return false
+    // The sliding doors of the café and the revolving door of the smoking room.
+    const { node: host } = rooms[base],
+      frame = openings[base],
+      key = base + '/' + frame.next
+    const distance = Math.hypot(camera.position.x - frame.x, camera.position.z - frame.z)
+    if (distance > 3) doorkeeper.forget(key)
+    doorkeeper.report({ ...openings[id], id: key, half: frame.span }, host.userData.ajar ?? 0)
     if (rooms.restaurant)
-      return (
-        rooms.restaurant.node.userData.slide?.(
-          Math.hypot(camera.position.x - openings.restaurant.x, camera.position.z),
-          _dt,
-        ) ?? false
-      )
-    if (rooms.smoking) {
-      view.x = camera.position.x
-      view.z = camera.position.z
-      rooms.smoking.node.userData.tourView = view
-    }
+      return host.userData.slide?.(doorkeeper.may(key) ? distance : Infinity, _dt) ?? false
+    view.x = camera.position.x
+    view.z = camera.position.z
+    host.userData.tourView = doorkeeper.may(key) ? view : undefined
     return false
   }
   function cross(id: string, _f: Floor, p: Walker) {

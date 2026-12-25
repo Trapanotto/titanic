@@ -1,3 +1,4 @@
+import { flooring } from './floors.ts'
 import * as T from 'three'
 import { plasterCeiling } from './ceilings.ts'
 import { Craft, cream, light, brass, rng, pi, half, sides, lit, dayglass, type Tick } from './craft.ts'
@@ -292,7 +293,7 @@ export function palmCourts(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: 
     k.box(y > 1 ? '1' : white, 0, y, aft + 0.085, outer * 2, y > 1 ? 0.089 : 0.034, y > 1 ? 0.116 : 0.038)
   for (const s of sides) {
     const middle = (outer + inner) / 2
-    k.box('10/5/6', s * middle, -0.096, 0, p.width, 0.192, L * 2)
+    k.box(flooring('verandah', p.width, L * 2), s * middle, -0.096, 0, p.width, 0.192, L * 2)
     k.box(plasterCeiling('boards', p.width, L * 2, 0.16), s * middle, H + 0.084, 0, p.width, 0.168, L * 2)
     k.box(dayglass, s * (outer + 0.183), 1.421, (aft - L) / 2, 0.062, 4.962, 3.583)
     k.box(dayglass, s * (outer - 0.51), 1.484, -L, 1.229, 3.996, 0.055)

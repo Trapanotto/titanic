@@ -22,7 +22,8 @@ export function ritzGalley(k: Craft, f: Floor, root: T.Group, ticks: Tick[]) {
     f.add(table, middle, 0.98, 4.57)
     for (let n = -3; n <= 3; n++) {
       const z = middle + n * 0.579
-      if (s < 0) for (let j = 0; j < 10; j++) k.tube(0xfff8e8, table, 0.934 + j * 0.013, z, 0.119, 0.012, 1.09)
+      if (s < 0)
+        for (let j = 0; j < 10; j++) k.tube(0xfff8e8, table, 0.934 + j * 0.013, z, 0.119, 0.012, 1.09)
       else {
         k.tube(0x71695d, table, 0.942, z, 0.187, 0.024)
         k.tube(0xb6aaa2, table, 1.085, z, 0.171, 0.26)

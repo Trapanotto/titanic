@@ -1,3 +1,4 @@
+import { deckDoorDepth } from './gateLeaf.ts'
 import { thirdDeckAt, thirdDoor, mailDeckAt, mailDoor } from './mealDoors.ts'
 import { chamber, nextBulkhead } from './stokeholds.ts'
 import { deckOnStairs, tierLabel, stepTargets } from './landings.ts'
@@ -180,7 +181,7 @@ function exits(id: string, deck: number, p: Position, room: Room, compartment?: 
     }
     if (outdoor.has(id)) {
       return deckDoors(id).map((door) => ({
-        ...threshold(door, 1.92),
+        ...threshold(door, deckApproach),
         label,
         through: true,
         align: 0.24,
@@ -252,6 +253,9 @@ function exits(id: string, deck: number, p: Position, room: Room, compartment?: 
     },
   ]
 }
+
+// Where on deck the way to a door begins, measured from the deckhouse wall.
+const deckApproach = 1.92
 
 export type Mark = {
   precise?: boolean
@@ -418,7 +422,7 @@ export class Navigator {
       const outward = this.field.exits.find(
         (e) =>
           e.extend &&
-          length(e, door) < (outdoor.has(id) ? 1.7 : 0.77) &&
+          length(e, door) < (outdoor.has(id) ? deckApproach - deckDoorDepth + 0.1 : 0.77) &&
           doorOffset(door, e.extend).depth < 0 &&
           Math.abs(doorOffset(door, e.extend).side) < 0.1,
       )

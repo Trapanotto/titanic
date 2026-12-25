@@ -430,7 +430,7 @@ function dado(a: Craft, length: number, H: number) {
   a.box(cream, 0, H / 2, -0.046, length, H, 0.092)
   for (let j = 0; j < n; j++) {
     const x = (j + 0.5) * w - length * 0.5
-    a.box('29', x, 1.83, 0.012, w - 0.113, 1.672, 0.026)
+    a.box(paint, x, 1.83, 0.012, w - 0.113, 1.672, 0.026)
     border(a, x, 1.83, 0.03, w - 0.096, 1.699, paint, 0.039)
     border(a, x, 0.471, 0.029, w - 0.11, 0.516, paint, 0.038)
     a.box(bead, x, 0.474, 0.014, w - 0.18, 0.42, 0.029)
@@ -446,7 +446,7 @@ function dado(a: Craft, length: number, H: number) {
     [H - 0.047, 0.112, 0.192],
   ])
     a.box(paint, 0, y, d / 2, length, h, d)
-  a.box('29/8/1', 0, H - 0.364, 0.027, length, 0.153, 0.052)
+  a.box(paint, 0, H - 0.364, 0.027, length, 0.153, 0.052)
   a.box(oak, 0, 0.901, 0.06, length, 0.025, 0.075)
 }
 
@@ -461,7 +461,7 @@ function partition(k: Craft, f: Floor, x: number, z: number, H: number) {
     a.box('5', u, 2.037, 0, 1.602, 0.3, 0.05)
     for (const sign of sides) {
       border(a, u, 0.47, sign * 0.102, 1.63, 0.685, paint, 0.047)
-      a.box('29', u, 0.47, sign * 0.091, 1.54, 0.6, 0.023)
+      a.box(cream, u, 0.47, sign * 0.091, 1.54, 0.6, 0.023)
       for (let i = 0; i < 2; i++)
         a.box(paint, u + sign * (0.784 - i * 0.063), 1.44, 0, 0.061, 0.983, 0.19 - i * 0.038)
       a.box(cream, u + sign * 0.847, 1.798, 0, 0.12, 1.78, 0.176)
@@ -475,7 +475,7 @@ function partition(k: Craft, f: Floor, x: number, z: number, H: number) {
   ])
     a.box(paint, 0, y, 0, 5.812, h, d)
   a.box(oak, 0, 0.998, 0, 5.812, 0.044, 0.268)
-  a.box('29/4/1', 0, 2.884, 0, 5.77, 0.334, 0.163)
+  a.box(paint, 0, 2.884, 0, 5.77, 0.334, 0.163)
   k.merge(a, x, 0, z)
   f.add(x, z, 5.82, 0.27)
 }
@@ -502,14 +502,14 @@ function bays(k: Craft, W: number, L: number, H: number) {
           a.rod(0x574f40, [u, 1.746 + 0.46 * sign, 0.096], [u + 0.326 * pitch * s, 1.746, 0.096], 0.0085, 5)
       }
       a.box(brass, u, 1.746, 0.097, 0.114, 0.115, 0.023, 0, 0, pi * 0.25)
-      a.box('29', u, 0.509, 0.031, pitch - 0.069, 0.506, 0.039)
+      a.box(cream, u, 0.509, 0.031, pitch - 0.069, 0.506, 0.039)
       border(a, u, 0.509, 0.063, pitch - 0.055, 0.575, paint, 0.031)
     }
     border(a, x, 1.746, 0.104, w - 0.498, 1.516, paint, 0.08)
     border(a, x, 1.746, 0.063, w - 0.37, 1.724, bead, 0.092)
     a.box(paint, x, 0.895, 0.102, w - 0.31, 0.112, 0.197)
     a.box(oak, x, 0.956, 0.116, w - 0.267, 0.033, 0.216)
-    a.box('29/3/1', x, 2.833, 0.035, w, 0.342, 0.075)
+    a.box(paint, x, 2.833, 0.035, w, 0.342, 0.075)
     for (const y of [2.682, H - 0.18, H - 0.071, 0.091]) a.box(paint, x, y, 0.084, w, 0.079, 0.172)
     for (const s of sides) a.box(paint, x + s * (w / 2 - 0.097), 1.538, 0.104, 0.192, 3.08, 0.246)
   }
@@ -534,7 +534,7 @@ function upright(k: Craft, f: Floor, x: number, z: number, H: number) {
     [2.956, 0.505, 0.089],
     [H - 0.109, 0.596, 0.184],
   ])
-    k.box(y === 2.789 ? '29' : paint, x, y, z, w, h, w)
+    k.box(paint, x, y, z, w, h, w)
   k.box(brass, x, 0.203, z, 0.354, 0.022, 0.354)
   k.shade(x, z, 1.08)
   f.add(x, z, 0.371, 0.371)

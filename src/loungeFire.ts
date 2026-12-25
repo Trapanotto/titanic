@@ -1,10 +1,9 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { group, pi, rng, type Tick } from './craft.ts'
-import { flame, volume } from './smokingFire.ts'
+import { group, pi, rng } from './craft.ts'
 
-// The coal fire of the lounge: one heap of lumps that glows from within where
-// they touch, low flames above it and warm light on hearth and carpet.
+// Only the smoking room burned real coal. The grate of the lounge held imitation
+// coal, lit from within: a still, faint glow without flames.
 const clock = { value: 0 }
 const noise = `
  float hash(vec3 p){p=fract(p*vec3(.1031,.1173,.0973));p+=dot(p,p.yzx+31.3);return fract((p.x+p.y)*p.z);}
@@ -32,34 +31,9 @@ const coals = new T.ShaderMaterial({
     vec3 ember=vec3(2.7,.62,.085)*hot*hot+vec3(1.1,.72,.2)*pow(hot,5.);
     float ash=smoothstep(.45,.75,crust)*max(0.,n.y);
     vec3 coal=mix(vec3(.012,.01,.009),vec3(.09,.078,.07),ash)*(.6+.5*n.y);
-    gl_FragColor=vec4(coal+ember,1.);
+    gl_FragColor=vec4(coal+ember*.34,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-  }`,
-})
-const spill = new T.ShaderMaterial({
-  uniforms: { clock, night: { value: 1 } },
-  transparent: true,
-  depthWrite: false,
-  // Light on a surface: what is there already, times this, on top.
-  blending: T.CustomBlending,
-  blendSrc: T.DstColorFactor,
-  blendDst: T.OneFactor,
-  blendSrcAlpha: T.ZeroFactor,
-  blendDstAlpha: T.OneFactor,
-  vertexShader:
-    'varying vec2 at;void main(){at=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `
-  varying vec2 at;
-  uniform float clock;
-  void main(){
-    float flicker=1.+.13*sin(clock*11.2)+.1*cos(clock*7.7)+.07*sin(clock*22.7);
-    vec2 p=vec2(max(0.,abs(at.x+.05*sin(clock*6.2))-.42),at.y);
-    float d=dot(p,p);
-    float edge=(1.-smoothstep(1.2,1.75,abs(at.x)))*(1.-smoothstep(1.3,2.1,at.y));
-    // Bars of the grate cast soft rays across the hearth.
-    float bars=1.-.16*sin(at.x/(.25+at.y)*20.)*smoothstep(1.2,.2,at.y);
-    gl_FragColor=vec4(vec3(3.1,1.18,.3)*flicker*bars*edge*.62/(.32+d*1.9),0.);
   }`,
 })
 function heap() {
@@ -90,21 +64,8 @@ function heap() {
   return mergeGeometries(lumps)!
 }
 // `z`: the wall behind the chimneypiece.
-export function loungeFire(root: T.Group, ticks: Tick[], z: number) {
-  const fire = group(root, 0, 0, z)
+export function loungeFire(root: T.Group, z: number) {
   const bed = new T.Mesh(heap(), coals)
-  const glow = new T.Mesh(new T.PlaneGeometry(3.6, 2.2).rotateX(-pi / 2).translate(0, 0, 1.1), spill)
-  bed.userData.unique = glow.userData.unique = true
-  // Above the marble slab, which ends at 0.76. In front of it the carpet lies lower.
-  glow.position.set(0, 0.107, 0.43)
-  const carpet = new T.Mesh(glow.geometry, spill)
-  carpet.position.set(0, 0.006, 0.43)
-  const flames = new T.Mesh(volume, flame)
-  flames.scale.set(0.8, 0.62, 0.62)
-  flames.position.set(0, 0.5, 0.285)
-  fire.add(bed, glow, carpet, flames)
-  ticks.push((t) => {
-    clock.value = t
-    flame.uniforms.clock.value = t
-  })
+  bed.userData.unique = true
+  group(root, 0, 0, z).add(bed)
 }

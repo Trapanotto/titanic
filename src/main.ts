@@ -12,6 +12,7 @@ import { atCounter, Telegram } from './telegram.ts'
 import { telegramPanel } from './telegramPanel.ts'
 import './telegram.css'
 import { menuHTML } from './menuCard.ts'
+import { Pace } from './sharpness.ts'
 import { Journal, experiences, type Experience } from './journal.ts'
 import { apartmentChart } from './deckChart.ts'
 import { roomSide } from './fitout.ts'
@@ -38,6 +39,7 @@ import { decks, places, place, adjacent } from './catalog.ts'
 import { duration } from './sequence.ts'
 import { audio, init } from './voyage.ts'
 import { onPhone } from './assets.ts'
+import { doorkeeper } from './doorkeeper.ts'
 import { touchControls, touchHelp } from './touch.ts'
 import './touch.css'
 import { graphicsTime, weakGraphics } from './strength.ts'
@@ -235,13 +237,15 @@ const actionButtons = (action: string, symbol: string, label: string) => {
   })
 }
 function apply() {
+  // The walks of the tests lead through many doors. `&doors` tries the handles.
+  doorkeeper.automatic = controls.selfOpening || (qa && !new URLSearchParams(location.search).has('doors'))
   controls.sound = audio.enabled
   saveLocal('settings', controls)
   audio.volume(controls.ambience, controls.effects)
   $('speech').style.setProperty('--reading-size', String(controls.textSize))
   if (world) {
     redraw = true
-    const resize = world.state.high !== rich()
+    const resize = world.state.high !== rich() || world.state.tier !== controls.tier
     Object.assign(world.state, controls, { high: rich() })
     if (resize) world.resize()
   }
@@ -738,9 +742,13 @@ function settings() {
       '<label>Ton<input type="checkbox" id="volume" ' +
       (audio.enabled ? 'checked' : '') +
       '></label>' +
-      '<label>Bildqualität<select id="quality"><option value="1">Auto · 60 FPS</option><option value="2">Maximal</option><option value="0">Sparsam</option></select></label>' +
+      '<label>Bildqualität<select id="quality"><option value="auto">Automatisch</option><option value="0">Niedrig</option><option value="1">Mittel</option><option value="2">Hoch</option><option value="3">Ultra</option></select></label>' +
+      '<label>Bildrate<select id="rate"><option value="0">Unbegrenzt</option><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label>' +
       '<label>Tageszeit<select id="light"><option>Tag</option><option>Abend</option><option>Nacht</option></select></label>' +
       '<label>Sicht auf See<select id="mist"><option>Klar</option><option>Dunst</option><option>Nebel</option></select></label>' +
+      '<label>Türen öffnen sich von selbst<input type="checkbox" id="selfOpening" ' +
+      (controls.selfOpening ? 'checked' : '') +
+      '></label>' +
       '<label>Blickempfindlichkeit<input type="range" min=".3" max="2" value="' +
       controls.sensitivity +
       '" step=".1" id="sense"></label>' +
@@ -772,11 +780,24 @@ function settings() {
       apply()
     }
   }
+  $('selfOpening').onchange = () => {
+    controls.selfOpening = $<HTMLInputElement>('selfOpening').checked
+    apply()
+  }
   $('shafts').onchange = () => {
     controls.shafts = $<HTMLInputElement>('shafts').checked
     apply()
   }
-  $<HTMLSelectElement>('quality').value = controls.high ? (controls.adaptive ? '1' : '2') : '0'
+  $<HTMLSelectElement>('quality').value = !controls.high
+    ? '0'
+    : controls.adaptive
+      ? 'auto'
+      : String(controls.tier)
+  $<HTMLSelectElement>('rate').value = String(controls.rate)
+  $('rate').onchange = () => {
+    controls.rate = +$<HTMLSelectElement>('rate').value
+    apply()
+  }
   $<HTMLSelectElement>('light').selectedIndex = !controls.night ? 0 : controls.evening ? 1 : 2
   $<HTMLSelectElement>('mist').selectedIndex = controls.haze
   $('volume').onchange = () => {
@@ -786,7 +807,8 @@ function settings() {
   $('quality').onchange = () => {
     const value = $<HTMLSelectElement>('quality').value
     controls.high = value !== '0'
-    controls.adaptive = value === '1'
+    controls.adaptive = value === 'auto'
+    controls.tier = +value || 2
     weak = false
     saveLocal('weak', 0)
     options()
@@ -1761,7 +1783,12 @@ canvas.addEventListener('webglcontextlost', (e) => {
   back()
   screenError('Die Grafikverbindung wurde unterbrochen.')
 })
+const pace = new Pace()
 function loop(now: number) {
+  if (active && !pace.ready(now, controls.rate)) {
+    requestAnimationFrame(loop)
+    return
+  }
   try {
     if (!active) menuFrame(now)
     else if (world) {

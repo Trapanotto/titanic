@@ -1,4 +1,3 @@
-import { print } from './wallThings.ts'
 import { notice } from './thirdWalls.ts'
 import { Craft, brass, cream, dayglass, half, sides } from './craft.ts'
 import { deckBays } from './deckBays.ts'
@@ -61,13 +60,12 @@ export function partition(c: Room, k: Craft, rich: boolean) {
     if (rich) a.box(brass, 0, height + 0.034, 0.073, c.w + 0.004, 0.01, 0.051)
   }
   if (rich && !hasPane(c)) {
-    // The middle one of three panels carries a print, a framed notice or nothing.
+    // Plain panels; now and then a framed notice.
     const n = Math.abs(Math.round(c.x * 3.1 + c.z * 7.7 + c.deck * 11)) % 5
-    if (n < 3) print(a, 0, 1.54, 0.048, n === 1)
-    else if (n === 3) notice(a, 2, 0, 1.5, 0.048, 0)
+    if (n === 3) notice(a, 2, 0, 1.5, 0.048, 0)
   }
   // In line with the rail beside the cabin doors.
-  a.rod(trim, [-c.w / 2, 0.839, 0.163], [c.w / 2, 0.839, 0.163], 0.034, 12)
+  if (!rich) a.rod(trim, [-c.w / 2, 0.839, 0.163], [c.w / 2, 0.839, 0.163], 0.034, 12)
   for (const s of sides) {
     const x = s * (c.w / 2 - 0.047)
     // The two halves of a pilaster overlap and cover the joint.
@@ -76,16 +74,10 @@ export function partition(c: Room, k: Craft, rich: boolean) {
       // Broad steps only. Thin beads break up into dots in the view through a door.
       a.box(cream, s * (c.w / 2 - 0.021), 1.6, 0.066, 0.052, 1.42, 0.034)
     } else a.box(0x83817c, s * (c.w / 2 - 0.04), 1.276, 0.064, 0.083, 2.54, 0.061)
+    if (rich) continue
     a.rod(brass, [x, 0.789, 0.092], [x, 0.836, 0.161], 0.018, 9)
     a.tube(brass, x, 0.839, 0.163, 0.043, 0.041, 1, 12, 0, 0, half)
   }
   if (hasPane(c)) innerSash(a, passageSash)
-  else if (rich && c.dir !== c.side && Math.round(c.x / c.w) % 3 === 0) {
-    // A print under glass, in a gilt-edged walnut frame.
-    a.box('1', 0, 1.655, 0.079, 1.516, 1.007, 0.05)
-    a.box(brass, 0, 1.655, 0.112, 1.436, 0.946, 0.022)
-    a.box(cream, 0, 1.655, 0.129, 1.379, 0.89, 0.017)
-    a.box('12', 0, 1.655, 0.145, 1.212, 0.763, 0.021)
-  }
   k.merge(a, c.x, 0, c.z, c.dir === 1 ? Math.PI : 0)
 }

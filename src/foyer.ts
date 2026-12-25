@@ -69,6 +69,35 @@ export async function landingPictures() {
   await Promise.all(ready)
   return maps
 }
+// Carved oak pineapple on top of a newel.
+export function pineapple(k: Craft, x: number, y: number, z: number, size = 1) {
+  k.tube(oak, x, y + 0.02 * size, z, 0.085 * size, 0.04 * size, 0.8, 16)
+  k.ball(oak, x, y + 0.14 * size, z, 0.095 * size, 0.13 * size, 0.095 * size)
+  for (let j = 0; j < 5; j++) {
+    const h = -0.68 + j * 0.34,
+      r = Math.sqrt(1 - h * h)
+    for (let i = 0; i < 9; i++) {
+      const a = ((i + (j % 2) / 2) * pi * 2) / 9
+      k.ball(
+        oak,
+        x + 0.086 * size * r * Math.cos(a),
+        y + (0.14 + 0.121 * h) * size,
+        z + 0.086 * size * r * Math.sin(a),
+        0.015 * size,
+      )
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i * pi) / 3
+    k.rod(
+      oak,
+      [x, y + 0.25 * size, z],
+      [x + 0.05 * size * Math.cos(a), y + 0.32 * size, z + 0.05 * size * Math.sin(a)],
+      0.012 * size,
+      6,
+    )
+  }
+}
 function baluster(k: Craft, x: number, z: number, y: number) {
   k.box('2', x, y + 0.504, z, 0.26, 1.035, 0.26)
   for (const h of [0.095, 0.222, 0.861, 0.97, 1.063]) {
@@ -76,7 +105,7 @@ function baluster(k: Craft, x: number, z: number, y: number) {
   }
   k.box('22', x, y + 0.54, z + 0.136, 0.218, 0.55, 0.029)
   k.tube(oak, x, y + 1.142, z, 0.127, 0.145, 0.75)
-  k.ball(brass, x, y + 1.243, z, 0.096)
+  pineapple(k, x, y + 1.18, z, 0.8)
 }
 function rail(k: Craft, x: number, z1: number, z2: number, y1: number, y2: number) {
   const n = Math.ceil((z1 - z2) / 0.265)

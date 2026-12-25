@@ -7,7 +7,7 @@ import type { Action } from './pilot.ts'
 // The lookout's place on the foremast. In the real ship the ladder ran inside
 // the steel mast; here it stands on its fore side, so that the climb is seen.
 export const mastX = (y: number, foot = 89) => foot - (4.2 * (y - 13.1)) / 35.9
-export const nest = { x: 87.58, y: 29.42, radius: 1.16, rim: 1.13 }
+export const nest = { x: 87.98, y: 25.9, radius: 1.16, rim: 1.13 }
 const rungs = (y: number) => mastX(y) + 0.5
 
 const wall = (() => {
@@ -106,15 +106,15 @@ export function nestFloor(below: Floor, deck: number) {
   const f = new Floor(1, 1)
   f.tier = 1
   // There is just room to step past the mast and look back over the ship.
-  f.region = [86.7, 88.78, -0.86, 0.94]
+  f.region = [nest.x - 0.88, nest.x + 1.2, -0.86, 0.94]
   f.add(mastX(nest.y) - 0.02, 0, 0.62, 0.54)
   f.add(mastX(nest.y) - 0.4, 0, 0.5, 0.54)
   f.height = () => nest.y
   // One of the two lookouts stands here already.
-  f.add(87.72, -0.72, 0.4, 0.4)
-  f.add(87, -0.7, 1, 0.6)
+  f.add(nest.x + 0.14, -0.72, 0.4, 0.4)
+  f.add(nest.x - 0.58, -0.7, 1, 0.6)
   const low = rungs(deck) + 0.803,
-    high = 88.32
+    high = nest.x + 0.74
   below.ladders.push({ x: low, z: 0, side: 1, destination: f, other: high, label: 'In den Ausguck steigen' })
   f.ladders.push({
     x: high,
@@ -127,7 +127,7 @@ export function nestFloor(below: Floor, deck: number) {
   f.spawn = { x: high, z: 0, yaw: -half, pitch: -0.06 }
   return f
 }
-export const aloft = (f: Floor) => f.tier === 1 && f.region[0] === 86.7
+export const aloft = (f: Floor) => f.tier === 1 && f.region[0] === nest.x - 0.88
 
 // What the watch has seen. At night, after a while, something hides the stars.
 export class Lookout {

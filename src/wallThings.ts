@@ -64,8 +64,7 @@ function keys(a: Craft, x: number, y: number, z: number) {
 export function wellKept(a: Craft, seed: number, x: number, z: number, room: number) {
   if (room < 0.62) return
   const n = seed % 6
-  if (n === 0 || n === 3) print(a, x, 1.56, z, n === 3)
-  else if (n === 1) bellPush(a, x, 1.42, z)
+  if (n === 1) bellPush(a, x, 1.42, z)
   else if (n === 4 && room > 0.8) notice(a, 2, x, 1.5, z, 0)
 }
 // Along the working corridor on E deck: boots and trolleys have left their marks.

@@ -28,8 +28,9 @@ export function music() {
   if (score) return score
   const c = document.createElement('canvas')
   c.width = 960
-  c.height = 613
+  c.height = 616
   const a = c.getContext('2d')!
+  a.scale(1, 616 / 613)
   a.fillStyle = '#f2e3bb'
   a.fillRect(0, 0, 960, 613)
   a.fillStyle = '#30241b'

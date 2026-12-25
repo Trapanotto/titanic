@@ -6,9 +6,9 @@ import { diana } from './loungeBronze.ts'
 
 export const gold = new T.MeshStandardMaterial({ color: 0xe7b761, metalness: 0.42, roughness: 0.32 })
 export const bronze = 0x704623,
-  moulding = 0x794020,
+  moulding = 0x8a5a34,
   rim = 0xb47841,
-  walnut = 0x441f11
+  walnut = 0x5e3a22
 export function oak() {
   const f = finish('0') as T.MeshStandardMaterial
   return (timber ??= Object.assign(f.clone(), { color: new T.Color(0xae825e) }))

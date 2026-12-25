@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { hingeDepth, leafModel } from './gateLeaf.ts'
+import { leafModel } from './gateLeaf.ts'
 import { Craft, dark, brass, light, coal, cream, half, pi, sides, type XYZ, type Finish } from './craft.ts'
 
 const rope = 0xb1976a,
@@ -60,8 +60,10 @@ export function enamel(text: string, pale = false) {
   if (signs.has(key)) return signs.get(key)!
   const c = document.createElement('canvas')
   c.width = 768
-  c.height = 182
+  // Whole blocks of four pixels, see squeeze.ts.
+  c.height = 184
   const a = c.getContext('2d')!
+  a.scale(1, 184 / 182)
   a.fillStyle = pale ? '#e4d8bd' : '#201f1d'
   a.fillRect(0, 0, c.width, c.height)
   a.fillStyle = a.strokeStyle = pale ? '#272930' : '#f3ce80'
@@ -80,27 +82,28 @@ export function enamel(text: string, pale = false) {
   signs.set(key, material)
   return material
 }
-// Brass-rimmed glazing, weather sill, dogged hinges and a lit nameboard.
+// A white door in a white steel casing, like all doors on the outside of the
+// ship. Teak strips lie on the deck in front of it, where a mat would be.
 // Origin lies on the exterior face of the bulkhead, facing local +Z.
 export function passageDoor(k: Craft, x: number, y: number, z: number, yaw: number, deck: string) {
   const door = new Craft()
-  door.merge(leafModel('deck'), -0.55, 0, 0.332 - hingeDepth)
-  for (const s of sides) door.box('20', s * 0.579, 1.02, 0.259, 0.057, 2.047, 0.145)
+  door.merge(leafModel('deck', false, true), -0.55, 0, 0.03)
   for (const s of sides) {
-    door.box('20', s * 0.588, 1.09, 0.123, 0.106, 2.18, 0.226)
-    door.box(brass, s * 0.556, 1.109, 0.242, 0.018, 2.189, 0.017)
-    door.box(cream, s * 0.673, 1.101, 0.067, 0.051, 2.202, 0.131)
+    door.box(cream, s * 0.612, 1.075, 0.1, 0.112, 2.15, 0.2)
+    door.box(cream, s * 0.679, 1.09, 0.012, 0.05, 2.2, 0.03)
+    for (let j = 0; j < 11; j++) door.ball(cream, s * 0.684, 0.12 + j * 0.2, 0.028, 0.011)
   }
-  door.box('20', 0, 2.081, 0.151, 1.114, 0.097, 0.087)
-  door.box('20', 0, 2.206, 0.114, 1.421, 0.133, 0.244)
-  door.box(brass, 0, 2.36, 0.109, 1.302, 0.234, 0.083)
-  door.box(enamel(deck + '  ·  PASSAGE'), 0, 2.36, 0.16, 1.265, 0.202, 0.026)
-  door.box('20', 0, 2.539, 0.192, 1.484, 0.082, 0.398)
-  door.box(brass, 0, 2.508, 0.384, 1.494, 0.038, 0.041)
-  door.box('20', 0, 0.034, 0.132, 1.349, 0.068, 0.336)
-  door.box(brass, 0, 0.068, 0.171, 1.097, 0.009, 0.188)
+  door.box(cream, 0, 2.117, 0.1, 1.336, 0.124, 0.2)
+  // Weather hood with a drip edge.
+  door.box(cream, 0, 2.489, 0.166, 1.44, 0.024, 0.332)
+  door.box(cream, 0, 2.467, 0.324, 1.44, 0.05, 0.016)
+  door.box(enamel(deck + '  ·  PASSAGE', true), 0, 2.312, 0.024, 0.82, 0.17, 0.018)
+  // Coaming with a brass tread.
+  door.box(cream, 0, 0.03, 0.075, 1.1, 0.06, 0.15)
+  door.box(brass, 0, 0.061, 0.105, 1.08, 0.006, 0.08)
+  for (let i = 0; i < 7; i++) door.box('21', 0, 0.012, 0.36 + i * 0.075, 1.06, 0.024, 0.05)
   hangingLamp(door, 0.863, 2.127, 0.236)
-  door.box(brass, 0.863, 2.317, 0.12, 0.083, 0.056, 0.238)
+  door.box(cream, 0.863, 2.317, 0.12, 0.083, 0.056, 0.238)
   k.merge(door, x, y, z, yaw)
 }
 export function companion(k: Craft, x: number, y: number, direction: number) {
@@ -159,7 +162,8 @@ export function buoy(k: Craft, x: number, y: number, z: number, s: number) {
       v = Math.sin(angle)
     for (let j = -2; j <= 2; j++)
       a.rod(
-        0xae542d,
+        // Plain white, held in four bands of canvas.
+        0xf3efe4,
         [u * 0.35 - v * (j - 1) * 0.029, v * 0.35 + u * (j - 1) * 0.029, 0],
         [u * 0.35 - v * j * 0.029, v * 0.35 + u * j * 0.029, 0],
         0.089,
@@ -332,6 +336,64 @@ export function chock(k: Craft, x: number, y: number, z: number) {
   k.box(iron, x, y + 0.012, z, 0.25, 0.024, 1.72)
   for (const d of sides) k.tube(dark, x + 0.092, y + 0.035, z + d * 0.7, 0.021, 0.03, 1, 6)
 }
+// Brass plates with raised figures: the number at both ends on both sides, the
+// ship's name on the bow outboard, her port inboard. One sheet for all boats.
+let platesheet: T.MeshStandardMaterial | undefined
+const lettered = ['TITANIC', 'LIVERPOOL']
+export function boatPlates(k: Craft, id: string, outboard: number) {
+  if (!platesheet) {
+    const c = document.createElement('canvas'),
+      g = c.getContext('2d')!
+    c.width = 1024
+    c.height = 512
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    const plate = (x: number, y: number, w: number, h: number, text: string, size: number) => {
+      g.fillStyle = '#5b4a2c'
+      g.fillRect(x, y, w, h)
+      g.strokeStyle = g.fillStyle = '#e6c478'
+      g.lineWidth = 5
+      g.strokeRect(x + 6, y + 6, w - 12, h - 12)
+      g.font = `600 ${size}px Arial, sans-serif`
+      g.fillText(text, x + w / 2, y + h / 2 + 3)
+    }
+    for (let i = 0; i < 16; i++) plate((i % 8) * 128, i > 7 ? 128 : 0, 128, 128, String(i + 1), 84)
+    lettered.forEach((text, i) => plate(i * 512, 256, 512, 128, text, 74))
+    const map = new T.CanvasTexture(c)
+    map.colorSpace = T.SRGBColorSpace
+    map.anisotropy = 8
+    platesheet = new T.MeshStandardMaterial({ map, roughness: 0.42, metalness: 0.25 })
+  }
+  const piece = (u: number, v: number, w: number, h: number) => {
+    const g = new T.PlaneGeometry(1, 1),
+      a = g.attributes.uv
+    for (let i = 0; i < a.count; i++)
+      a.setXY(i, (u + a.getX(i) * w) / 1024, 1 - (v + (1 - a.getY(i)) * h) / 512)
+    return g
+  }
+  const n = +id - 1,
+    figure = piece((n % 8) * 128, n > 7 ? 128 : 0, 128, 128)
+  // Where the planking is at a station along the boat, just below the grab line.
+  const at = (u: number, t: number, s: number) => {
+    const wide = 0.028 + 1.326 * Math.pow(1 - u * u, 0.76) * Math.sqrt(t)
+    return { x: u * (4.21 + 0.36 * t), y: -0.339 + 1.158 * t + 0.32 * u * u, z: s * wide }
+  }
+  const nail = (g: T.BufferGeometry, u: number, t: number, s: number, w: number, h: number) => {
+    const p = at(u, t, s),
+      a = at(u - 0.04, t, s),
+      b = at(u + 0.04, t, s)
+    k.put(
+      g,
+      platesheet!,
+      [p.x, p.y, p.z + s * 0.035],
+      [w, h, 1],
+      [0, s > 0 ? -Math.atan2(b.z - a.z, b.x - a.x) : pi - Math.atan2(b.z - a.z, b.x - a.x), 0],
+    )
+  }
+  for (const s of sides) for (const e of sides) nail(figure, e * 0.86, 0.8, s, 0.17, 0.17)
+  nail(piece(0, 256, 512, 128), 0.7, 0.8, outboard, 0.62, 0.15)
+  nail(piece(512, 256, 512, 128), 0.7, 0.8, -outboard, 0.62, 0.15)
+}
 export function shipBoat(k: Craft) {
   // Lapstrake shell defined by stations along the keel. Each strake has a lip.
   const steps = 36
@@ -396,6 +458,47 @@ export function shipBoat(k: Craft) {
   }
   for (const s of sides) k.rod(cream, [s * 4.185, -0.038, 0], [s * 4.59, 1.193, 0], 0.08)
 }
+const canvas = new T.MeshStandardMaterial({ color: 0xdedacd, roughness: 0.94, side: T.DoubleSide })
+// Canvas laced down over a strongback that runs from stem to stern.
+export function boatCover(k: Craft) {
+  const g = new T.BufferGeometry(),
+    at: number[] = [],
+    uv: number[] = [],
+    faces: number[] = [],
+    long = 36,
+    round = 12
+  for (let i = 0; i <= long; i++) {
+    const u = (i / long) * 2 - 1,
+      flare = Math.pow(Math.max(0, 1 - u * u), 0.76),
+      edge = 0.819 + 0.32 * u * u,
+      width = 0.075 + 1.36 * flare,
+      ridge = edge + 0.1 + 0.4 * Math.min(1, flare * 1.6)
+    for (let j = 0; j <= round; j++) {
+      const v = (j / round) * 2 - 1,
+        // The skirt hangs over the gunwale, the cloth sags between the frames.
+        skirt = Math.abs(v) > 0.84,
+        across = Math.min(1, Math.abs(v) / 0.84),
+        sag = 0.03 * Math.sin(across * pi) * (0.6 + 0.4 * Math.cos(i * pi))
+      at.push(
+        u * 4.62,
+        skirt
+          ? edge + 0.02 - 0.26 * ((Math.abs(v) - 0.84) / 0.16)
+          : ridge + (edge + 0.06 - ridge) * across - sag,
+        Math.sign(v) * width * (skirt ? 1.015 : across),
+      )
+      uv.push(i * 1.1, j * 0.9)
+      if (i && j) {
+        const n = i * (round + 1) + j
+        faces.push(n, n - 1, n - round - 2, n, n - round - 2, n - round - 1)
+      }
+    }
+  }
+  g.setIndex(faces)
+  g.setAttribute('position', new T.Float32BufferAttribute(at, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.computeVertexNormals()
+  k.put(g, canvas, [0, 0, 0])
+}
 export function windlass(k: Craft, x: number, y: number, z: number) {
   const a = new Craft()
   a.shade(0, 0, 2.84)
@@ -458,12 +561,13 @@ function tail(points: number[][]) {
   for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * curve.getLength()) / 4.2)
   return g
 }
+const winchGreen = 0x34503f
 export function winch(k: Craft, x: number, y: number, z: number) {
   const a = new Craft()
   a.shade(0, 0, 3.72, 3.8)
-  a.box(iron, 0, 0.115, 0, 2.481, 0.231, 2.643)
+  a.box(winchGreen, 0, 0.115, 0, 2.481, 0.231, 2.643)
   for (const s of sides) {
-    a.box(0x433e36, 0, 0.554, s * 0.87, 1.67, 0.937, 0.194)
+    a.box(winchGreen, 0, 0.554, s * 0.87, 1.67, 0.937, 0.194)
     a.tube(iron, 0, 1.04, s * 1.15, 0.549, 0.46, 1, 34, 0, half)
     for (const d of sides) a.ring(coal, 0, 1.04, s * (1.15 + d * 0.21), 0.568, 0.062)
     a.tube(iron, 0, 1.04, s * 1.412, 0.196, 0.143, 1, 20, 0, half)
@@ -513,6 +617,22 @@ export function cover(k: Craft, x: number, y: number, z: number) {
   a.box(0x726e57, 0, 0.655, 0, 4.52, 0.16, 3.51)
   for (let j = -3; j < 4; j++) a.box(0x4b4235, j * 0.688, 0.731, 0, 0.079, 0.043, 3.62)
   for (const s of sides) for (let j = -3; j < 4; j++) a.tube(brass, j * 0.681, 0.481, 1.712 * s, 0.037, 0.26)
+  k.merge(a, x, y, z)
+}
+// Number one hatch: white coaming and a steel cover with four round lights.
+export function hatch(k: Craft, x: number, y: number, z: number) {
+  const a = new Craft()
+  a.box(cream, 0, 0.3, 0, 4.27, 0.6, 3.5)
+  a.box(cream, 0, 0.62, 0, 4.42, 0.09, 3.66)
+  a.box('16/2/1', 0, 0.72, 0, 4.2, 0.13, 3.44)
+  for (const s of sides)
+    for (const d of sides) {
+      a.tube(cream, s * 1, 0.82, d * 0.82, 0.34, 0.08, 1, 28)
+      a.tube(0x5d6f6c, s * 1, 0.862, d * 0.82, 0.25, 0.02, 1, 28)
+      a.ring(brass, s * 1, 0.87, d * 0.82, 0.27, 0.022, half)
+      for (let i = 0; i < 3; i++) a.tube(iron, (i - 1) * 1.5, 0.63, d * 1.84, 0.05, 0.24, 1, 8)
+    }
+  a.shade(0, 0, 5.4, 4.6)
   k.merge(a, x, y, z)
 }
 export function hangingLamp(k: Craft, x: number, y: number, z: number, mat: Finish = light) {

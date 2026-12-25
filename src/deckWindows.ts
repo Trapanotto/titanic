@@ -141,6 +141,8 @@ const rim = casting(0.562, 0.59, 0.111, 0.017, 0.028)
 const rubber = casting(0.543, 0.572, 0.094, 0.012, 0.033)
 export const opening = new T.ShapeGeometry(rounded(0.553, 0.584, 0.105), 6)
 const screw = new T.CylinderGeometry(0.008, 0.008, 0.004, 8)
+// Varnished teak, dark red-brown.
+const teak = new T.MeshStandardMaterial({ color: 0x4d2a19, roughness: 0.46 })
 const designs: Craft[] = []
 function curtain(side: number, open: number) {
   const g = new T.PlaneGeometry(1, 1, 32, 11)
@@ -178,8 +180,8 @@ export function innerCurtains(k: Craft, bay: { x: number; y: number; z: number }
 }
 function build(index: number) {
   const k = new Craft()
-  k.put(frame, cream, [0, 0, 0.002])
-  k.put(rim, brass, [0, 0, 0.093])
+  k.put(frame, teak, [0, 0, 0.002])
+  k.put(rim, teak, [0, 0, 0.093])
   k.put(rubber, 0x2b2521, [0, 0, 0.084])
   k.put(opening, tint, [0, 0, 0.003])
   k.put(opening, glass, [0, 0, 0.101])
