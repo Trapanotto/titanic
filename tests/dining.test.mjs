@@ -110,3 +110,23 @@ test('the playable Model R has 88 keys opposite a usable bench', () => {
     if (obj.isInstancedMesh) assert.ok(obj.instanceMatrix.array.every(Number.isFinite))
   })
 })
+
+test('fast seat selection matches the full distance and facing score throughout the dining room', () => {
+  for (let i = 0; i < 1500; i++) {
+    const p = { x: Math.sin(i * 0.074) * 11, z: Math.cos(i * 0.043) * 13, yaw: i * 0.16 }
+    let best = 1.85
+    let chosen
+    for (const seat of f.seats) {
+      if (seat.taken) continue
+      const x = p.x - seat.x, z = p.z - seat.z
+      const d = Math.hypot(x, z)
+      const toward = x * Math.sin(p.yaw) + z * Math.cos(p.yaw)
+      const score = d + 0.72 * (d - toward)
+      if (toward > 0.4 * d && score < best) {
+        best = score
+        chosen = seat
+      }
+    }
+    assert.equal(f.seatAt(p), chosen)
+  }
+})

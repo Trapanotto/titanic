@@ -53,7 +53,11 @@ export function bathAction(view: { x: number; z: number; yaw: number }, on = fal
     Math.abs(dz) < 0.933 &&
     dx * Math.sin(view.yaw) + dz * Math.cos(view.yaw) > 0.585 * Math.hypot(dx, dz)
   )
-    return { kind: 'fountain', label: on ? 'Trinkbrunnen schließen' : 'Trinkbrunnen öffnen' }
+    return {
+      kind: 'fountain',
+      target: on ? 'close' : 'open',
+      label: on ? 'Trinkbrunnen schließen' : 'Trinkbrunnen öffnen',
+    }
 }
 
 // Local +x faces the ship's starboard shell. The cooler is inboard of the two

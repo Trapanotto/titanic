@@ -109,7 +109,14 @@ function vestibule(k: Craft, f: Floor, root: T.Group, ticks: Tick[], W: number, 
   electrolier(k, 0, 11.66, H)
 }
 
-export function ritz(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place) {
+export function ritz(
+  k: Craft,
+  f: Floor,
+  root: T.Group,
+  ticks: Tick[],
+  p: Place,
+  mode: 'scene' | 'plan' = 'scene',
+) {
   const W = p.width / 2,
     L = p.length / 2,
     H = p.height,
@@ -118,18 +125,20 @@ export function ritz(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place)
   f.add((X + W) / 2, L + lobbyDepth / 2, X - W, lobbyDepth)
   f.spawn = { x: 0.07, z: L - 2.7, yaw: -0.211, pitch: -0.113 }
   k.box(trellis(true), portBay * 0.5, -0.064, 0, W + X, 0.128, 2 * L)
-  const roses = [-4.251, 2.641, 7.799].flatMap((x) =>
-    [-4.025, 4.025].map((z): [number, number] => [x - portBay / 2, z]),
-  )
-  k.box(
-    plasterCeiling('strapwork', W + X, 2 * L, 2.3, { at: roses, drop: 0.62, base: 0.66, power: 1.1 }),
-    portBay * 0.5,
-    H + 0.059,
-    0,
-    W + X,
-    0.118,
-    2 * L,
-  )
+  if (mode === 'scene') {
+    const roses = [-4.251, 2.641, 7.799].flatMap((x) =>
+      [-4.025, 4.025].map((z): [number, number] => [x - portBay / 2, z]),
+    )
+    k.box(
+      plasterCeiling('strapwork', W + X, 2 * L, 2.3, { at: roses, drop: 0.62, base: 0.66, power: 1.1 }),
+      portBay * 0.5,
+      H + 0.059,
+      0,
+      W + X,
+      0.118,
+      2 * L,
+    )
+  }
   sharedWall(k, root, W, L, H)
   portWindows(k, X, L, H)
   const front = new Craft()

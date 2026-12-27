@@ -13,11 +13,34 @@ export function photoBar(root: HTMLElement, touch: boolean, actions: { save(): v
     slider('roll', 'Neigung', -30, 30, 0.5) +
     `<div class="shutter"><button data-photo="close" aria-label="Fotomodus beenden">${icon('close')}</button><button data-photo="save" class="release" aria-label="Foto speichern">${icon('camera')}</button></div></div>` +
     (touch
-      ? '<p>Ziehen zum Umsehen · Stick zum Bewegen · Zwei Finger zoomen</p>'
+      ? `<div class="lift"><button data-photo-lift="1" aria-label="Kamera heben">${icon('jump')}</button>
+          <button data-photo-lift="-1" aria-label="Kamera senken">${icon('jump')}</button></div>
+          <p>Ziehen zum Umsehen · Stick zum Bewegen · Pfeile für Höhe · Zwei Finger zoomen</p>`
       : '<p><kbd>W A S D</kbd> bewegen <kbd>Q E</kbd> tiefer · höher <kbd>Mausrad</kbd> Zoom <kbd>Leertaste</kbd> speichern <kbd>H</kbd> Leiste <kbd>P</kbd> zurück</p>')
   const inputs = [...root.querySelectorAll('input')]
   const span = Math.log(focals[1] / focals[0])
   let photo: PhotoCamera | undefined
+  let finger: number | undefined
+  function stopLift() {
+    finger = undefined
+    if (photo) photo.lift = 0
+  }
+  if (touch) {
+    for (const button of root.querySelectorAll<HTMLButtonElement>('[data-photo-lift]')) {
+      button.onpointerdown = (event) => {
+        if (!photo || finger !== undefined || event.button !== 0) return
+        button.setPointerCapture(event.pointerId)
+        finger = event.pointerId
+        photo.lift = Number(button.dataset.photoLift)
+      }
+      const release = (event: PointerEvent) => {
+        if (event.pointerId === finger) stopLift()
+      }
+      button.onpointerup = button.onpointercancel = button.onlostpointercapture = release
+    }
+    window.addEventListener('blur', stopLift)
+    document.addEventListener('visibilitychange', stopLift)
+  }
   const show = () => {
     if (!photo) return
     for (const input of inputs) {
@@ -67,11 +90,15 @@ export function photoBar(root: HTMLElement, touch: boolean, actions: { save(): v
       show()
     },
     close() {
+      stopLift()
       photo = undefined
       root.hidden = true
     },
     // Without the bar and the lines, to judge the picture.
-    toggle: () => root.classList.toggle('bare'),
+    toggle() {
+      stopLift()
+      root.classList.toggle('bare')
+    },
     flash() {
       root.classList.remove('flash')
       void root.offsetWidth

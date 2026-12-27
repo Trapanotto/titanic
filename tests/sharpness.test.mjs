@@ -99,3 +99,68 @@ test('thirty pictures per second on request are not taken for strain', () => {
   for (let i = 0; i < 80; i++) budget.update((time += 55), true, 2)
   assert.ok(budget.level > 0)
 })
+
+test('rate changes and long stalls restart pacing without bursts', () => {
+  const pace = new Pace()
+  for (const [now, rate] of [
+    [1000, 30],
+    [2000, 30],
+    [2010, 60],
+    [2020, 0],
+    [2021, 30],
+  ]) {
+    assert.ok(pace.ready(now, rate))
+    assert.equal(pace.ready(now + 8, rate), rate === 0)
+  }
+})
+
+test('stable capped streams recover both quality steps even between display refresh rates', () => {
+  for (const hz of [60, 75, 90, 120, 144, 165, 240]) {
+    for (const rate of [30, 60]) {
+      const budget = new FrameBudget()
+      const pace = new Pace()
+      const beat = 60 / rate
+      let time = 1000
+      const run = (seconds, expected) => {
+        const start = time
+        for (let i = 1; i <= seconds * hz; i++) {
+          time = start + (i * 1000) / hz
+          if (!pace.ready(time, rate)) continue
+          budget.update(time, true, beat)
+          if (expected !== undefined) assert.equal(budget.level, expected, hz + ' Hz at ' + rate)
+        }
+      }
+      run(10, 0)
+      for (let i = 0; i < 48; i++) budget.update((time += 30 * beat), true, beat)
+      assert.equal(budget.level, 2)
+      run(6, 2)
+      run(13)
+      run(5, 0)
+    }
+  }
+})
+
+test('a failed quality probe delays the next attempt on a constrained device', () => {
+  const budget = new FrameBudget()
+  let time = 1000
+  const run = (count, dt) => {
+    for (let i = 0; i < count; i++) budget.update((time += dt), true)
+  }
+  run(50, 25)
+  assert.equal(budget.level, 2)
+  run(550, 1000 / 60)
+  assert.equal(budget.level, 1)
+  run(30, 25)
+  assert.equal(budget.level, 2)
+  run(600, 1000 / 60)
+  assert.equal(budget.level, 2)
+  run(450, 1000 / 60)
+  assert.equal(budget.level, 1)
+})
+
+test('switching from 30 to 60 fps discards the slower partial window', () => {
+  const budget = new FrameBudget()
+  let time = 1000
+  for (let i = 0; i < 15; i++) budget.update((time += 1000 / 30), true, 2)
+  for (let i = 0; i < 60; i++) assert.equal(budget.update((time += 1000 / 60), true), 0)
+})

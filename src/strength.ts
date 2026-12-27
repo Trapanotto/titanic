@@ -15,7 +15,7 @@ void main(){
 }`
 
 // Milliseconds for the sum, best of several. Other programs only ever add time.
-export function graphicsTime(): number {
+export function graphicsTime(pixels: number): number {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = side
   const gl = canvas.getContext('webgl2', { powerPreference: 'high-performance', antialias: false })
@@ -49,7 +49,9 @@ export function graphicsTime(): number {
     const begin = performance.now()
     for (let n = 1; n < 40 && (n < 4 || performance.now() - begin < 60); n++) {
       best = Math.min(best, run(n))
-      if (performance.now() - begin > 120) break
+      // The fastest sample decides. Once it passes, later samples cannot
+      // change the verdict, and each readPixels stalls the main thread.
+      if (!weakGraphics(best, pixels) || performance.now() - begin > 120) break
     }
     return best
   } finally {

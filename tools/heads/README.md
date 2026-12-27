@@ -16,3 +16,5 @@ Reihenfolge, jeweils `blender -b --python <Skript> -- <Nummer>`:
 3. `straehnen.py`, ohne Nummer: malt das Bild der Haarsträhnen.
 4. `frisur.py` für 0 bis 6: baut Haut, Haare, Bart, Wimpern, Augen und die leichte Fassung. 6 ist das Kind.
 5. `node tools/heads/pack.mjs`: verkleinert alles nach `public/heads/` und nennt die Größen für `src/assets.ts`.
+
+Für Handys und die niedrige Qualitätsstufe erzeugt der letzte Schritt zusätzlich `light0.bin` bis `light6.bin`. Sie enthalten genau die bereits verwendeten breiten Haar- und Bartsträhnen. Die feinen Strähnen bleiben in `head0.bin` bis `head6.bin`. Die leichte Fassung lässt sich aus diesen sieben Dateien allein mit `node tools/heads/light.mjs` neu packen. Die ausgegebenen Bytezahlen gehören nach `src/assets.ts`. Der Test `node --test tests/lightHeads.test.mjs` vergleicht die tatsächlich geladenen Geometriedaten beider Fassungen.

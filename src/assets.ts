@@ -33,6 +33,13 @@ const sizes = {
   'heads/strands.webp': 49206,
   'heads/eye.webp': 13360,
   'heads/lashes.webp': 12552,
+  'heads/light0.bin': 235452,
+  'heads/light1.bin': 270634,
+  'heads/light2.bin': 206815,
+  'heads/light3.bin': 329613,
+  'heads/light4.bin': 218268,
+  'heads/light5.bin': 318344,
+  'heads/light6.bin': 226297,
   'heads/head0.bin': 393345,
   'heads/head1.bin': 376817,
   'heads/head2.bin': 335932,
@@ -50,8 +57,17 @@ export const onPhone = () =>
 const pending = new Map<File, Promise<Blob>>()
 const received = new Map<File, number>()
 let listener: ((share: number, bytes: number, total: number) => void) | undefined
+let progressFrame: number | undefined
 function count(name: File, bytes: number) {
+  // A retry starts at byte zero. Keep the previous high-water mark until
+  // the new stream catches up, without counting any prefix twice.
+  const have = received.get(name) ?? 0
+  if (bytes <= have) return
   received.set(name, Math.min(bytes, sizes[name]))
+  if (listener && progressFrame === undefined) progressFrame = requestAnimationFrame(reportDownload)
+}
+function reportDownload() {
+  progressFrame = undefined
   let have = 0,
     total = 0
   for (const [file, n] of received) {
@@ -99,7 +115,7 @@ async function receive(name: File, signal: AbortSignal, alive: () => void) {
 }
 export function asset(name: File) {
   if (!pending.has(name)) {
-    received.set(name, 0)
+    if (!received.has(name)) received.set(name, 0)
     let silent = 0
     const again = (wait: number) => (reason: Error) => {
       if (reason instanceof Final || (reason.name === 'AbortError' && ++silent > 1)) throw reason
@@ -121,6 +137,9 @@ export function asset(name: File) {
   return pending.get(name)!
 }
 export function watchDownload(tell: typeof listener) {
+  // A delayed frame must never overwrite the following loading stage.
+  if (progressFrame !== undefined) cancelAnimationFrame(progressFrame)
+  progressFrame = undefined
   listener = tell
 }
 export async function picture(name: File) {

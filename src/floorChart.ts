@@ -1,7 +1,7 @@
 import { Group } from 'three'
 import { Craft, release } from './craft.ts'
 import { decks, place, places, outdoor } from './catalog.ts'
-import { code, layouts, hallDeck, hallId, hallTitle, boilerRooms, type Room } from './manifest.ts'
+import { code, layouts, hallDeck, hallId, hallTitle, boilerRooms, roomByKey, type Room } from './manifest.ts'
 import { crossing, floorPlan, localRoom } from './passages.ts'
 import { fit } from './fitout.ts'
 import { suiteInterior } from './suite.ts'
@@ -73,7 +73,7 @@ export function chartFloor(sheet: Sheet) {
   } else {
     const temp = new Group()
     try {
-      const f = interior(temp, place(id), [], sheet.compartment)
+      const f = interior(temp, place(id), [], sheet.compartment, 'plan')
       const add = (floor: Floor) => {
         const k = prefix + floor.tier
         if (cache.has(k)) return
@@ -87,6 +87,50 @@ export function chartFloor(sheet: Sheet) {
     }
   }
   return cache.get(key)!
+}
+
+function namePoint(sheet: Sheet, m: Mark) {
+  const { id, tier } = sheet
+  m.precise = true
+  const named = tourStops
+    .filter(
+      (q) =>
+        q.id === id &&
+        (!sheet.compartment || sheet.compartment === q.goal) &&
+        !sheet.tier &&
+        Math.hypot(q.x - m.x, q.z - m.z) < (id === 'pool' ? 0.46 : 1.21),
+    )
+    .sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]
+  if (named) m.label = named.name
+  if (id === 'stairs') m.label = 'Freitreppe · ' + tierLabel(tier)
+  if (tier && id !== 'stairs') m.label = sheet.title
+}
+
+// Never persist a Room object or display text supplied by local storage.
+// Resolve the deck, cabin and title again without building any 3D rooms.
+export function pinData({ id, tier, goal, room, x, z, precise, label }: Mark) {
+  return { id, tier, key: goal.key, room, x, z, precise, label }
+}
+export function restorePins(raw: unknown): Mark[] {
+  if (!Array.isArray(raw)) return []
+  const pins: Mark[] = []
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue
+    const { id, tier, key, room, x, z, precise, label } = entry
+    if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 150 || Math.abs(z) > 150) continue
+    const sheet = charts.find(
+      (q) => q.id === id && q.tier === tier && (!q.compartment || q.compartment.key === key),
+    )
+    if (!sheet) continue
+    const deck = hallDeck(id)
+    const current = deck < 0 ? undefined : localRoom(deck, { x, z, yaw: 0, pitch: 0 }, roomByKey.get(room))
+    if (room !== current?.key) continue
+    const mark = markHere(id, { x, z }, current, tier, sheet.compartment)
+    if (!mark || mark.goal.key !== key) continue
+    if (precise === true) namePoint(sheet, mark)
+    if (mark.label === label) pins.push(mark)
+  }
+  return pins
 }
 
 export function chartRoute(sheet: Sheet, target: Position, origin?: Position) {
@@ -103,21 +147,7 @@ export function chartRoute(sheet: Sheet, target: Position, origin?: Position) {
   const room = d >= 0 ? localRoom(d, position) : undefined
   const m = markHere(id, position, room, tier, sheet.compartment)
   if (!m) return
-  m.precise = true
-  const named = tourStops
-    .filter(
-      (q) =>
-        q.id === id &&
-        (!sheet.compartment || sheet.compartment === q.goal) &&
-        !sheet.tier &&
-        Math.hypot(q.x - target.x, q.z - target.z) < (id === 'pool' ? 0.46 : 1.21),
-    )
-    .sort(
-      (a, b) => Math.hypot(a.x - target.x, a.z - target.z) - Math.hypot(b.x - target.x, b.z - target.z),
-    )[0]
-  if (named) m.label = named.name
-  if (id === 'stairs') m.label = 'Freitreppe · ' + tierLabel(tier)
-  if (tier && id !== 'stairs') m.label = sheet.title
+  namePoint(sheet, m)
   const nav = new Navigator(m.goal, m)
   const p = origin && f.clear(origin.x, origin.z) ? { ...origin } : { ...f.spawn }
   const line: Position[] = [{ ...p }]
@@ -150,18 +180,40 @@ export function chartRoute(sheet: Sheet, target: Position, origin?: Position) {
 }
 
 type Origin = { compartment?: Room; id: string; floor: Floor; view: { x: number; z: number; yaw: number } }
-export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Mark, save: boolean) => void) {
+export function mountFloorChart(
+  host: HTMLElement,
+  s: Origin,
+  pins: readonly Mark[],
+  choose: (point: Mark, save: boolean) => void,
+) {
   const sel = host.querySelector('select')!
   const canvas = host.querySelector('canvas')!
   const ctx = canvas.getContext('2d')!
   const status = host.querySelector('output')!
   const confirm = host.querySelector<HTMLButtonElement>('[data-follow]')!
   const save = host.querySelector<HTMLButtonElement>('[data-remember]')!
+  // Keep the deck-plan numbering even when only one floor is visible.
+  const saved = pins.map((mark, i) => ({
+    mark,
+    number: i + 1,
+    sheet: charts.find(
+      (q) => q.id === mark.id && q.tier === mark.tier && (!q.compartment || q.compartment === mark.goal),
+    ),
+  }))
+  if (saved.length) {
+    const group = document.createElement('optgroup')
+    group.label = 'Gemerkte Punkte'
+    for (const { mark, number, sheet } of saved)
+      if (sheet) group.append(new Option(number + ' · ' + mark.label, 'pin/' + number))
+    sel.add(group)
+  }
   for (const [i, q] of charts.entries()) {
     const option = new Option(q.title, String(i))
     option.selected = q.id === s.id && q.tier === s.floor.tier && q.compartment?.key === s.compartment?.key
     sel.add(option)
   }
+  if (sel.value.startsWith('pin/')) sel.value = '0'
+  let visible: typeof saved = []
   let sheet: Sheet, f: Floor, point: ReturnType<typeof chartRoute>, here: boolean
   let cx = 0,
     cz = 0,
@@ -169,17 +221,35 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
     zoom = 1
   const w = canvas.width,
     h = canvas.height
+  const pinRadius = () => Math.max(24, (11 * w) / Math.max(1, canvas.clientWidth))
   const project = (x: number, z: number) => [(x - cx) * scale + w / 2, (z - cz) * scale + h / 2] as const
-  const at = (e: MouseEvent) => {
+  const at = (e: Pick<MouseEvent, 'clientX' | 'clientY'>) => {
     const r = canvas.getBoundingClientRect()
     return {
       x: cx + (((e.clientX - r.left) / r.width - 0.5) * w) / scale,
       z: cz + (((e.clientY - r.top) / r.height - 0.5) * h) / scale,
     }
   }
+  let queued = false
   function draw() {
+    // Each pointer event needs the latest transform, even when both
+    // fingers move before the browser can present another picture.
     const [l, r, b, t] = f.region
     scale = zoom * Math.min((w - 88) / (r - l), (h - 70) / (t - b))
+    if (queued) return
+    queued = true
+    requestAnimationFrame(() => {
+      queued = false
+      if (canvas.isConnected) paint()
+    })
+  }
+  function paint() {
+    const [l, r, b, t] = f.region
+    // Leave room for strokes at the edges when panning over cabin walls.
+    const left = cx - (w / 2 + 2) / scale,
+      right = cx + (w / 2 + 2) / scale
+    const bottom = cz - (h / 2 + 2) / scale,
+      top = cz + (h / 2 + 2) / scale
     ctx.fillStyle = '#09192b'
     ctx.fillRect(0, 0, w, h)
     const rect = (left: number, right: number, bottom: number, top: number) =>
@@ -195,11 +265,11 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
     ctx.clip()
     ctx.beginPath()
     const spacing = scale < 22 ? 5 : 1
-    for (let x = Math.ceil(l / spacing) * spacing; x < r; x += spacing) {
+    for (let x = Math.ceil(Math.max(l, left) / spacing) * spacing; x < r && x <= right; x += spacing) {
       ctx.moveTo(...project(x, b))
       ctx.lineTo(...project(x, t))
     }
-    for (let z = Math.ceil(b / spacing) * spacing; z < t; z += spacing) {
+    for (let z = Math.ceil(Math.max(b, bottom) / spacing) * spacing; z < t && z <= top; z += spacing) {
       ctx.moveTo(...project(l, z))
       ctx.lineTo(...project(r, z))
     }
@@ -207,7 +277,10 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
     ctx.lineWidth = 1
     ctx.stroke()
     ctx.beginPath()
-    for (const box of f.blocks) rect(...box)
+    for (const box of f.blocks) {
+      if (box[1] < left || box[0] > right || box[3] < bottom || box[2] > top) continue
+      rect(...box)
+    }
     ctx.fillStyle = '#142639'
     ctx.fill()
     ctx.strokeStyle = '#879da7'
@@ -220,11 +293,10 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
     const d = hallDeck(sheet.id)
     if (d >= 0)
       for (const c of layouts[d])
-        if (c.kind && c.w * scale > 57) {
-          ctx.fillText(
-            c.number ? code(c) : c.target ? '↗' : '',
-            ...project(c.x, c.z + c.dir * (c.target ? -0.5 : 1.05)),
-          )
+        if (c.kind && c.w * scale > 57 && (c.number || c.target)) {
+          const [x, y] = project(c.x, c.z + c.dir * (c.target ? -0.5 : 1.05))
+          if (x < -90 || x > w + 90 || y < -24 || y > h + 24) continue
+          ctx.fillText(c.number ? code(c) : '↗', x, y)
         }
     if (sheet.id === 'pool') {
       ctx.fillStyle = '#367e94'
@@ -264,9 +336,14 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
       }
       dot(point.m, '#dda338', 12)
     }
+    const radius = visible.length ? pinRadius() : 0
     if (here) {
+      const behindPin = visible.some(
+        ({ mark }) => Math.hypot(mark.x - s.view.x, mark.z - s.view.z) * scale <= radius,
+      )
       ctx.save()
       ctx.translate(...project(s.view.x, s.view.z))
+      if (behindPin) ctx.scale(radius / 19, radius / 19)
       ctx.rotate(-s.view.yaw)
       ctx.fillStyle = '#a7f2ed93'
       ctx.beginPath()
@@ -275,7 +352,25 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
       ctx.lineTo(23, -40)
       ctx.fill()
       ctx.restore()
-      dot(s.view, '#148980', 10)
+      dot(s.view, '#148980', behindPin ? radius * 1.32 : 10)
+    }
+    if (visible.length) {
+      ctx.font = '700 ' + radius * 1.15 + 'px Manrope, sans-serif'
+      const badge = ({ mark, number }: (typeof saved)[number]) => {
+        const [x, y] = project(mark.x, mark.z)
+        if (x < -radius || x > w + radius || y < -radius || y > h + radius) return
+        const selected = point?.m === mark
+        dot(mark, selected ? '#dda338' : '#775086', radius)
+        ctx.fillStyle = selected ? '#081527' : '#fff'
+        ctx.fillText(String(number), x, y, radius * 1.65)
+      }
+      // Nearby pins may overlap before zooming. Keep the selection on top.
+      let selected
+      for (const pin of visible) {
+        if (point?.m === pin.mark) selected = pin
+        else badge(pin)
+      }
+      if (selected) badge(selected)
     }
     const m = [50, 20, 10, 5, 2, 1, 0.5, 0.25].find((n) => scale * n < 190) ?? 0.1
     ctx.fillStyle = '#081527ed'
@@ -295,12 +390,13 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
     draw()
   }
   const reset = () => {
-    sheet = charts[sel.selectedIndex]
+    sheet = charts[Number(sel.value)]
+    visible = saved.filter((pin) => pin.sheet === sheet)
     f = chartFloor(sheet)
     here = s.id === sheet.id && s.floor.tier === sheet.tier && sheet.compartment?.key === s.compartment?.key
     point = undefined
     save.disabled = confirm.disabled = true
-    status.textContent = 'Freie Fläche im Plan anklicken'
+    status.textContent = visible.length ? 'Nummer oder freie Fläche wählen' : 'Freie Fläche im Plan anklicken'
     home()
   }
   const magnify = (amount: number, p?: Position) => {
@@ -319,34 +415,70 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
   host
     .querySelectorAll<HTMLButtonElement>('[data-zoom]')
     .forEach((b) => (b.onclick = () => magnify(Number(b.dataset.zoom))))
-  let drag: { a: number; b: number; x: number; z: number } | undefined
+  const pointers = new Map<number, PointerEvent>()
+  let tap: PointerEvent | undefined
+  function gesture() {
+    const [a, b] = pointers.values()
+    if (!b) return { center: a, distance: 1 }
+    return {
+      center: { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 },
+      distance: Math.max(16, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+    }
+  }
   canvas.onpointerdown = (e) => {
+    if (e.button !== 0 || pointers.size >= 2) return
     canvas.setPointerCapture(e.pointerId)
-    drag = { a: e.clientX, b: e.clientY, x: cx, z: cz }
+    pointers.set(e.pointerId, e)
+    tap = pointers.size === 1 ? e : undefined
   }
   canvas.onpointermove = (e) => {
-    if (!drag || zoom === 1) return
-    const rect = canvas.getBoundingClientRect()
-    cx = Math.max(
-      f.region[0],
-      Math.min(f.region[1], drag.x + ((drag.a - e.clientX) * w) / rect.width / scale),
-    )
-    cz = Math.max(
-      f.region[2],
-      Math.min(f.region[3], drag.z + ((drag.b - e.clientY) * h) / rect.height / scale),
-    )
+    if (!pointers.has(e.pointerId)) return
+    const before = gesture()
+    pointers.set(e.pointerId, e)
+    if (tap && Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) < 5) return
+    tap = undefined
+    if (zoom === 1 && pointers.size === 1) return
+    const after = gesture()
+    const old = zoom
+    zoom = Math.min(64, Math.max(1, (zoom * after.distance) / before.distance))
+    if (zoom === 1) return home()
+    // Keep the chart position under the midpoint as both fingers move.
+    const anchor = at(before.center)
+    const current = at(after.center)
+    const [l, r, b, t] = f.region
+    cx = Math.max(l, Math.min(r, anchor.x - ((current.x - cx) * old) / zoom))
+    cz = Math.max(b, Math.min(t, anchor.z - ((current.z - cz) * old) / zoom))
     draw()
   }
-  canvas.onpointercancel = () => {
-    drag = undefined
+  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    if (pointers.delete(e.pointerId)) tap = undefined
   }
   canvas.onpointerup = (e) => {
-    const click = drag && Math.hypot(e.clientX - drag.a, e.clientY - drag.b) < 5
-    drag = undefined
+    if (!pointers.delete(e.pointerId)) return
+    const click = tap && Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) < 5
+    tap = undefined
     if (!click) return
-    point = chartRoute(sheet, at(e), here ? s.view : undefined)
+    const target = at(e)
+    let nearest: (typeof saved)[number] | undefined
+    if (visible.length) {
+      let best = pinRadius() / scale
+      for (const pin of visible) {
+        const distance = Math.hypot(target.x - pin.mark.x, target.z - pin.mark.z)
+        if (distance <= best) {
+          best = distance
+          nearest = pin
+        }
+      }
+    }
+    selectPoint(nearest?.mark ?? target, nearest)
+  }
+  function selectPoint(target: Position, pin?: (typeof saved)[number]) {
+    point = chartRoute(sheet, target, here ? s.view : undefined)
+    // Preserve the saved object's identity for resuming or deleting this walk.
+    if (point && pin) point.m = pin.mark
     status.textContent = point
-      ? point.m.label +
+      ? (pin ? 'Markierung ' + pin.number + ' · ' : '') +
+        point.m.label +
         (here
           ? ' · ' +
             Math.ceil(
@@ -355,7 +487,8 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
             ' m'
           : '')
       : 'Hier ist kein freier Weg. Wähle eine andere Stelle.'
-    save.disabled = confirm.disabled = !point
+    save.disabled = !point || !!pin
+    confirm.disabled = !point
     draw()
   }
   save.onclick = () => {
@@ -364,6 +497,13 @@ export function mountFloorChart(host: HTMLElement, s: Origin, choose: (point: Ma
   confirm.onclick = () => {
     if (point) choose(point.m, false)
   }
-  sel.onchange = reset
+  sel.onchange = () => {
+    pointers.clear()
+    tap = undefined
+    const pin = sel.value.startsWith('pin/') ? saved[Number(sel.value.slice(4)) - 1] : undefined
+    if (pin?.sheet) sel.value = String(charts.indexOf(pin.sheet))
+    reset()
+    if (pin?.sheet) selectPoint(pin.mark, pin)
+  }
   reset()
 }

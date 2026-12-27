@@ -1,3 +1,4 @@
+import { background } from './background.ts'
 import * as T from 'three'
 import { carvePanel } from './carving.ts'
 
@@ -6,24 +7,9 @@ const detail = wide ? 2 : 1.5
 let panel: ReturnType<typeof carvePanel> | undefined
 // Carve beside the downloads. If a browser refuses the worker, the first
 // panel that is needed carves it on the spot.
-export function carveAhead() {
-  return new Promise<void>((done) => {
-    try {
-      const worker = new Worker(new URL('./carving.worker.ts', import.meta.url), { type: 'module' })
-      const finish = () => {
-        worker.terminate()
-        done()
-      }
-      worker.onerror = finish
-      worker.onmessage = (e: MessageEvent<typeof panel>) => {
-        panel = e.data
-        finish()
-      }
-      worker.postMessage(detail)
-    } catch {
-      done()
-    }
-  })
+const run = background(() => new Worker(new URL('./carving.worker.ts', import.meta.url), { type: 'module' }))
+export async function carveAhead() {
+  panel = await run<ReturnType<typeof carvePanel>>(detail)
 }
 
 let carved: T.DataTexture | undefined

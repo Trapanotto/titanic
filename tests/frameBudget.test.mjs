@@ -125,3 +125,12 @@ test('a cabin wall hides adjacent sashes while its own window stays visible from
     assert.equal(visibleSash(b, { x: b.x - 4, z: 6 * b.side }, pane), false)
   }
 })
+
+test('deliberately resting between photos does not lower quality', () => {
+  const budget = new FrameBudget()
+  for (let n = 0; n < 90; n++) {
+    budget.idle(n * 500)
+    assert.equal(budget.update(n * 500 + 16, true), 0)
+    assert.equal(budget.overtaxed, false)
+  }
+})

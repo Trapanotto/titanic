@@ -35,3 +35,14 @@ test('a damaged save does not break the journal', () => {
   assert.deepEqual(new Journal('x').done, [])
   assert.deepEqual(new Journal([1, null, 'helm', 'helm', 'gone', {}]).done, ['helm'])
 })
+
+test('promenade wishes lead to the nearby door on the correct side', () => {
+  for (const key of ['dog', 'top']) {
+    const wish = experiences.find((e) => e.key === key)
+    const point = tourStops.find((s) => s.name === wish.stop)
+    assert.equal(point.id, 'promenade')
+    assert.equal(point.goal.side, Math.sign(point.z))
+    const entrances = rooms.filter((c) => c.target === point.id && c.side === point.goal.side)
+    assert.equal(Math.abs(point.goal.x - point.x), Math.min(...entrances.map((c) => Math.abs(c.x - point.x))))
+  }
+})

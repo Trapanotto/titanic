@@ -114,7 +114,7 @@ export async function init(
   canvas: HTMLCanvasElement,
   onEnd: () => void,
   report?: (value: number, stage: string, detail?: string) => void,
-  high = true,
+  initialQuality = () => true,
   onTitle?: () => void,
   // Set as soon as the visitor asks for the film. It shows no rooms, so it does
   // not wait for them. They follow when somebody wants to walk.
@@ -127,11 +127,15 @@ export async function init(
   // Carving, castings, stucco and ice are worked out beside the page.
   const carved = Promise.all([carveAhead(), modelAhead(), drawAhead()])
   void freezeAhead()
-  const [small] = await Promise.all([skyPicture(true), materials(), likenesses(!high || onPhone())])
-  watchDownload(undefined)
+  const required = Promise.all([skyPicture(true), materials()])
+  // Start the shared textures before measuring the GPU. Only the head
+  // geometry and later stages depend on the selected quality.
+  const high = initialQuality()
+  const [[small]] = await Promise.all([required, likenesses(!high || onPhone(), required)]).finally(
+    () => watchDownload(undefined),
+  )
   // The rest is not in the title picture and must not hold it up.
   const landing = landingPictures()
-  landing.catch(() => {})
   let fullSky: ImageBitmap | undefined
   if (!onPhone())
     skyPicture(false).then(
@@ -335,7 +339,7 @@ export async function init(
     fade: 0,
     orbitDistance: 212,
     keys: new Set<string>(),
-    stick: { x: 0, y: 0, run: false },
+    stick: { x: 0, y: 0, run: false, crawl: false },
     view: { x: 0, z: 0, yaw: 0, pitch: 0 },
     floor: new Floor(1, 1),
     sensitivity: 1,
@@ -356,15 +360,24 @@ export async function init(
     sun.shadow.map = null
     sun.shadow.needsUpdate = true
   }
+  const canvasSize = new T.Vector2()
   function resize() {
     renderer.shadowMap.enabled = state.high
     shadows()
     seatDetail(state.high)
     resizing = !!state.id && !!dressed && dress() !== dressed && !document.hidden
     if (resizing) return
-    renderer.setPixelRatio(pixelRatio(devicePixelRatio, state.high, phone, state.tier))
-    renderer.setSize(innerWidth, Math.max(1, innerHeight), false)
-    camera.aspect = innerWidth / Math.max(innerHeight, 1)
+    const width = Math.max(1, innerWidth)
+    const height = Math.max(1, innerHeight)
+    const ratio = pixelRatio(devicePixelRatio, state.high, phone, state.tier)
+    renderer.getSize(canvasSize)
+    // Writing either canvas dimension clears the image, even at the same
+    // size. Set the new ratio and logical dimensions in a single pass.
+    if (canvasSize.x !== width || canvasSize.y !== height || renderer.getPixelRatio() !== ratio) {
+      renderer.setDrawingBufferSize(width, height, ratio)
+      state.photo?.invalidate()
+    }
+    camera.aspect = width / height
     camera.updateProjectionMatrix()
   }
   resize()
@@ -526,7 +539,16 @@ export async function init(
     state.swimming = pool = false
     const film = id === 'film',
       inside = !outdoor.has(id) && !film
-    const area = acquire(id, gate)
+    // A map jump between cabins on the current deck can use the same
+    // corridor, including its occupants, collision map and furniture cache.
+    // Walking down stairs may have changed the deck since this area was built.
+    const sameDeck = network && state.id === id
+    const area = sameDeck ? active : acquire(id, gate)
+    if (sameDeck) {
+      area.id = id
+      area.floor = state.floor
+      area.floor.threshold = undefined
+    }
     let floor = area.floor
     if (floor.well) floor = floor.well.get(gate?.target === 'stairs' ? gate.deck - 1 : 0)!
     lastGate = area.compartment ?? gate
@@ -540,7 +562,7 @@ export async function init(
             yaw: gate.dir === 1 ? pi : 0,
             pitch: -0.03,
           }
-    retire(building)
+    if (building !== area.root) retire(building)
     if (other) retire(other.root)
     other = lastSide = undefined
     activate(area, id, floor)
@@ -554,7 +576,7 @@ export async function init(
     state.filmTime = 0
     state.paused = false
     fitting = 'submit'
-    state.fade = 0
+    state.fade = film ? 1 : 0
     water.sea.visible = s.ship.visible = !inside
     board.visible = !film
     s.wires.visible = true
@@ -598,6 +620,7 @@ export async function init(
       state.paused ||
       !state.id ||
       stride.airborne ||
+      state.stick.crawl ||
       state.keys.has('KeyC') ||
       stride.crawl > 0.1
     )
@@ -613,14 +636,14 @@ export async function init(
   }
   function takeLift(deck: number) {
     const a = state.action
-    if (state.id !== 'stairs' || a?.kind !== 'lift' || state.climbing) return
+    if (state.id !== 'stairs' || a?.kind !== 'lift' || state.climbing || state.photo) return false
     const journey = room.userData.lifts as ReturnType<typeof lifts>
     climbing = journey(Number(a.target), state.floor, deck, { ...state.view }, audio)
-    if (climbing) {
-      state.action = undefined
-      state.keys.clear()
-      state.climbing = true
-    }
+    if (!climbing) return false
+    state.action = undefined
+    state.keys.clear()
+    state.climbing = true
+    return true
   }
   function walkGate(link: Gateway) {
     const next = insideDoor(link.here, -0.139)
@@ -832,7 +855,7 @@ export async function init(
       dt,
       stick.x || key('KeyD') - key('KeyA'),
       stick.y || key('KeyW') - key('KeyS'),
-      key('KeyE') - key('KeyQ'),
+      photo.lift || key('KeyE') - key('KeyQ'),
       stick.run || !!key('ShiftLeft', 'ShiftRight'),
     )
     photo.apply(camera)
@@ -876,11 +899,11 @@ export async function init(
     }
     const low = active.tank && !f.tier ? active.tank.headroom(p) : 0
     if (seat || swim) stride.reset()
-    else if (stride.update(dt, k.has('KeyC'))) {
+    else if (stride.update(dt, stick.crawl || k.has('KeyC'))) {
       if (outdoor.has(id)) audio.samples?.play('wood', 0.88, 0, 0.91, 0.12, 0.365)
       else audio.samples?.play('step2', 2.87, 0, 0.916)
     }
-    const run = stick.run || k.has('ShiftLeft') || k.has('ShiftRight')
+    const run = !stick.crawl && (stick.run || k.has('ShiftLeft') || k.has('ShiftRight'))
     const speed =
       (dt * (1 - low * 1.03 * (1 - stride.crouch)) * (swim ? (run ? 4.63 : 2.24) : stride.speed(run))) /
       Math.max(1, Math.hypot(x, z))
@@ -1137,6 +1160,7 @@ export async function init(
   const rehearsed = new Set<boolean>()
   let queue: number[] = []
   function rehearse(now: number, moment: number) {
+    const { filmTime, fade } = state
     const before = submitting
     submitting = true
     grade.rehearse(true)
@@ -1148,8 +1172,8 @@ export async function init(
       submitting = before
       grade.rehearse(false)
       simple.rehearse(false)
-      state.filmTime = 0
-      state.fade = 1
+      state.filmTime = filmTime
+      state.fade = fade
     }
   }
   function present(now: number, preview = false) {
@@ -1158,7 +1182,7 @@ export async function init(
       if (dressed) fitting ??= 'submit'
       dressed = dress()
     }
-    if (!fitting || !state.id || document.hidden) return render(now, preview)
+    if (!fitting || !state.id || document.hidden) return render(now, preview, !preview && !fitting)
     if (fitting === 'submit') {
       const film = state.id === 'film' && !rehearsed.has(state.high)
       queue = film ? [...looks] : []
@@ -1219,7 +1243,7 @@ export async function init(
     return fitted.get(root)?.get(link.to + state.night + state.high)?.()
   }
   // Draws at once, whatever is still missing.
-  function render(now: number, preview = false) {
+  function render(now: number, preview = false, allowIdle = false) {
     packing.work()
     clearSky()
     const { photo } = state
@@ -1235,6 +1259,14 @@ export async function init(
     const film = id === 'film',
       night = state.night || film,
       dusk = night && state.evening && !film
+    if (photo) {
+      fly(photo, step)
+      // Explicit renders (especially the shutter before toBlob) always draw.
+      if (allowIdle && !photo.needsFrame(now, state.high, state.loadLevel)) {
+        budget.idle(now)
+        return
+      }
+    }
     // Choosing the full picture again gives it a fresh chance.
     if (!state.high) budget.overtaxed = false
     if (!preview) {
@@ -1256,7 +1288,6 @@ export async function init(
     }
     const frame = film ? direct(t) : null
     dayglass.uniforms.night.value = +night
-    if (photo) fly(photo, step)
     const walking = film || photo ? false : move(dt)
     id = state.id
     const inside = !film && !outdoor.has(id),
@@ -1414,15 +1445,17 @@ export async function init(
       }
       if ((!a || (a.kind === 'light' && p.pitch < -0.26)) && !seat && !swim) {
         const chair = state.floor.seatAt(p)
-        if (chair)
+        if (chair) {
+          const machine = room.userData.gymMachine?.(chair)
           a = {
             kind: 'sit',
             label:
-              room.userData.gymLabel?.(chair) ??
+              machine?.label ??
               (room.userData.pianoStool?.(chair) ? 'Am Flügel Platz nehmen' : 'Platz nehmen'),
-            target: room.userData.pianoStool?.(chair) ? 'piano' : undefined,
+            target: machine?.kind ?? (room.userData.pianoStool?.(chair) ? 'piano' : undefined),
             seat: chair,
           }
+        }
       }
       if (swim) {
         state.nearby = ''
@@ -1431,6 +1464,7 @@ export async function init(
         state.nearby = ''
         a = {
           kind: 'rise',
+          target: pool ? 'pool' : room.userData.gymKind?.(p),
           label: pool ? 'Aus dem Becken steigen' : 'Aufstehen',
         }
       } else if (state.nearby && (!a || ['sit', 'jump'].includes(a.kind))) a = undefined
@@ -1457,7 +1491,11 @@ export async function init(
       }
       state.action = a
       if (doorway || stride.airborne) state.action = undefined
-      if (a?.near && a.kind === 'ladder' && (state.keys.has('KeyW') || state.keys.has('ArrowUp'))) {
+      if (
+        a?.near &&
+        a.kind === 'ladder' &&
+        (state.stick.y > 0.4 || state.keys.has('KeyW') || state.keys.has('ArrowUp'))
+      ) {
         use()
         return
       }
@@ -1760,8 +1798,10 @@ export async function init(
       else simple(scene, camera, share())
       sight?.restore()
     })
-    if (preview) return
-    if (photo) return audio.update(id, t, false, true)
+    // A seek is a real film frame at zero elapsed time. Shader rehearsals
+    // and settings previews must stay silent.
+    if (preview && (!film || submitting)) return
+    if (photo || paused) return audio.update(id, t, false, true)
     audio.update(id, t, walking && !pool && !stride.airborne, false, {
       ...state.view,
       wet: !!swim,
@@ -1820,7 +1860,7 @@ export async function init(
       giveWay()
     }
     await step(70, 'Gemälde und Stuck')
-    for (const texture of await landing) renderer.initTexture(texture)
+    for (const texture of landing) renderer.initTexture(texture)
     await carved
     // Keep the upper passage (also shared by all its outdoor entrances) ready.
     // The first request for the carved wall material, the ship and its glass
@@ -2165,6 +2205,7 @@ export async function init(
     use,
     jump,
     takeLift,
+    hoistMail: () => room.userData.hoistMail?.(),
     morse: (message: string) => room.userData.morse?.(message),
   }
 }

@@ -61,3 +61,24 @@ for (const id of ['mail', 'store'])
     }
     release(root)
   })
+
+test('the post hoist lifts the tied sack, holds it in a pause and settles it back on the boards', () => {
+  const root = new Group(),
+    ticks = []
+  const p = place('mail')
+  interior(root, p, ticks)
+  const bag = root.getObjectByName('mail-bag')
+  assert.equal(bag.position.y, -p.height)
+  root.userData.hoistMail()
+  const tick = (dt) => ticks.forEach((fn) => fn(0, dt))
+  tick(1.5)
+  const raised = bag.position.y
+  assert.ok(raised > -p.height + 0.15 && raised < -p.height + 0.3)
+  tick(0)
+  assert.equal(bag.position.y, raised)
+  tick(1)
+  assert.equal(bag.position.y, raised)
+  tick(1.5)
+  assert.equal(bag.position.y, -p.height)
+  release(root)
+})

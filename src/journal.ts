@@ -27,7 +27,7 @@ export const experiences: Experience[] = [
     hint: 'Auf der Brücke',
     entry:
       'Einmal gezogen, und das ganze Deck hat nach oben geschaut. Ich habe unschuldig aufs Meer gesehen.',
-    target: 'bridge',
+    stop: 'Dampfpfeife',
     on: [['bridge', 'whistle']],
   },
   {
@@ -96,7 +96,7 @@ export const experiences: Experience[] = [
     title: 'Am Flügel Platz nehmen',
     hint: 'Im Empfang auf D',
     entry: 'Zwei Damen haben ihr Gespräch unterbrochen. Ob aus Begeisterung, blieb offen.',
-    target: 'reception',
+    stop: 'Flügel im Empfangssalon',
     on: [['reception', 'piano']],
   },
   {
@@ -104,7 +104,7 @@ export const experiences: Experience[] = [
     title: 'Die Speisekarte lesen',
     hint: 'Im Speisesaal vor dem Buffet',
     entry: 'So viele Gänge. Nach dem Lesen war ich beinahe satt.',
-    target: 'dining',
+    stop: 'Speisekarte am Buffet',
     on: [['dining', 'menu']],
   },
   {
@@ -153,7 +153,7 @@ export const experiences: Experience[] = [
     hint: 'Backbord auf dem Promenadendeck A',
     entry:
       'Ein Airedale mit einem Bart wie ein Admiral. Er hat sich kraulen lassen und dabei so ernst geschaut, als hätte er Dienst.',
-    target: 'promenade',
+    stop: 'Hund an Backbord',
     on: [['promenade', 'pet']],
   },
   {
@@ -162,8 +162,16 @@ export const experiences: Experience[] = [
     hint: 'Steuerbord auf dem Promenadendeck A',
     entry:
       'Ein Junge hat mir seinen Kreisel geliehen. Er sagt, sein Rekord sei eine Minute. Ich habe ihn nicht gebrochen.',
-    target: 'promenade',
+    stop: 'Kreisel an Steuerbord',
     on: [['promenade', 'spin']],
+  },
+  {
+    key: 'mail-round',
+    title: 'Ein Paket für New York',
+    hint: 'Fünf Aufgaben bei der Schiffspost auf G und Orlop',
+    entry:
+      'Nummer 43, zweiundzwanzig Unzen. Als sich der Sack am Kettenzug hob, konnte ich die Adresse schon auswendig.',
+    on: [['mail', 'mail-round']],
   },
   {
     key: 'cat',
@@ -171,7 +179,7 @@ export const experiences: Experience[] = [
     hint: 'Auf dem Sortiertisch',
     entry:
       'Zwischen Chicago und Boston schläft die Katze. Die Briefe darunter kommen heute wohl nicht mehr weg.',
-    target: 'mail',
+    stop: 'Katze am Sortiertisch',
     on: [['mail', 'pet']],
   },
   {

@@ -1,0 +1,74 @@
+dialog:has(#pass-layout) {
+  width: min(980px, 94vw);
+  padding: clamp(18px, 3vw, 36px);
+}
+#pass-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 24px;
+}
+#pass-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: 0 6px 24px #0005;
+}
+#pass-layout label {
+  border: 0;
+  padding: 14px 0 7px;
+}
+#inscription {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  background: #051320;
+  color: var(--ivory);
+  font-size: 16px;
+}
+#pass-layout button,
+dialog button[data-action='pass'] {
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  min-height: 44px;
+  padding: 8px 14px;
+  color: var(--gold);
+}
+dialog button[data-action='pass'] {
+  margin-bottom: 16px;
+}
+#pass-layout button {
+  width: 100%;
+}
+#pass-layout #save-pass {
+  background: var(--gold);
+  color: #112337;
+  margin-top: 10px;
+}
+#pass-result {
+  margin-top: 6px;
+  font-size: 14px;
+}
+#pass-layout p {
+  font-size: 15px;
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
+.pass-group {
+  padding: 18px 0;
+  border-top: 1px solid var(--edge);
+}
+.pass-group strong {
+  display: block;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+.pass-group b {
+  color: #a4dfc6;
+}
+@media (max-width: 740px) {
+  #pass-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}

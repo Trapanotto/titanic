@@ -446,6 +446,38 @@ small {
   opacity: 0;
   transition: opacity 0.31s;
 }
+#cinema .controls button {
+  flex: none;
+}
+#scrub {
+  height: 44px;
+  margin: 0;
+  touch-action: none;
+}
+#filmClock {
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 570px) {
+  #cinema .controls,
+  .touch #cinema .controls {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 6px;
+    border-radius: 26px;
+  }
+  #scrub,
+  #filmClock {
+    order: -1;
+  }
+  #scrub {
+    flex-basis: calc(100% - 100px);
+  }
+}
+#cinema:has(:focus-visible) .controls {
+  opacity: 1;
+}
 @media (min-width: 761px) and (max-width: 1160px) {
   #tip {
     bottom: 14vh;
@@ -456,7 +488,7 @@ small {
 #status.show {
   opacity: 1;
 }
-#cinema:not(.show) .controls > * {
+#cinema:not(.show):not(:has(:focus-visible)) .controls > * {
   pointer-events: none;
 }
 input[type='range'] {
@@ -771,7 +803,7 @@ dialog.plan {
 :root {
   --action-bottom: 16vh;
 }
-#hud:has(#meet:not([hidden])) ~ #status {
+:root:not(.touch) #hud:has(#meet:not([hidden])) ~ #status {
   bottom: calc(var(--action-bottom) + 56px);
 }
 #hud #meet {
@@ -1003,8 +1035,7 @@ label:has(input:disabled) {
   .actions {
     gap: 7px;
   }
-  .actions button,
-  .controls button {
+  .actions button {
     width: 37px;
     height: 37px;
   }
@@ -1144,6 +1175,7 @@ label:has(input:disabled) {
   opacity: 0;
 }
 #finder,
+#planner input,
 #telegram {
   display: block;
   width: 100%;
@@ -1211,6 +1243,9 @@ label:has(input:disabled) {
   background: #e5c28912;
 }
 .stop-route {
+  max-width: 100%;
+  white-space: normal;
+  margin-right: 6px;
   padding: 9px 13px;
   margin-bottom: 16px;
   border: 1px solid var(--edge);
@@ -1628,4 +1663,82 @@ label:has(input:disabled) {
   #photo .plate {
     bottom: calc(12px + env(safe-area-inset-bottom));
   }
+}
+
+#matches:not(:empty) {
+  margin: 8px 0;
+  color: var(--gold);
+  font-size: 13px;
+}
+#finderHint:empty {
+  display: none;
+}
+#found button:focus-visible {
+  outline-offset: -3px;
+  background: #e5c2891a;
+}
+#found .add-stop {
+  color: var(--gold);
+  font-size: 21px;
+  min-width: 44px;
+  justify-content: center;
+}
+#found .destination > button:first-child {
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+#found button span {
+  min-width: 0;
+}
+#planner {
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font-size: 14px;
+}
+#planner > div, #planner li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+}
+#planner input {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px;
+  font-size: 16px;
+}
+#planner strong {
+  color: var(--gold);
+}
+#planner ol {
+  max-height: 22vh;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 0;
+}
+#planner li {
+  border-top: 1px solid var(--edge);
+}
+#planner span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#planner li button {
+  width: 40px;
+  height: 42px;
+  justify-content: center;
+  font-size: 18px;
+  color: var(--gold);
+}
+#planner button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+#planner li button:enabled:hover {
+  background: #ffffff0b;
 }

@@ -172,6 +172,8 @@ export function thinnable(mesh: T.InstancedMesh, on = true) {
 export function thinOut(renderer: T.WebGLRenderer, limit: () => number, pace = () => stroll) {
   const draw = renderer.render.bind(renderer)
   let eyes: { at: T.Vector3; seen: number }[] = []
+  let sweep = 0
+  let points: T.Vector3[] = []
   let epoch = 0,
     sorted = -1,
     used = 0
@@ -199,17 +201,28 @@ export function thinOut(renderer: T.WebGLRenderer, limit: () => number, pace = (
       // Half the slack for the viewpoint, the rest for batches that move.
       const known = eyes.find((e) => e.at.distanceToSquared(eye) < (slack / 2) ** 2)
       if (known) known.seen = now
-      else {
-        eyes = eyes.filter((e) => now - e.seen < lifetime).slice(-local.length + 1)
-        eyes.push({ at: eye.clone(), seen: now })
-        epoch++
+      // When walking stops, old viewpoints must still expire. Sweep them
+      // together so stopping does not sort the entire ship once per step.
+      if (!known || (eyes.length > 1 && now >= sweep)) {
+        const count = eyes.length
+        eyes = eyes.filter((e) => now - e.seen < lifetime)
+        if (!known) {
+          if (eyes.length === local.length) {
+            let oldest = 0
+            for (let i = 1; i < eyes.length; i++) if (eyes[i].seen < eyes[oldest].seen) oldest = i
+            eyes.splice(oldest, 1)
+          }
+          eyes.push({ at: eye.clone(), seen: now })
+        }
+        sweep = now + lifetime
+        if (!known || count !== eyes.length) epoch++
       }
       if (size !== used) {
         used = size
         epoch++
       }
-      const points = eyes.map((e) => e.at)
       if (epoch !== sorted) {
+        points = eyes.map((e) => e.at)
         sorted = epoch
         tries = slack > stroll ? 4 : 12
         pending = [...thinned]

@@ -1,11 +1,30 @@
+import { mountPass, passPanel } from './boardingPass.ts'
+import './boardingPass.css'
+import { RadioDrill, mountRadio, radioPanel } from './radioDrill.ts'
+import './radioDrill.css'
+import { ProvisionRound, provisionPanel, updateBasket } from './provisions.ts'
+import './provisions.css'
+import { missions, MissionBook, missionPanel, type Mission } from './missions.ts'
+import './missions.css'
+import { MailRound, mailPanel } from './mailRound.ts'
+import './mailRound.css'
+import { BathRound } from './bathRound.ts'
+import { inOpening } from './aDoors.ts'
+import { GymRound } from './gymRound.ts'
+import { FireRound } from './fireRound.ts'
+import { BridgeDrill } from './bridgeDrill.ts'
 import { minimap } from './minimap.ts'
 import { mouseLook } from './mouseLook.ts'
-import { mountFloorChart } from './floorChart.ts'
+import { mountFloorChart, pinData, restorePins } from './floorChart.ts'
 import { suiteInfo, suiteView } from './parlours.ts'
 import { localBathTitle } from './bathStops.ts'
 import { tourStops, type TourStop } from './tourStops.ts'
 import { Navigator, markHere, type Mark } from './navigator.ts'
-import { WatchRoute, wheel } from './watch.ts'
+import { directoryKeys } from './directoryKeys.ts'
+import { compareRooms, restorePlan, searchDirectory } from './directory.ts'
+import { CustomTour, mountPlanner } from './customTour.ts'
+import { rememberTour, restoreTour } from './tourMemory.ts'
+import { WatchRoute } from './watch.ts'
 import { deckOnStairs, isFlight } from './landings.ts'
 import { bindLetter, letterHTML } from './writingLetter.ts'
 import { atCounter, Telegram } from './telegram.ts'
@@ -43,7 +62,15 @@ import { doorkeeper } from './doorkeeper.ts'
 import { touchControls, touchHelp } from './touch.ts'
 import './touch.css'
 import { graphicsTime, weakGraphics } from './strength.ts'
-import { preferences, readLocal, saveLocal, checkpoint, savedView, type SavedView } from './preferences.ts'
+import {
+  preferences,
+  readLocal,
+  saveLocal,
+  checkpoint,
+  resumeFloor,
+  savedView,
+  type SavedView,
+} from './preferences.ts'
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as E
 const canvas = $<HTMLCanvasElement>('world'),
@@ -67,7 +94,7 @@ const judging = !qa || new URLSearchParams(location.search).has('weak')
 let world: Awaited<ReturnType<typeof init>> | undefined
 let route: Navigator | undefined
 const telegram = new Telegram()
-const marks: Mark[] = []
+const marks = restorePins(readLocal('pins'))
 let active = '',
   previous = 'boat',
   loading = false,
@@ -79,8 +106,6 @@ let active = '',
 // ship from outside.
 let ashore: { mark?: SavedView; route?: Navigator } | undefined
 let panel = ''
-let pinching = false
-let pendingSeek: number | undefined
 const objects: Record<string, string> = {
   Reisender: 'Reisenden',
   Maschinist: 'Maschinisten',
@@ -94,11 +119,11 @@ const mouse = mouseLook(
   walking,
   (dx, dy, touch) => {
     const photo = world?.state.photo
-    if (photo && !pinching) {
+    if (photo) {
       const k = controls.sensitivity * (touch ? 0.005 : 0.003)
       return photo.look(dx * k, dy * k)
     }
-    if (!world || !onTour() || dialog.open || pinching) return
+    if (!world || !onTour() || dialog.open) return
     const p = world.state.view
     const scale = controls.sensitivity * (touch ? 0.006 : mouse.locked() ? 0.0023 : 0.004)
     p.yaw -= dx * scale
@@ -107,6 +132,14 @@ const mouse = mouseLook(
   () => {
     world?.state.keys.clear()
     if (document.hasFocus()) notice('Maus frei · Ins Bild klicken zum Umsehen')
+  },
+  () => active === 'orbit' || !!world?.state.photo,
+  (ratio) => {
+    if (!world || dialog.open) return
+    if (world.state.photo) {
+      world.state.photo.zoom(ratio)
+      bar.show()
+    } else if (active === 'orbit') world.state.orbitDistance /= ratio
   },
 )
 let restoreMouse = false
@@ -149,6 +182,7 @@ function announce(name: string, opening: string, answer = '', target = '') {
   $('follow').textContent = target ? (stick ? '' : 'T · ') + answer : ''
   suggested = target
   $('speech').hidden = false
+  $('words').scrollTop = 0
   $('meet').hidden = true
   speechTimer = window.setTimeout(silence, controls.readingTime * Math.max(5800, 1100 + opening.length * 61))
 }
@@ -197,11 +231,12 @@ const roomsByLink = new Map([
   ['mannschaft', 'berths'],
   ['mehrbettkabinen', 'steerage'],
 ])
-const watchTour = token(query.get('weg') ?? '') === 'bruecke'
-const roomQuery = watchTour ? 'bruecke' : token(query.get('raum') ?? '')
+const requestedMission = missions.find((m) => m.id === token(query.get('weg') ?? ''))
+const roomQuery = token(query.get('raum') ?? '')
 const boilerEntry = boilerRooms.find((c) => token(c.title) === roomQuery)
 const direct = boilerEntry?.target ?? roomsByLink.get(roomQuery)
-if (watchTour) document.querySelector('#home [data-action=tour]')!.textContent = 'Brückenrundgang starten'
+if (requestedMission)
+  document.querySelector('#home [data-action=tour]')!.textContent = requestedMission.title + ' starten'
 else if (direct)
   document.querySelector('#home [data-action=tour]')!.textContent =
     (roomQuery === 'ruderhaus'
@@ -219,14 +254,18 @@ const destination =
 if (destination)
   document.querySelector('#home [data-action=tour]')!.textContent =
     (destination.number ? code(destination) : destination.title) + ' betreten'
+const linkedPlan = restorePlan(query.getAll('rundgang'))
+if (query.has('rundgang'))
+  document.querySelector('#home [data-action=tour]')!.textContent = linkedPlan.length
+    ? 'Geteilten Rundgang starten · ' + linkedPlan.length + (linkedPlan.length === 1 ? ' Ziel' : ' Ziele')
+    : 'Ungültiger Link · Frei erkunden'
 initIcons()
-const stick = onPhone()
-  ? touchControls(
-      $('hud'),
-      () => world?.state.keys,
-      () => world?.jump(),
-    )
-  : undefined
+const touch = onPhone() ? touchControls($('hud'), () => world?.jump()) : undefined
+const stick = touch?.stick
+function stopMovement() {
+  touch?.reset()
+  world?.state.keys.clear()
+}
 const actionButtons = (action: string, symbol: string, label: string) => {
   // A phone has no keyboard to point at.
   if (stick) label = label.replace(/ \(.\)$/, '')
@@ -280,7 +319,12 @@ function record(kind: string) {
 // The way to where an experience can be had, if one can walk there from here.
 function wayToExperience(e: Experience) {
   const stop = tourStops.find((q) => q.name === e.stop)
-  if (stop) return stop.id === active ? undefined : { goal: stop.goal, stop }
+  if (stop) {
+    const s = world?.state
+    if (s && new Navigator(stop.goal, stop).reached(active, s.current, s.view, s.floor, s.compartment))
+      return
+    return { goal: stop.goal, stop }
+  }
   const goal = e.target && e.target !== active && wayTo(e.target)
   return goal ? { goal, stop: undefined } : undefined
 }
@@ -300,17 +344,19 @@ function journalPanel() {
         '<em>' +
         e.hint +
         '</em></span>' +
-        (way
-          ? '<button data-walk="' +
-            way.goal.key +
-            '"' +
-            (way.stop ? ' data-stop="' + way.stop.index + '"' : '') +
-            ' aria-label="Zu Fuß: ' +
-            e.title +
-            '">' +
-            icon('compass') +
-            'Zu Fuß</button>'
-          : '') +
+        (free && e.key === 'mail-round' && !(route instanceof MailRound)
+          ? '<button data-action="mail-round">Postdienst starten</button>'
+          : way
+            ? '<button data-walk="' +
+              way.goal.key +
+              '"' +
+              (way.stop ? ' data-stop="' + way.stop.index + '"' : '') +
+              ' aria-label="Zu Fuß: ' +
+              e.title +
+              '">' +
+              icon('compass') +
+              'Zu Fuß</button>'
+            : '') +
         '</div>'
       )
     })
@@ -328,7 +374,7 @@ function journalPanel() {
       journal.done.length +
       ' von ' +
       experiences.length +
-      ' Erlebnissen</p>' +
+      ' Erlebnissen</p><button data-action="pass">Mein Bordpass →</button>' +
       written +
       (open ? '<h3 class="group">Noch zu erleben</h3>' + open : '') +
       '<h3 class="group">Gespräche</h3><div id="logbook"></div>',
@@ -365,7 +411,18 @@ function visibility() {
   $('status').classList.remove('show')
   if (active !== 'film') canvas.style.cursor = ''
 }
-let lastPosition = savedView(readLocal('view'))
+let lastView = readLocal('view')
+let lastPosition = savedView(lastView)
+const savedMissions = readLocal('missions')
+const missionBook = new MissionBook(savedMissions)
+if (!savedMissions && lastPosition) missionBook.save(restoreTour(lastView), lastPosition)
+function advanceMission(current: InstanceType<Mission['route']>) {
+  route = current.following()
+  if (!route && missionBook.finish(current)) saveLocal('missions', missionBook.data())
+  storePosition()
+}
+// null forces the first save after entering, even if the position is unchanged.
+let savedRoute: Navigator | undefined | null = null
 let savedAt = 0
 function updateContinue() {
   const button = $('continue')
@@ -382,7 +439,7 @@ function storePosition() {
     s.swimming ||
     s.climbing ||
     s.stride.airborne ||
-    s.floor.threshold ||
+    (s.floor.threshold && inOpening(s.floor.threshold, p.x, p.z)) ||
     !s.floor.clear(p.x, p.z)
   )
     return
@@ -390,19 +447,26 @@ function storePosition() {
   if (!mark) return
   if (
     lastPosition?.id === active &&
+    lastPosition.key === mark.goal.key &&
     lastPosition.tier === mark.tier &&
     lastPosition.x === p.x &&
     lastPosition.z === p.z &&
     lastPosition.yaw === p.yaw &&
-    lastPosition.pitch === p.pitch
+    lastPosition.pitch === p.pitch &&
+    savedRoute === route
   )
-    return
+    return lastPosition
   lastPosition = checkpoint(mark, p)
-  saveLocal('view', lastPosition)
+  savedRoute = route
+  lastView = { ...lastPosition, tour: rememberTour(route, marks) }
+  saveLocal('view', lastView)
+  if (missionBook.save(route, lastPosition)) saveLocal('missions', missionBook.data())
+  return lastPosition
 }
 window.addEventListener('pagehide', storePosition)
 function back(end = false) {
   storePosition()
+  savedRoute = null
   updateContinue()
   if (active === 'wireless') leaveRadio()
   dialog.close()
@@ -411,7 +475,7 @@ function back(end = false) {
   if (world) {
     audio.update('', world.state.time, false, true)
     world.state.id = ''
-    world.state.keys.clear()
+    stopMovement()
     world.state.paused = false
   }
   visibility()
@@ -432,12 +496,13 @@ function showPanel(key: string, html: string) {
   $('inner').innerHTML = html
   if (!dialog.open) dialog.showModal()
   if (world) {
-    world.state.keys.clear()
+    stopMovement()
     world.state.paused = true
   }
 }
 dialog.addEventListener('close', () => {
   if (!dialog.open) {
+    if (panel === 'radio-drill') audio.stopMorse()
     if (world && active !== 'film') world.state.paused = false
     if (restoreMouse) mouse.capture()
     restoreMouse = false
@@ -501,16 +566,21 @@ function map() {
   const here =
     world && current?.area && current.deck === menuDeck ? apartmentChart(current, world.state.view) : ''
   const canWalk = onTour() && active !== 'orbit' && !world?.state.swimming && !world?.state.climbing
-  const stairDeck = active === 'stairs' ? deckOnStairs(world!.state.floor.tier) : -1
+  // Several deck entrances share one scene. The route's own arrival
+  // check distinguishes its levels and individual boiler compartments.
+  const atDestination = (goal: (typeof rooms)[number]) => {
+    if (current?.key === goal.key) return true
+    if (!world || goal.target !== active) return false
+    const { view, floor, compartment } = world.state
+    return new Navigator(goal).reached(active, current, view, floor, compartment)
+  }
   const roomButton = (c: (typeof rooms)[number], title: string) =>
     '<div class="destination"><button data-room="' +
     c.key +
     '">' +
     title +
     '</button>' +
-    (canWalk &&
-    current?.key !== c.key &&
-    (c.target !== active || (active === 'stairs' && c.deck !== stairDeck))
+    (canWalk && !atDestination(c)
       ? '<button data-walk="' +
         c.key +
         '" aria-label="Zu Fuß zu ' +
@@ -524,8 +594,11 @@ function map() {
     ? '<button class="stop-route" data-action="cancelroute">' +
       icon('compass') +
       ' Weg beenden · ' +
-      (route.mark?.label ?? nameOf(route.goal)) +
-      '</button>'
+      (route instanceof CustomTour ? route.label : (route.mark?.label ?? nameOf(route.goal))) +
+      '</button>' +
+      (route instanceof CustomTour && route.index + 1 < route.stops.length
+        ? '<button class="stop-route" data-action="skipstop">Station überspringen</button>'
+        : '')
     : ''
   const saved = canWalk
     ? '<div class="pins"><button data-action="floorchart">' +
@@ -539,7 +612,21 @@ function map() {
       icon('book') +
       ' Reisetagebuch</button><button data-action="watch">' +
       icon('compass') +
-      ' Brückenrundgang</button>' +
+      ' Brückenrundgang</button><button data-action="drill">' +
+      icon('compass') +
+      ' Brückenwache · 5 Aufgaben</button><button data-action="fire-round">' +
+      icon('compass') +
+      ' Heizerrunde · 3 Feuerstände</button><button data-action="training">' +
+      icon('compass') +
+      ' Training · 4 Geräte</button><button data-action="bath-round">' +
+      icon('compass') +
+      ' Bäderrunde · 4 Stationen</button><button data-action="mail-round">' +
+      icon('book') +
+      ' Postdienst · 5 Aufgaben</button><button data-action="provisions">' +
+      icon('book') +
+      ' Frühstücksdienst · 4 Regale</button><button data-action="radio-drill">' +
+      icon('book') +
+      ' Funkübung · 3 Aufgaben</button>' +
       marks
         .map(
           (m, i) =>
@@ -563,16 +650,17 @@ function map() {
     .filter((p) => p.deck === menuDeck && p.id !== 'suite')
     .map((p) => {
       const to = layouts[menuDeck].find((c) => c.target === p.id)
+      const arrived = to ? atDestination(to) : p.id === active
       return (
         '<div class="destination"><button data-place="' +
         p.id +
         '" class="' +
-        (p.id === active ? 'current' : '') +
+        (arrived ? 'current' : '') +
         '">' +
         p.title +
         icon('right') +
         '</button>' +
-        (canWalk && to && p.id !== active
+        (canWalk && to && !arrived
           ? '<button data-walk="' +
             to.key +
             '" aria-label="Zu Fuß zu ' +
@@ -596,12 +684,15 @@ function map() {
   showPanel(
     'map',
     heading('Deckplan · 10 Ebenen', decks[menuDeck]) +
-      '<input id="finder" placeholder="Raum oder Kabine suchen" aria-label="Raum auf allen Decks suchen">' +
-      (canWalk
-        ? '<p class="hint">Name: gleich dorthin springen · Zu Fuß: den Weg gezeigt bekommen</p>'
-        : '') +
+      '<input id="finder" type="search" enterkeyhint="search" aria-controls="found" aria-describedby="finderHint" placeholder="Raum, Kabine oder Station suchen" aria-label="Raum auf allen Decks suchen">' +
+      '<p id="finderHint" class="hint">' +
+      (canWalk ? 'Name zum Springen · Zu Fuß für den Wegpfeil · + für den eigenen Rundgang' : '') +
+      (stick ? '' : (canWalk ? '<br>' : '') + 'Mit Pfeiltasten auswählen und mit Enter bestätigen') +
+      '</p>' +
       selected +
-      '<div class="list" id="found"></div><div id="browse">' +
+      '<div id="matches" role="status"></div><div class="list" id="found"></div>' +
+      (canWalk ? '<section id="planner" aria-label="Mein Rundgang" hidden></section>' : '') +
+      '<div id="browse">' +
       (menuDeck === 0 && !active ? cutaway(menuDeck) : planDrawing(menuDeck)) +
       here +
       saved +
@@ -651,46 +742,68 @@ function map() {
         'Zu Fuß</button>'
       : '') +
     '</div>'
-  const sort = (a: (typeof rooms)[number], b: (typeof rooms)[number]) =>
-    nameOf(a).localeCompare(nameOf(b), 'de', { numeric: true })
-  $('directory').innerHTML =
-    rooms
-      .filter((c) => c.deck === menuDeck)
-      .sort(sort)
-      .map(button)
-      .join('') +
-    tourStops
-      .filter((r) => r.goal.deck === menuDeck)
-      .map(pointButton)
-      .join('')
-  $<HTMLInputElement>('finder').oninput = () => {
-    const q = token($<HTMLInputElement>('finder').value)
-    const points = tourStops.filter(
-      (r) =>
-        token(r.name + ' ' + r.goal.title + ' ' + decks[r.goal.deck]).includes(q) ||
-        token(r.goal.title + ' ' + r.name).includes(q),
-    )
-    const exact = points.filter((r) => token(r.name).startsWith(q))
-    const more = points.filter((r) => !exact.includes(r))
-    $('browse').hidden = !!q
-    // A room called by the searched name comes before those merely near it,
-    // such as the pantry "am Verandacafé".
-    // The great public rooms come first of all.
-    const later = (c: (typeof rooms)[number]) =>
-      token(c.title).startsWith(q) ? (c.target ? (/ersten Klasse/.test(c.title) ? 0 : 1) : 2) : 3
-    const found = rooms
-      .filter((c) => token(nameOf(c) + ' ' + decks[c.deck]).includes(q))
-      .sort((a, b) => later(a) - later(b) || sort(a, b))
-    const great = found.filter((c) => later(c) < 2)
-    $('found').innerHTML = q
-      ? great.map(button).join('') +
-          exact.map(pointButton).join('') +
-          found
-            .filter((c) => later(c) > 1)
-            .map(button)
-            .join('') +
-          more.map(pointButton).join('') || '<p>Kein Treffer</p>'
-      : ''
+  const directory = $('directory')
+  const details = $<HTMLDetailsElement>('index')
+  details.ontoggle = () => {
+    if (!details.open || directory.childElementCount) return
+    directory.innerHTML =
+      rooms
+        .filter((c) => c.deck === menuDeck)
+        .sort(compareRooms)
+        .map(button)
+        .join('') +
+      tourStops
+        .filter((r) => r.goal.deck === menuDeck)
+        .map(pointButton)
+        .join('')
+  }
+  const add = canWalk
+    ? mountPlanner($('planner'), (tour) => {
+        route = tour
+        dialog.close()
+        announceRoute(tour.label)
+      })
+    : undefined
+  const finder = $<HTMLInputElement>('finder')
+  const found = $('found')
+  directoryKeys(finder, found)
+  finder.oninput = () => {
+    const results = searchDirectory(finder.value)
+    $('browse').hidden = !!results
+    $('matches').textContent = !results ? '' : results.length ? results.length + ' Treffer' : 'Kein Treffer'
+    found.replaceChildren()
+    if (!results) return
+    let shown = 0
+    const more = document.createElement('button')
+    more.textContent = 'Weitere Treffer anzeigen'
+    const append = () => {
+      const page = results.slice(shown, shown + 30)
+      more.remove()
+      for (const result of page) {
+        found.insertAdjacentHTML('beforeend', result.point ? pointButton(result.point) : button(result.goal))
+        if (add) {
+          const plus = document.createElement('button')
+          plus.className = 'add-stop'
+          plus.textContent = '+'
+          plus.setAttribute('aria-label', result.name + ' zum Rundgang hinzufügen')
+          plus.onclick = () => {
+            add(result)
+            finder.focus()
+            finder.select()
+          }
+          found.lastElementChild!.append(plus)
+        }
+      }
+      shown += page.length
+      if (shown < results.length) found.append(more)
+    }
+    more.onclick = () => {
+      const first = shown
+      append()
+      found.children[first].querySelector('button')?.focus()
+    }
+    append()
+    found.scrollTop = 0
   }
   $('inner')
     .querySelectorAll<SVGRectElement>('[data-keyroom]')
@@ -844,12 +957,15 @@ function progress(value: number, stage: string, detail = '') {
   // Never run backwards, for example when a download is tried again.
   const bar = $<HTMLProgressElement>('progress')
   value = Math.max(bar.value, Math.floor(value))
-  $('loadingStage').textContent = stage
-  $('loadingDetail').textContent = detail
-  $('percent').textContent = value + ' %'
-  bar.value = value
-  $('underwayPercent').textContent = value + ' %'
-  $<HTMLProgressElement>('underwayBar').value = value
+  // The stage is a live region. Announce it once, even across many chunks.
+  if ($('loadingStage').textContent !== stage) $('loadingStage').textContent = stage
+  if ($('loadingDetail').textContent !== detail) $('loadingDetail').textContent = detail
+  const percent = value + ' %'
+  if ($('percent').textContent !== percent) $('percent').textContent = percent
+  if (bar.value !== value) bar.value = value
+  if ($('underwayPercent').textContent !== percent) $('underwayPercent').textContent = percent
+  const underway = $<HTMLProgressElement>('underwayBar')
+  if (underway.value !== value) underway.value = value
   $('underway').hidden ||= value === 100
 }
 let starting: ReturnType<typeof init> | undefined
@@ -864,16 +980,19 @@ function titleReady() {
   $('home').classList.add('arrived')
   $('underway').hidden = false
 }
+function initialQuality() {
+  if (judging && controls.adaptive && rich()) {
+    const dots = Math.min(devicePixelRatio, onPhone() ? 1.65 : 2) ** 2 * innerWidth * innerHeight
+    weak = weakGraphics(graphicsTime(dots), dots)
+  }
+  return rich()
+}
 let hasEntered = false
 async function loadShip() {
   if (world) return world
   if (!starting) {
     progress(2, 'Bilder und Himmel')
-    if (judging && rich()) {
-      const dots = Math.min(devicePixelRatio, onPhone() ? 1.65 : 2) ** 2 * innerWidth * innerHeight
-      weak = weakGraphics(graphicsTime(), dots)
-    }
-    starting = init(canvas, () => back(true), progress, rich(), titleReady, haste)
+    starting = init(canvas, () => back(true), progress, initialQuality, titleReady, haste)
   }
   try {
     const ready = await starting
@@ -959,13 +1078,8 @@ function menuFrame(now: number) {
 async function lookOutside() {
   if (loading || !world) return
   if (active !== 'orbit') {
-    const s = world.state,
-      p = s.view
-    const mark =
-      onTour() && !s.swimming && !s.climbing && s.floor.clear(p.x, p.z)
-        ? markHere(active, p, s.current, s.floor.tier, s.compartment)
-        : undefined
-    const before = onTour() ? { mark: mark && checkpoint(mark, p), route } : undefined
+    // Save immediately: the page may be closed while circling the ship.
+    const before = onTour() ? { mark: storePosition(), route } : undefined
     await go('orbit')
     ashore = before
     return
@@ -998,6 +1112,7 @@ function announceRoute(name: string) {
 }
 async function go(id: string, key?: string, stop?: TourStop | SavedView) {
   if (loading) return
+  touch?.reset()
   if (id !== 'orbit') ashore = undefined
   if (active === 'wireless') leaveRadio()
   dialog.close()
@@ -1025,12 +1140,9 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
     if (qa) Object.assign(window, { qa: { world, go, places, audio } })
     route = undefined
     world.start(id, key ? roomByKey.get(key) : undefined)
-    if (
-      stop &&
-      stop.id === id &&
-      (!('key' in stop) || stop.tier === world.state.floor.tier) &&
-      world.state.floor.clear(stop.x, stop.z)
-    ) {
+    const floor = stop?.id === id && resumeFloor(world.state.floor, stop)
+    if (stop && floor) {
+      world.state.floor = floor
       const { x, z, yaw } = stop
       Object.assign(world.state.view, {
         x,
@@ -1042,9 +1154,9 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
     active = world.state.id
     visibility()
     if (walking()) mouse.capture()
-    pendingSeek = undefined
     if (id === 'film') {
-      scrub.value = '0'
+      redraw = true
+      displayFilmTime(0)
       $('fade').style.opacity = '1'
       canvas.style.cursor = 'none'
       actionButtons('pause', 'pause', 'Pause')
@@ -1105,8 +1217,12 @@ function remember(pin: Mark) {
       m.room === pin.room &&
       Math.hypot(pin.x - m.x, pin.z - m.z) < 0.46,
   )
-  if (old >= 0) marks.splice(old, 1)
+  if (old >= 0) {
+    const [previousPin] = marks.splice(old, 1)
+    if (route?.mark === previousPin) route = new Navigator(pin.goal, pin)
+  }
   marks.unshift(pin)
+  saveLocal('pins', marks.map(pinData))
 }
 function floorChart() {
   showPanel(
@@ -1116,7 +1232,9 @@ function floorChart() {
       icon('expand') +
       '</button><button data-zoom="0.5" aria-label="Verkleinern">−</button><button data-zoom="2" aria-label="Vergrößern">+</button></div>' +
       '<canvas width="1600" height="792" aria-label="Grundriss mit Position und Blickrichtung"></canvas>' +
-      '<div class="legend"><span>Standort</span><span>Ziel</span><span>Mausrad zum Zoomen · Ziehen zum Verschieben</span></div>' +
+      '<div class="legend"><span>Standort</span><span>Ziel</span><span>' +
+      (stick ? 'Mit zwei Fingern zoomen · Mit einem Finger verschieben' : 'Mausrad zum Zoomen · Ziehen zum Verschieben') +
+      '</span></div>' +
       '<output aria-live="polite"></output><div class="tools"><button data-action="map">' +
       icon('left') +
       ' Deckplan</button><button data-remember>Punkt merken</button><button data-follow>' +
@@ -1124,7 +1242,7 @@ function floorChart() {
       ' Zu Fuß</button></div></div>',
   )
   dialog.scrollTop = 0
-  mountFloorChart($('ground'), world!.state, (mark, store) => {
+  mountFloorChart($('ground'), world!.state, marks, (mark, store) => {
     if (store) remember(mark)
     else route = new Navigator(mark.goal, mark)
     dialog.close()
@@ -1132,12 +1250,31 @@ function floorChart() {
     else announceRoute(mark.label)
   })
 }
+async function launchMission(mission: Mission, resume = false) {
+  const saved = resume ? missionBook.open.get(mission.id) : undefined
+  if (saved) {
+    const p = saved.position
+    await go(p.id, p.key, p)
+    if (active !== p.id) return
+  } else {
+    const point = mission.start
+    await go(point.id, point.goal.key, point)
+    if (active !== point.id) return
+  }
+  route = new mission.route(saved?.index)
+  storePosition()
+}
 async function beginTour() {
-  if (watchTour) {
-    await go('bridge', undefined, wheel)
-    if (world && onTour()) route = new WatchRoute()
+  if (query.has('rundgang')) {
+    await go('stairs')
+    if (world && active === 'stairs' && linkedPlan.length) {
+      const tour = new CustomTour(linkedPlan)
+      route = tour
+      announceRoute(tour.label)
+    }
     return
   }
+  if (requestedMission) return launchMission(requestedMission)
   const aim = token(query.get('blick') ?? (roomQuery === 'ruderhaus' ? roomQuery : ''))
   if (destination) {
     const c = destination
@@ -1249,6 +1386,31 @@ function leaveRadio() {
     notice('Unterbrochen · Der Beleg bleibt bei dir')
   }
 }
+function openRadioDrill(round: RadioDrill) {
+  audio.stopMorse()
+  showPanel('radio-drill', radioPanel(round))
+  dialog.scrollTop = 0
+  mountRadio(
+    $('radio-practice'),
+    round,
+    (call, hz) => {
+      audio.wake()
+      audio.morse(call, hz)
+    },
+    () => {
+      if (route !== round || !dialog.open || panel !== 'radio-drill') return
+      advanceMission(round)
+      if (route instanceof RadioDrill) return openRadioDrill(route)
+      panel = ''
+      dialog.close()
+      audio.wake()
+      audio.morse(round.lesson.call)
+      world?.morse(round.lesson.call)
+      notice('Funkübung beendet · MGY gesendet')
+    },
+    audio.enabled && controls.effects > 0,
+  )
+}
 function transmit() {
   silence()
   if (route?.mark === telegram.next) route = undefined
@@ -1286,7 +1448,7 @@ function enterPhoto() {
   if (dialog.open) dialog.close()
   silence()
   mouse.release()
-  world.state.keys.clear()
+  stopMovement()
   stood = world.state.paused
   world.photograph(true)
   document.body.classList.add('photographing')
@@ -1298,7 +1460,7 @@ function leavePhoto() {
   if (!world?.state.photo) return
   world.photograph(false)
   $('hud').hidden = !onTour()
-  world.state.keys.clear()
+  stopMovement()
   world.state.paused = stood
   document.body.classList.remove('photographing')
   canvas.style.cursor = ''
@@ -1340,14 +1502,37 @@ function act(action: string) {
       if (active === 'orbit' && ashore) void lookOutside()
       else back()
       break
+    case 'pass':
+      if (dialog.open && (panel === 'history' || panel === 'missions')) {
+        const current = missions.find((m) => route instanceof m.route)
+        const canWalk = onTour() && active !== 'orbit' && !world?.state.swimming && !radio.running && telegram.stage !== 'sending'
+        showPanel(
+          'pass',
+          passPanel(missionBook, journal.done.length, experiences.length, panel === 'history', canWalk, current?.id),
+        )
+        dialog.scrollTop = 0
+        mountPass($('inner'))
+      }
+      break
+    case 'missions':
+      showPanel('missions', missionPanel(missionBook))
+      dialog.scrollTop = 0
+      break
     case 'tour':
       void beginTour().catch(screenError)
       break
     case 'continue':
-      if (lastPosition) void go(lastPosition.id, lastPosition.key, lastPosition)
+      if (lastPosition) {
+        const position = lastPosition
+        const tour = restoreTour(lastView, marks)
+        void go(position.id, position.key, position).then(() => {
+          if (active === position.id) route = tour
+        })
+      }
       break
     case 'history':
       journalPanel()
+      dialog.scrollTop = 0
       break
     case 'movie':
       void go('film')
@@ -1368,7 +1553,7 @@ function act(action: string) {
           announceRoute(nameOf(goal))
         } else if (suggested === 'film' && whereabouts() === 'nest')
           // The bell has been struck already. The film goes on from there.
-          void go('film').then(() => (pendingSeek = 6.9))
+          void go('film').then(() => seek(6.9))
         else void go(suggested)
       }
       break
@@ -1395,9 +1580,69 @@ function act(action: string) {
       notice('Standort gemerkt · ' + pin.label)
       break
     }
+    case 'skipstop':
+      if (route instanceof CustomTour) {
+        const next = route.following()
+        if (next) {
+          route = next
+          dialog.close()
+          announceRoute(next.label)
+        }
+      }
+      break
     case 'cancelroute':
       route = undefined
       dialog.close()
+      break
+    case 'radio-drill':
+      if (onTour() && active !== 'orbit') {
+        if (active === 'wireless') leaveRadio()
+        route = new RadioDrill()
+        dialog.close()
+        notice('Funkübung · Folge dem Pfeil zur Morsetaste')
+      }
+      break
+    case 'provisions':
+      if (onTour() && active !== 'orbit') {
+        route = new ProvisionRound()
+        dialog.close()
+        notice('Frühstücksdienst · Folge dem Pfeil zum Obst')
+      }
+      break
+    case 'mail-round':
+      if (onTour() && active !== 'orbit') {
+        route = new MailRound()
+        dialog.close()
+        notice('Postdienst · Folge dem Pfeil zur Briefsortierung')
+      }
+      break
+    case 'bath-round':
+      if (onTour() && active !== 'orbit') {
+        route = new BathRound()
+        dialog.close()
+        notice('Bäderrunde · Vom Trinkbrunnen zum Schwimmbecken')
+      }
+      break
+    case 'training':
+      if (onTour() && active !== 'orbit') {
+        route = new GymRound()
+        dialog.close()
+        notice('Training · Jedes Gerät ausprobieren und wieder aufstehen')
+      }
+      break
+    case 'fire-round':
+      if (onTour() && active !== 'orbit') {
+        route = new FireRound()
+        dialog.close()
+        notice('Kesselraum 3 · Mittlere Feuertüren öffnen und schließen')
+      }
+      break
+    case 'drill':
+      if (onTour() && active !== 'orbit') {
+        route = new BridgeDrill()
+        dialog.close()
+        notice('Brückenwache · Folge dem Pfeil und bediene die Instrumente')
+      }
       break
     case 'watch':
       if (onTour() && active !== 'orbit') {
@@ -1473,6 +1718,35 @@ function act(action: string) {
       break
     case 'meet': {
       const s = world!.state
+      if (route instanceof RadioDrill && route.station(active, s.view)?.ready && telegram.stage !== 'sending') {
+        $('tip').classList.remove('show')
+        if (radio.running) leaveRadio()
+        openRadioDrill(route)
+        break
+      }
+      if (route instanceof ProvisionRound && route.station(active, s.view)?.ready) {
+        $('tip').classList.remove('show')
+        showPanel('provisions', provisionPanel(route))
+        updateBasket($('inner'), route)
+        dialog.scrollTop = 0
+        dialog.querySelector<HTMLButtonElement>('[data-pack]')?.focus({ preventScroll: true })
+        break
+      }
+      if (route instanceof MailRound && route.station(active, s.view)?.ready) {
+        $('tip').classList.remove('show')
+        if (route.puzzle) {
+          showPanel('mail-round', mailPanel(route))
+          dialog.scrollTop = 0
+          dialog.querySelector<HTMLButtonElement>('[data-mail-answer]')?.focus({ preventScroll: true })
+        } else {
+          world!.hoistMail()
+          record('mail-round')
+          advanceMission(route)
+          audio.tone(415, 65, 0.23, 0.13, true)
+          notice('Postdienst beendet · Sack B für New York verladen')
+        }
+        break
+      }
       if (active === 'wireless' && radio.running) {
         receive(radio.press())
         break
@@ -1527,6 +1801,12 @@ function act(action: string) {
                 .join('') +
               '</div>',
           )
+          for (const button of dialog.querySelectorAll<HTMLButtonElement>('.lift-panel [data-lift]')) {
+            button.onclick = () => {
+              if (world?.takeLift(Number(button.dataset.lift))) record('lift')
+              dialog.close()
+            }
+          }
         } else if (s.action.kind === 'morse') {
           if (telegram.stage === 'sending') break
           if (s.night) {
@@ -1544,7 +1824,38 @@ function act(action: string) {
         } else if (s.action.kind === 'telephone') telephone()
         else {
           const alarm = s.action.kind === 'strike' && s.watch === 'ahead'
+          const task =
+            route instanceof BridgeDrill && route.accepts(active, s.view, s.action.kind) ? route : undefined
+          const fire =
+            route instanceof FireRound &&
+            route.accepts(active, s.compartment, s.action) &&
+            s.action.furnaceOpen
+              ? route
+              : undefined
+          const bath = route instanceof BathRound && route.completed(active, s.action) ? route : undefined
+          const exercise = route instanceof GymRound && route.completed(active, s.action) ? route : undefined
           world!.use()
+          if (bath) {
+            advanceMission(bath)
+            notice(route ? 'Brunnen geschlossen · Weiter zum Dampfbad' : 'Bäderrunde beendet · Zurück am Beckenrand')
+          } else if (exercise) {
+            advanceMission(exercise)
+            notice(route ? 'Weiter zum nächsten Gerät' : 'Training beendet · Alle vier Geräte ausprobiert')
+          } else if (fire) {
+            advanceMission(fire)
+            notice(
+              route
+                ? 'Tür geschlossen · ' + route.mark!.label
+                : 'Heizerrunde beendet · Drei Feuerstände geprüft',
+            )
+          } else if (task) {
+            advanceMission(task)
+            notice(
+              route
+                ? 'Aufgabe erfüllt · ' + route.mark!.label
+                : 'Brückenwache beendet · Alle fünf Instrumente bedient',
+            )
+          }
           if (alarm)
             announce(
               'Ausguck',
@@ -1638,10 +1949,51 @@ function act(action: string) {
 document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button')
   if (!b) return
-  if (b.dataset.lift) {
-    world?.takeLift(+b.dataset.lift)
-    record('lift')
+  if (b.closest('#radio-practice')) return
+  if (b.dataset.passWalk && dialog.open && panel === 'pass') {
+    const mission = missions.find((m) => m.id === b.dataset.passWalk)
+    if (mission && onTour() && active !== 'orbit') {
+      storePosition()
+      route = new mission.route(missionBook.open.get(mission.id)?.index)
+      dialog.close()
+      storePosition()
+      notice(mission.title + ' · ' + route.mark!.label)
+    }
+    return
+  }
+  if (b.dataset.mission || b.dataset.restart) {
+    const mission = missions.find((m) => m.id === (b.dataset.mission ?? b.dataset.restart))
+    if (mission && !loading && dialog.open && (panel === 'missions' || panel === 'pass'))
+      void launchMission(mission, !!b.dataset.mission).catch(screenError)
+    return
+  }
+  if (route instanceof ProvisionRound && dialog.open && panel === 'provisions') {
+    if (b.dataset.pack !== undefined) {
+      route.toggle(Number(b.dataset.pack))
+      updateBasket($('inner'), route)
+      return
+    }
+    if (b.hasAttribute('data-load') && route.remaining === 0) {
+      advanceMission(route)
+      dialog.close()
+      notice(route ? 'Verladen · Weiter zu ' + route.mark!.label : 'Frühstücksdienst beendet · Der Wagen ist voll beladen')
+      return
+    }
+  }
+  if (b.dataset.mailAnswer !== undefined && route instanceof MailRound && dialog.open && panel === 'mail-round') {
+    if (!route.puzzle) return
+    const { answer, hint } = route.puzzle
+    if (Number(b.dataset.mailAnswer) !== answer) {
+      b.disabled = true
+      $('mailHint').textContent = hint
+      dialog.querySelector<HTMLButtonElement>('[data-mail-answer]:enabled')?.focus()
+      $('mailHint').scrollIntoView({ block: 'nearest' })
+      return
+    }
+    advanceMission(route)
     dialog.close()
+    notice('Richtig · ' + route!.mark!.label)
+    return
   }
   if (b.dataset.deck) {
     menuDeck = Number(b.dataset.deck)
@@ -1655,6 +2007,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.unpin) {
     const [m] = marks.splice(Number(b.dataset.unpin), 1)
+    saveLocal('pins', marks.map(pinData))
     if (route?.mark === m) route = undefined
     map()
   }
@@ -1697,9 +2050,17 @@ window.addEventListener('keydown', (e) => {
   // The key that opened a panel closes it again, unless it is a letter in a
   // text field.
   if (dialog.open && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (panel === 'radio-drill') {
+      const key = e.key.toUpperCase()
+      if (/^[A-Z.-]$/.test(key)) {
+        e.preventDefault()
+        dialog.querySelector<HTMLButtonElement>(`[data-key="${key}"]`)?.click()
+        return
+      }
+    }
     const typing = (e.target as Element).closest?.('input:not([type=range],[type=checkbox]),textarea,select')
     // Letters and digits go to the search at once. M closes the plan again.
-    if (!typing && panel === 'map' && e.code !== 'KeyM' && /^[\p{L}\d]$/u.test(e.key)) $('finder').focus()
+    if (!typing && panel === 'map' && e.code !== 'KeyM' && /^[\p{L}\d]$/u.test(e.key)) $('finder')?.focus()
     if (!typing && panel && shortcuts[e.code] === panel) {
       e.preventDefault()
       dialog.close()
@@ -1750,11 +2111,15 @@ window.addEventListener('keydown', (e) => {
 })
 window.addEventListener('keyup', (e) => world?.state.keys.delete(e.code))
 window.addEventListener('blur', () => {
-  world?.state.keys.clear()
+  stopMovement()
   mouse.release()
 })
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) audio.update('', 0, false, true)
+  if (document.hidden) {
+    stopMovement()
+    mouse.release()
+    audio.update('', 0, false, true)
+  }
 })
 canvas.onpointerdown = canvas.onpointermove = reveal
 canvas.onwheel = (e) => {
@@ -1764,61 +2129,41 @@ canvas.onwheel = (e) => {
     bar.show()
   } else if (world && active === 'orbit') world.state.orbitDistance += e.deltaY * 0.115
 }
+const filmClock = $('filmClock')
+let displayedSecond = -1
+function filmTimestamp(second: number) {
+  return Math.floor(second / 60) + ':' + String(second % 60).padStart(2, '0')
+}
+function displayFilmTime(time: number) {
+  const tick = Math.round(time * 100) / 100
+  if (scrub.valueAsNumber !== tick) scrub.value = String(tick)
+  const second = Math.floor(time)
+  if (second === displayedSecond) return
+  displayedSecond = second
+  filmClock.textContent = filmTimestamp(second) + ' / ' + filmTimestamp(duration)
+  scrub.setAttribute('aria-valuetext', second + ' von ' + duration + ' Sekunden')
+}
 scrub.max = String(duration)
 scrub.oninput = () => seek(Number(scrub.value))
 function seek(time: number) {
-  time = Math.max(0, Math.min(duration - 0.5, time))
-  if (world?.fitting) {
-    // Still being prepared: go there as soon as there is a picture to show.
-    pendingSeek = time
-    scrub.value = String(time)
-    reveal()
-  } else if (world) {
-    const s = world.state
-    s.filmTime = time
-    const before = s.paused
-    s.paused = false
-    world.render(performance.now())
-    s.paused = before
-    reveal()
-  }
+  if (!world || active !== 'film') return
+  // The slider can send many events between two displayed frames. Keep the
+  // latest requested time and present it once, without advancing the clock.
+  world.state.filmTime = Math.max(0, Math.min(duration - 0.5, time))
+  displayFilmTime(world.state.filmTime)
+  redraw = true
+  reveal()
 }
 $('cinema').onpointermove = reveal
-// Two fingers bring the ship closer.
-const fingers = new Map<number, PointerEvent>()
-const span = () => {
-  const [a, b] = [...fingers.values()]
-  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
-}
-canvas.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'touch') return
-  fingers.set(e.pointerId, e)
-  pinching = (active === 'orbit' || !!world?.state.photo) && fingers.size === 2
-})
-window.addEventListener(
-  'pointermove',
-  (e) => {
-    if (!fingers.has(e.pointerId)) return
-    const before = pinching ? span() : 0
-    fingers.set(e.pointerId, e)
-    if (!pinching || !world) return
-    const change = before / Math.max(20, span())
-    if (world.state.photo) {
-      world.state.photo.zoom(1 / change)
-      bar.show()
-    } else world.state.orbitDistance *= change
-  },
-  true,
-)
-for (const type of ['pointerup', 'pointercancel'] as const)
-  window.addEventListener(type, (e) => {
-    if (fingers.delete(e.pointerId) && !fingers.size) pinching = false
-  })
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault()
   back()
   screenError('Die Grafikverbindung wurde unterbrochen.')
 })
+// Setting hidden=true again still mutates the attribute on every frame.
+function setHidden(element: HTMLElement, hidden: boolean) {
+  if (element.hidden !== hidden) element.hidden = hidden
+}
 const pace = new Pace()
 function loop(now: number) {
   if (active && !pace.ready(now, controls.rate)) {
@@ -1828,8 +2173,11 @@ function loop(now: number) {
   try {
     if (!active) menuFrame(now)
     else if (world) {
-      world.present(now, redraw && onTour() && dialog.open)
-      redraw = false
+      const preview = redraw && (active === 'film' ? !world.state.photo : dialog.open)
+      world.present(now, preview)
+      // A quality change can defer the canvas resize until shaders are
+      // ready. A paused view then needs its preview on that final frame.
+      redraw = preview && world.fitting
       // Not in the middle of the film: new programs would hold it up.
       if (judging && !weak && active !== 'film' && world.overtaxed) {
         weak = true
@@ -1850,14 +2198,21 @@ function loop(now: number) {
           previous = active
           menuDeck = hallDeck(active) >= 0 ? hallDeck(active) : place(active).deck
         }
+        if (active === 'wireless') listenRadio(now)
+      }
+      // Keep rendering previews and tracking the room, but suspend the
+      // walking HUD while a panel or the photo camera owns the controls.
+      if (onTour() && !dialog.open && !world.state.photo) {
+        const s = world.state
         const d = hallDeck(active)
+        touch?.walking(!s.swimming && !s.climbing && s.action?.kind !== 'rise')
         const mailStore = active === 'mail' && s.floor.height(s.view.x, s.view.z) < -1.3716
-        if (active === 'mail' && !dialog.open) menuDeck = mailStore ? 8 : 7
+        if (active === 'mail') menuDeck = mailStore ? 8 : 7
         const upperDining = active === 'third' && s.floor.height(s.view.x, s.view.z) > 1.32
         const onGallery = active === 'squash' && s.floor.height(s.view.x, s.view.z) > 1.4
         const stairDeck = active === 'stairs' ? deckOnStairs(s.floor.tier) : -1
-        if (stairDeck >= 0 && !dialog.open) menuDeck = stairDeck
-        if (!dialog.open && active === 'third') menuDeck = upperDining ? 5 : 6
+        if (stairDeck >= 0) menuDeck = stairDeck
+        if (active === 'third') menuDeck = upperDining ? 5 : 6
         const title =
           active === 'bridge' && s.view.z > place('bridge').length / 2
             ? 'Ruderhaus'
@@ -1905,33 +2260,66 @@ function loop(now: number) {
         const over = deck === title ? 'R.M.S. Titanic' : deck
         if ($('deck').textContent !== over) $('deck').textContent = over
         $('spray').style.opacity = String(s.splash)
-        if (!s.climbing && route?.reached(active, s.current, s.view, s.floor.tier, s.compartment)) {
+        if (!s.climbing && route?.reached(active, s.current, s.view, s.floor, s.compartment)) {
           const arrival = route.mark?.label ?? nameOf(route.goal)
-          if (route instanceof WatchRoute) {
-            route = route.following()
+          if (route instanceof CustomTour || route instanceof BathRound) {
+            if (route instanceof BathRound) advanceMission(route)
+            else route = route.following()
+            notice((route ? 'Angekommen · ' : 'Rundgang beendet · ') + arrival)
+          } else if (route instanceof WatchRoute) {
+            advanceMission(route)
             notice(route ? arrival : 'Brückenrundgang beendet · Freitreppe auf dem A-Deck')
           } else {
             notice('Angekommen · ' + arrival)
             route = undefined
           }
         }
+        const station = route instanceof BridgeDrill && route.atStation(active, s.view) ? route : undefined
+        const fire =
+          route instanceof FireRound
+            ? route.station(active, s.compartment, s.floor.tier, s.view, s.action)
+            : undefined
+        const gym = route instanceof GymRound ? route.station(active, s.view, s.action) : undefined
+        const bath = route instanceof BathRound ? route.station(active, s.view, s.action) : undefined
+        const job =
+          route instanceof MailRound || route instanceof ProvisionRound || route instanceof RadioDrill
+            ? route.station(active, s.view)
+            : undefined
         const guidance =
-          route && !s.swimming && !s.climbing ? route.next(active, s.floor, s.view, s.compartment) : undefined
-        if (!dialog.open) drawMap(s, performance.now(), guidance?.toward)
-        if (now - savedAt > 3500) {
-          savedAt = now
-          storePosition()
-        }
-        $('routeName').hidden = !guidance
+          job ??
+          bath ??
+          gym ??
+          fire ??
+          (station
+            ? {
+                toward: station.face(s.view),
+                distance: 0,
+                label: station.accepts(active, s.view, s.action?.kind)
+                  ? stick
+                    ? 'Goldene Taste antippen'
+                    : 'R drücken'
+                  : 'Zum Instrument drehen',
+              }
+            : route && !s.swimming && !s.climbing
+              ? route.next(active, s.floor, s.view, s.compartment)
+              : undefined)
+        drawMap(s, performance.now(), guidance?.toward)
+        setHidden($('routeName'), !guidance)
         if (!guidance && $('routeName').textContent) $('routeName').textContent = ''
-        $('guide').hidden = !guidance && (d < 0 || !!s.current)
+        setHidden($('guide'), !guidance && (d < 0 || !!s.current))
         if (guidance && route) {
           const { x, z } = guidance.toward
           $('bearing').style.transform =
             'rotate(' + (s.view.yaw + Math.atan2(x - s.view.x, s.view.z - z)) + 'rad)'
-          const goal = route.mark?.label ?? (route.goal.number ? code(route.goal) : route.goal.title)
+          const goal =
+            route instanceof CustomTour
+              ? route.label
+              : (route.mark?.label ?? (route.goal.number ? code(route.goal) : route.goal.title))
           if ($('routeName').textContent !== goal) $('routeName').textContent = goal
-          const text = guidance.label + ' · ' + Math.ceil(guidance.distance) + ' m'
+          const text =
+            station || fire || gym || bath || job
+              ? guidance.label
+              : guidance.label + ' · ' + Math.ceil(guidance.distance) + ' m'
           if ($('stage').textContent !== text) $('stage').textContent = text
         } else if (d >= 0) {
           const p = s.view
@@ -1942,7 +2330,6 @@ function loop(now: number) {
           const text = 'Treppe · ' + Math.round(distance) + ' m'
           if ($('stage').textContent !== text) $('stage').textContent = text
         }
-        if (active === 'wireless') listenRadio(now)
         if (s.night && s.evening && active === 'fore') record('sunset')
         if (s.swimming !== wet) {
           wet = s.swimming
@@ -1957,6 +2344,7 @@ function loop(now: number) {
             )
         }
         const label =
+          (job?.ready ? job.label : undefined) ??
           wireAction() ??
           (active === 'wireless' && radio.running
             ? ''
@@ -1971,20 +2359,20 @@ function loop(now: number) {
           $('meet').dataset.label = label
           $('meet').innerHTML = (stick ? '' : '<kbd>R</kbd>') + label
         }
-        $('meet').hidden =
+        setHidden(
+          $('meet'),
           !label ||
-          (!$('speech').hidden && (!s.action || radio.running) && !wireAction()) ||
-          (s.action?.kind === 'morse' &&
-            (telegram.stage === 'sending' || (telegram.stage === 'receipt' && !$('speech').hidden)))
+            (!$('speech').hidden && !job?.ready && (!s.action || radio.running) && !wireAction()) ||
+            (s.action?.kind === 'morse' &&
+              (telegram.stage === 'sending' || (!job?.ready && telegram.stage === 'receipt' && !$('speech').hidden))),
+        )
       }
       if (active === 'film') {
-        if (pendingSeek !== undefined && !world.fitting) {
-          const to = pendingSeek
-          pendingSeek = undefined
-          seek(to)
-        }
         $('fade').style.opacity = String(world.state.fade)
-        if (pendingSeek === undefined) scrub.value = String(world.state.filmTime)
+        displayFilmTime(world.state.filmTime)
+      } else if (now - savedAt > 3500) {
+        savedAt = now
+        storePosition()
       }
     }
   } catch (err) {

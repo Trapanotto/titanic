@@ -41,6 +41,7 @@ export function scotchAction(p: Walker, room: T.Group): Action | undefined {
   if (!match) return
   return {
     kind: 'furnace',
+    furnaceOpen: match === unit.selected,
     label: match === unit.selected ? 'Feuertür schließen' : 'Feuertür öffnen',
     target: match.key,
     near: true,

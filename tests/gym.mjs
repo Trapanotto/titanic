@@ -80,8 +80,14 @@ try {
       [nearX, nearZ],
       { timeout: 5600 },
     )
-    // Somebody walking past may have made the visitor step aside a little.
-    const from = await p.evaluate(() => ({ ...qa.world.state.view }))
+    // Sample on the actual key events so a passing visitor cannot move us
+    // between Playwright calls before mounting or after dismounting.
+    await p.evaluate(() => {
+      window.addEventListener('keydown', () => (window.mount = { ...qa.world.state.view }), {
+        capture: true,
+        once: true,
+      })
+    })
     await p.keyboard.press('r')
     await action('rise')
     const chosen = await p.evaluate(() => qa.world.state.view)
@@ -93,10 +99,13 @@ try {
       const two = await p.screenshot()
       assert.ok(!one.equals(two), id)
     }
+    await p.evaluate(() => {
+      window.addEventListener('keydown', () => (window.dismount = { ...qa.world.state.view }), { once: true })
+    })
     await p.keyboard.press('r')
     await action('sit')
-    const back = await p.evaluate(() => qa.world.state.view)
-    assert.ok(Math.hypot(from.x - back.x, from.z - back.z) < 0.012, id)
+    const [from, back] = await p.evaluate(() => [window.mount, window.dismount])
+    assert.ok(Math.hypot(from.x - back.x, from.z - back.z) < 0.012, JSON.stringify({ x, z, from, back }))
   }
   await p.evaluate(() => (qa.world.state.night = true))
   await move(0.051, 5.479, 0.124, -0.103)

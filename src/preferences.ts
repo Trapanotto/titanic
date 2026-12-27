@@ -1,7 +1,8 @@
 import { hallDeck, roomByKey } from './manifest.ts'
 import { places } from './catalog.ts'
 import type { Mark } from './navigator.ts'
-import type { Seat } from './walk.ts'
+import { crossWell, deckOnStairs } from './landings.ts'
+import type { Floor, Seat } from './walk.ts'
 
 const prefix = 'titanic.1912.'
 export function readLocal(key: string): unknown {
@@ -117,4 +118,24 @@ export function savedView(raw: unknown): SavedView | undefined {
   )
     return
   return { id, key, label, x, z, yaw, pitch, tier }
+}
+
+// A checkpoint belongs to the re-created room, never to an old Floor object.
+// Half landings share the entrance of their lower deck, while walkways may
+// be several ladders away from the tank top and have cycles back to it.
+export function resumeFloor(entry: Floor, p: Pick<SavedView, 'tier' | 'x' | 'z'>) {
+  if (entry.well) {
+    if (deckOnStairs(p.tier) !== deckOnStairs(entry.tier)) return
+    const floor = entry.well.get(p.tier)
+    if (floor?.clear(p.x, p.z) && crossWell(floor, p) === floor) return floor
+    return
+  }
+  if (entry.tier === p.tier) return entry.clear(p.x, p.z) ? entry : undefined
+  const reachable = new Set([entry])
+  for (const floor of reachable) {
+    for (const { destination } of floor.ladders) {
+      if (destination.tier === p.tier && destination.clear(p.x, p.z)) return destination
+      reachable.add(destination)
+    }
+  }
 }

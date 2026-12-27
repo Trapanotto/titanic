@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Craft, brass, half, pi, sides, rng, type Tick } from './craft.ts'
+import { Craft, group, brass, half, pi, sides, rng, type Tick } from './craft.ts'
 import type { Place } from './catalog.ts'
 import type { Floor } from './walk.ts'
 import { company } from './company.ts'
@@ -200,13 +200,39 @@ function lower(k: Craft, f: Floor, root: T.Group, W: number, L: number, H: numbe
   overhead(a, W, H - 0.12, end, -L)
   winch(a, 1.672, H - 0.12, -8.31)
   f.add(1.829, -8.32, 0.971, 1.175)
-  for (let j = 0; j < 2; j++) a.merge(sack(j), 1.684, 0, -8.055 - j * 0.543, -1.41)
+  a.merge(sack(1), 2.211, 0, -8.31, -1.41)
+  a.shade(1.672, -8.31, 0.757, 0.678)
 
   k.merge(a, 0, -H)
   for (const z of [-5.029, -8.203, -11.57]) lamp(k, root, 0, -0.132, z, 3.758)
 }
 
-export function mail(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place) {
+function mailHoist(root: T.Group, ticks: Tick[], height: number) {
+  const bag = group(root, 1.672, -height, -8.31)
+  bag.name = 'mail-bag'
+  bag.rotation.y = -1.41
+  sack(0, false, false).bake(bag)
+  // The line runs from the lower edge of the fixed ring to the tied neck.
+  const line = group(root, 1.672, -1.65, -8.31)
+  const length = height - 1.65 - 0.78
+  const rope = new Craft()
+  rope.tube(metal, 0, -length / 2, 0, 0.012, length)
+  rope.bake(line)
+  let elapsed = 4
+  root.userData.hoistMail = () => {
+    elapsed = 0
+  }
+  ticks.push((_, dt) => {
+    if (elapsed >= 4 || dt <= 0) return
+    elapsed = Math.min(4, elapsed + dt)
+    const travel = Math.min(1, elapsed / 1.5, (4 - elapsed) / 1.5)
+    const lift = length * 0.57 * travel * travel * (3 - 2 * travel)
+    bag.position.y = -height + lift
+    line.scale.y = 1 - lift / length
+  })
+}
+
+export function mail(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place, plan = false) {
   const W = p.width / 2,
     L = p.length / 2,
     H = p.height
@@ -215,6 +241,7 @@ export function mail(k: Craft, f: Floor, root: T.Group, ticks: Tick[], p: Place)
   stairs(k, f, W, L, H)
   upper(k, f, root, W, L, H)
   lower(k, f, root, W, L, H)
+  if (!plan) mailHoist(root, ticks, H)
   const who = company(root, ticks, undefined, f, 'clean')
   who(-1.356, 0.274, 'worker', -1.47, 0, 0, 'bundle')
   who(1.292, 2.341, 'worker', 1.471)

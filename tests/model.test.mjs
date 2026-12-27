@@ -281,6 +281,40 @@ test('the promenade stays in the sash from the open doorway through the return t
   }
   release(gang)
 })
+test('side passages and open deck doors do not build a second unseen landing', () => {
+  const root = new Group()
+  const network = passage(root, 1, new Set(), new Set())
+  const step = (x, z) => network.update(0, { x, z, yaw: 0, pitch: 0 }, 0.6)
+  const decks = () =>
+    root.children
+      .filter((o) => o.userData.section)
+      .map((o) => levels.indexOf(o.position.y))
+      .sort()
+  step(-62.5, 6)
+  step(38.36, 6.4)
+  step(33.6, 5.32)
+  assert.deepEqual(decks(), [0, 1])
+  step(33.6, 1.31)
+  assert.deepEqual(decks(), [0, 1, 2])
+  const lower = root.children.find((o) => o.userData.section && o.position.y === levels[2])
+  assert.ok(!lower.visible)
+  network.update(1, { x: 29.9, z: 1.31, yaw: 0, pitch: 0 }, 1 / 60)
+  assert.ok(lower.visible)
+  assert.deepEqual(decks(), [0, 1, 2])
+  release(root)
+})
+test('the uphill approach prepares only the landing above the next flight', () => {
+  const root = new Group()
+  const network = passage(root, 3, new Set(), new Set())
+  network.update(3, { x: -56.6, z: 1.31, yaw: 0, pitch: 0 }, 0.6)
+  const sections = root.children.filter((o) => o.userData.section)
+  assert.deepEqual(sections.map((o) => levels.indexOf(o.position.y)).sort(), [1, 2, 3, 4])
+  assert.deepEqual(
+    sections.filter((o) => !o.visible).map((o) => levels.indexOf(o.position.y)),
+    [1],
+  )
+  release(root)
+})
 test('only the exterior view through a closed deck porthole skips neighbouring decks', () => {
   const root = new Group()
   const network = passage(root, 0, new Set(), new Set())

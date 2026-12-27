@@ -36,12 +36,35 @@ try {
       if (tier === 2) {
         await page.evaluate(() => Object.assign(qa.world.state.view, { yaw: Math.PI - 0.556, pitch: -0.367 }))
         await snap(id + '-upper')
+        const position = () =>
+          page.evaluate(() => {
+            const s = qa.world.state
+            const { x, z, yaw, pitch } = s.view
+            return { id: s.id, room: s.compartment?.key, tier: s.floor.tier, x, z, yaw, pitch }
+          })
+        const before = await position()
+        if (id === 'engine') {
+          await page.reload()
+          await page.click('#home.sailing #continue')
+        } else {
+          await page.keyboard.press('f')
+          await page.waitForFunction(() => qa.world.state.id === 'orbit' && !qa.world.fitting)
+          const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('titanic.1912.view')))
+          assert.equal(saved.key, before.room)
+          assert.equal(saved.tier, before.tier)
+          assert.equal(saved.yaw, before.yaw)
+          await page.keyboard.press('f')
+        }
+        await page.waitForFunction((id) => window.qa?.world.state.id === id && !qa.world.fitting, id)
+        assert.deepEqual(await position(), before)
         await page.keyboard.press('m')
         await page.click('[data-action=pin]')
         await page.keyboard.press('m')
         await page.fill('#finder', 'B51')
         await page.click('#found [data-walk]')
-        await page.waitForFunction(() => document.querySelector('#range').textContent.includes('Leiter hinab'))
+        await page.waitForFunction(() =>
+          document.querySelector('#range').textContent.includes('Leiter hinab'),
+        )
       }
     }
     // Save the identical horizontal coordinates at floor level. Neither

@@ -99,3 +99,22 @@ test('walking past a door that swings open leads around the leaf in both directi
           assert.ok(done, JSON.stringify({ direction, speed, rate, depth, at: doorOffset(f, p) }))
         }
 })
+
+test('the squash court door releases the bottom of the gallery stair on a turn', () => {
+  const gate = rooms.find((c) => c.target === 'squash' && c.deck === 7)
+  const {
+    hall,
+    rooms: [here],
+  } = gateFrames(gate)
+  const link = { gate, here, there: hall, fromHall: false }
+  const swing = new GateSwing()
+  const p = { ...insideDoor(here, 1.23), yaw: here.yaw, pitch: 0 }
+  swing.aperture(link, p, 0.016)
+  assert.equal(swing.turn, 1)
+  p.yaw -= Math.PI / 2
+  for (let i = 0; i < 60; i++) swing.aperture(link, p, 1 / 60)
+  assert.equal(swing.turn, 0)
+  p.yaw = here.yaw
+  swing.aperture(link, p, 0.016)
+  assert.equal(swing.turn, 1)
+})

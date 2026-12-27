@@ -101,13 +101,18 @@ export function diners(
   const colours = plain ? homespun : dyes
   type Person = { seat: Seat; look: number; dye: number[]; phase: number; size: number }
   const people: Person[] = []
-  const around: { seat: Seat; identity: number; look: number; dye: number[] }[] = known.map((one) => ({
+  const around = known.map((one) => ({
     ...one,
     look: -1,
+    lady: who.lady.includes(one.identity),
+    distance: 0,
     dye: colours[who.lady.includes(one.identity) ? 1 : 0][0],
   }))
   for (const { seat } of chosen) {
     seat.taken = true
+    // All candidate outfits for this seat have the same neighbours.
+    for (const other of around)
+      other.distance = 1 + Math.hypot(other.seat.x - seat.x, other.seat.z - seat.z) ** 2
     // Whoever is least like the neighbours.
     let best = Infinity,
       look = 0,
@@ -116,17 +121,17 @@ export function diners(
       for (const tone of colours[id % 2]) {
         let likeness = random() * 0.12
         for (const other of around) {
-          const d = 1 + Math.hypot(other.seat.x - seat.x, other.seat.z - seat.z) ** 2
+          const d = other.distance
           // The same coat counts most, then its colour, the face and the pose.
-          const lady = who.lady.includes(other.identity)
           if (other.identity === looks[id]) likeness += (other.dye === tone ? 9 : 1.1) / d
           else if (other.dye === tone) likeness += 0.7 / d
           if (other.look === id) likeness += 1.2 / d
-          if (lady === !!(id % 2)) likeness += 0.35 / d
+          if (other.lady === !!(id % 2)) likeness += 0.35 / d
         }
         if (likeness < best) [best, look, dye] = [likeness, id, tone]
       }
-    around.push({ seat, identity: looks[look], look, dye })
+    const identity = looks[look]
+    around.push({ seat, identity, look, dye, lady: who.lady.includes(identity), distance: 0 })
     people.push({ seat, look, dye, phase: random() * 40, size: 0.97 + random() * 0.05 })
   }
   const company = group(root)
@@ -152,7 +157,10 @@ export function diners(
         company.add(mesh)
         return mesh
       })
-      return { matrix, color, meshes }
+      // A person sways each frame, but the dye at a given instance slot
+      // changes only when the near and distant groups are rearranged.
+      const tones: number[][] = []
+      return { matrix, color, meshes, tones, recolour: false }
     })
     return { own, near, far }
   })
@@ -181,13 +189,21 @@ export function diners(
         const set = close ? near : far,
           slot = close ? n++ : f++
         place.toArray(set.matrix.array, 16 * slot)
-        set.color.array.set(dye, 3 * slot)
+        if (set.tones[slot] !== dye) {
+          set.tones[slot] = dye
+          set.color.array.set(dye, 3 * slot)
+          set.recolour = true
+        }
       }
       for (const [set, c] of [
         [near, n],
         [far, f],
       ] as const) {
-        set.matrix.needsUpdate = set.color.needsUpdate = c > 0
+        if (c) set.matrix.needsUpdate = true
+        if (set.recolour) {
+          set.color.needsUpdate = true
+          set.recolour = false
+        }
         for (const mesh of set.meshes) {
           mesh.count = c
           mesh.visible = c > 0

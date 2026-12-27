@@ -600,15 +600,23 @@ export function passage(
   // The next decks up and down are built before they come into sight, one at a
   // time, so that their programs can be made ready as well, see foresight.ts.
   let rest = 0
-  function prepareAhead(d: number, reach: number, dt: number) {
+  function prepareAhead(d: number, p: Walker, stairwell: boolean, dt: number) {
     if ((rest += dt) < 0.5) return
-    for (let n = 1; n <= reach; n++)
-      for (const next of [d + n, d - n])
-        if (next >= 0 && next <= 9 && !floors.has(next)) {
-          load(next).group.visible = false
-          rest = 0
-          return
-        }
+    // At the stairwell both immediate neighbours are already visible.
+    // Only the transverse landing leads to another flight. A glimpse from
+    // a deck door or a walk along the side passage never needs that floor.
+    let next: number
+    if (stairwell) {
+      if (Math.abs(p.z) > 4.8) return
+      const mid = trunks.find((x) => Math.abs(p.x - x) < 5)
+      if (mid === undefined) return
+      // The descending flight starts at positive x, the ascending one at
+      // negative x. Keep the far landing ready before crossing the midpoint.
+      next = d + (p.x > mid ? 2 : -2)
+    } else next = d < 9 && !floors.has(d + 1) ? d + 1 : d - 1
+    if (next < 0 || next > 9 || floors.has(next)) return
+    load(next).group.visible = false
+    rest = 0
   }
   // A separate exterior passage only shows the fixed lights in the corridor.
   // Cabin lights are part of the individual room behind its own window.
@@ -639,7 +647,7 @@ export function passage(
       if (d < 9) load(d + 1)
     }
     const beside = !exterior && !throughPorthole && dt > 0 && trunks.some((x) => Math.abs(p.x - x) < 21)
-    if (beside) prepareAhead(d, stairwell ? 2 : 1, dt)
+    if (beside) prepareAhead(d, p, stairwell, dt)
     for (const [n, v] of floors) {
       v.group.visible = n === d || (stairwell && Math.abs(n - d) === 1)
       if (Math.abs(n - d) > (beside ? 2 : 1)) {

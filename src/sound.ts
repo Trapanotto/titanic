@@ -1,3 +1,4 @@
+import { ambientTarget } from './ambientTarget.ts'
 import { Foley, type Listener } from './foley.ts'
 import { rng, clamp } from './craft.ts'
 import { fadeAt } from './sequence.ts'
@@ -190,9 +191,11 @@ export class Sound {
     for (let i = 0; i < strokes; i++)
       strike(this.ctx, this.effectBus!, this.ctx.currentTime + 0.02 + i * 0.62, force)
   }
+  private quietIn?: string
   update(id: string, t: number, moving: boolean, paused: boolean, listener?: Listener) {
     const c = this.ctx
-    if (!c) return
+    if (!c || (paused && this.quietIn === id)) return
+    this.quietIn = paused ? id : undefined
     const film = id === 'film',
       open = ['boat', 'promenade', 'fore', 'stern', 'orbit', 'film'].includes(id),
       hot = ['engine', 'boilers'].includes(id)
@@ -206,8 +209,9 @@ export class Sound {
       ? fire.phase / Math.max(1, Math.hypot(dx, dz, fire.y - (listener?.listenerY ?? 1.63)))
       : 0
     const flicker = 1 + 0.16 * Math.sin(31.51 * t) + 0.116 * Math.sin(17.61 * t) + 0.097 * Math.sin(27 * t)
-    this.draught!.gain.setTargetAtTime(run * reach * flicker * 0.326, c.currentTime, 0.086)
-    this.flue!.pan.setTargetAtTime(
+    ambientTarget(this.draught!.gain, run * reach * flicker * 0.326, c.currentTime, 0.086)
+    ambientTarget(
+      this.flue!.pan,
       listener
         ? clamp(
             (dx * Math.cos(listener.yaw) - dz * Math.sin(listener.yaw)) / Math.max(1, Math.hypot(dx, dz)),
@@ -218,22 +222,24 @@ export class Sound {
       c.currentTime,
       0.066,
     )
-    this.tap!.gain.setTargetAtTime(
+    ambientTarget(
+      this.tap!.gain,
       listener?.tap ? 0.084 * run * (1 + 0.077 * Math.sin(26 * t) + 0.057 * Math.sin(37 * t)) : 0,
       c.currentTime,
       0.049,
     )
-    this.sea!.gain.setTargetAtTime(
+    ambientTarget(
+      this.sea!.gain,
       run * (film ? 0.07 : open ? 0.134 : hot ? 0.142 : 0.034) * swell,
       c.currentTime,
       0.22,
     )
-    this.wind!.gain.setTargetAtTime(
-      run * (open ? 0.022 * (1 + 2.6 * this.aloft) : hot ? 0.021 : 0.005) * swell,
-      c.currentTime,
-      0.19,
-    )
-    this.motor!.gain.setTargetAtTime(
+    const wind = film
+      ? 0.014 + 0.03 * clamp((t - 38) / 20) * (1 - fadeAt(64, 70, t))
+      : (open ? 0.022 * (1 + 2.6 * this.aloft) : hot ? 0.021 : 0.005) * swell
+    ambientTarget(this.wind!.gain, run * wind, c.currentTime, film && !paused ? 0.15 : 0.19)
+    ambientTarget(
+      this.motor!.gain,
       run * (hot ? 0.043 : film ? 0.024 : 0.008) * (film ? 1 - fadeAt(15, 19, t) : 1),
       c.currentTime,
       0.19,
@@ -247,13 +253,6 @@ export class Sound {
     if (moving && !this.samples?.buffers.has('wood') && c.currentTime - this.lastFoot > 0.435) {
       this.tone(hot ? 1760 : 585, 97, 0.255, 0.206, true)
       this.lastFoot = c.currentTime
-    }
-    if (film) {
-      this.wind!.gain.setTargetAtTime(
-        0.014 + 0.03 * clamp((t - 38) / 20) * (1 - fadeAt(64, 70, t)),
-        c.currentTime,
-        0.15,
-      )
     }
   }
 }

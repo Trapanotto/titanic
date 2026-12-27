@@ -31,6 +31,7 @@
 }
 .touch #hud .top [data-action='back'],
 .touch #hud #more,
+.touch #hud #crawl,
 .touch #hud #jump {
   width: 44px;
   height: 44px;
@@ -62,7 +63,7 @@
   padding: 2px;
   opacity: 0.92;
 }
-.touch #hud:has(#sheet:not([hidden])) :is(#minimap, #jump, #meet) {
+.touch #hud:has(#sheet:not([hidden])) :is(#minimap, #jump, #crawl, #meet) {
   visibility: hidden;
 }
 #sheet {
@@ -176,12 +177,26 @@
 #stick.run {
   border-color: var(--gold);
 }
+.touch #hud #crawl,
 .touch #hud #jump {
   position: absolute;
   right: calc(var(--edge-right) + 4px);
   bottom: calc(var(--edge-bottom) + 6px);
   width: 54px;
   height: 54px;
+}
+.touch #hud #crawl {
+  bottom: calc(var(--edge-bottom) + 72px);
+}
+#crawl svg {
+  transform: rotate(180deg);
+}
+.touch #hud #crawl[aria-pressed='true'] {
+  background: var(--gold);
+  color: #071522;
+}
+.touch #hud #jump:disabled {
+  opacity: 0.4;
 }
 .touch #hud #meet {
   left: auto;
@@ -205,20 +220,47 @@
   font-size: 12px;
 }
 .touch #speech {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-height: calc(100dvh - var(--edge-top) - var(--edge-bottom) - 62px);
   bottom: calc(var(--edge-bottom) + 6px);
   width: min(560px, calc(100vw - 2 * var(--stick) - 90px));
   padding: 10px 18px 8px;
 }
-.touch #hud:has(#speech:not([hidden])) #meet {
-  bottom: calc(var(--edge-bottom) + 72px);
-  right: calc(var(--edge-right) + 4px);
+.touch #speech #words {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.touch #hud #follow {
+  flex: none;
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+}
+@media (orientation: landscape) {
+  /* Keep the entire gold button clear of both movement buttons. */
+  .touch #hud:has(#speech:not([hidden])) #crawl {
+    bottom: calc(var(--edge-bottom) + 6px);
+    right: calc(var(--edge-right) + 68px);
+  }
+  .touch #hud:has(#speech:not([hidden])) #meet {
+    bottom: calc(var(--edge-bottom) + 72px);
+    right: calc(var(--edge-right) + 4px);
+    max-width: 132px;
+    padding: 0 8px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
 }
 .touch #status {
   bottom: auto;
   top: calc(var(--edge-top) + 56px);
 }
 /* Outside, one finger circles the ship and two change the distance. */
-.touch #hud.outside :is(#jump, #stick) {
+.touch #hud.outside :is(#jump, #crawl, #stick) {
   display: none;
 }
 .touch #hud #aboard {
@@ -240,6 +282,10 @@
   width: max-content;
 }
 @media (orientation: portrait) {
+  .touch #hud #crawl {
+    bottom: calc(var(--edge-bottom) + 6px);
+    right: calc(var(--edge-right) + 68px);
+  }
   .touch #guide {
     top: calc(var(--edge-top) + 56px);
     left: var(--edge-left);
@@ -251,11 +297,9 @@
     bottom: calc(var(--edge-bottom) + 74px);
     max-width: calc(100vw - var(--stick) - 80px);
   }
-  .touch #speech,
-  .touch #hud:has(#speech:not([hidden])) #meet {
-    bottom: calc(var(--edge-bottom) + var(--stick) + 34px);
-  }
   .touch #speech {
+    bottom: calc(var(--edge-bottom) + var(--stick) + 34px);
+    max-height: calc(100dvh - var(--edge-top) - var(--edge-bottom) - var(--stick) - 100px);
     width: calc(100vw - 36px);
   }
   .touch #hud:has(#speech:not([hidden])) #meet {
@@ -297,7 +341,7 @@
 }
 
 /* Nothing of the next room can be used while the last picture still stands. */
-body:has(#fitting.show) :is(#meet, #jump) {
+body:has(#fitting.show) :is(#meet, #jump, #crawl) {
   visibility: hidden;
 }
 /* Lying flat there is only a narrow strip between the menu and the links. */
@@ -315,12 +359,43 @@ body:has(#fitting.show) :is(#meet, #jump) {
     height: 4px;
   }
 }
-/* The photo bar takes the lower edge. */
-.photographing #stick {
-  margin-bottom: 128px;
+/* Keep both thumbs above the photo controls, even in short landscape views. */
+.photographing {
+  --photo-bottom: calc(154px + env(safe-area-inset-bottom));
 }
-@media (max-height: 570px) {
-  .photographing #stick {
-    margin-bottom: 0;
+.photographing #stick,
+#photo .lift {
+  bottom: var(--photo-bottom);
+}
+#photo:not(.bare) .lift {
+  position: absolute;
+  right: var(--edge-right);
+  display: grid;
+  gap: 10px;
+  pointer-events: auto;
+}
+#photo .lift button {
+  width: 52px;
+  height: 52px;
+  background: #08182fb8;
+  touch-action: none;
+  user-select: none;
+}
+#photo .lift button:active {
+  color: var(--gold);
+  border-color: currentColor;
+}
+#photo [data-photo-lift='-1'] svg {
+  transform: rotate(180deg);
+}
+@media (max-width: 440px) {
+  .photographing {
+    --photo-bottom: calc(174px + env(safe-area-inset-bottom));
+  }
+  #photo label {
+    min-width: 0;
+  }
+  #photo label span {
+    flex-direction: column;
   }
 }

@@ -9,6 +9,7 @@ export const focals = [14, 200] as const
 
 // The moment stands still while the camera leaves the visitor's head.
 export class PhotoCamera {
+  lift = 0
   yaw = 0
   pitch = 0
   roll = 0
@@ -22,6 +23,36 @@ export class PhotoCamera {
   readonly reach: number
   readonly pace: number
   private velocity = [0, 0, 0]
+  private snapshot: number[] = []
+  private settling = 0
+  private drawn = 0
+  invalidate() {
+    this.snapshot = []
+  }
+  // Leave time for reflections and temporal sampling. Refresh occasionally
+  // for late assets, but keep polling the controls at the normal frame rate.
+  needsFrame(now: number, high: boolean, level: number) {
+    const view = [
+      this.x,
+      this.y,
+      this.z,
+      this.yaw,
+      this.pitch,
+      this.roll,
+      this.focal,
+      this.exposure,
+      +high,
+      level,
+    ]
+    if (view.some((value, i) => value !== this.snapshot[i])) {
+      this.snapshot = view
+      this.settling = high ? 16 : 4
+    }
+    if (this.settling > 0) this.settling--
+    else if (now - this.drawn < 500) return false
+    this.drawn = now
+    return true
+  }
   private readonly floor: Floor | undefined
   private readonly walls: boolean
   private readonly sea: number
@@ -79,7 +110,10 @@ export class PhotoCamera {
     ]
     // It glides to a halt.
     const ease = 1 - Math.exp(-dt * 7)
-    for (let i = 0; i < 3; i++) this.velocity[i] += (goal[i] - this.velocity[i]) * ease
+    for (let i = 0; i < 3; i++) {
+      this.velocity[i] += (goal[i] - this.velocity[i]) * ease
+      if (!goal[i] && Math.abs(this.velocity[i]) < 0.00001) this.velocity[i] = 0
+    }
     const [dx, dy, dz] = this.velocity.map((n) => n * dt)
     if (this.allowed(this.x + dx, this.y, this.z)) this.x += dx
     if (this.allowed(this.x, this.y + dy, this.z)) this.y += dy

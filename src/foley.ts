@@ -1,3 +1,4 @@
+import { ambientTarget } from './ambientTarget.ts'
 import { clamp, rng } from './craft.ts'
 import { hallDeck } from './manifest.ts'
 
@@ -121,19 +122,22 @@ export class Foley {
     const wind = (open ? (wet ? 0.56 : 1.13) : 0.032 + 0.592 * air) * (1 + 0.16 * Math.sin(t * 0.44))
     // In the film the night is calm: wind and waves leave room for the ship.
     const calm = id === 'film' ? 0.42 : 1
-    this.wind.gain.setTargetAtTime(paused ? 0 : wind * calm, now, 0.29)
-    this.motor.gain.setTargetAtTime(
+    ambientTarget(this.wind.gain, paused ? 0 : wind * calm, now, 0.29)
+    ambientTarget(
+      this.motor.gain,
       paused ? 0 : (hot ? 0.194 * transmission : open ? 0.019 : 0.034 + 0.106 * machinery) * stop,
       now,
       0.32,
     )
-    this.bass.frequency.setTargetAtTime(hot ? 7400 * transmission : 135 + machinery * 1070, now, 0.25)
-    this.filter.frequency.setTargetAtTime(
+    ambientTarget(this.bass.frequency, hot ? 7400 * transmission : 135 + machinery * 1070, now, 0.25)
+    ambientTarget(
+      this.filter.frequency,
       open ? 14000 - 13790 * sub : quiet ? (s?.gallery ? 691 : 210) + air * 9180 : 522 + air * 8800,
       now,
       0.09,
     )
-    this.waves.gain.setTargetAtTime(
+    ambientTarget(
+      this.waves.gain,
       paused
         ? 0
         : wet

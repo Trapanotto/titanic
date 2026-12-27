@@ -18,7 +18,9 @@ type Stop = Position & { align?: number; through?: boolean; extend?: Position; l
 export type Instruction = { toward: Position; distance: number; label: string }
 // Cache a distance field for just the current leg. Furniture is installed
 // on approach, so changes to the floor invalidate the field automatically.
+const lookAhead = 68
 class Field {
+  private path = new Int32Array(lookAhead + 1)
   width: number
   rows: number
   origin: Position
@@ -127,24 +129,31 @@ class Field {
     if (cell < 0) return
     const width = this.width,
       dist = this.distance
-    const path = [cell]
-    while (dist[cell] > 0) {
-      const col = cell % width
-      const next = [width, -width, ...(col > 0 ? [-1] : []), ...(col + 1 < width ? [1] : [])].find(
-        (d) => dist[cell + d] === dist[cell] - 1,
-      )
-      if (!next) return
-      cell += next
-      path.push(cell)
+    // The distance field already contains the full length. Only trace the
+    // visible prefix unless the endpoint decides between several doors.
+    const steps = dist[cell]
+    const horizon = Math.min(steps, lookAhead)
+    const trace = this.exits.length === 1 ? horizon : steps
+    const path = this.path
+    for (let i = 1; i <= trace; i++) {
+      const next = steps - i
+      // Preserve the tie-break order at junctions. Never wrap between rows.
+      if (dist[cell + width] === next) cell += width
+      else if (dist[cell - width] === next) cell -= width
+      else if (cell % width > 0 && dist[cell - 1] === next) cell--
+      else if (cell % width < width - 1 && dist[cell + 1] === next) cell++
+      else return
+      if (i <= horizon) path[i] = cell
     }
-    const end = this.point(cell)
-    const exit = this.exits.reduce((best, v) => (length(end, best) < length(end, v) ? best : v))
-    let toward: Position = path.length > 1 ? this.point(path[1]) : exit
-    for (let i = Math.min(path.length - 1, 68); i >= 1; i--) {
-      if (this.visible(p, this.point(path[i]))) {
-        toward = this.point(path[i])
-        break
-      }
+    let exit = this.exits[0]
+    if (this.exits.length > 1) {
+      const end = this.point(cell)
+      exit = this.exits.reduce((best, v) => (length(end, best) < length(end, v) ? best : v))
+    }
+    let toward: Position = exit
+    for (let i = horizon; i >= 1; i--) {
+      toward = this.point(path[i])
+      if (this.visible(p, toward)) break
     }
     // Keep pointing through the threshold after passing the approach
     // point, including when walking backwards or resuming inside a doorway.
@@ -159,7 +168,7 @@ class Field {
     return {
       toward,
       label: exit.label,
-      distance: Math.max(length(p, exit), (path.length - 1) * this.spacing),
+      distance: Math.max(length(p, exit), steps * this.spacing),
     }
   }
 }
@@ -326,7 +335,8 @@ export class Navigator {
     this.goal = goal
     this.mark = mark
   }
-  reached(id: string, current: Room | undefined, p: Position, tier = 0, compartment?: Room) {
+  reached(id: string, current: Room | undefined, p: Position, level: number | Floor = 0, compartment?: Room) {
+    const tier = typeof level === 'number' ? level : level.tier
     if (compartment && compartment.key !== this.goal.key) return false
     if (this.mark)
       return (
@@ -336,6 +346,19 @@ export class Navigator {
         length(p, this.mark) < (this.mark.precise ? 0.27 : 0.46)
       )
     if (this.goal.target === 'stairs' && id === 'stairs') return this.goal.deck === tier + 1 && p.z > 1.63
+    // A staircase changes the displayed deck halfway up. Keep guiding
+    // until the visitor has actually stepped onto the destination level.
+    if (this.goal.target === id && typeof level !== 'number') {
+      const door =
+        id === 'mail'
+          ? mailDoor(this.goal.deck)
+          : id === 'third'
+            ? thirdDoor(this.goal.deck)
+            : id === 'squash'
+              ? squashEntrance(this.goal.deck)
+              : undefined
+      if (door) return Math.abs(level.height(p.x, p.z) - level.height(door.x, door.z)) < 0.001
+    }
     if (this.goal.target === 'mail' && id === 'mail') return this.goal.deck === mailDeckAt(p)
     if (this.goal.target === 'third' && id === 'third') return this.goal.deck === thirdDeckAt(p)
     if (this.goal.target === 'squash' && id === 'squash')

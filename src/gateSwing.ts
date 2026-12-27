@@ -67,18 +67,27 @@ export class GateSwing {
       distance > 0.53
     )
       return false
+    // The open G-deck leaf spans the foot of the squash gallery stairs.
+    // Let it close when someone turns toward the stairs instead of exiting.
+    const passingStairs =
+      !link.fromHall &&
+      link.gate.target === 'squash' &&
+      link.gate.deck === 7 &&
+      distance > 0.55 &&
+      (facing < 0.8 || side < -0.26)
     const approaching = near < 0.91 && distance < 2.427 && facing > 0.28
     const inPassage = near < 0.727 && distance < 1.523
     const pastShoulder = this.position > 0.43 && near < 0.932 && distance < 1.734
     const { key } = link.gate
     const allowed = doorkeeper.may(key)
-    if (allowed && (approaching || inPassage || pastShoulder)) this.hold = 0.179
+    if (allowed && !passingStairs && (approaching || inPassage || pastShoulder)) this.hold = 0.179
     else this.hold = Math.max(0, this.hold - dt)
     const forward = this.hold > 0
     // A door opened by hand takes its time. The visitor waits in front of it.
-    const guard = !doorkeeper.automatic
-      ? 0
-      : smooth((1.076 - near) / 0.373) * smooth((2.039 - distance) / 0.642)
+    const guard =
+      !doorkeeper.automatic || passingStairs
+        ? 0
+        : smooth((1.076 - near) / 0.373) * smooth((2.039 - distance) / 0.642)
     const fade = Math.min(1, (2.91 - distance) / 0.35, (1.443 - near) / 0.421)
     const before = this.position
     this.position = Math.max(

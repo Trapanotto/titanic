@@ -18,26 +18,27 @@ const works = [
   ['landscape', 1200 / 928],
 ] as const
 const pictures = new Map<string, T.MeshStandardMaterial>()
-const ready: Promise<void>[] = []
 function painting(name: (typeof works)[number][0]) {
   if (!pictures.has(name)) {
     const map = new T.Texture()
     if (typeof window !== 'undefined') {
-      ready.push(
-        picture(`${name}.jpg`)
-          // A picture that will not come leaves a dark canvas in its frame.
-          .catch(() => {
-            const blank = document.createElement('canvas')
-            blank.width = blank.height = 4
-            const g = blank.getContext('2d')!
-            g.fillStyle = '#4a3f33'
-            g.fillRect(0, 0, 4, 4)
-            return blank
-          })
-          .then((image) => {
-            map.image = image
-            map.needsUpdate = true
-          }),
+      // Keep the same shader and material even if the download stalls.
+      const blank = document.createElement('canvas')
+      blank.width = blank.height = 4
+      const g = blank.getContext('2d')!
+      g.fillStyle = '#4a3f33'
+      g.fillRect(0, 0, 4, 4)
+      map.image = blank
+      map.needsUpdate = true
+      void picture(`${name}.jpg`).then(
+        (image) => {
+          // WebGL's immutable storage cannot grow from 4x4 to the real size.
+          // Drop the allocation, keeping the shared texture in every frame.
+          map.dispose()
+          map.image = image
+          map.needsUpdate = true
+        },
+        () => {}, // Keep the dark canvas if the painting is unavailable.
       )
     }
     map.colorSpace = T.SRGBColorSpace
@@ -72,12 +73,9 @@ export function hang(
   }
   k.put(g, painting(name), [x, y, z], [1, 1, 1], [0, yaw, 0])
 }
-// A TextureLoader started by the first landing can miss the warm-up render.
-// Decode alongside the sky and explicitly upload even the canvases behind us.
-export async function landingPictures() {
-  const maps = works.map(([name]) => painting(name).map!)
-  await Promise.all(ready)
-  return maps
+// Start decoding alongside the sky. A late picture must never delay boarding.
+export function landingPictures() {
+  return works.map(([name]) => painting(name).map!)
 }
 // Carved oak pineapple on top of a newel.
 export function pineapple(k: Craft, x: number, y: number, z: number, size = 1) {

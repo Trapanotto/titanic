@@ -65,3 +65,42 @@ test('Moving a piece restores the original order first', () => {
   look(0)
   assert.equal(mesh.count, 60)
 })
+
+test('after stopping, only views still in use retain distant details', (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const { scene, look } = stage()
+  const mesh = row(120)
+  scene.add(mesh)
+  look(0)
+  look(45)
+  look(100)
+  now = 1499
+  look(45)
+  assert.ok(places(mesh).includes(0))
+  now = 1501
+  look(100)
+  const kept = places(mesh)
+  assert.ok(!kept.includes(0))
+  assert.ok(kept.includes(45) && kept.includes(100))
+  now = 3100
+  look(100)
+  assert.ok(!places(mesh).includes(45))
+  look(0)
+  assert.ok(places(mesh).includes(0))
+  mesh.dispose()
+})
+
+test('a busy set of reflections keeps the recently reused viewpoint', (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now++)
+  const { scene, look } = stage()
+  const mesh = row(100)
+  scene.add(mesh)
+  look(0)
+  for (let x = 40; x < 63; x++) look(x)
+  look(0)
+  look(80)
+  assert.ok(places(mesh).includes(0))
+  mesh.dispose()
+})

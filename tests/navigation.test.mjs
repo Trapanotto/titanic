@@ -345,3 +345,48 @@ test('only the twenty-three sliding windows respond to a direct gaze', () => {
     }
   }
 })
+
+test('long legs retain full detour distance while steering only to a nearby waypoint', () => {
+  const goal = rooms.find((c) => c.deck === 4 && c.number)
+  const id = hallId(4)
+  const floor = new Floor(200, 24)
+  const mark = { id, goal, x: 95, z: 0, tier: 0, label: 'Ziel' }
+  const route = new Navigator(goal, mark)
+  const from = { x: -95, z: 0 }
+  const straight = route.next(id, floor, from)
+  assert.ok(Math.abs(straight.distance - 190) < 0.15)
+  assert.ok(straight.toward.x > -90 && straight.toward.x < -85)
+  floor.add(60, 0, 2, 16)
+  const around = route.next(id, floor, from)
+  assert.ok(around.distance > 206 && around.distance < 208)
+  assert.ok(Math.hypot(around.toward.x - from.x, around.toward.z - from.z) < 10)
+  // A short leg must not use cells left behind in the reusable buffer.
+  const end = route.next(id, floor, { x: 94.95, z: 0 })
+  assert.deepEqual(end.toward, { x: 95, z: 0, label: 'Zur Markierung' })
+  assert.deepEqual(route.next(id, floor, from), around)
+})
+
+test('linked rooms only report arrival on a landing, in both directions', () => {
+  for (const [id, x, z] of [
+    ['mail', 0, -2.67],
+    ['third', 0, -3.81],
+    ['squash', 0, 7.1],
+  ]) {
+    const root = new Group()
+    try {
+      const f = interior(root, placeFor(id), [])
+      for (const goal of rooms.filter((c) => c.target === id)) {
+        const nav = new Navigator(goal)
+        const p = { x, z, yaw: 0, pitch: 0 }
+        assert.ok(f.clear(x, z))
+        assert.equal(nav.reached(id, undefined, p, f), false, goal.title)
+        for (let i = 0; i < 100 && !nav.reached(id, undefined, p, f); i++) step(f, p, nav.next(id, f, p))
+        assert.ok(nav.reached(id, undefined, p, f), goal.title)
+        const end = landing(id, {}, hallId(goal.deck), goal)
+        assert.equal(f.height(p.x, p.z), f.height(end.x, end.z), goal.title)
+      }
+    } finally {
+      release(root)
+    }
+  }
+})

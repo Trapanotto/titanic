@@ -27,7 +27,7 @@ export const watchStops: Mark[] = [
 ]
 
 export class WatchRoute extends Navigator {
-  private index: number
+  readonly index: number
   constructor(index = 0) {
     const point = watchStops[index]
     super(point.goal, { ...point, label: index + 1 + '/' + watchStops.length + ' · ' + point.label })

@@ -59,6 +59,7 @@
       </section>
       <footer>
         <div class="links">
+          <button data-action="missions" data-icon="compass">Missionen</button>
           <button data-action="map" data-icon="map">Deckplan</button>
           <button data-action="help" data-icon="keys">Steuerung</button>
           <button data-action="info" data-icon="book">Geschichte</button>
@@ -111,6 +112,7 @@
         <button data-action="back" data-icon="close" aria-label="Film beenden"></button>
         <button data-action="pause" data-icon="pause" aria-label="Pause"></button>
         <input id="scrub" type="range" min="0" max="80" step=".01" value="0" aria-label="Filmposition" />
+        <span id="filmClock" aria-hidden="true"></span>
         <button data-icon="volume" data-action="sound" aria-label="Ton ausschalten"></button>
         <button data-icon="camera" data-action="photo" aria-label="Fotomodus (P)"></button>
         <button data-icon="expand" data-action="full" aria-label="Vollbild"></button>

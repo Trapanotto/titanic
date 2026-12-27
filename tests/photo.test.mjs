@@ -37,3 +37,24 @@ test('outdoors it neither dives nor leaves the ship behind', () => {
   for (let i = 0; i < 6000; i++) photo.fly(1 / 60, 1, 1, 0, true)
   assert.ok(Math.hypot(photo.x - 10, photo.y - 20, photo.z) <= 42)
 })
+
+test('still photos settle, refresh late assets and wake on any change', () => {
+  const photo = new PhotoCamera(eye(10, 20, 0), undefined, false, 3, 42)
+  for (let i = 0; i < 16; i++) assert.ok(photo.needsFrame(i * 10, true, 0))
+  assert.equal(photo.needsFrame(649, true, 0), false)
+  assert.ok(photo.needsFrame(650, true, 0))
+  let now = 660
+  for (const key of ['x', 'y', 'z', 'pitch', 'yaw', 'roll', 'exposure', 'focal']) {
+    photo[key] += 0.01
+    for (let i = 0; i < 4; i++) assert.ok(photo.needsFrame(now++, false, 0))
+    assert.equal(photo.needsFrame(now++, false, 0), false)
+  }
+  photo.invalidate()
+  assert.ok(photo.needsFrame(now++, false, 0))
+  photo.fly(0.1, 1, 0, 0, false)
+  for (let i = 0; i < 180; i++) {
+    photo.fly(1 / 60, 0, 0, 0, false)
+    photo.needsFrame(now++, false, 0)
+  }
+  assert.equal(photo.needsFrame(now, false, 0), false)
+})

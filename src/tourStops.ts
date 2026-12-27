@@ -1,7 +1,7 @@
 import { mailDeckAt, thirdDeckAt } from './mealDoors.ts'
 import { bathStops } from './bathStops.ts'
 import { sections } from './stokeholds.ts'
-import { rooms } from './manifest.ts'
+import { nearestGate, rooms } from './manifest.ts'
 import { place } from './catalog.ts'
 import type { Mark } from './navigator.ts'
 
@@ -84,6 +84,12 @@ const points: [string, string, number, number, number, number][] = [
   ['engine', 'Manöverstand', 0.241, 6.254, -1.207, -0.023],
   ['engine', 'Kurbeltrieb', 0.122, 1.875, -1.545, 0.305],
   ['engine', 'Kreuzkopf', -9.781, 6.29, -1.141, 0.216],
+  ['bridge', 'Dampfpfeife', 11.772, -0.93, 0, -0.32],
+  ['promenade', 'Hund an Backbord', 6.95, -11.96, 0, -0.6],
+  ['promenade', 'Kreisel an Steuerbord', 5, 12, pi - 0.53, -0.7],
+  ['mail', 'Katze am Sortiertisch', 1.23, 3.1, -pi / 2, -0.7],
+  ['reception', 'Flügel im Empfangssalon', -11.68, -3.984, 0.072, -0.239],
+  ['dining', 'Speisekarte am Buffet', 1.024, -9.02, 0, -0.48],
 ]
 export const tourStops: TourStop[] = [
   ...bathStops,
@@ -94,12 +100,15 @@ export const tourStops: TourStop[] = [
     z,
     yaw,
     pitch,
-    goal: rooms.find(
-      (c) =>
-        c.target === id &&
-        (id !== 'mail' || c.deck === mailDeckAt({ x, z })) &&
-        (id !== 'third' || c.deck === thirdDeckAt({ x, z })),
-    )!,
+    goal:
+      id === 'promenade'
+        ? nearestGate(1, id, x, Math.sign(z))
+        : rooms.find(
+            (c) =>
+              c.target === id &&
+              (id !== 'mail' || c.deck === mailDeckAt({ x, z })) &&
+              (id !== 'third' || c.deck === thirdDeckAt({ x, z })),
+          )!,
     index: bathStops.length + i,
     precise: true,
     tier: 0,

@@ -19,25 +19,51 @@ export function minimap(button: HTMLButtonElement) {
   const r = canvas.width / 2
   const white = '#fff2d7'
   const gold = '#f1c682'
-  let previous = '',
-    last = -Infinity
+  let last = -Infinity
+  // Reuse the last sample instead of formatting coordinates on every tick.
+  let previous:
+    | {
+        id: string
+        floor: Floor
+        tier: number
+        blocks: number
+        x: number
+        z: number
+        yaw: number
+        tx?: number
+        tz?: number
+      }
+    | undefined
   return (s: Location, now: number, toward?: Point) => {
     const { id, floor, view: p } = s
-    button.hidden = id === 'orbit' || s.swimming
+    const hidden = id === 'orbit' || s.swimming
+    if (button.hidden !== hidden) button.hidden = hidden
     if (button.hidden || now - last < 32) return
     last = now
-    const key = [
+    if (
+      previous &&
+      previous.id === id &&
+      previous.floor === floor &&
+      previous.tier === floor.tier &&
+      previous.blocks === floor.blocks.length &&
+      Math.abs(previous.x - p.x) < 0.005 &&
+      Math.abs(previous.z - p.z) < 0.005 &&
+      Math.abs(previous.yaw - p.yaw) < 0.0005 &&
+      previous.tx === toward?.x &&
+      previous.tz === toward?.z
+    )
+      return
+    previous = {
       id,
-      floor.tier,
-      floor.blocks.length,
-      p.x.toFixed(2),
-      p.z.toFixed(2),
-      p.yaw.toFixed(3),
-      toward?.x,
-      toward?.z,
-    ].join('/')
-    if (previous === key) return
-    previous = key
+      floor,
+      tier: floor.tier,
+      blocks: floor.blocks.length,
+      x: p.x,
+      z: p.z,
+      yaw: p.yaw,
+      tx: toward?.x,
+      tz: toward?.z,
+    }
     const d = hallDeck(id)
     const doors = deckDoors(id)
     const metres = doors.length ? 15 : d >= 0 ? 10.6 : 7.8

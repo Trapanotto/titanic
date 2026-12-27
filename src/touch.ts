@@ -3,7 +3,7 @@
 // once in a while waits behind one button, so that the ship fills the screen.
 import { icon } from './icons.ts'
 
-export type Stick = { x: number; y: number; run: boolean }
+export type Stick = { x: number; y: number; run: boolean; crawl: boolean }
 
 const entries = [
   ['map', 'map', 'Deckplan'],
@@ -24,19 +24,24 @@ export const touchHelp = [
   ['Rennen', 'Stick weit hinausziehen'],
   ['Umsehen', 'Rechts über das Bild wischen'],
   ['Tür · Gespräch · Gegenstand', 'Goldene Taste rechts'],
-  ['Springen', 'Pfeiltaste rechts unten'],
+  ['Springen', 'Doppelpfeil nach oben'],
+  ['Kriechen · Aufrichten', 'Doppelpfeil nach unten antippen'],
   ['An der Reling über Bord', 'Springen'],
   ['Ziel im Grundriss wählen', 'Minikarte antippen'],
-  ['Außenansicht zoomen', 'Zwei Finger'],
+  ['Außenansicht und Fotomodus zoomen', 'Zwei Finger'],
+  ['Kamerahöhe im Fotomodus', 'Doppelpfeil gedrückt halten'],
   ['Deckplan, Wege und Weiteres', 'Menü oben rechts'],
 ]
 
-export function touchControls(hud: HTMLElement, keys: () => Set<string> | undefined, jump: () => void) {
-  const stick: Stick = { x: 0, y: 0, run: false }
+export function touchControls(hud: HTMLElement, jump: () => void) {
+  const stick: Stick = { x: 0, y: 0, run: false, crawl: false }
   document.documentElement.classList.add('touch')
   hud.insertAdjacentHTML(
     'beforeend',
     '<div id="stick" aria-hidden="true"><i></i></div>' +
+      '<button id="crawl" aria-label="Kriechen" aria-pressed="false">' +
+      icon('jump') +
+      '</button>' +
       '<button id="jump" aria-label="Springen">' +
       icon('jump') +
       '</button>' +
@@ -54,6 +59,8 @@ export function touchControls(hud: HTMLElement, keys: () => Set<string> | undefi
   const find = (id: string) => hud.querySelector<HTMLElement>('#' + id)!
   const ring = find('stick'),
     knob = ring.firstElementChild as HTMLElement,
+    crawl = find('crawl'),
+    leap = find('jump') as HTMLButtonElement,
     more = find('more'),
     sheet = find('sheet')
 
@@ -67,16 +74,9 @@ export function touchControls(hud: HTMLElement, keys: () => Set<string> | undefi
     stick.x = dx * pace
     stick.y = -dy * pace
     stick.run = far > reach * 1.55
-    ring.classList.toggle('run', stick.run)
+    ring.classList.toggle('run', stick.run && !stick.crawl)
     const shown = far ? (share * reach) / far : 0
     knob.style.transform = `translate(${dx * shown}px,${dy * shown}px)`
-    // Ladders are climbed with the same two keys as on a keyboard.
-    for (const [code, on] of [
-      ['ArrowUp', stick.y > 0.4],
-      ['ArrowDown', stick.y < -0.4],
-    ] as const)
-      if (on) keys()?.add(code)
-      else keys()?.delete(code)
   }
   const follow = (e: PointerEvent) => {
     if (e.pointerId !== finger) return
@@ -91,12 +91,22 @@ export function touchControls(hud: HTMLElement, keys: () => Set<string> | undefi
     follow(e)
   })
   ring.addEventListener('pointermove', follow)
-  ring.addEventListener('lostpointercapture', (e) => {
-    if (e.pointerId !== finger) return
+  // A modal, a change of mode or a hidden tab can interrupt a drag
+  // before the browser sends a pointer-up event.
+  function releaseStick() {
+    if (finger < 0) return
+    const id = finger
     finger = -1
-    ring.classList.remove('held')
-    lean(0, 0)
-  })
+    if (ring.hasPointerCapture(id)) ring.releasePointerCapture(id)
+    ring.classList.remove('held', 'run')
+    stick.x = stick.y = 0
+    stick.run = false
+    knob.style.transform = ''
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+    ring.addEventListener(type, (e) => {
+      if (e.pointerId === finger) releaseStick()
+    })
 
   const open = (on: boolean) => {
     sheet.hidden = !on
@@ -111,6 +121,25 @@ export function touchControls(hud: HTMLElement, keys: () => Set<string> | undefi
   sheet.addEventListener('click', (e) => {
     if ((e.target as Element).closest('button')) open(false)
   })
-  find('jump').addEventListener('click', jump)
-  return stick
+  // A toggle leaves both thumbs free for walking and looking around.
+  // Releasing the stick alone must not stand the visitor up.
+  function crouch(on: boolean) {
+    if (stick.crawl === on) return
+    stick.crawl = on
+    ring.classList.toggle('run', stick.run && !on)
+    crawl.setAttribute('aria-pressed', String(on))
+    leap.disabled = on
+  }
+  function reset() {
+    releaseStick()
+    crouch(false)
+  }
+  function walking(on: boolean) {
+    if (crawl.hidden === !on) return
+    crawl.hidden = leap.hidden = !on
+    if (!on) crouch(false)
+  }
+  crawl.addEventListener('click', () => crouch(!stick.crawl))
+  leap.addEventListener('click', jump)
+  return { stick, reset, walking }
 }

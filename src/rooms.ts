@@ -176,7 +176,13 @@ function enclosure(k: Craft, p: Place) {
 // Set by tests/spots.mjs, which looks for free places without the small things.
 let spotting = false
 export const spot = (on: boolean) => (spotting = on)
-export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: Room) {
+export function interior(
+  root: T.Group,
+  p: Place,
+  ticks: Tick[],
+  compartment?: Room,
+  mode: 'scene' | 'plan' = 'scene',
+) {
   const { id, height: H, width, length } = p,
     W = width / 2,
     L = length / 2,
@@ -239,7 +245,7 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
       purser(k, f, root, ticks, p)
       break
     case 'mail':
-      mail(k, f, root, ticks, p)
+      mail(k, f, root, ticks, p, mode === 'plan')
       f.region[2] = -3 * L + 0.095
       break
     case 'store':
@@ -301,7 +307,7 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
       dining(k, f, root, ticks, p)
       break
     case 'restaurant':
-      ritz(k, f, root, ticks, p)
+      ritz(k, f, root, ticks, p, mode)
       break
     case 'second':
       secondDining(k, f, root, ticks, p)
@@ -343,12 +349,16 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
       stokeholdRoom(k, f, root, ticks, chamber(compartment))
       break
   }
+  // Plans share the full collision layout. Occupied seats, decorations,
+  // lighting and instanced meshes are only needed when entering the room.
+  f.seats.push(...k.seats)
+  if (!f.clear(f.spawn.x, f.spawn.z)) throw Error('Einstieg versperrt · ' + p.title)
+  if (mode === 'plan') return f
   if (!spotting) clutter(id, k)
   k.bake(root)
   // Rooms lit through a skylight must stay open above.
   if (!['stairs', 'wireless', 'engine', 'boilers', 'squash'].includes(id))
     sunLid(root, 0, H + 0.2, 0, width + 0.2, length + 0.2)
-  f.seats.push(...k.seats)
   parlour(id, root, f.seats, ticks, f.spawn)
   const rich = elegant.includes(id)
   const y = Math.min(H - 0.62, 3.76)
@@ -368,6 +378,5 @@ export function interior(root: T.Group, p: Place, ticks: Tick[], compartment?: R
     lit(root, 0, 4.38, -2, 16, 11)
     for (const y of [-1.05, -4.24, -7.41, -10.12, -13.04]) lit(root, 0, y, 2.2, 11, 6)
   }
-  if (!f.clear(f.spawn.x, f.spawn.z)) throw Error('Einstieg versperrt · ' + p.title)
   return f
 }

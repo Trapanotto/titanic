@@ -10,11 +10,20 @@ export const pixelRatio = (screen: number, high: boolean, phone: boolean, tier =
 // Whether another picture is due when the visitor has limited their number.
 export class Pace {
   private due = 0
+  private rate = 0
   ready(now: number, rate: number) {
+    // A new cap or a missed interval starts a fresh cadence. Catch-up
+    // pictures would compete with a room that is still loading.
+    if (this.rate !== rate) {
+      this.rate = rate
+      this.due = now
+    }
     if (!rate) return true
     // Screens present on their own beat. A little early counts as on time.
     if (now < this.due - 2.5) return false
-    this.due = Math.max(this.due + 1000 / rate, now - 500 / rate)
+    const interval = 1000 / rate
+    if (now - this.due >= interval) this.due = now
+    this.due += interval
     return true
   }
 }

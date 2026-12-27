@@ -76,7 +76,7 @@ try {
   for (const [room, view, name] of [
     ['promenade', { x: 6.95, z: -11.96, yaw: 0, pitch: -0.6 }, 'Hund streicheln'],
     ['promenade', { x: 5, z: 12, yaw: Math.PI - 0.53, pitch: -0.7 }, 'Kreisel drehen'],
-    ['mail', { x: 1.7, z: 3.1, yaw: -1.57, pitch: -0.7 }, 'Katze streicheln'],
+    ['mail', { x: 1.23, z: 3.1, yaw: -1.57, pitch: -0.7 }, 'Katze streicheln'],
   ]) {
     const before = await p.locator('.entry').count()
     await p.keyboard.press('j')

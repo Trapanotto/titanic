@@ -34,7 +34,7 @@ type Parts = Partial<Record<Name, Part>>
 const heads = new Map<number, Parts>(),
   maps: T.Texture[] = [],
   reliefs: T.Texture[] = []
-let strands: T.Texture, eyeball: T.Texture, fringe: T.Texture
+let strands: T.Texture, eyeball: T.Texture
 // The seventh head is a child's. It has the skin of the second sitter.
 const kid = 6,
   headOf = (m: Member) => (m.child ? kid : m.face),
@@ -58,7 +58,7 @@ async function image(name: string, colour = true) {
   return t
 }
 async function carve(face: number, light: boolean) {
-  const packed = await asset(`heads/head${face}.bin` as Parameters<typeof asset>[0])
+  const packed = await asset(`heads/${light ? 'light' : 'head'}${face}.bin` as Parameters<typeof asset>[0])
   const file = await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const long = new DataView(file).getUint32(0, true)
   const layout = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long))) as {
@@ -100,31 +100,66 @@ async function carve(face: number, light: boolean) {
       broad: l.light?.[1],
     }
   }
-  heads.set(face, parts)
+  return parts
 }
 let sparse = false
-export async function likenesses(light = false) {
-  try {
-    await fetchHeads(light)
-  } catch {
-    // Without them everybody keeps the simpler face from the portraits.
-    heads.clear()
+// Detailed heads are optional. Once the mandatory pictures are ready, give
+// them two more seconds after each completed file. A broken connection to one
+// portrait should not keep the whole ship waiting through every network retry.
+export async function likenesses(light = false, required: Promise<unknown> = Promise.resolve()) {
+  const models = new Map<number, Parts>()
+  const textures = new Map<string, T.Texture>()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let finish!: () => void
+  const stalled = new Promise<void>((resolve) => (finish = resolve))
+  const extend = () => {
+    clearTimeout(timer)
+    timer = setTimeout(finish, 2000)
+  }
+  const collect = async <T>(work: Promise<T>, keep: (value: T) => void) => {
+    try {
+      keep(await work)
+    } catch {
+      // Only people needing this file will use their simpler portrait.
+    }
+    if (timer !== undefined) extend()
+  }
+  const load = (name: string, colour = false) => collect(image(name, colour), (t) => textures.set(name, t))
+  const each = [0, 1, 2, 3, 4, 5]
+  const ready = Promise.all([
+    load('strands'),
+    load('eye', true),
+    ...(light ? [] : [load('lashes')]),
+    ...each.flatMap((i) => [load('skin' + i, true), load('relief' + i)]),
+    ...[...each, kid].map((i) => collect(carve(i, light), (parts) => models.set(i, parts))),
+  ])
+  await required
+  extend()
+  await Promise.race([ready, stalled])
+  clearTimeout(timer)
+  timer = undefined
+
+  // Publish one snapshot. Late arrivals must not change a character between
+  // near and distant views, which cache geometry and materials independently.
+  heads.clear()
+  if (!textures.has('strands') || !textures.has('eye')) return
+  sparse = light
+  strands = textures.get('strands')!
+  eyeball = textures.get('eye')!
+  lash.alphaMap = textures.get('lashes') ?? null
+  maps.length = reliefs.length = 0
+  for (const i of each) {
+    const skin = textures.get('skin' + i)
+    const relief = textures.get('relief' + i)
+    if (skin) maps[i] = skin
+    if (relief) reliefs[i] = relief
+  }
+  for (const [face, parts] of models) {
+    const skin = face === kid ? 1 : face
+    if (maps[skin] && reliefs[skin]) heads.set(face, parts)
   }
 }
-async function fetchHeads(light: boolean) {
-  sparse = light
-  const each = [0, 1, 2, 3, 4, 5]
-  await Promise.all([
-    ...each.map((i) => carve(i, light)),
-    carve(kid, light),
-    ...each.map(async (i) => void (maps[i] = await image('skin' + i))),
-    ...each.map(async (i) => void (reliefs[i] = await image('relief' + i, false))),
-    image('strands', false).then((t) => (strands = t)),
-    image('eye').then((t) => (eyeball = t)),
-    image('lashes', false).then((t) => (lash.alphaMap = fringe = t)),
-  ])
-}
-export const hasLikeness = (identity: number) => heads.has(headOf(cast[identity])) && !!fringe
+export const hasLikeness = (identity: number) => heads.has(headOf(cast[identity]))
 
 const step = T.MathUtils.smoothstep
 // The same skull for several people: jaw, brow, nose, eyes and chin differ.
@@ -288,7 +323,7 @@ function complexion(identity: number) {
     Object.assign(shader.uniforms, {
       undertone: { value: undertone },
       hairTone: { value: dye(member.hair).multiplyScalar(0.5) },
-      donor: { value: maps[donor] },
+      donor: { value: maps[donor] ?? maps[face] },
       // Nobody lends a beard to the clean-shaven, or a bare chin to a beard.
       lent: {
         value: new T.Vector2((member.blend ?? 0) * 1.1, whiskered(donor) === whiskered(face) ? 1 : 0),
@@ -542,7 +577,7 @@ export function likeness(base: T.Group, head: T.Group, identity: number) {
   })
   if (parts.beard)
     moving.push({ m: new T.Mesh(parts.beard.g, hair(member.hair, true)), moods: parts.beard.moods })
-  if (!sparse) moving.push({ m: new T.Mesh(parts.lashes!.g, lash), moods: parts.lashes!.moods })
+  if (lash.alphaMap) moving.push({ m: new T.Mesh(parts.lashes!.g, lash), moods: parts.lashes!.moods })
   for (const { m } of moving) if (m !== face) head.add(m)
   for (const m of [locks, ...eyes, ...moving.map(({ m }) => m)]) m.receiveShadow = true
   const state = { morphTargetInfluences: [0, 0, 0, 0, 0, 0] },

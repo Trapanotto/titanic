@@ -22,13 +22,20 @@ export class Floor {
   seats: Seat[] = []
   seatAt(p: Seat) {
     let chosen: Seat | undefined
+    if (!this.seats.length) return
+    const sin = Math.sin(p.yaw),
+      cos = Math.cos(p.yaw)
     let best = 1.85
     for (const s of this.seats) {
       if (s.taken) continue
-      const x = p.x - s.x,
-        z = p.z - s.z,
-        d = Math.hypot(x, z)
-      const toward = x * Math.sin(p.yaw) + z * Math.cos(p.yaw)
+      // The facing penalty can only raise the distance score.
+      const x = p.x - s.x
+      if (Math.abs(x) > best) continue
+      const z = p.z - s.z
+      if (Math.abs(z) > best) continue
+      const toward = x * sin + z * cos
+      if (toward <= 0) continue
+      const d = Math.hypot(x, z)
       const score = d + 0.72 * (d - toward)
       if (toward > 0.4 * d && score < best) {
         best = score

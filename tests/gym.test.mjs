@@ -43,7 +43,9 @@ test('only exercise seats move the eye, dismount releases every machine', () => 
     ticks = [],
     camera = new PerspectiveCamera()
   const f = interior(root, place('gym'), ticks)
-  const label = root.userData.gymLabel
+  const label = (seat) => root.userData.gymMachine(seat)?.label
+  for (const seat of f.seats)
+    assert.equal(root.userData.gymKind({ ...seat }), root.userData.gymMachine(seat)?.kind)
   const exercise = f.seats.filter(label)
   assert.equal(exercise.length, 7)
   assert.equal(f.seats.filter((s) => label(s) === 'Rad fahren').length, 2)

@@ -32,6 +32,7 @@ export type Action = {
   label: string
   target?: string
   near?: boolean
+  furnaceOpen?: boolean
   seat?: Walker
 }
 export function approach(

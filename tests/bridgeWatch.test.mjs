@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { place } from '../src/catalog.ts'
 import { materials } from '../src/craft.ts'
+import { BridgeDrill, drillSteps } from '../src/bridgeDrill.ts'
+import { rememberTour, restoreTour } from '../src/tourMemory.ts'
 import { interior } from '../src/rooms.ts'
 
 globalThis.Image = class {
@@ -124,4 +126,31 @@ test('helm passes through midships and is bounded after repeated use', () => {
     use(helm())
     assert.equal(root.userData.angle, (turn * Math.PI) / 18)
   }
+})
+
+test('practice watch requires the correct instrument and resumes at each unfinished task', () => {
+  const { act, use } = bridge()
+  let route = new BridgeDrill()
+  for (const [index, { kind, point }] of drillSteps.entries()) {
+    const { x, z, yaw } = point
+    assert.equal(route.index, index)
+    assert.equal(route.reached('bridge', undefined, point), false)
+    assert.equal(route.atStation('bridge', point), true)
+    assert.equal(route.accepts('bridge', point, 'whistle'), false)
+    assert.equal(route.accepts('bridge', { x: x + 2, z }, kind), false)
+    assert.equal(route.accepts('engine', point, kind), false)
+    const restored = restoreTour({ tour: rememberTour(route) })
+    assert.ok(restored instanceof BridgeDrill)
+    assert.equal(restored.index, index)
+    const toward = restored.face(point)
+    const facing = Math.atan2(x - toward.x, z - toward.z)
+    assert.ok(Math.cos(facing - yaw) > 0.999)
+    const action = act(x, z, facing)
+    assert.equal(action.kind, kind)
+    assert.ok(restored.accepts('bridge', point, action.kind))
+    use(action)
+    route = restored.following()
+  }
+  assert.equal(route, undefined)
+  assert.equal(restoreTour({ tour: { kind: 'drill', index: drillSteps.length } }), undefined)
 })

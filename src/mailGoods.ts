@@ -131,9 +131,9 @@ function canvasBag(open: boolean, seed: number) {
   return g
 }
 const bags = [canvasBag(false, 1), canvasBag(false, 2), canvasBag(false, 3), canvasBag(true, 1)]
-export function sack(i: number, open = false) {
+export function sack(i: number, open = false, grounded = true) {
   const a = new Craft()
-  a.shade(0, 0, 0.757, 0.678)
+  if (grounded) a.shade(0, 0, 0.757, 0.678)
   a.put(bags[open ? 3 : i % 3], weave(['ROYAL MAIL', 'U.S. MAIL', 'POSTES'][i % 3]), [0, 0, 0])
   if (!open) {
     for (let j = 0; j < 3; j++) a.ring(tan, 0.001, 0.77 + j * 0.012, 0, 0.06, 0.008, half)

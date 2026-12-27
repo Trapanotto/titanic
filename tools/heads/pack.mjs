@@ -1,6 +1,7 @@
 // packs all heads for public/heads and prints the sizes
 import { chromium } from 'playwright-core'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { packLightHeads } from './light.mjs'
 import { gzipSync } from 'node:zlib'
 const W = process.env.TITANIC_HEADS.replace(/[/\\]?$/, '/'),
   B = W + 'bilder/',
@@ -55,6 +56,7 @@ for (let i = 0; i < 7; i++) {
   writeFileSync(`public/heads/head${i}.bin`, z)
   out[`heads/head${i}.bin`] = z.length
 }
+Object.assign(out, packLightHeads())
 await b.close()
 console.log(
   Object.entries(out)

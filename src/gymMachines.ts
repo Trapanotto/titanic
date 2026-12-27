@@ -387,10 +387,12 @@ export function machines(k: Craft, f: Floor, root: T.Group, ticks: Tick[]) {
   rider(w, f, 1.7, -5.679, pi)
   rider(w, f, 1.7, -3.982, 0)
   let selected: Ride | undefined, sound: Sound | undefined
-  root.userData.gymLabel = (s: Seat) => w.rides.find((r) => r.seat === s)?.label
+  const atSeat = (p: Seat) => w.rides.find((r) => Math.hypot(r.seat.x - p.x, r.seat.z - p.z) < 0.02)
+  root.userData.gymMachine = (s: Seat) => w.rides.find((r) => r.seat === s)
+  root.userData.gymKind = (p: Seat) => atSeat(p)?.kind
   root.userData.gymRide = (p: Seat | undefined, camera: T.Camera, audio?: Sound) => {
     sound = p ? audio : undefined
-    selected = p ? w.rides.find((r) => Math.hypot(r.seat.x - p.x, r.seat.z - p.z) < 0.02) : undefined
+    selected = p ? atSeat(p) : undefined
     if (selected) selected.eye(selected.phase, camera)
   }
   ticks.push((_t, dt) => {
