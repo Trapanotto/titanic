@@ -196,7 +196,7 @@ const shadow = new T.MeshBasicMaterial({
   transparent: true,
   depthWrite: false,
   color: 0x170b03,
-  opacity: 0.58,
+  opacity: 0.74,
 })
 function contact() {
   if (!shadow.map) {
@@ -205,7 +205,7 @@ function contact() {
     const g = c.getContext('2d')!,
       r = g.createRadialGradient(64, 64, 0, 64, 64, 64)
     r.addColorStop(0, '#fff')
-    r.addColorStop(0.46, 'rgba(255,255,255,.63)')
+    r.addColorStop(0.46, 'rgba(255,255,255,.68)')
     r.addColorStop(1, 'rgba(255,255,255,0)')
     g.fillStyle = r
     g.fillRect(0, 0, 128, 128)

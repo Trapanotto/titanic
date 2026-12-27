@@ -104,6 +104,14 @@ async function carve(face: number, light: boolean) {
 }
 let sparse = false
 export async function likenesses(light = false) {
+  try {
+    await fetchHeads(light)
+  } catch {
+    // Without them everybody keeps the simpler face from the portraits.
+    heads.clear()
+  }
+}
+async function fetchHeads(light: boolean) {
   sparse = light
   const each = [0, 1, 2, 3, 4, 5]
   await Promise.all([

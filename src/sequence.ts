@@ -66,7 +66,7 @@ export const shots = [
   [54.94, [21, 17, -57, -20, 9.4, 0, 45], [9, 6.9, -42, -25, 7.4, 0, 47]],
   // From the same side as the boats in the last shot, so she does not turn round.
   [61, [-146, 6, 76, -76, 21, 0, 50], [-122, 4, 79, -58, 29, 0, 50]],
-  [67, [-57.5, 3.7, 58, -42, 15, 0, 47], [-55.5, 3.3, 55, -42, 15, 0, 47]],
+  [67, [-57.5, 3.7, 58, -42, 15, 0, 47], [-59.5, 4.9, 63, -42, 15, 0, 47]],
 ] as const
 export function filmFrame(t: number) {
   const i = Math.max(
@@ -97,7 +97,7 @@ export function filmFrame(t: number) {
   if (start === 67) {
     // From behind one of the boats. The view sinks with the stern, rests on the
     // empty sea and only then finds the stars.
-    lens[4] = 15 - 9.5 * fadeAt(69, 73.6, t) + 7.5 * fadeAt(74.6, 79, t)
+    lens[4] = 15 - 9.5 * fadeAt(69, 73.6, t) + 2 * fadeAt(74.6, 79, t)
     // Opens a little, so that the nearest boat stays whole in the last picture.
     lens[6] = 47 + 9 * fadeAt(72, 78, t)
   }

@@ -35,6 +35,9 @@ export const launch: Record<string, number> = {
 }
 // The two boats in front of the camera in the last shot.
 const nearest = ['9', '13']
+// Some of the eight oars are left idle. Each of the others has its own time.
+export const idle = (i: number, j: number, h: number) => (i * 5 + j * 3 + (h > 0 ? 1 : 0)) % 7 === 0
+export const lag = (i: number, j: number, h: number) => j * 0.31 + 0.5 * Math.sin(i * 3 + j * 5 + h)
 const cut = (t: number) => shots.findLastIndex((s) => s[0] <= t)
 // Where and when a funnel or the stern strikes the sea.
 const blows = [
@@ -351,7 +354,7 @@ export function evacuation(ship: T.Group, B: number, boats: Lifeboat[], collapsi
     ropes.count = blades.count = 0
     ropes.visible = true
     blades.visible = time !== null
-    const close: { g: T.Object3D; stroke: number }[] = []
+    const close: { g: T.Object3D; stroke: number; index: number }[] = []
     for (const [i, boat] of all.entries()) {
       const { g, r, x, s } = boat
       const folded = 'id' in boat ? (boat as Collapsible) : null
@@ -473,21 +476,21 @@ export function evacuation(ship: T.Group, B: number, boats: Lifeboat[], collapsi
         g.userData.manned = near >= 0
         if (near >= 0) {
           g.children[0].visible = false
-          close[near] = { g, stroke: t * rate + i * 1.9 }
+          close[near] = { g, stroke: t * rate + i * 1.9, index: i }
         }
         for (const h of sides)
           for (let j = 0; j < 4; j++) {
-            if ((i * 5 + j * 3 + (h > 0 ? 1 : 0)) % 7 === 0) continue
+            if (idle(i, j, h)) continue
             // Run out one after the other once the boat is clear.
             const out = fadeAt(0, 0.8, away - 0.5 - 0.42 * ((j * 2 + (h > 0 ? 3 : 0)) % 5))
             if (!out) continue
-            const angle = t * rate + i * 1.9 + j * 0.31 + 0.5 * Math.sin(i * 3 + j * 5 + h)
+            const angle = t * rate + i * 1.9 + lag(i, j, h)
             row.position
               .set((j - 1.5) * 1.089, 0.886 * g.scale.y, h * g.scale.z * 1.201)
               .applyQuaternion(g.quaternion)
               .add(g.position)
             row.rotation.set(
-              h * (0.322 * out + 0.171 * out * Math.sin(angle)),
+              h * (0.322 * out + (near < 0 ? 0.171 : 0.1) * out * Math.sin(angle)),
               h * 0.521 * out * Math.cos(angle),
               0,
               'YXZ',

@@ -31,6 +31,7 @@ try {
   await page.keyboard.press('Escape')
   await page.click('[data-action=tour]:visible')
   await page.waitForFunction(() => window.qa || document.querySelector('#err'))
+  await page.evaluate(() => window.qa?.go('boat'))
   await wait(450)
   await shot('boat')
   assert.ok(await page.evaluate(() => !!window.qa))

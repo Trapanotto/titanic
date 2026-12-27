@@ -120,10 +120,15 @@ float stars(vec3 d,float n,float threshold){
 }
 float cloudNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+// In space instead of around the compass, which would leave a seam where it closes.
+float cloudNoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ vec2 a=i.xy+i.z*vec2(37.,17.),b=a+vec2(37.,17.),o=vec2(1.,0.);
+ return mix(mix(mix(hash(a),hash(a+o),f.x),mix(hash(a+o.yx),hash(a+1.),f.x),f.y),
+  mix(mix(hash(b),hash(b+o),f.x),mix(hash(b+o.yx),hash(b+1.),f.x),f.y),f.z);}
 // Few bright stars, many faint ones and the unresolved band of the galaxy.
 vec3 nightSky(vec3 d){
  float band=dot(d,normalize(vec3(.52,.43,-.74)));
- vec2 q=vec2(atan(d.z,d.x)*5.,d.y*7.);
+ vec3 q=d*vec3(5.,7.,5.);
  float dust=cloudNoise(q)*.55+cloudNoise(q*2.7+5.)*.3+cloudNoise(q*6.3)*.15;
  float galaxy=exp(-band*band*17.)*smoothstep(.23,.8,dust+.24*exp(-band*band*90.));
  float faint=stars(d,423.,.93)*(.12+.17*galaxy);

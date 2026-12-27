@@ -48,6 +48,7 @@ try {
   await p.goto((process.env.URL || 'http://127.0.0.1:5188/') + '?test')
   await p.click('[data-action=tour]:visible')
   await p.waitForFunction(() => !!window.qa)
+  await p.evaluate(() => qa.go('boat'))
   await p.waitForFunction(() => qa.audio.samples.buffers.size === 19, undefined, { timeout: 10000 })
   const energy = await p.evaluate(async () => {
     const c = qa.audio.ctx,

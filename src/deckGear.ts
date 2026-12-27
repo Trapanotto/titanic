@@ -205,6 +205,13 @@ const lights: [x: number, w: number, d: number][] = [
   [6.6, 9, 5],
   [-58.4, 8.6, 5],
 ]
+// Ventilators stand before and abaft every funnel, each on the half of the ship
+// that carries its own spot. None near the seam, where the roof is torn away: a
+// bell would hang in the air.
+export const cowlPlaces = (from: number, to: number, funnels: number[]) =>
+  funnels
+    .flatMap((x) => [-6, 6].map((dx) => [x, dx] as const))
+    .filter(([x, dx]) => x + dx > from + 2 && x + dx < to - 2)
 export function roofGear(k: Craft, y: number, from: number, to: number, funnels: number[]) {
   const here = (x: number) => x > from && x < to
   for (const [x, z, w, h, d, door] of houses) if (here(x)) roofHouse(k, x, y, z, w, h, d, door)
@@ -256,13 +263,8 @@ export function roofGear(k: Craft, y: number, from: number, to: number, funnels:
       for (const u of [-0.55, 0.55]) k.box(brass, x + u, y + 0.55, s * 5.28, 0.12, 0.16, 0.03)
     }
   }
-  for (const x of funnels)
-    if (here(x))
-      for (const s of sides)
-        for (const dx of [-6, 6])
-          // None close to the seam: its bell alone would stay above the sea.
-          if (x + dx < from - 2 || x + dx > from + 2)
-            cowl(k, x + dx, y, s * 3.7, 0.46, 0.95, dx > 0 ? s * -0.25 : pi + s * 0.3)
+  for (const [x, dx] of cowlPlaces(from, to, funnels))
+    for (const s of sides) cowl(k, x + dx, y, s * 3.7, 0.46, 0.95, dx > 0 ? s * -0.25 : pi + s * 0.3)
 }
 
 // --- Forecastle ---------------------------------------------------------

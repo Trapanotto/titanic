@@ -81,6 +81,8 @@ export function cabinLamps() {
     #if NUM_POINT_LIGHT_SHADOWS == 0 && NUM_POINT_LIGHTS > 3
       for (int lampIndex = 0; lampIndex < NUM_POINT_LIGHTS; ++lampIndex) {
         pointLight = pointLights[lampIndex];
+        // Switched off, or there to keep the number even, see evenLamps.ts.
+        if (pointLight.color.r == 0.) continue;
         getPointLightInfo(pointLight, geometryPosition, directLight);
         if (directLight.visible) {
           RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);

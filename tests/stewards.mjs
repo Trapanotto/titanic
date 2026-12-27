@@ -27,7 +27,7 @@ await mkdir(dir, { recursive: true })
 try {
   const url = server.resolvedUrls.local[0]
   console.log(url)
-  await page.goto(url + '?test')
+  await page.goto(url + '?test&raum=bootsdeck')
   await page.click('[data-action=tour]:visible')
   await page.waitForFunction(() => !!window.qa)
   await page.addStyleTag({ content: '#hud,#cinema{display:none!important}' })

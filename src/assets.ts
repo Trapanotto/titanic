@@ -60,9 +60,30 @@ function count(name: File, bytes: number) {
   }
   listener?.(have / total, have, total)
 }
+// How long a line may stay silent before the file is asked for again.
+const patience = 12000
+class Final extends Error {}
 async function download(name: File) {
-  const response = await fetch('./' + name)
-  if (!response.ok) throw new Error(name + ' konnte nicht geladen werden (' + response.status + ')')
+  const stop = new AbortController()
+  let clock = 0
+  const alive = () => {
+    clearTimeout(clock)
+    clock = setTimeout(() => stop.abort(), patience) as unknown as number
+  }
+  alive()
+  try {
+    return await receive(name, stop.signal, alive)
+  } finally {
+    clearTimeout(clock)
+  }
+}
+async function receive(name: File, signal: AbortSignal, alive: () => void) {
+  const response = await fetch('./' + name, { signal })
+  if (!response.ok) {
+    const text = name + ' konnte nicht geladen werden (' + response.status + ')'
+    // What is not there will not be there in a moment either.
+    throw response.status === 404 ? new Final(text) : new Error(text)
+  }
   if (!response.body) return response.blob()
   const reader = response.body.getReader(),
     parts: Uint8Array<ArrayBuffer>[] = []
@@ -70,6 +91,7 @@ async function download(name: File) {
   for (;;) {
     const { done, value } = await reader.read()
     if (done) break
+    alive()
     parts.push(value)
     count(name, (bytes += value.length))
   }
@@ -78,9 +100,16 @@ async function download(name: File) {
 export function asset(name: File) {
   if (!pending.has(name)) {
     received.set(name, 0)
+    let silent = 0
+    const again = (wait: number) => (reason: Error) => {
+      if (reason instanceof Final || (reason.name === 'AbortError' && ++silent > 1)) throw reason
+      return new Promise((done) => setTimeout(done, wait)).then(() => download(name))
+    }
     const file = download(name)
       // A short gap in a mobile connection should not end the voyage.
-      .catch(() => new Promise((wait) => setTimeout(wait, 900)).then(() => download(name)))
+      .catch(again(900))
+      .catch(again(3000))
+      .catch(again(8000))
       .then((blob) => {
         count(name, sizes[name])
         return blob

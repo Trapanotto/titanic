@@ -138,6 +138,16 @@ const bounce: Record<string, number> = {
   veranda: 2,
   library: 2,
 }
+// Wide white saloons with rows of windows on both sides. Neither the few lamps
+// nor one light probe carries enough of that into the middle of the room.
+const daylit: Record<string, readonly [fill: number, exposure: number]> = {
+  dining: [2, 1.28],
+  second: [1.6, 1.16],
+  third: [1.4, 1.12],
+  restaurant: [1.4, 1.1],
+}
+const plainly = [1, 1] as const
+export const airy = (id: string) => daylit[id] ?? plainly
 export function floorLight(id: string) {
   return bounce[id] ?? 1.5
 }

@@ -9,6 +9,7 @@ import { fadeAt, filmFrame } from './sequence.ts'
 import { filmTone } from './lens.ts'
 import { distress } from './rockets.ts'
 import { toWorld, waterline } from './whitewater.ts'
+import { funnels, steamPipes } from './hull.ts'
 import { berg as ice, freezeNow, iceMaterial, iceShore } from './iceberg.ts'
 import { Water } from 'three/addons/objects/Water.js'
 import { half, rng, pi, clamp, dayglass } from './craft.ts'
@@ -393,7 +394,7 @@ export function effects(scene: T.Scene) {
         const born = 48.62 + 1.5 * turn ** 1.6,
           age = t - born
         if (age < 0 || age > 2.6) continue
-        const from = toWorld(filmFrame(born).bow, 37.5, 22.4)
+        const from = toWorld(filmFrame(born).bow, funnels[0] - 1, 22.4)
         const out = 1 - Math.exp(-age * 2.1)
         p.position.set(
           from.x + b * 9 * out - 1.5 * age,
@@ -487,7 +488,8 @@ export function effects(scene: T.Scene) {
       if (blow > 0) {
         // Most of the puffs are young: a tight jet leaves the pipe itself.
         const age = ((t * 0.24 + turn) % 1) ** 1.9
-        const mouth = toWorld(filmFrame(t).bow, [36.1, 11.1, -13.9][i % 3], 42.2)
+        const pipe = steamPipes[i % 3],
+          mouth = toWorld(filmFrame(t).bow, pipe.x, pipe.y)
         p.position.set(
           mouth.x - 34 * age ** 1.5 + off * 2.6 * age,
           mouth.y + 33 * age ** 0.62 + off * age * 4,

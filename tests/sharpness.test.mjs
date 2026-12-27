@@ -13,6 +13,9 @@ test('no load ever makes the picture softer than the screen shows', () => {
           const drawn = ratio * sharpShare(ratio, level, high, phone)
           assert.ok(drawn >= Math.min(screen, phone ? 1.5 : 1) - 1e-9, [phone, high, screen, level] + '')
           assert.ok(drawn <= screen + 1e-9)
+          // A monitor of up to two pixels to the unit shows every one of them.
+          if (!phone && screen <= 2 && (high || level < 2)) assert.equal(drawn, screen)
+          if (!phone) assert.ok(drawn >= Math.min(screen, 2) * 0.85 - 1e-9)
         }
 })
 
@@ -37,6 +40,24 @@ test('only lasting strain marks a device as overtaxed', () => {
   assert.equal(budget.overtaxed, false)
   frames(100, 40)
   assert.equal(budget.overtaxed, true)
+})
+
+test('the slowest devices are noticed too, and soon', () => {
+  for (const dt of [120, 200, 260, 600]) {
+    const budget = new FrameBudget()
+    let time = 1200,
+      spent = 0
+    while (!budget.overtaxed && spent < 60000) {
+      budget.update((time += dt), true)
+      spent += dt
+    }
+    assert.ok(spent < 17000, dt + ' ms: ' + spent)
+  }
+  // Single hitches between smooth pictures do no harm.
+  const budget = new FrameBudget()
+  let time = 1200
+  for (let i = 0; i < 600; i++) budget.update((time += i % 40 ? 16 : 400), true)
+  assert.equal(budget.level, 0)
 })
 
 test('each quality step draws at least as many pixels as the one below', () => {

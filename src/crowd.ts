@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { beam } from './beam.ts'
 import { half, pi, rng, sides } from './craft.ts'
-import { fadeAt, type filmFrame } from './sequence.ts'
+import { fadeAt, filmFrame, shots } from './sequence.ts'
 
 // Some 1,500 people were still aboard when the last boat left. The film shows
 // them at a distance, as a crowd that thickens on the boat deck and drifts aft
@@ -184,7 +184,47 @@ export function population() {
       yaw: rail ? (s > 0 ? 0 : pi) + (rand() - 0.5) : rand() * 2 * pi - pi,
     })
   }
+  for (const [i, p] of people.entries()) {
+    keepDry(p, (i * 0.618) % 1)
+    // Whoever has hold of the rail lasts longer than the others.
+    const grip = 24 + 62 * ((i * 0.382) % 1) ** 0.8 + (Math.abs(p.z) > beam(p.x) - 1.4 ? 30 : 0)
+    // The film does not show anybody fall. Whoever could not hold on is no longer
+    // in the picture when it cuts to the rising stern.
+    if (steepest > grip) p.until = Math.min(p.until, rising)
+  }
   return people
+}
+// The last wide shot of the stern, and how steep its deck becomes there.
+const rising = shots.find(([from]) => from >= 61)![0]
+const steepest = Math.max(...[0, 2, 4, 5.9].map((s) => Math.abs(filmFrame(rising + s).stern[1])))
+// Where the sea stands on a deck of the bow, as film time goes by. Everything
+// ahead of it is under water.
+const tick = 0.5
+const shoreline = (h: number) =>
+  Array.from({ length: 49 }, (_, i) => {
+    const [y, trim] = filmFrame(31 + i * tick).bow,
+      a = (trim * pi) / 180
+    return trim > -0.5 ? 999 : -18 - (y + Math.cos(a) * h) / Math.sin(a)
+  })
+const shores = new Map([18.44, 15.35].map((h) => [h, shoreline(h)]))
+// Nobody waits for the water. They set off while it is still some way off and
+// run as fast as it takes to stay ahead, the ones by the bow first.
+function keepDry(p: Person, nerve: number) {
+  const shore = shores.get(p.y)
+  if (!shore) return
+  const wet = (q: Person) =>
+    shore.some((edge, i) => {
+      const t = 31 + i * tick
+      return t < Math.min(q.until, 54.94) && q.x - walked(q, t) > edge - 3
+    })
+  if (!wet(p)) return
+  // On a sinking ship there is only one way to go.
+  p.goal = Math.min(p.goal, -30 - nerve * 42)
+  const first = shore.findIndex((edge) => p.x > edge - 3)
+  p.leave = Math.min(p.leave, 31 + first * tick - 3 - 5 * nerve)
+  p.pace = Math.max(p.pace, 1.8)
+  while (wet(p) && p.pace < 5) p.pace += 0.2
+  while (wet(p) && p.leave > 24) p.leave -= 0.5
 }
 
 function walked(p: Person, t: number) {
@@ -245,11 +285,11 @@ export function crowd(fore: T.Group, aft: T.Group) {
       if (t >= 54.94 && p.x - walked(p, 54.94) > tear) continue
       const walking = run > 0 ? fadeAt(0, 1.4, away) * fadeAt(0, 2.2, run - gone) : 0
       const half2 = x > -18 ? 0 : 1
-      const step = t * 5.6 * (0.9 + p.pace * 0.08) + p.phase
+      const step = t * 5.6 * (0.9 + p.pace * 0.12) + p.phase
       const yaw = p.yaw + (-half - p.yaw) * walking + 0.16 * Math.sin(t * 0.31 + p.phase) * (1 - walking)
       // Bodies stay close to the vertical while the deck tilts under them.
       turn.setFromAxisAngle(up, yaw)
-      lean.setFromEuler(sway.set(0.025 * Math.sin(step), 0, 0.022 * Math.sin(t * 0.7 + p.phase * 3)))
+      lean.setFromEuler(sway.set(0.025 * Math.sin(step) + 0.07 * walking * Math.max(0, p.pace - 1.6), 0, 0.022 * Math.sin(t * 0.7 + p.phase * 3)))
       upright.copy(inverse[half2]).multiply(turn).multiply(lean)
       at.set(x, p.y + walking * 0.025 * Math.abs(Math.sin(step)), p.z)
       const mesh = parts[half2][i % looks.length]

@@ -853,6 +853,8 @@ function progress(value: number, stage: string, detail = '') {
   $('underway').hidden ||= value === 100
 }
 let starting: ReturnType<typeof init> | undefined
+// The film does without the rooms, see voyage.ts.
+const haste = { film: false }
 // Ship and sea are drawn: show them with the menu, and let a slim bar count
 // the rooms. Whoever has already chosen a tour keeps the full screen.
 function titleReady() {
@@ -868,10 +870,10 @@ async function loadShip() {
   if (!starting) {
     progress(2, 'Bilder und Himmel')
     if (judging && rich()) {
-      const dots = Math.min(devicePixelRatio, 1.65) ** 2 * innerWidth * innerHeight
+      const dots = Math.min(devicePixelRatio, onPhone() ? 1.65 : 2) ** 2 * innerWidth * innerHeight
       weak = weakGraphics(graphicsTime(), dots)
     }
-    starting = init(canvas, () => back(true), progress, rich(), titleReady)
+    starting = init(canvas, () => back(true), progress, rich(), titleReady, haste)
   }
   try {
     const ready = await starting
@@ -886,7 +888,8 @@ async function loadShip() {
     starting = undefined
   }
 }
-let motion = true
+let motion = true,
+  resting = false
 let menuTime = 0,
   previousFrame = 0,
   menuError = false,
@@ -916,6 +919,27 @@ function menuFrame(now: number) {
         $('busy').hidden = true
         screenError(err)
       })
+    return
+  }
+  // Straight to the film and back: the rooms are still to come. The picture holds
+  // still meanwhile, as it does during the first start.
+  if (!world.furnished) {
+    if (resting) return
+    resting = true
+    haste.film = false
+    world.arrival(menuTime, reducedMotion.matches)
+    canvas.style.visibility = 'visible'
+    $('home').classList.add('arrived')
+    $<HTMLProgressElement>('progress').value = 0
+    progress(70, 'Gemälde und Stuck')
+    $('underway').hidden = false
+    void world
+      .furnish()
+      .catch((err) => {
+        menuError = true
+        screenError(err)
+      })
+      .finally(() => (resting = false))
     return
   }
   if (previousFrame && now - previousFrame < 31) return
@@ -979,12 +1003,23 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
   dialog.close()
   loading = true
   audio.wake()
-  const first = !hasEntered
-  if (!world) $('busy').hidden = false
+  const first = !hasEntered,
+    film = id === 'film'
+  haste.film = film
+  if (!world || !(film || world.furnished)) $('busy').hidden = false
   try {
     if (!world) {
       await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())))
       world = await loadShip()
+    }
+    // Work that is under way comes to its next stop before anything is shown.
+    if (film) {
+      if (resting) await world.furnish()
+    } else if (!world.furnished) {
+      active = ''
+      if (!resting) $<HTMLProgressElement>('progress').value = 0
+      await new Promise((ok) => requestAnimationFrame(ok))
+      while (!(await world.furnish()));
     }
     hasEntered = true
     if (qa) Object.assign(window, { qa: { world, go, places, audio } })
@@ -1132,10 +1167,11 @@ async function beginTour() {
     const point = tourStops.find(
       (stop) => stop.id === direct && (!boilerEntry || stop.goal === boilerEntry) && token(stop.name) === aim,
     )
-    await go(direct ?? 'boat', boilerEntry?.key, point)
-    // A first visit starts with somewhere to go.
-    if (!direct && !lastPosition && !query.get('ziel') && world && active === 'boat') {
-      const goal = wayTo('stairs')
+    await go(direct ?? 'stairs', boilerEntry?.key, point)
+    // A first visit starts beneath the dome, with somewhere to go: down the
+    // Grand Staircase and through the reception room to dinner.
+    if (!direct && !lastPosition && !query.get('ziel') && world && active === 'stairs') {
+      const goal = wayTo('dining')
       if (goal) route = new Navigator(goal)
     }
   }

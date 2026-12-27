@@ -597,6 +597,19 @@ export function passage(
   type Furnishings = { node: T.Group; seats: Floor['seats']; berth: typeof upper }
   const stores = new WeakMap<T.Group, Map<string, Furnishings>>()
   let retained = false
+  // The next decks up and down are built before they come into sight, one at a
+  // time, so that their programs can be made ready as well, see foresight.ts.
+  let rest = 0
+  function prepareAhead(d: number, reach: number, dt: number) {
+    if ((rest += dt) < 0.5) return
+    for (let n = 1; n <= reach; n++)
+      for (const next of [d + n, d - n])
+        if (next >= 0 && next <= 9 && !floors.has(next)) {
+          load(next).group.visible = false
+          rest = 0
+          return
+        }
+  }
   // A separate exterior passage only shows the fixed lights in the corridor.
   // Cabin lights are part of the individual room behind its own window.
   const illuminate = exterior ? undefined : cabinLight(root, false, off)
@@ -625,9 +638,11 @@ export function passage(
       if (d > 0) load(d - 1)
       if (d < 9) load(d + 1)
     }
+    const beside = !exterior && !throughPorthole && dt > 0 && trunks.some((x) => Math.abs(p.x - x) < 21)
+    if (beside) prepareAhead(d, stairwell ? 2 : 1, dt)
     for (const [n, v] of floors) {
       v.group.visible = n === d || (stairwell && Math.abs(n - d) === 1)
-      if (Math.abs(n - d) > 1) {
+      if (Math.abs(n - d) > (beside ? 2 : 1)) {
         release(v.group)
         floors.delete(n)
       }

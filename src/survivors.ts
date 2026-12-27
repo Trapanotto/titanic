@@ -5,11 +5,14 @@ import { Craft, brass, group, lantern, pi, rng } from './craft.ts'
 import { statue } from './figure.ts'
 import { restHand, sit } from './seated.ts'
 import { dress } from './tailoring.ts'
+import { idle, lag } from './evacuation.ts'
+import { fadeAt } from './sequence.ts'
 import { paced } from './temporal.ts'
 
 // The last shot comes within a few metres of two boats. The people in them are
 // those from the tour, with real faces and cloth: each look is posed once and
-// then drawn for every seat it takes.
+// then drawn for every seat it takes. All but a few watch the ship go: how far a
+// look turns its head decides how the person sits.
 const cork = 0x8f8674,
   canvas = 0x8d8371,
   rug = [0x5d4c44, 0x47525a, 0x5a5f50]
@@ -22,8 +25,10 @@ type Look = {
   head: [number, number]
 }
 const looks: Look[] = [
-  { identity: 4, pose: 'row', belt: true, head: [0.08, 0.32] },
-  { identity: 18, pose: 'row', head: [0.02, -0.4] },
+  // Oarsmen turn to the side on which the ship lies, see `pose`.
+  { identity: 4, pose: 'row', belt: true, head: [0.02, 0.92] },
+  { identity: 18, pose: 'row', head: [-0.02, 0.74] },
+  { identity: 0, pose: 'row', head: [0.06, 0.5] },
   { identity: 0, pose: 'huddle', belt: true, head: [0.2, 0.15] },
   { identity: 6, pose: 'turned', blanket: 0, head: [-0.05, -0.6] },
   { identity: 29, pose: 'lap', belt: true, head: [0.02, 0.7] },
@@ -37,8 +42,12 @@ export function bowLight(k: Craft) {
   k.ball(lantern, 3.337, 2.18, 0, 0.058, 0.091, 0.058)
   k.tube(brass, 3.337, 2.274, 0, 0.077, 0.063, 0.57, 9)
 }
-const men = [2, 3],
-  ladies = [4, 5, 6, 7]
+const oarsmen = 3,
+  men = [3, 4],
+  ladies = [5, 6, 7, 8]
+// The middle of the place where the stern goes under.
+const grave = new T.Vector3(-44, 0, -15)
+const twist = 0.38
 // Soaked, dusty or simply old: nobody's coat has quite the same black.
 const dyes = [
   [1, 1, 1],
@@ -49,17 +58,24 @@ const dyes = [
 ]
 const at = new T.Vector3()
 
-function pose(model: T.Group, { identity, pose, belt, blanket, head }: Look, id: number, distant: boolean) {
+function pose(
+  model: T.Group,
+  { identity, pose, belt, blanket, head }: Look,
+  id: number,
+  distant: boolean,
+  side: number,
+) {
+  const aside = pose === 'row' ? head[1] * side : head[1]
   const cloth = dress(model, cast[identity].coat, distant, identity)
   sit(cloth, hip, id)
   const { base, joints } = cloth
   base.rotation.set(
     { row: 0.2, lap: 0.07, huddle: 0.42, turned: 0.05 }[pose],
-    pose === 'turned' ? Math.sign(head[1]) * 0.38 : 0,
+    pose === 'turned' ? Math.sign(aside) * twist : pose === 'row' ? aside * 0.24 : 0,
     0.03 * Math.sin(id * 5),
   )
   // The face stays level however far the back is bent.
-  cloth.head.rotation.set(head[0] - base.rotation.x * 0.55, head[1], 0.05 * Math.sin(id * 3))
+  cloth.head.rotation.set(head[0] - base.rotation.x * 0.55, aside, 0.05 * Math.sin(id * 3))
   for (const joint of joints) {
     const { s } = joint
     if (pose === 'row') at.set(s * 0.13, hip + 0.3, 0.47)
@@ -152,32 +168,44 @@ type Rider = {
   yaw: number
   size: number
   phase: number
+  // The oar in this person's hands, and whether the head sinks at the end.
+  oar?: [j: number, h: number]
+  bows: boolean
 }
-function seating(boat: number) {
+function seating(boat: number, index: number, bearing: number) {
   const random = rng(77 + boat * 31),
     riders: Rider[] = []
   let last = [-1, -1]
   for (let i = 0; i < 7; i++) {
     const x = (i - 3) * 1.016
     for (const s of Math.abs(x) < 2.3 ? [-1, 0, 1] : [-1, 1]) {
-      const rows = s !== 0 && Math.abs(x) < 2.3 && (i + (s > 0 ? 1 : 0) + boat) % 2 === 0
-      let look = rows ? (random() < 0.5 ? 0 : 1) : 0
+      // An oarsman sits just before each of the oars that are out.
+      const j = i - 2,
+        rows = s !== 0 && j >= 0 && j < 4 && !idle(index, j, s)
+      let look = rows ? (i + (s > 0 ? 1 : 0)) % oarsmen : 0
       while (!rows) {
         const from = random() < 0.36 ? men : ladies
         look = from[Math.floor(random() * from.length)]
         if (!last.includes(look)) break
       }
       last = [last[1], look]
+      const { head, pose } = looks[look]
+      const gaze = head[1] + (pose === 'turned' ? Math.sign(head[1]) * twist : 0)
+      // Some hide their faces or look after the people next to them.
+      const away = random() < 0.14
+      const seat = Math.cos(bearing - gaze - pi / 2) > 0 ? pi / 2 : -pi / 2
       riders.push({
         look,
         dye: dyes[Math.floor(random() * dyes.length)],
-        x: x + (random() - 0.5) * 0.12,
+        x: rows ? (j - 1.5) * 1.089 + 0.47 : x + (random() - 0.5) * 0.12,
         y: 0.8 + 0.32 * (x / 4.57) ** 2 - hip + 0.07,
         z: s * (Math.abs(x) < 2.3 ? 0.53 : 0.32) + (random() - 0.5) * 0.05,
         // Oarsmen sit with their backs to the lantern in the bow.
-        yaw: (rows || x > 2.4 || random() < 0.5 ? -pi / 2 : pi / 2) + (rows ? 0 : (random() - 0.5) * 0.7),
+        yaw: rows ? -pi / 2 : away ? seat + (random() - 0.5) * 0.7 : bearing - gaze + (random() - 0.5) * 0.24,
         size: 0.96 + random() * 0.07,
         phase: random() * 40,
+        oar: rows ? [j, s] : undefined,
+        bows: !rows && random() < 0.5,
       })
     }
   }
@@ -193,19 +221,24 @@ export function survivors(ship: T.Object3D) {
     was: T.InstancedBufferAttribute
   }[] = []
   const lights = [0, 1].map(() => group(root))
-  function build() {
-    for (const boat of [0, 1]) {
+  function build(boats: { g: T.Object3D; index: number }[]) {
+    for (const [boat, { g, index }] of boats.entries()) {
       const k = new Craft()
       bowLight(k)
       k.bake(lights[boat])
       lights[boat].traverse((o) => o.layers.set(1))
       const distant = onPhone() || boat > 0
-      const riders = seating(boat)
+      g.updateWorldMatrix(true, false)
+      const wreck = g.worldToLocal(grave.clone()),
+        bearing = Math.atan2(wreck.x, wreck.z)
+      const riders = seating(boat, index, bearing)
+      // Seen by a man who looks aft, along -x.
+      const side = Math.sign(Math.sin(bearing + pi / 2))
       for (const [id, look] of looks.entries()) {
         const own = riders.filter((r) => r.look === id)
         if (!own.length) continue
         const model = new T.Group()
-        pose(model, look, id, distant)
+        pose(model, look, id, distant, side)
         const matrix = new T.InstancedBufferAttribute(new Float32Array(own.length * 16), 16)
         matrix.setUsage(T.DynamicDrawUsage)
         const was = new T.InstancedBufferAttribute(new Float32Array(own.length * 16), 16)
@@ -235,10 +268,10 @@ export function survivors(ship: T.Object3D) {
     spot = new T.Vector3(),
     size = new T.Vector3()
   // `stroke`: the angle of the oars of a boat, which its oarsmen follow.
-  return (boats: { g: T.Object3D; stroke: number }[] | null, t = 0) => {
+  return (boats: { g: T.Object3D; stroke: number; index: number }[] | null, t = 0) => {
     root.visible = !!boats
     if (!boats) return
-    if (!sets.length) build()
+    if (!sets.length) build(boats)
     for (const [i, { g }] of boats.entries()) {
       lights[i].position.copy(g.position)
       lights[i].quaternion.copy(g.quaternion)
@@ -247,19 +280,21 @@ export function survivors(ship: T.Object3D) {
     for (const { own, boat, matrix, was } of sets) {
       was.array.set(matrix.array)
       was.needsUpdate = true
-      const { g, stroke } = boats[boat]
+      const { g, stroke, index } = boats[boat]
       g.updateMatrix()
       for (const [i, r] of own.entries()) {
-        const rows = r.look < 2,
+        const rows = r.oar,
           beat = t * 0.6 + r.phase
-        const pull = rows ? Math.cos(stroke + r.x * 0.28) : 0
+        const pull = rows ? Math.cos(stroke + lag(index, ...rows)) : 0
+        // The sea has closed. One after the other they look down.
+        const low = r.bows ? 0.2 * fadeAt(0, 2.6, t - 73.6 - (r.phase % 3)) : 0
         angles.set(
-          rows ? 0.13 * pull : 0.02 * Math.sin(beat * 1.3),
+          rows ? 0.24 * pull : low + 0.02 * Math.sin(beat * 1.3),
           r.yaw + (rows ? 0 : 0.08 * Math.sin(beat * 0.5)),
           0.014 * Math.sin(beat * 0.9),
         )
         place.compose(
-          spot.set(r.x - 0.07 * pull, r.y, r.z),
+          spot.set(r.x - 0.13 * pull, r.y, r.z),
           turn.setFromEuler(angles),
           size.setScalar(r.size),
         )

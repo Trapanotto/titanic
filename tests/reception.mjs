@@ -34,7 +34,8 @@ const shot = async (name) => {
 }
 const action = (kind) => page.waitForFunction((k) => qa.world.state.action?.kind === k, kind, { timeout: 5500 })
 try {
-  await page.goto((process.env.URL || 'http://127.0.0.1:5188/') + '?test')
+  // The tour begins next door. Out here nothing of the reception room is needed.
+  await page.goto((process.env.URL || 'http://127.0.0.1:5188/') + '?test&raum=bootsdeck')
   await page.locator('[data-action=tour]:visible').click()
   await page.waitForFunction(() => !!window.qa)
   await page.addStyleTag({ content: '#hud,#cinema{display:none!important}' })

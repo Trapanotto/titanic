@@ -91,10 +91,12 @@ export function diners(
     .slice(0, onPhone() ? Math.ceil(Math.min(count, 44) * 0.6) : count)
   if (!chosen.length) return
   // A handful of people, each busy with something else. See the poses in seated.ts.
-  const variety = onPhone() ? (count < 20 ? 2 : 3) : count > 30 ? 8 : count > 20 ? 6 : 5
+  const variety = onPhone() ? (count < 20 ? 2 : 3) : count > 30 ? 10 : count > 20 ? 8 : 6
   const looks = Array.from({ length: variety }, (_, i) => {
-    const list = who[i % 2 && !men ? 'lady' : 'guest']
-    return list[(men ? i : i >> 1) % list.length]
+    const list = who[i % 2 && !men ? 'lady' : 'guest'],
+      // Those with a seat of their own come first in the list. Begin after them.
+      from = known.filter(({ identity }) => list.includes(identity)).length
+    return list[(from + (men ? i : i >> 1)) % list.length]
   })
   const colours = plain ? homespun : dyes
   type Person = { seat: Seat; look: number; dye: number[]; phase: number; size: number }

@@ -20,7 +20,7 @@ try {
     if (m.type() === 'error') errors.push(m.text().slice(0, 300))
   })
   await p.goto(
-    new URL('?test&ziel=rauchzimmer-der-ingenieure', process.env.URL || 'http://127.0.0.1:5188/').href,
+    new URL('?test&raum=bootsdeck&ziel=rauchzimmer-der-ingenieure', process.env.URL || 'http://127.0.0.1:5188/').href,
   )
   await p.click('#home.sailing [data-action=tour]')
   await p.waitForSelector('#minimap:visible')

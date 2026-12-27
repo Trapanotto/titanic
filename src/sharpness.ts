@@ -1,10 +1,12 @@
 // How many pixels a picture gets. Under load the number may sink, but never so
-// far that the picture turns soft: a monitor keeps one pixel for each of its
-// own, a phone one and a half.
-const floor = (phone: boolean) => (phone ? 1.5 : 1)
+// far that the picture turns soft. On a phone the pixels are too small to tell:
+// one and a half to each unit of the page do. On a monitor every one shows. The
+// full picture gives up effects instead, which also helps more, as the processor
+// is what most often holds it up. Only the simple picture on a dense screen
+// yields a little, and only at the last step.
 // The steps from Mittel to Ultra differ in how far they follow a dense screen.
 export const pixelRatio = (screen: number, high: boolean, phone: boolean, tier = 2) =>
-  Math.min(screen, high ? (tier > 2 ? 2.5 : phone || tier > 1 ? 1.65 : 1.25) : phone ? 2 : 1.5)
+  Math.min(screen, phone ? (high ? (tier > 2 ? 2.5 : 1.65) : 2) : high ? (tier > 2 ? 2.5 : tier > 1 ? 2 : 1.75) : 2)
 // Whether another picture is due when the visitor has limited their number.
 export class Pace {
   private due = 0
@@ -16,7 +18,10 @@ export class Pace {
     return true
   }
 }
-// The part of the width and height that remains under load. The full picture
-// first gives up effects, and its history makes up for what is missing.
+// The part of the width and height that remains under load.
 export const sharpShare = (ratio: number, level: number, high: boolean, phone: boolean) =>
-  Math.min(1, Math.max(floor(phone) / ratio, (high ? [1, 1, 0.75] : [1, 0.85, 0.7])[level]))
+  phone
+    ? Math.min(1, Math.max(1.5 / ratio, (high ? [1, 1, 0.75] : [1, 0.85, 0.7])[level]))
+    : high || level < 2
+      ? 1
+      : Math.min(1, Math.max(1 / ratio, 0.85))

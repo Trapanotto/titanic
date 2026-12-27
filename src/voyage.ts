@@ -5,7 +5,7 @@ import { illuminateWindows } from './deckWindows.ts'
 import { boardedDusk } from './waterView.ts'
 import * as T from 'three'
 import { carveAhead } from './boiserie.ts'
-import { drawAhead, floorLight } from './ceilings.ts'
+import { airy, drawAhead, floorLight } from './ceilings.ts'
 import { freezeAhead } from './iceberg.ts'
 import { modelAhead } from './torch.ts'
 import { onPhone, skyPicture, unpackSky, watchDownload } from './assets.ts'
@@ -60,6 +60,8 @@ import { Floor } from './walk.ts'
 import { lookingGlass } from './glass.ts'
 import { squeeze } from './squeeze.ts'
 import { roomShade } from './roomShade.ts'
+import { foresee } from './foresight.ts'
+import { evenLamps } from './evenLamps.ts'
 import { doorkeeper } from './doorkeeper.ts'
 import { optics, simpleOutput } from './lens.ts'
 import { seatDetail } from './diners.ts'
@@ -114,6 +116,9 @@ export async function init(
   report?: (value: number, stage: string, detail?: string) => void,
   high = true,
   onTitle?: () => void,
+  // Set as soon as the visitor asks for the film. It shows no rooms, so it does
+  // not wait for them. They follow when somebody wants to walk.
+  haste = { film: false },
 ) {
   const mb = (bytes: number) => (bytes / 1e6).toFixed(1).replace('.', ',')
   watchDownload((share, bytes, total) =>
@@ -178,6 +183,7 @@ export async function init(
   const simple = simpleOutput(renderer, phone ? 4 : 2)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(64, 1, 0.055, 5400)
+  evenLamps(renderer, scene)
   const studio = new RoomEnvironment()
   const probes = lightProbes(renderer, scene, studio)
   studio.dispose()
@@ -911,32 +917,9 @@ export async function init(
         p,
         dx,
         dz,
-        network ||
-          [
-            'reception',
-            'dining',
-            'restaurant',
-            'berths',
-            'steerage',
-            'wireless',
-            'purser',
-            'mail',
-            'store',
-            'paris',
-            'second',
-            'third',
-            'writing',
-            'veranda',
-            'library',
-            'lounge',
-            'smoking',
-            'bridge',
-            'road',
-          ].includes(id)
-          ? room
-          : id === 'boat' || id === 'promenade'
-            ? board
-            : undefined,
+        // People are solid wherever the visitor walks. On the open decks they
+        // belong to the ship itself.
+        id === 'boat' || id === 'promenade' ? board : room,
       )
       if (link) door.constrain(link, p, u, v, f)
       if (f.well) state.floor = crossWell(f, p)
@@ -1497,6 +1480,8 @@ export async function init(
     fill.color.set(inside ? (interiorLight || network ? 0xb8d5ff : 0xffedcf) : night ? 0x99bbee : 0x9dc2ef)
     fill.groundColor.set(inside ? 0x97705a : night ? 0x374967 : 0x978982)
     if (interiorLight) fill.groundColor.set(0x927a62).multiplyScalar(floorLight(id))
+    const [wide, open] = interiorLight ? airy(id) : [1, 1]
+    if (wide > 1) fill.color.set(0xf3ecdf)
     fill.intensity = network
       ? state.high
         ? night
@@ -1505,7 +1490,7 @@ export async function init(
         : 0.84
       : inside
         ? interiorLight
-          ? 0.41
+          ? 0.41 * wide
           : 0.84
         : night
           ? 0.52
@@ -1564,7 +1549,7 @@ export async function init(
       (tour
         ? 1.08 *
           2 ** state.exposure *
-          (network && state.high ? 0.88 : interiorLight ? (shaftLight ? 0.68 : 0.86) : 1)
+          (network && state.high ? 0.88 : interiorLight ? (shaftLight ? 0.68 : 0.86) * open : 1)
         : film
           ? 1.5
           : 1.08)
@@ -1799,6 +1784,32 @@ export async function init(
       pool,
     })
   }
+  // Work on the rooms ends at the next step when the film is called for. What has
+  // been built by then is kept.
+  const unneeded = Symbol('film first')
+  const giveWay = () => {
+    if (haste.film) throw unneeded
+  }
+  let furnished = false,
+    furnishing: Promise<boolean> | undefined
+  // Answers whether all the rooms stand.
+  const furnish = () =>
+    (furnishing ??= (async () => {
+      if (furnished) return true
+      try {
+        if (state.id && state.id !== 'orbit') start('orbit')
+        await buildRooms()
+        await prepareAll('title', 76, 2)
+        await prepareAll('rooms', 80, 7)
+        return (furnished = true)
+      } catch (reason) {
+        if (reason !== unneeded) throw reason
+        return false
+      } finally {
+        furnishing = undefined
+        last = performance.now()
+      }
+    })())
   // Built once the title picture stands.
   let halls: Area, upper: NonNullable<Area['network']>, publicRooms: Area, bridge: Area
   async function buildRooms() {
@@ -1806,6 +1817,7 @@ export async function init(
       report?.(value, name)
       // Lets the page answer between two rooms.
       if (report) await new Promise((done) => setTimeout(done))
+      giveWay()
     }
     await step(70, 'Gemälde und Stuck')
     for (const texture of await landing) renderer.initTexture(texture)
@@ -1814,14 +1826,14 @@ export async function init(
     // The first request for the carved wall material, the ship and its glass
     // shaders otherwise happens during the first door swing.
     await step(71, 'Gänge und Türen')
-    halls = prepare(hallId(1))
+    halls ??= prepare(hallId(1))
     upper = halls.network!
     // The stair, reception, dining hall and baths are a single connected model.
     // Keep one copy behind all of their entrances, including the return journey.
     await step(73, 'Große Freitreppe')
-    publicRooms = prepare('stairs')
+    publicRooms ??= prepare('stairs')
     await step(75, 'Kommandobrücke und Ruderhaus')
-    bridge = prepare('bridge')
+    bridge ??= prepare('bridge')
   }
   function acquire(id: string, gate?: Room) {
     if (id === 'bridge') {
@@ -1855,6 +1867,7 @@ export async function init(
         report(submitting ? 76 + (progress - 78) * 0.27 : 88 + (progress - 78) * 0.73, name)
       else report(76, name)
       await new Promise(requestAnimationFrame)
+      giveWay()
     }
     const scratch = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType })
     const previous = renderer.getRenderTarget()
@@ -2057,7 +2070,7 @@ export async function init(
       camera.position.copy(originalEye)
       water.sea.visible = ocean
       s.ship.visible = vessel
-      if (part === 'rooms') halls.root.visible = bridge.root.visible = publicRooms.root.visible = false
+      for (const area of part === 'rooms' ? [halls, bridge, publicRooms] : []) area.root.visible = false
       renderer.setRenderTarget(previous)
       restore()
       scratch.dispose()
@@ -2071,7 +2084,10 @@ export async function init(
   let titleReady: () => boolean
   const prepareAll = async (part: 'title' | 'rooms', from: number, span: number) => {
     await submitOnly(renderer, () => preparePassages(true, part))
-    await programsReady(renderer, (share) => report?.(from + share * span, 'Licht und Oberflächen'))
+    await programsReady(renderer, (share) => {
+      report?.(from + share * span, 'Licht und Oberflächen')
+      giveWay()
+    })
     await preparePassages(false, part)
   }
   if (onTitle) {
@@ -2099,11 +2115,13 @@ export async function init(
     onTitle()
     await new Promise(requestAnimationFrame)
   }
-  await buildRooms()
-  await prepareAll('title', 76, 2)
-  await prepareAll('rooms', 80, 7)
+  await furnish()
   window.addEventListener('resize', resize)
   resize()
+  const ahead = () =>
+    state.id && state.id !== 'film' && state.id !== 'orbit' && !fitting && !submitting
+      ? { root: building, key: building.uuid + state.night + state.high }
+      : undefined
   // Radius over distance: about one pixel on a monitor, three on a phone.
   // The film flies past the whole ship. Its pictures are sorted only now and then.
   thinOut(
@@ -2118,9 +2136,15 @@ export async function init(
           : 0.004,
     () => (state.high ? 1.6 : state.id === 'film' ? 14 : 3),
   )
+  // Asked first, so that it sees whole batches.
+  foresee(renderer, ahead)
   last = performance.now()
   return {
     state,
+    get furnished() {
+      return furnished
+    },
+    furnish,
     shade,
     // A new place is being fitted out and the last picture still stands.
     get fitting() {

@@ -50,7 +50,13 @@ export const lampShift = (d: number, i: number, s: number) =>
 // Where both walls run through without a door, about every fifteen metres.
 // `taken`: with the frames known, where a beam overhead fits between them.
 // `first`: frames that are settled already.
-export function portalsOf(
+const placed = new Map<string, number[]>()
+export function portalsOf(...a: Parameters<typeof findPortals>) {
+  const key = JSON.stringify(a)
+  if (!placed.has(key)) placed.set(key, findPortals(...a))
+  return [...placed.get(key)!]
+}
+function findPortals(
   d: number,
   s: number,
   end: number,
@@ -85,8 +91,10 @@ export function portalsOf(
     let best = -1,
       at = NaN
     for (let x = goal - span; x <= goal + span; x += 0.05) {
-      const room = Math.min(free(x), 0.6) - Math.abs(x - goal) * 0.02
-      if (Math.abs(x) < end - 1 && free(x) > 0 && room > best) [best, at] = [room, x]
+      if (Math.abs(x) >= end - 1) continue
+      const width = free(x),
+        room = Math.min(width, 0.6) - Math.abs(x - goal) * 0.02
+      if (width > 0 && room > best) [best, at] = [room, x]
     }
     if (!Number.isNaN(at) && [...found, ...(taken ?? [])].every((x) => Math.abs(x - at) > apart))
       found.push(at)

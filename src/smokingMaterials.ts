@@ -6,7 +6,8 @@ function canvas(w: number, h = w) {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
-  return c.getContext('2d')!
+  // The grain is worked in by the processor.
+  return c.getContext('2d', { willReadFrequently: true })!
 }
 function surface(g: Brush, roughness: number, bumpScale = 0, light = 0, grain = 0) {
   if (grain && g.canvas?.width) {

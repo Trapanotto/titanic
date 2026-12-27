@@ -338,6 +338,15 @@ function buff() {
 // the foot, the rim some 39.5 m above the water and the black 18 ft 6 in deep.
 const shaft = { a: 3.735, ratio: 0.776, long: 18.35, black: 5.64 }
 export const rake = 0.165
+// The mouth of the large steam pipe before each funnel, in the ship's own metres.
+export const steamPipes = funnels.map((x) => {
+  const ahead = shaft.a + 0.3,
+    up = shaft.long + 0.35
+  return {
+    x: x + ahead * Math.cos(rake) - up * Math.sin(rake),
+    y: B + 3 + ahead * Math.sin(rake) + up * Math.cos(rake),
+  }
+})
 function stack(root: T.Group, x: number) {
   const mount = group(root, x, B + 3, 0),
     body = group(mount)

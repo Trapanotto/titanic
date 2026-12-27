@@ -24,10 +24,20 @@ function painting(name: (typeof works)[number][0]) {
     const map = new T.Texture()
     if (typeof window !== 'undefined') {
       ready.push(
-        picture(`${name}.jpg`).then((image) => {
-          map.image = image
-          map.needsUpdate = true
-        }),
+        picture(`${name}.jpg`)
+          // A picture that will not come leaves a dark canvas in its frame.
+          .catch(() => {
+            const blank = document.createElement('canvas')
+            blank.width = blank.height = 4
+            const g = blank.getContext('2d')!
+            g.fillStyle = '#4a3f33'
+            g.fillRect(0, 0, 4, 4)
+            return blank
+          })
+          .then((image) => {
+            map.image = image
+            map.needsUpdate = true
+          }),
       )
     }
     map.colorSpace = T.SRGBColorSpace
