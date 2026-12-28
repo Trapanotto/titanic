@@ -1,4 +1,5 @@
-import { clear, launches, Night } from './night.ts'
+import { signalDuration } from './signalTiming.ts'
+import { clear, launches, Night, signalTimes } from './night.ts'
 
 type View = { yaw: number; pitch: number; lantern: boolean }
 export function nightSave(game: Night, view: View) {
@@ -16,7 +17,7 @@ export function nightSave(game: Night, view: View) {
   } = game
   return {
     version: 1,
-    signalAge: game.signalAge < 6.9 ? game.signalAge : null,
+    signalAge: game.signalAge < signalDuration ? game.signalAge : null,
     letter,
     postscript,
     minutes,
@@ -91,6 +92,8 @@ export function restoreNight(raw: unknown) {
   game.advanceTo(minutes)
   if (game.ended) return
   game.signalAge =
-    typeof signalAge === 'number' && signalAge >= 0 && signalAge < 6.9 && minutes >= 65 ? signalAge : Infinity
+    typeof signalAge === 'number' && signalAge >= 0 && signalAge < signalDuration && minutes >= signalTimes[0]
+      ? signalAge
+      : Infinity
   return { game, yaw, pitch, lantern }
 }

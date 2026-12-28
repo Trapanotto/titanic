@@ -59,6 +59,36 @@ try {
   await page.waitForSelector('#compass', { state: 'hidden' })
   await page.tap('#ocean', { position: { x: 165, y: 410 } })
   await page.waitForSelector('#compass:visible')
+  // Start at the port boat with reduced motion and check a pause mid-flight.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.tap('#pause')
+  game.player.x = -8
+  game.act()
+  assert.equal(game.aboard, 0)
+  await page.evaluate(
+    (save) => localStorage.setItem('titanic.1912.night.pause.v1', JSON.stringify(save)),
+    nightSave(game, view),
+  )
+  await page.reload()
+  await page.uncheck('#sound')
+  await page.tap('#loadPause')
+  await page.tap('#skip')
+  await page.waitForSelector('#signal:visible')
+  await page.tap('#pause')
+  const flight = await page.evaluate(() => JSON.parse(localStorage.getItem('titanic.1912.night.pause.v1')))
+  assert.equal(flight.aboard, 0)
+  assert.ok(Number.isFinite(flight.signalAge))
+  await page.reload()
+  await page.uncheck('#sound')
+  await page.tap('#loadPause')
+  await page.tap('#signal')
+  await page.waitForSelector('#compass', { state: 'hidden' })
+  await page.keyboard.press('f')
+  await page.waitForSelector('#compass:visible')
+  await page.tap('#skip')
+  await page.waitForSelector('#summary:visible')
+  assert.match(await page.textContent('#summary'), /Im Rettungsboot/)
   assert.deepEqual(errors, [])
   console.log('Signal visible, original view preserved, repeated jumps and touch cancellation OK')
 } finally {

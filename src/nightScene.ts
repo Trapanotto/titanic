@@ -1,4 +1,5 @@
-import { rocketShell, climb } from './rockets.ts'
+import { climb, signalDuration } from './signalTiming.ts'
+import { rocketShell } from './rockets.ts'
 import { passengerModels } from './crowd.ts'
 import * as T from 'three'
 import { Craft, brass, cream, dark, half, light, materials, rng, sides } from './craft.ts'
@@ -223,9 +224,9 @@ export async function nightScene(canvas: HTMLCanvasElement) {
   const glow = new T.MeshBasicMaterial({ color: 0xffdf9c })
   const { jacket, barrier, letter } = build(ship, glow)
   const waves = ocean(scene)
-  const shell = rocketShell(scene)
   const sight = new T.Vector3()
   const subdued = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const shell = rocketShell(scene, subdued)
   scene.add(new T.HemisphereLight(0xbad9ff, 0x65554c, 0.78))
   const moon = new T.DirectionalLight(0xabcfff, 1.4)
   moon.position.set(12, 24, -20)
@@ -384,7 +385,9 @@ export async function nightScene(canvas: HTMLCanvasElement) {
       if (!subdued) sight.y -= 1.6 * Math.max(0, age - climb)
       const delta = Math.atan2(-sight.x, -sight.z) - yaw
       const tilt = Math.atan2(sight.y, Math.hypot(sight.x, sight.z))
-      const fraction = subdued ? 1 : clamp(Math.min((age - watchingSince) / 0.36, (6.9 - age) / 0.75))
+      const fraction = subdued
+        ? 1
+        : clamp(Math.min((age - watchingSince) / 0.36, (signalDuration - age) / 0.75))
       const blend = fraction * fraction * (3 - 2 * fraction)
       yaw += blend * Math.atan2(Math.sin(delta), Math.cos(delta))
       pitch += blend * (tilt - pitch)

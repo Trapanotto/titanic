@@ -1,3 +1,4 @@
+import { signalDuration } from './signalTiming.ts'
 // Minutes since 23:40, ship's time. Intermediate water levels, trim, access
 // restrictions and the two usable boats are illustrative, not measured data.
 export const events = [
@@ -72,7 +73,7 @@ export class Night {
   minutes = 0
   signalAge = Infinity
   get canWatchSignal() {
-    return this.signalAge < 6.9 && (this.aboard >= 0 || this.player.z <= -10.3)
+    return this.signalAge < signalDuration && (this.aboard >= 0 || this.player.z <= -10.3)
   }
   duration = 10
   player = { x: 0, z: 11.2 }
@@ -117,7 +118,7 @@ export class Night {
         launch !== undefined && launch > before
           ? ((this.minutes - launch) * 60 * this.duration) / 160
           : this.signalAge + elapsed
-      if (this.signalAge >= 6.9) this.signalAge = Infinity
+      if (this.signalAge >= signalDuration) this.signalAge = Infinity
     }
     // Keep a traveller already crossing the gate on the nearer side when it closes.
     if (this.minutes >= closedAt && this.player.x > 0 && Math.abs(this.player.z + 4) < 0.4)

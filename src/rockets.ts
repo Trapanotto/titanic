@@ -1,3 +1,4 @@
+import { climb, lasting } from './signalTiming.ts'
 import * as T from 'three'
 import { rng } from './craft.ts'
 import { fadeAt, filmFrame } from './sequence.ts'
@@ -8,8 +9,7 @@ import { toWorld } from './whitewater.ts'
 // table drives the sparks, the light on the ship and the sound. There were about
 // eight, the last before collapsible C left. The film shows every other one.
 type Rocket = { launch: number; burst: number; x: number; y: number; z: number }
-export const climb = 1.9
-export const lasting = 5
+export { climb, lasting } from './signalTiming.ts'
 // The height is the height above the bridge. The real ones went far higher, out
 // of every picture that still shows the ship.
 export const rockets: Rocket[] = [
@@ -41,7 +41,7 @@ export function flashAt(t: number) {
 const sparks = 200,
   stars = 34,
   tail = 24
-export function rocketShell(scene: T.Scene) {
+export function rocketShell(scene: T.Scene, subdued = false) {
   const plane = new T.PlaneGeometry(1, 1),
     g = new T.InstancedBufferGeometry(),
     random = rng(1912)
@@ -129,6 +129,7 @@ void main(){
   } else {
     if(s<0.||s>.7) return;
     // Mostly glare: a hard little core in a wide, faint halo.
+    if (${subdued ? 'true' : 'false'}) return;
     p=origin+rise; size=46.; halo=1.; glow=vec3(26.,26.5,29.)*exp(-s*9.);
   }
   vec4 at=viewMatrix*vec4(p,1.);

@@ -20,6 +20,8 @@ Für den optionalen Auftrag **Ein Brief für meine Schwester** setzt du vor dem 
 
 Mit **M** oder über **Pause → Fluchtplan** hältst du die Bordzeit an. Der Pfeil markiert deinen Standort und deine Blickrichtung. Die gestrichelte Linie zeigt den Weg zur nächsten Aktion. Mit **Weg folgen** im Plan gehst du direkt dorthin. Der Plan berücksichtigt den aktuellen Wasserstand und die Treppensperre. Sobald du weitergehst, läuft die Zeit wieder und der Weg kann sich ändern.
 
+Vom Bootsdeck oder aus dem Rettungsboot kannst du weiße Notraketen beobachten. Steige zum Ausprobieren beim frühen Start ins erste Boot und drücke **Zum Ablegen**. Sobald das Signal aufsteigt, wähle **Notrakete ansehen** oder drücke **F**. Die Kamera kehrt nach wenigen Sekunden zurück. Tippe ins Bild, um früher zurückzukehren. Die Signalzeiten und die Flughöhe sind für das Spiel gewählt.
+
 Die Eckzeiten orientieren sich an der [Chronologie der Titanic-Ausstellung](https://titanicboston.us/wp-content/uploads/2024/07/Titanic-timeline-of-events-Updated-12-5-2023.pdf#page=2). Die vier begehbaren Bereiche, die beiden Bootsplätze, die Reisenden, der Stromausfall und der Verlauf von Flutung und Neigung sind für das Spiel vereinfacht.
 
 ### Meine Reise
