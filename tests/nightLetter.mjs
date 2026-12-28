@@ -27,10 +27,25 @@ try {
       return !b.hidden && b.textContent === a
     }, action)
     await page.tap('#use')
+    if (action === 'Brief mitnehmen') {
+      await page.waitForSelector('#letterSheet[open]')
+      await page.selectOption('#closing', 'garden')
+      assert.match(await page.textContent('#postscript'), /Kornblumen/)
+      await page.tap('#foldLetter')
+      await page.waitForSelector('#pause:visible')
+      await page.tap('#pause')
+      await page.tap('#saveNight')
+      await page.reload()
+      await page.uncheck('#sound')
+      await page.tap('#loadNight')
+    }
     console.log(action)
   }
   await page.tap('#pause')
   assert.match(await page.textContent('#summary'), /Steward hat den Brief/)
+  await page.tap('#letterSheet summary')
+  assert.match(await page.innerText('#postscript'), /Kornblumen/)
+  assert.ok(await page.isHidden('#letterChoices'))
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

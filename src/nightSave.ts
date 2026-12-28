@@ -11,11 +11,13 @@ export function nightSave(game: Night, view: View) {
     mustered,
     aboard,
     letter,
+    postscript,
     player: { x, z },
   } = game
   return {
     version: 1,
     letter,
+    postscript,
     minutes,
     duration,
     x,
@@ -34,6 +36,7 @@ export function restoreNight(raw: unknown) {
   const {
     version,
     letter = 'off',
+    postscript = 'none',
     minutes,
     duration,
     x,
@@ -67,12 +70,15 @@ export function restoreNight(raw: unknown) {
       Math.hypot(x - (aboard === 0 ? -8.85 : 8.85), z + 16) >= 2.1)
   )
     return
+  if (!['none', 'song', 'garden'].includes(postscript)) return
+  if (postscript !== 'none' && letter !== 'carried' && letter !== 'delivered') return
   if (!['off', 'desk', 'carried', 'delivered'].includes(letter)) return
   if (letter === 'desk' && (bell || mustered)) return
   if (letter === 'carried' && (!jacket || aboard >= 0)) return
   if (letter === 'delivered' && !mustered) return
   const game = Object.assign(new Night(duration), {
     letter,
+    postscript,
     player: { x, z },
     jacket,
     bell,

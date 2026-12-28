@@ -71,6 +71,7 @@ export class Night {
   duration = 10
   player = { x: 0, z: 11.2 }
   letter: 'off' | 'desk' | 'carried' | 'delivered' = 'off'
+  postscript: 'none' | 'song' | 'garden' = 'none'
   jacket = false
   bell = false
   alarmAge = 0

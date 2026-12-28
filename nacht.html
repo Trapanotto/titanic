@@ -69,6 +69,29 @@
           >
         </section>
         <section id="summary" hidden></section>
+        <details id="letterSheet" hidden>
+          <summary>Brief an Clara · fiktive Geschichte</summary>
+          <div class="stationery">
+            <div>R.M.S. Titanic · 14. April 1912</div>
+            <p>Liebe Clara,</p>
+            <p>
+              heute habe ich an Deck versucht, dir das Meer zu zeichnen. Nach drei Strichen war das Blau
+              meines einzigen Buntstifts aufgebraucht. Jetzt schicke ich dir die Zeichnung so, wie sie ist.
+            </p>
+            <p>Wenn wir uns wiedersehen, malen wir sie zusammen fertig.</p>
+            <p>Deine Emilie</p>
+            <p id="postscript" aria-live="polite"></p>
+          </div>
+          <div id="letterChoices">
+            <label for="closing">Einen Nachsatz hinzufügen</label>
+            <select id="closing">
+              <option value="none">Ohne Nachsatz</option>
+              <option value="song">Unser Lied</option>
+              <option value="garden">Der Garten</option>
+            </select>
+            <button id="foldLetter" class="gold">Brief einstecken und weitergehen</button>
+          </div>
+        </details>
         <details id="escapePlan" hidden>
           <summary>Fluchtplan · M</summary>
           <div id="nightMap"></div>

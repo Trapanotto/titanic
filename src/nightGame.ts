@@ -81,6 +81,31 @@ function resetStick() {
   stick.firstElementChild!.setAttribute('style', '')
 }
 const plan = el('escapePlan') as HTMLDetailsElement
+const sheet = el('letterSheet') as HTMLDetailsElement
+const closing = el('closing') as HTMLSelectElement
+const lines = {
+  none: '',
+  song: 'P. S. Weißt du noch, wie wir am Klavier immer um die rechte Hand gestritten haben? Diesmal gehört sie dir.',
+  garden:
+    'P. S. Heb mir im Garten ein kleines Beet auf. In meiner Tasche stecken noch die Samen der blauen Kornblumen.',
+}
+function showLetter() {
+  sheet.open = false
+  sheet.hidden = game.letter !== 'carried' && game.letter !== 'delivered'
+  el('letterChoices').hidden = game.letter !== 'carried' || !!game.ended
+  closing.value = game.postscript
+  el('postscript').textContent = lines[game.postscript]
+}
+closing.onchange = () => {
+  if (running || game.ended || game.letter !== 'carried') return
+  if (closing.value !== 'none' && closing.value !== 'song' && closing.value !== 'garden') return
+  game.postscript = closing.value
+  el('postscript').textContent = lines[game.postscript]
+  el('saveStatus').textContent = storeNight(pauseKey)
+    ? 'Brief in der letzten Pause gesichert.'
+    : 'Automatisches Speichern nicht möglich.'
+}
+el('foldLetter').onclick = () => void begin(false)
 function pause() {
   if (!running) return
   running = false
@@ -90,6 +115,7 @@ function pause() {
   look = -1
   auto(false)
   for (const a of [...ambience, ...sounds.values()]) a.pause()
+  showLetter()
   plan.open = false
   plan.hidden = !!game.ended
   if (!game.ended) {
@@ -176,6 +202,7 @@ async function begin(fresh: boolean, late = false) {
       return
     }
     if (fresh) play(late ? 'creak' : 'impact', 0.62)
+    else if (sheet.open && game.letter === 'carried') play('paper', 0.35)
     animation = requestAnimationFrame(frame)
   } catch (err) {
     for (const a of ambience) a.pause()
@@ -193,6 +220,13 @@ function interact() {
     aboard = game.aboard
   game.act()
   auto(false)
+  if (letter === 'desk' && game.letter === 'carried') {
+    pause()
+    sheet.open = true
+    sheet.querySelector('summary')!.focus({ preventScroll: true })
+    sheet.scrollIntoView({ block: 'start' })
+    return
+  }
   if (game.letter !== letter) play('paper', 0.45)
   else if (game.bell !== warned) play('bell', 0.48)
   else if (aboard !== game.aboard) play('creak')
