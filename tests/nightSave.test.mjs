@@ -44,3 +44,29 @@ test('Invalid, flooded or already completed checkpoints cannot resume', () => {
     assert.equal(restoreNight(bad), undefined)
   }
 })
+
+test('Letter states round-trip, older saves start without a mission and malformed notes are rejected', () => {
+  const n = new Night()
+  const old = nightSave(n, view)
+  delete old.letter
+  delete old.postscript
+  assert.deepEqual(restoreNight(old).game, n)
+  n.jacket = true
+  for (const stage of ['desk', 'carried', 'delivered']) {
+    n.letter = stage
+    n.mustered = stage === 'delivered'
+    for (const ending of stage === 'desk' ? ['none'] : ['none', 'garden', 'song']) {
+      n.postscript = ending
+      assert.deepEqual(restoreNight(nightSave(n, view)).game, n)
+    }
+  }
+  const snapshot = nightSave(n, view)
+  for (const change of [
+    { letter: 'desk' },
+    { letter: 'off' },
+    { postscript: 'unknown' },
+    { mustered: false },
+  ]) {
+    assert.equal(restoreNight({ ...snapshot, ...change }), undefined)
+  }
+})

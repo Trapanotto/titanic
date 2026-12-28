@@ -89,6 +89,12 @@ const lines = {
   garden:
     'P. S. Heb mir im Garten ein kleines Beet auf. In meiner Tasche stecken noch die Samen der blauen Kornblumen.',
 }
+const replies = {
+  none: 'Clara faltet das Blatt auseinander. Sie holt ihre Stifte und zeichnet eine kleine Möwe über die drei blauen Linien.',
+  song: 'Clara setzt sich ans Klavier. Sie spielt die linke Hand und lässt rechts auf der Bank Platz für Emilie.',
+  garden:
+    'Clara steckt vier kleine Stäbe in die Erde. Auf ein Stück Holz schreibt sie „Emilies Kornblumen“ und stellt es ans Beet.',
+}
 function showLetter() {
   sheet.open = false
   sheet.hidden = game.letter !== 'carried' && game.letter !== 'delivered'
@@ -162,6 +168,16 @@ function pause() {
           ? 'Der Brief an deine Schwester steckt in deiner Tasche.'
           : 'Dein Brief liegt noch auf dem Schreibtisch.'
     log.append(note)
+    if (game.ended && game.letter === 'delivered') {
+      const ending = document.createElement('section')
+      ending.id = 'letterEnding'
+      const heading = document.createElement('small')
+      heading.textContent = 'Fiktiver Epilog · Einige Wochen später'
+      const reply = document.createElement('p')
+      reply.textContent = replies[game.postscript]
+      ending.append(heading, reply)
+      log.append(ending)
+    }
   }
   el('log')
     .querySelectorAll('li')

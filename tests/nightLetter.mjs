@@ -29,6 +29,9 @@ try {
     await page.tap('#use')
     if (action === 'Brief mitnehmen') {
       await page.waitForSelector('#letterSheet[open]')
+      await page.waitForSelector('.sketch:visible')
+      await page.selectOption('#closing', 'song')
+      assert.match(await page.textContent('#postscript'), /Klavier/)
       await page.selectOption('#closing', 'garden')
       assert.match(await page.textContent('#postscript'), /Kornblumen/)
       await page.tap('#foldLetter')
@@ -46,6 +49,12 @@ try {
   await page.tap('#letterSheet summary')
   assert.match(await page.innerText('#postscript'), /Kornblumen/)
   assert.ok(await page.isHidden('#letterChoices'))
+  await page.tap('#resume')
+  await page.tap('#skip')
+  await page.waitForSelector('#skip:text("Zum Epilog")')
+  await page.tap('#skip')
+  await page.waitForSelector('#letterEnding:visible')
+  assert.match(await page.innerText('#letterEnding'), /Emilies Kornblumen/)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
