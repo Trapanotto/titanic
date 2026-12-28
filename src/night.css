@@ -405,6 +405,7 @@ footer {
 #nightMap p {
   color: var(--gold);
 }
+#loadPause,
 #loadNight {
   width: 100%;
   color: var(--gold);

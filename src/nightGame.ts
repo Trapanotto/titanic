@@ -100,9 +100,14 @@ function pause() {
   el('overlay').scrollTop = 0
   el('instruments').hidden = true
   el('intro').hidden = el('launch').hidden = true
-  el('loadNight').hidden = true
+  el('loadPause').hidden = el('loadNight').hidden = true
   el('saveNight').hidden = !!game.ended
-  el('saveStatus').hidden = true
+  el('saveStatus').hidden = !!game.ended
+  if (!game.ended) {
+    el('saveStatus').textContent = storeNight(pauseKey)
+      ? 'Pause automatisch gesichert. „Stand speichern“ belegt einen separaten Speicherplatz.'
+      : 'Automatisches Speichern nicht möglich. Du kannst weiterspielen.'
+  }
   el('again').hidden = false
   el('resume').hidden = !!game.ended
   el('options').hidden = el('controls').hidden = !!game.ended
@@ -124,6 +129,8 @@ async function begin(fresh: boolean, late = false) {
   if (loading || running) return
   if (fresh) {
     game = new Night(Number(pace.value), late)
+    lantern = false
+    el('lantern').setAttribute('aria-pressed', 'false')
     yaw = step = time = 0
     pitch = -0.13
   }
@@ -191,12 +198,20 @@ el('mapGuide').onclick = async () => {
 el('again').onclick = () => location.reload()
 let lantern = false
 const saveKey = 'night.v1'
-const saved = restoreNight(readLocal(saveKey))
-if (saved) {
-  const load = el('loadNight')
+const pauseKey = 'night.pause.v1'
+function storeNight(key: string) {
+  const snapshot = nightSave(game, { yaw, pitch, lantern })
+  snapshot.duration = Number(pace.value)
+  saveLocal(key, snapshot)
+  return JSON.stringify(readLocal(key)) === JSON.stringify(snapshot)
+}
+function offerNight(key: string, id: string, label: string) {
+  const saved = restoreNight(readLocal(key))
+  if (!saved) return
+  const load = el(id)
   load.hidden = false
   const location = saved.game.aboard >= 0 ? 'Rettungsboot' : area(saved.game.player.z)
-  load.textContent = 'Fortsetzen · ' + clock(saved.game.minutes) + ' · ' + location
+  load.textContent = label + ' · ' + clock(saved.game.minutes) + ' · ' + location
   load.onclick = () => {
     if (loading || running) return
     game = saved.game
@@ -208,17 +223,18 @@ if (saved) {
     void begin(false)
   }
 }
+offerNight(saveKey, 'loadNight', 'Gespeicherter Stand')
+const lastPause = readLocal(pauseKey)
+if (JSON.stringify(lastPause) !== JSON.stringify(readLocal(saveKey))) {
+  offerNight(pauseKey, 'loadPause', 'Letzte Pause')
+}
 el('saveNight').onclick = () => {
   if (running || loading || game.ended) return
-  const snapshot = nightSave(game, { yaw, pitch, lantern })
-  snapshot.duration = Number(pace.value)
-  saveLocal(saveKey, snapshot)
   const status = el('saveStatus')
   status.hidden = false
-  status.textContent =
-    JSON.stringify(readLocal(saveKey)) === JSON.stringify(snapshot)
-      ? 'Auf diesem Gerät gespeichert · ' + clock(game.minutes)
-      : 'Speichern nicht möglich. Prüfe die Speichereinstellungen deines Browsers.'
+  status.textContent = storeNight(saveKey)
+    ? 'Auf diesem Gerät gespeichert · ' + clock(game.minutes)
+    : 'Speichern nicht möglich. Prüfe die Speichereinstellungen deines Browsers.'
 }
 function toggleLantern() {
   if (!running) return
