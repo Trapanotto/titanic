@@ -121,6 +121,17 @@ export class Night {
       if (pass(p.x, z + dz / parts)) p.z += dz / parts
     }
   }
+  // Both the live guide and the paused chart use these steering constraints.
+  guidance() {
+    const p = this.player,
+      goal = this.target
+    const dx = goal.x - p.x
+    let dz = goal.z - p.z
+    if (goal.x === 0 && Math.abs(p.z - 7) < 1.3 && Math.abs(p.x) > 0.86) dz = 0
+    if (p.z > -2.7 && p.z < -1.6 && p.x * goal.x < 0.38 && dz < 0) dz = 0
+    if (p.z <= -10.3 && goal.z === -10 && Math.abs(p.x + 1) > 0.6) dz = 0
+    return { dx, dz }
+  }
   get target() {
     const { x, z } = this.player
     const near = (a: number, b: number, d = 2.1) => Math.hypot(x - a, z - b) < d

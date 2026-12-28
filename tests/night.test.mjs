@@ -1,3 +1,4 @@
+import { traceRoute } from '../src/nightMap.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3, Euler } from 'three'
@@ -77,4 +78,30 @@ test('Missed launches and rising water end the journey', () => {
   assert.match(n.ended, /Wasser/)
   n.advance(60)
   assert.equal(n.minutes, 153)
+})
+
+test('Chart traces each next interaction without advancing the clock or moving the player', () => {
+  for (const late of [false, true]) {
+    const n = new Night(30, late)
+    for (const action of ['Weste anlegen', 'Glocke läuten', 'Gruppe anmelden', 'Ins Boot steigen']) {
+      const before = JSON.stringify(n)
+      const route = traceRoute(n)
+      assert.equal(JSON.stringify(n), before)
+      assert.equal(route.goal.action, action)
+      assert.ok(route.points.every((p) => clear(p.x, p.z, n.minutes)))
+      if (late && action === 'Gruppe anmelden')
+        assert.ok(route.points.some((p) => p.x < 0 && p.z < -4 && p.z > -6))
+      n.player = route.points.at(-1)
+      n.act()
+    }
+    assert.equal(traceRoute(n), undefined)
+  }
+})
+test('Chart stops at deep water and removes routes once the last boat is gone', () => {
+  const n = new Night()
+  n.jacket = n.bell = true
+  n.advanceTo(144)
+  assert.equal(traceRoute(n).goal.action, '')
+  n.advanceTo(145)
+  assert.equal(traceRoute(n), undefined)
 })

@@ -90,7 +90,11 @@ function pause() {
   for (const a of [...ambience, ...sounds.values()]) a.pause()
   plan.open = false
   plan.hidden = !!game.ended
-  if (!game.ended) el('nightMap').innerHTML = nightMap(game, yaw)
+  if (!game.ended) {
+    const chart = nightMap(game, yaw)
+    el('nightMap').innerHTML = chart.markup
+    el('mapGuide').hidden = !chart.canGuide
+  }
   el('overlay').hidden = false
   el('overlay').scrollTop = 0
   el('instruments').hidden = true
@@ -133,6 +137,7 @@ async function begin(fresh: boolean, late = false) {
     el('error').hidden = true
     el('overlay').hidden = true
     el('overlay').classList.add('played')
+    hud()
     el('instruments').hidden = false
     el('log').removeAttribute('open')
     previous = 0
@@ -174,6 +179,11 @@ function forward() {
 el('start').onclick = () => void begin(true)
 el('late').onclick = () => void begin(true, true)
 el('resume').onclick = el('mapResume').onclick = () => void begin(false)
+el('mapGuide').onclick = async () => {
+  if (running || loading || game.ended) return
+  await begin(false)
+  if (running) auto(true)
+}
 el('again').onclick = () => location.reload()
 let lantern = false
 function toggleLantern() {
@@ -273,12 +283,9 @@ function walk(dt: number) {
       auto(false)
       return
     }
-    dx = goal.x - p.x
-    dz = goal.z - p.z
-    // Align with the door and the stair opening before crossing their jambs.
-    if (goal.x === 0 && Math.abs(p.z - 7) < 1.3 && Math.abs(p.x) > 0.86) dz = 0
-    if (p.z > -2.7 && p.z < -1.6 && p.x * goal.x < 0.38 && dz < 0) dz = 0
-    if (p.z <= -10.3 && goal.z === -10 && Math.abs(p.x + 1) > 0.6) dz = 0
+    const direction = game.guidance()
+    dx = direction.dx
+    dz = direction.dz
     const target = Math.atan2(-dx, -dz) - yaw
     yaw += Math.atan2(Math.sin(target), Math.cos(target)) * Math.min(1, dt * 6)
   }

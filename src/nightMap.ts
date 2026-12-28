@@ -1,4 +1,24 @@
-import { area, clock, closedAt, depth, launches, type Night } from './night.ts'
+import { area, clock, closedAt, depth, launches, Night } from './night.ts'
+
+// Trace the walk using the current waterline. Never advance the real clock,
+// execute an action or carry the guide through an impassable section.
+export function traceRoute(game: Night) {
+  if (game.ended || game.aboard >= 0 || game.boat < 0) return
+  const copy = Object.assign(new Night(), game, { player: { ...game.player } })
+  const points = [{ ...copy.player }]
+  let distance = 0
+  for (let i = 0; i < 600 && !copy.target.action; i++) {
+    const { dx, dz } = copy.guidance()
+    const scale = 0.18 / Math.max(1, Math.hypot(dx, dz))
+    const { x, z } = copy.player
+    copy.move(dx * scale, dz * scale)
+    const delta = Math.hypot(copy.player.x - x, copy.player.z - z)
+    if (delta < 0.0001) break
+    distance += delta
+    points.push({ ...copy.player })
+  }
+  return { points, distance, goal: copy.target }
+}
 
 // Bow up. Deck coordinates in metres share a single projection so the marker
 // crosses both thresholds continuously, even when walking backwards.
@@ -21,11 +41,23 @@ export function nightMap(game: Night, yaw: number) {
     const cm = Math.round(depth({ x: 0, z }, minutes) * 100)
     return cm === 0 ? 'trocken' : cm + ' cm Wasser'
   }
+  const route = traceRoute(game)
+  const destination = route?.goal.action ? route.goal : target
+  const canGuide = !!route?.goal.action && route.distance > 0
+  const line =
+    route && route.points.length > 1
+      ? `<polyline points="${route.points.map((p) => x(p.x).toFixed(1) + ',' + y(p.z).toFixed(1)).join(' ')}" fill="none" stroke="${canGuide ? '#ffca66' : '#f8967f'}" stroke-width="2.7" stroke-dasharray="5 3"/>`
+      : ''
+  const instruction = !route
+    ? target.text
+    : canGuide
+      ? Math.ceil(route.distance) + ' m bis zur Aktion „' + destination.action + '“'
+      : route.goal.action || 'Weg derzeit blockiert'
   const targetMark =
     game.boat >= 0 && aboard < 0
-      ? `<circle cx="${x(target.x)}" cy="${y(target.z)}" r="9" fill="none" stroke="#ffca66" stroke-width="3"/>`
+      ? `<circle cx="${x(destination.x)}" cy="${y(destination.z)}" r="9" fill="none" stroke="#ffca66" stroke-width="3"/>`
       : ''
-  return `<svg viewBox="0 0 360 346" role="img" aria-label="Fluchtplan mit Blickrichtung. Standort ${here}. Ziel ${target.text}." xmlns="http://www.w3.org/2000/svg" text-anchor="middle" font-size="13" fill="#f5eddb">
+  const markup = `<svg viewBox="0 0 360 346" role="img" aria-label="Fluchtplan mit Blickrichtung. Standort ${here}. ${instruction}." xmlns="http://www.w3.org/2000/svg" text-anchor="middle" font-size="13" fill="#f5eddb">
  <text x="180" y="18" fill="#edce91">↑ BUG</text>
  <g stroke="#95acbb" fill="#1f3d54">
  <path d="M106 30h148v99h-61v137h15v54h-56v-54h15V129h-61Z"/>
@@ -43,9 +75,11 @@ export function nightMap(game: Night, yaw: number) {
  <text x="275" y="230" fill="#a5dbf5">${reading(2)}</text>
  <text x="80" y="296">Kabine · Weste</text>
  <text x="275" y="296" fill="#a5dbf5">${reading(11)}</text>
+ ${line}
  ${targetMark}
  <g transform="translate(${x(where.x)} ${y(where.z)}) rotate(${(-yaw * 180) / Math.PI})">
  <path d="M0-11 7 8 0 5-7 8Z" fill="#83f8f1" stroke="#062138" stroke-width="1.6"/></g>
  <text x="180" y="341" fill="#9bdedc">▲ Standort · ${here}</text></svg>
- <p>${targetMark ? '◎ ' : ''}${target.text}</p>`
+ <p>${targetMark ? '◎ ' : ''}${instruction}</p>`
+  return { markup, canGuide }
 }

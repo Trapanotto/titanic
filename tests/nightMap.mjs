@@ -26,6 +26,13 @@ try {
     true,
   )
   await page.keyboard.press('m')
+  await page.tap('#use')
+  await page.keyboard.press('m')
+  await page.waitForSelector('#nightMap polyline:visible')
+  assert.match(await page.textContent('#nightMap'), /Glocke läuten/)
+  await page.tap('#mapGuide')
+  await page.waitForSelector('#use:visible')
+  assert.equal(await page.textContent('#use'), 'Glocke läuten')
   await page.tap('#skip')
   await page.waitForFunction(() => document.querySelector('#clock').textContent === '02:00')
   await page.tap('#pause')
