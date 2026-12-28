@@ -1,0 +1,336 @@
+import { passengerModels } from './crowd.ts'
+import * as T from 'three'
+import { Craft, brass, cream, dark, half, light, materials, rng, sides } from './craft.ts'
+import { bed, desk, chandelier } from './furniture.ts'
+import { enamel, shipBoat, jib, coil } from './yard.ts'
+import { clamp, closedAt, deck, floor, launches, type Night } from './night.ts'
+
+function build(ship: T.Group, glow: T.Material) {
+  const k = new Craft()
+  const wood = '1',
+    oak = '20'
+  // A-deck cabin. Cabinet-work and hardware use the same scale as the tour.
+  k.box('9/4/4', 0, -0.08, 10.5, 7.8, 0.16, 7)
+  k.box(cream, 0, 3, 10.5, 7.9, 0.2, 7)
+  k.box('3/5/1', 0, 1.5, 14, 7.8, 3, 0.14)
+  for (const s of sides) {
+    k.box('3/5/1', s * 3.88, 1.48, 10.5, 0.16, 3, 7)
+    k.box('3/2/1', s * 2.54, 1.45, 7, 2.76, 2.9, 0.14)
+    for (const y of [0.12, 0.88, 2.74]) {
+      k.box(wood, s * 2.55, y, 7.1, 2.75, 0.09, 0.08)
+      k.box(wood, s * 3.77, y, 10.5, 0.08, 0.09, 7)
+    }
+    for (const z of [8, 9.55, 11.1, 12.65]) {
+      k.box(wood, s * 3.75, 1.4, z, 0.13, 2.86, 0.09)
+      k.ring(brass, s * 3.74, 1.78, z + 0.6, 0.298, 0.046, 0, half)
+      k.tube(0x142536, s * 3.745, 1.78, z + 0.6, 0.286, 0.045, 1, 32, 0, 0, half)
+    }
+    k.box(wood, s * 1.16, 1.34, 7, 0.17, 2.72, 0.3)
+    k.box(brass, s * 1.16, 1.34, 7.16, 0.035, 2.72, 0.032)
+  }
+  k.box(wood, 0, 2.65, 7, 2.63, 0.54, 0.34)
+  k.box(enamel('A   •   BOAT DECK  ↑'), 0, 2.65, 7.19, 1.96, 0.42, 0.02)
+  bed(k, -2.56, 10.3, false, 1.38)
+  desk(k, 2.95, 8.55, false)
+  k.box('0', -2.53, 0.49, 8.65, 0.79, 0.98, 0.62)
+  k.box(cream, -2.53, 1, 8.65, 0.86, 0.06, 0.7)
+  k.shade(-2.54, 8.65, 1.4, 1.1)
+  k.box('0', 2.97, 0.46, 11.26, 1.08, 0.92, 1.46)
+  for (const z of [10.8, 11.7]) k.box(brass, 2.97, 0.47, z, 1.09, 0.93, 0.048)
+  k.box(enamel('WHITE STAR LINE'), -2.54, 1.78, 7.12, 1.6, 0.4, 0.04)
+  chandelier(k, 0, 2.96, 10, 0.84)
+  // Oak-panelled passage and brass handrails
+  k.box('10/2/5', 0, -0.08, 2, 4, 0.16, 10)
+  k.box('8/1/5', 0, 0.005, 2, 1.95, 0.01, 10)
+  k.box(cream, 0, 3, 2, 4.1, 0.2, 10)
+  for (const s of sides) {
+    k.box(wood, 2 * s, 1.5, 2, 0.13, 3, 10)
+    k.box(brass, s * 0.94, 0.014, 2, 0.044, 0.01, 10)
+    for (let i = 0; i < 5; i++) {
+      const z = 2 * i - 2
+      k.box('0', 1.91 * s, 1.22, z, 0.075, 2.4, 1.17)
+      for (const y of [0.52, 1.53]) k.box('1', 1.85 * s, y, z, 0.07, y < 1 ? 0.7 : 1.09, 0.92)
+      for (const j of sides) k.box(brass, s * 1.84, 1.1, z + j * 0.57, 0.032, 2.16, 0.035)
+      k.ball(brass, s * 1.76, 1, z - 0.42, 0.058)
+      k.box(enamel('A ' + (17 + 2 * i + s)), 1.81 * s, 1.79, z, 0.58, 0.15, 0.02, -s * half)
+      k.box('3', s * 1.92, 1.49, z + 0.81, 0.085, 2.89, 0.43)
+    }
+    k.box(cream, s * 1.9, 2.76, 2, 0.19, 0.23, 10)
+    k.box(wood, s * 1.86, 0.07, 2, 0.2, 0.14, 10)
+  }
+  k.box(0x8d2018, 1.72, 1.33, 2, 0.15, 0.53, 0.42)
+  k.ball(brass, 1.58, 1.38, 2, 0.13)
+  k.box(enamel('BELL'), 1.62, 1.13, 2, 0.31, 0.08, 0.025, -half)
+  for (const z of [-2, 1.65, 5.3]) {
+    k.tube(brass, 0, 2.82, z, 0.22, 0.17)
+    k.ball(glow, 0, 2.7, z, 0.186, 0.15, 0.186)
+    k.ring(brass, 0, 2.69, z, 0.19, 0.012, half)
+  }
+  // Split staircase. Each riser shares an elevation with the collision ramp.
+  for (let i = 0; i < 20; i++) {
+    const y = ((i + 1) * deck) / 20,
+      z = -3 - (i + 0.5) * 0.35
+    k.box(wood, 0, y - 0.105, z, 4, 0.21, 0.36)
+    k.box(brass, 0, y, z + 0.161, 4, 0.019, 0.032)
+    for (const x of [-1.92, 0, 1.92]) {
+      k.tube(brass, x, y + 0.45, z, 0.024, 0.92)
+      k.ball(brass, x, y + 0.17, z, 0.042)
+    }
+  }
+  for (const x of [-1.92, 0, 1.92]) {
+    k.rod(wood, [x, 0.98, -3], [x, deck + 0.98, -10], 0.061)
+    for (const z of [-3, -10]) {
+      k.tube(wood, x, floor(z) + 0.53, z, 0.091, 1.06)
+      k.ball(brass, x, floor(z) + 1.09, z, 0.12)
+    }
+  }
+  for (const s of sides) {
+    k.box(cream, s * 2, 2.93, -6.5, 0.12, 6.2, 7)
+    k.box(wood, s * 1.94, 2.78, -6.5, 0.13, 0.13, 7.73, 0, Math.atan(deck / 7))
+    for (let i = 0; i < 4; i++) {
+      const z = -4 - 1.6 * i
+      k.ball(glow, 1.87 * s, floor(z) + 1.72, z, 0.085, 0.143, 0.085)
+    }
+  }
+  // Boat deck and the illuminated forward face of the deckhouse
+  k.box('10/9/6', 0, deck - 0.12, -16.5, 19.2, 0.24, 13)
+  k.box('10/9/8', 0, deck - 0.12, 2.5, 19.2, 0.24, 11)
+  for (const s of sides) {
+    k.box(cream, s * 5.8, deck + 1.54, -1.5, 7.6, 3.08, 17)
+    k.box(cream, s * 5.8, deck + 3.13, -1.5, 7.96, 0.15, 17.34)
+    for (let i = 0; i < 6; i++) {
+      const x = s * (2.8 + i * 1.18)
+      k.box(wood, x, deck + 1.78, -10.03, 0.94, 1.28, 0.12)
+      k.box(glow, x, deck + 1.78, -10.11, 0.81, 1.13, 0.035)
+      k.box(cream, x, deck + 1.78, -10.14, 0.037, 1.14, 0.03)
+      k.box(cream, x, deck + 1.78, -10.14, 0.84, 0.038, 0.03)
+    }
+    k.box(cream, s * 9.51, deck - 8, 0, 0.18, 15.6, 64)
+    k.box(dark, s * 9.58, deck - 12.2, 0, 0.2, 12, 64)
+    for (let i = 0; i < 36; i++)
+      for (const y of [1.5, 4.5, 8, 10.6]) {
+        k.tube(glow, s * 9.71, deck - y, -31 + i * 1.8, 0.22, 0.06, 1, 12, 0, 0, half)
+      }
+    for (const z of [-20.18, -11.82]) {
+      k.merge(jib(), s * 9.29, deck + 0.98, z, s * half)
+      k.tube(cream, s * 9.29, deck + 0.51, z, 0.2, 1.02)
+      coil(k, s * 8.55, deck + 0.008, z, 0.44, 5)
+    }
+    for (let i = 0; i < 12; i++) {
+      const z = -22.8 + i * 1.14
+      if (Math.abs(z + 16) > 1.1) k.tube(cream, s * 9.44, deck + 0.53, z, 0.034, 1.06)
+    }
+    for (const z of [-20, -12.5])
+      for (const y of [0.3, 0.65, 1.02]) k.box(y > 1 ? oak : cream, s * 9.44, deck + y, z, 0.055, 0.05, 5.4)
+  }
+  for (let x = -9; x <= 9; x++) k.tube(cream, x, deck + 0.51, -22.9, 0.036, 1.02)
+  for (const y of [0.3, 0.65, 1.02]) k.box(y > 1 ? oak : cream, 0, deck + y, -22.9, 19, 0.055, 0.06)
+  k.box(cream, 0, deck + 0.89, -21.7, 4.5, 1.78, 2.6)
+  k.box(oak, 0, deck + 1.83, -21.7, 4.7, 0.12, 2.8)
+  k.box(enamel('MUSTER   •   A'), 0, deck + 1.24, -20.36, 2.92, 0.64, 0.04)
+  k.tube(oak, 0, deck + 10, -21.7, 0.19, 20, 0.43)
+  for (const s of sides) k.rod(dark, [0, deck + 17, -21.7], [9 * s, deck, -11], 0.025)
+  for (const z of [1, 17, 33, 49]) {
+    k.tube(0xc08848, 0, deck + 9, z, 2.9, 15, 1, 32, 0, 0.11)
+    k.tube(dark, 0, deck + 16.2, z - 0.81, 2.93, 3.7, 1, 32, 0, 0.11)
+    for (const s of sides) k.rod(dark, [0, deck + 11, z], [8 * s, deck, z - 6], 0.032)
+  }
+  k.bake(ship)
+  const jacket = new T.Group(),
+    cork = new Craft()
+  for (let i = 0; i < 6; i++) cork.box(0xe4c999, -2.78 + i * 0.093, 0.69, 10.23, 0.087, 0.14, 0.61)
+  for (const z of [10.04, 10.44]) cork.box(0x785539, -2.55, 0.69, z, 0.61, 0.158, 0.052)
+  cork.bake(jacket)
+  const barrier = new T.Group(),
+    gate = new Craft()
+  for (const y of [0.98, 1.55]) gate.box(0x952119, 1, y, -4, 1.86, 0.12, 0.06)
+  gate.box(enamel('GESPERRT'), 1, 1.32, -4, 1.38, 0.34, 0.06)
+  gate.bake(barrier)
+  ship.add(jacket, barrier)
+  return { jacket, barrier }
+}
+
+function ocean(scene: T.Scene) {
+  const uniforms = { t: { value: 0 } }
+  const material = new T.ShaderMaterial({
+    uniforms,
+    side: T.DoubleSide,
+    vertexShader: `
+ varying vec3 wp;
+ uniform float t;
+ void main(){
+ vec4 p=modelMatrix*vec4(position,1.);
+ p.y+=.026*sin(2.2*p.x+t)*cos(1.7*p.z+t*1.5)+.017*sin(3.*p.z-t*2.);
+ wp=p.xyz;
+ gl_Position=projectionMatrix*viewMatrix*p;
+ }`,
+    fragmentShader: `
+ varying vec3 wp;
+ uniform float t;
+ void main(){
+ vec3 eye=normalize(cameraPosition-wp);
+ float f=sin(7.*wp.x+3.*sin(4.*wp.z+t)+t*.9)+.6*cos(11.*wp.z+2.*cos(wp.x+t)+1.4*t);
+ vec3 n=normalize(vec3(.12*f,1.,.13*sin(5.*wp.z+f-2.*t)));
+ float edge=pow(1.-max(dot(n,eye),0.),3.);
+ vec3 r=reflect(-eye,n);
+ float streak=pow(max(0.,dot(r,normalize(vec3(.28,.43,-1.)))),42.);
+ vec3 col=mix(vec3(.008,.052,.065),vec3(.115,.224,.28),edge)+vec3(.32,.57,.77)*streak;
+ col+=vec3(.21,.15,.074)*pow(max(0.,sin(wp.z*.72+f*.12)),16.)*max(n.x,0.);
+ gl_FragColor=vec4(col,1.);
+ #include <colorspace_fragment>
+ }`,
+  })
+  scene.add(new T.Mesh(new T.PlaneGeometry(130, 130, 220, 220).rotateX(-half), material))
+  const horizon = new T.Mesh(new T.RingGeometry(64, 320, 80).rotateX(-half), material)
+  horizon.position.y = -0.06
+  scene.add(horizon)
+  const random = rng(1912),
+    positions = []
+  for (let i = 0; i < 1800; i++) {
+    const a = random() * Math.PI * 2,
+      h = random(),
+      d = Math.sqrt(1 - h * h)
+    positions.push(150 * Math.cos(a) * d, 150 * h, 150 * Math.sin(a) * d)
+  }
+  const stars = new T.BufferGeometry()
+  stars.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  scene.add(new T.Points(stars, new T.PointsMaterial({ color: 0xeaf6ff, size: 0.34, fog: false })))
+  return uniforms.t
+}
+
+export async function nightScene(canvas: HTMLCanvasElement) {
+  await materials(true)
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true })
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(68, 1, 0.04, 360),
+    ship = new T.Group()
+  scene.background = new T.Color(0x08172e)
+  scene.fog = new T.FogExp2(0x12283e, 0.014)
+  scene.add(ship)
+  const glow = new T.MeshBasicMaterial({ color: 0xffdf9c })
+  const { jacket, barrier } = build(ship, glow)
+  const waves = ocean(scene)
+  scene.add(new T.HemisphereLight(0xbad9ff, 0x65554c, 0.78))
+  const moon = new T.DirectionalLight(0xabcfff, 1.4)
+  moon.position.set(12, 24, -20)
+  scene.add(moon)
+  const lamps = [10, 4, 0, -4, -10, -16].map((z) => {
+    const lamp = new T.PointLight(0xffc57a, 10, 9, 1.8)
+    lamp.position.set(0, floor(z) + 2.55, z)
+    ship.add(lamp)
+    return lamp
+  })
+  const boats = sides.map((s) => {
+    const boat = new T.Group(),
+      body = new Craft()
+    shipBoat(body)
+    body.bake(boat)
+    scene.add(boat)
+    const ropes = sides.map(() => {
+      const line = new T.Mesh(
+        new T.CylinderGeometry(0.025, 0.025, 1, 6),
+        new T.MeshStandardMaterial({ color: 0x998465 }),
+      )
+      scene.add(line)
+      return line
+    })
+    return { boat, ropes, s }
+  })
+  const models = passengerModels()
+  const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })
+  const neighbours = sides.map((side, i) => {
+    const steward = new T.Mesh(models[1], cloth)
+    steward.position.set(side * 8, deck, -17.8)
+    steward.rotation.y = -side * 0.55
+    const neighbour = new T.Mesh(models[i ? 3 : 0], cloth)
+    ship.add(steward, neighbour)
+    for (const seat of [-3, -1.7, 1.7, 3]) {
+      const passenger = new T.Mesh(models[seat < 0 ? 2 : 5], cloth)
+      passenger.position.set(seat, -0.39, 0)
+      passenger.rotation.y = seat < 0 ? half : -half
+      boats[i].boat.add(passenger)
+    }
+    return { neighbour, side, steward }
+  })
+  let alarmTime: number | undefined
+  const marker = new T.Mesh(
+    new T.RingGeometry(0.39, 0.43, 40).rotateX(-half),
+    new T.MeshBasicMaterial({ color: 0xffcc74, side: T.DoubleSide }),
+  )
+  ship.add(marker)
+  const up = new T.Vector3(0, 1, 0)
+  function resize() {
+    renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
+    renderer.setSize(innerWidth, innerHeight, false)
+    camera.aspect = innerWidth / innerHeight
+    camera.fov = camera.aspect < 0.8 ? 82 : 67
+    camera.updateProjectionMatrix()
+  }
+  resize()
+  window.addEventListener('resize', resize)
+  return (game: Night, yaw: number, pitch: number, t: number, walk: number) => {
+    const { height, trim, roll, voltage } = game.scene
+    ship.rotation.set(-trim, 0, roll, 'ZXY')
+    ship.position.y = height
+    ship.updateMatrixWorld()
+    if (game.bell) alarmTime ??= t
+    neighbours.forEach(({ neighbour, side, steward }, i) => {
+      steward.rotation.y = -side * (game.minutes < launches[i] ? 0.55 : 1.9)
+      if (alarmTime === undefined) {
+        neighbour.visible = false
+        return
+      }
+      const distance = (t - alarmTime - i * 1.4) * 1.85
+      const z = Math.max(-13.5, -2 - distance)
+      const x = -1.35 + clamp((-z - 10.6) / 2.9) * (1.35 + side * 5.8)
+      neighbour.visible = distance >= 0 && Math.hypot(game.player.x - x, game.player.z - z) > 0.65
+      neighbour.position.set(x, floor(z) + 0.035 * Math.abs(Math.sin(distance * 4)), z)
+      neighbour.rotation.y = z <= -13.5 ? side * 2.5 : Math.PI - (z < -10.6 ? side * 1.1 : 0)
+      neighbour.rotation.z = z <= -13.5 ? 0 : 0.035 * Math.sin(distance * 4)
+    })
+    waves.value = t
+    for (const lamp of lamps) lamp.intensity = voltage * 13
+    glow.color.set(0xffdf9c).multiplyScalar(1.9 * voltage)
+    light.color.setRGB(4 * voltage, 2.35 * voltage, voltage)
+    jacket.visible = !game.jacket
+    barrier.visible = game.minutes >= closedAt
+    const target = game.target
+    marker.visible = game.aboard < 0 && game.boat >= 0
+    marker.position.set(
+      target.x,
+      Math.max(floor(target.z) + 0.045, 0.05 - height - target.z * trim - target.x * roll),
+      target.z,
+    )
+    marker.scale.setScalar(1 + 0.1 * Math.sin(t * 3))
+    for (const [i, { boat, ropes, s }] of boats.entries()) {
+      const progress = clamp((game.minutes - launches[i]) / 3)
+      const base = new T.Vector3(s * 11.07, deck + 0.27, -16).applyMatrix4(ship.matrixWorld)
+      boat.position.copy(base)
+      // A boat can float before its falls have been released.
+      const surface = 0.18 + 0.08 * Math.sin(t)
+      const suspended = (1 - progress) * clamp((base.y - surface) / 0.45)
+      boat.position.y = surface + Math.max(0, base.y - surface) * (1 - progress)
+      boat.position.x += s * clamp((game.minutes - launches[i] - 3) / 8) * 11
+      boat.rotation.set(-trim * suspended, half, roll * suspended, 'ZXY')
+      boat.updateMatrixWorld()
+      for (const [j, line] of ropes.entries()) {
+        line.visible = progress < 1
+        if (!line.visible) continue
+        const top = new T.Vector3(11.07 * s, deck + 3.93, -16 + sides[j] * 4.18).applyMatrix4(
+          ship.matrixWorld,
+        )
+        const end = new T.Vector3(-sides[j] * 4.18, 0.93, 0).applyMatrix4(boat.matrixWorld)
+        line.position.lerpVectors(top, end, 0.5)
+        const d = top.sub(end)
+        line.scale.y = d.length()
+        line.quaternion.setFromUnitVectors(up, d.normalize())
+      }
+    }
+    const { x, z } = game.player
+    if (game.aboard >= 0)
+      camera.position.copy(boats[game.aboard].boat.position).add(new T.Vector3(0, 1.36, 0))
+    else camera.position.set(x, floor(z) + 1.6 + Math.sin(walk) * 0.027, z).applyMatrix4(ship.matrixWorld)
+    camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    renderer.render(scene, camera)
+  }
+}

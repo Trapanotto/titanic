@@ -106,6 +106,11 @@ try {
   await phone.tap('#backup-save')
   const bytes = await readFile(await (await download).path())
   assert.equal(JSON.parse(bytes).data.missions.funk.index, 1)
+  const night = new URL(await phone.getAttribute('.night-links a', 'href'), url)
+  assert.equal(night.pathname, '/titanic/nacht.html')
+  await phone.goto(night.href)
+  await phone.waitForSelector('#late:visible')
+  assert.equal(await phone.inputValue('#pace'), '10')
   await phone.close()
   console.log('Mobile mission, filtering, textures and backup OK')
 

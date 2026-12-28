@@ -1,0 +1,172 @@
+// Minutes since 23:40, ship's time. Intermediate water levels, trim, access
+// restrictions and the two usable boats are illustrative, not measured data.
+export const events = [
+  { at: 0, title: 'Kollision mit dem Eisberg' },
+  { at: 25, title: 'Die Boote werden vorbereitet' },
+  { at: 35, title: 'Die Funker senden den Notruf CQD' },
+  { at: 65, title: 'Das erste Rettungsboot verlässt das Schiff' },
+  { at: 145, title: 'Die letzten Boote werden gefiert' },
+  { at: 160, title: 'Die Titanic sinkt' },
+]
+export const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))
+export function clock(min: number) {
+  const m = (1420 + Math.floor(min)) % 1440
+  return [Math.floor(m / 60), m % 60].map((n) => String(n).padStart(2, '0')).join(':')
+}
+export const deck = 3.1
+export const launches = [65, 145]
+export const floor = (z: number) => deck * clamp((-3 - z) / 7)
+export const area = (z: number) =>
+  z > 7 ? 'Kabine · A-Deck' : z > -3 ? 'Gang · A-Deck' : z > -10 ? 'Aufgang' : 'Bootsdeck'
+const frames = [
+  // min, height of A deck at the origin, trim and list in degrees
+  [0, 15.35, 0, 0],
+  [35, 13, 0.9, 2.2],
+  [65, 10, 1.6, 1.4],
+  [100, 6, 3, -1],
+  [120, 2, 4.4, -2.2],
+  [132, -0.18, 5, -3],
+  [145, -1.05, 6, -4],
+  [152, -2.8, 8, -5],
+  [157, -7, 12, -6],
+  [160, -21, 16, -6],
+]
+export function pose(time: number) {
+  const t = clamp(time, 0, 160)
+  const i = frames.findIndex((f) => f[0] >= t)
+  const a = frames[Math.max(0, i - 1)],
+    b = frames[i]
+  const at = (k: number) => a[k] + ((b[k] - a[k]) * (t - a[0])) / (b[0] - a[0] || 1)
+  const trim = (at(2) * Math.PI) / 180,
+    roll = (at(3) * Math.PI) / 180
+  const voltage = t >= 146 ? 0 : t < 130 ? 1 : (0.76 + 0.24 * Math.sin(t * 4)) * clamp((146 - t) / 10)
+  return { height: at(1), trim, roll, voltage }
+}
+export type Point = { x: number; z: number }
+export function altitude(p: Point, s: ReturnType<typeof pose>) {
+  return (
+    s.height +
+    Math.sin(s.roll) * p.x +
+    Math.cos(s.roll) * (Math.cos(s.trim) * floor(p.z) + Math.sin(s.trim) * p.z)
+  )
+}
+export const depth = (p: Point, t: number) => Math.max(0, -altitude(p, pose(t)))
+export const closedAt = 112
+export function clear(x: number, z: number, t: number) {
+  if (z > 13.65 || z < -22.6) return false
+  const width = Math.abs(x)
+  if (z > 7.3)
+    return width < 3.48 && !(x < -1.45 && z > 8.2 && z < 12.75) && !(x > 2.25 && z > 8.05 && z < 12.4)
+  if (z > 6.7) return width < 0.96
+  if (z > -2.7) return width < 1.65
+  if (z > -10.3) {
+    if (width < 0.29 || width > 1.65) return false
+    if (t >= closedAt && x > 0 && Math.abs(z + 4) < 0.4) return false
+    return true
+  }
+  return width < 9.18 && !(width < 2.55 && z < -20.1)
+}
+export class Night {
+  minutes = 0
+  duration = 10
+  player = { x: 0, z: 11.2 }
+  jacket = false
+  bell = false
+  mustered = false
+  aboard = -1
+  ended = ''
+  constructor(duration = 10, late = false) {
+    this.duration = duration
+    if (late) this.minutes = 130
+  }
+  get event() {
+    return events.findLast((e) => e.at <= this.minutes)!
+  }
+  get boat() {
+    return launches.findIndex((t) => t > this.minutes)
+  }
+  get water() {
+    return this.aboard >= 0 ? 0 : depth(this.player, this.minutes)
+  }
+  get boatSide() {
+    return this.boat === 0 ? -1 : 1
+  }
+  get scene() {
+    return pose(this.minutes)
+  }
+  advance(seconds: number) {
+    if (this.ended) return
+    this.advanceTo(this.minutes + (seconds * 160) / (60 * this.duration))
+  }
+  advanceTo(at: number) {
+    if (this.ended) return
+    this.minutes = clamp(at, this.minutes, 160)
+    // Keep a traveller already crossing the gate on the nearer side when it closes.
+    if (this.minutes >= closedAt && this.player.x > 0 && Math.abs(this.player.z + 4) < 0.4)
+      this.player.z = this.player.z <= -4 ? -4.41 : -3.59
+    if (this.aboard >= 0 && this.minutes >= launches[this.aboard] + 4) this.ended = 'Im Rettungsboot'
+    else if (this.minutes >= 160) this.ended = '02:20 · Ende der Überfahrt'
+    else if (this.aboard < 0 && this.water >= 1.48) this.ended = 'Der Weg steht unter Wasser'
+  }
+  move(dx: number, dz: number) {
+    if (this.ended || this.aboard >= 0) return
+    const p = this.player
+    const parts = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.075))
+    for (let i = 0; i < parts; i++) {
+      const { x, z } = p
+      const pass = (xx: number, zz: number) =>
+        clear(xx, zz, this.minutes) &&
+        depth({ x: xx, z: zz }, this.minutes) <= Math.max(1.12, this.water + 0.0001)
+      if (pass(x + dx / parts, z)) p.x += dx / parts
+      if (pass(p.x, z + dz / parts)) p.z += dz / parts
+    }
+  }
+  get target() {
+    const { x, z } = this.player
+    const near = (a: number, b: number, d = 2.1) => Math.hypot(x - a, z - b) < d
+    const goal = (x: number, z: number, text: string, action = '') => ({ x, z, text, action })
+    if (this.aboard >= 0)
+      return goal(
+        x,
+        z,
+        this.minutes < launches[this.aboard]
+          ? 'An Bord · Ablegen um ' + clock(launches[this.aboard])
+          : 'Das Boot wird gefiert',
+      )
+    if (this.boat < 0) return goal(0, -16, 'Alle Boote abgelegt · Chronik ansehen')
+    if (!this.jacket) {
+      if (z <= -10.3) return goal(-1, -10, 'Zurück zum Aufgang')
+      if (z <= -2.7 && x > 0 && this.minutes >= closedAt && z < -4)
+        return goal(1, -11, 'Über das Bootsdeck zur linken Treppe')
+      if (z <= -2.7) return goal(x > 0 ? 1 : -1, -2, 'Hinunter zum Gang')
+      if (z < 7.35) return goal(0, 7.6, 'Zur Kabine zurück')
+      return goal(-1.86, 10.2, 'Schwimmweste am Bett', near(-1.86, 10.2, 2.45) ? 'Weste anlegen' : '')
+    }
+    if (z > 6.8) return goal(0, 6.3, 'Durch die Kabinentür')
+    if (!this.bell && z > -1.2)
+      return goal(1.67, 2, 'Nachbarkabinen warnen', near(1.67, 2, 2.35) ? 'Glocke läuten' : '')
+    if (z > -2.7) {
+      const side = x > 0.3 && this.minutes < closedAt ? 1 : -1
+      return goal(side, -3.25, this.minutes >= closedAt ? 'Rechts gesperrt · linke Treppe' : 'Zum Aufgang')
+    }
+    if (z > -10.3) {
+      if (x > 0 && z > -4 && this.minutes >= closedAt) return goal(1, -2.2, 'Zurück · linke Treppe nehmen')
+      return goal(Math.sign(x), -10.8, 'Hinauf zum Bootsdeck')
+    }
+    if (!this.mustered) return goal(0, -16, 'Am Sammelpunkt melden', near(0, -16) ? 'Gruppe anmelden' : '')
+    const side = this.boatSide
+    return goal(
+      8.85 * side,
+      -16,
+      'Boot ' + (side < 0 ? 'Backbord' : 'Steuerbord') + ' · ' + clock(launches[this.boat]),
+      near(side * 8.85, -16) ? 'Ins Boot steigen' : '',
+    )
+  }
+  act() {
+    if (!this.target.action || this.ended) return
+    if (!this.jacket) this.jacket = true
+    else if (this.player.z > -1.2) this.bell = true
+    else if (!this.mustered) this.mustered = true
+    else this.aboard = this.boat
+  }
+}

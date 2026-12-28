@@ -233,3 +233,33 @@ details.journey[open] > summary::before {
 .journey .download-card:focus-visible {
   color: var(--ivory);
 }
+.night-links {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 7px;
+}
+#home .night-links button {
+  width: 100%;
+  gap: 6px;
+}
+.night-links a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold);
+  text-decoration: none;
+  background: #0a1c30de;
+  border: 1px solid #dcb076ac;
+  border-radius: 5px;
+  font-size: clamp(14px, 1.04vw, 21px);
+}
+.night-links a:hover,
+.night-links a:focus-visible {
+  background: #203750;
+  border-color: var(--gold);
+}
+@media (max-height: 540px) {
+  .night-links a {
+    font-size: 13px;
+  }
+}

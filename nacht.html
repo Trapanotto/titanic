@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#071422" />
+    <title>Die letzte Nacht · R.M.S. Titanic</title>
+    <link rel="icon" href="./star.svg" />
+    <link rel="stylesheet" href="./src/night.css" />
+  </head>
+  <body>
+    <canvas id="ocean" aria-label="Die letzte Nacht · begehbarer Schiffsabschnitt"></canvas>
+    <section id="instruments" hidden>
+      <header>
+        <div><small id="zone"></small><strong id="clock"></strong></div>
+        <div id="stats"><span id="water"></span><span id="angle"></span><span id="power"></span></div>
+        <button id="pause" aria-label="Pause und Chronik">Ⅱ</button>
+      </header>
+      <div class="track"><i id="elapsed"></i></div>
+      <div id="event" role="status"></div>
+      <div id="compass">
+        <span id="arrow">↑</span>
+        <div><small id="distance"></small><b id="objective"></b></div>
+      </div>
+      <button id="use" class="gold" hidden></button>
+      <div id="stick" aria-label="Gehen"><i></i></div>
+      <footer><button id="assist">Weg folgen</button><button id="skip">Zeit vor</button></footer>
+    </section>
+    <main id="overlay">
+      <article>
+        <a href="./" class="home">← Hauptmenü</a>
+        <small>R.M.S. TITANIC &nbsp; ✦ &nbsp; 14.–15. APRIL 1912</small>
+        <h1>Die letzte Nacht</h1>
+        <section id="intro">
+          <p>
+            Vom A-Deck zu den Rettungsbooten. Lege die Weste an, warne die Nachbarkabinen und melde dich am
+            Sammelpunkt.
+          </p>
+          <div class="plan" aria-label="Weg zum Bootsdeck">
+            <span>Kabine</span>›<span>Gang</span>›<span>Aufgang</span>›<span>Bootsdeck</span>
+          </div>
+          <p class="note">
+            Begehbarer Prototyp. Die vier Bereiche, Wasserstände, Neigungen und zwei Bootsplätze sind
+            vereinfacht. Die Ereigniszeiten sind historische Richtwerte.
+          </p>
+        </section>
+        <section id="summary" hidden></section>
+        <div id="options">
+          <label for="pace">Dauer der gesamten Nacht</label>
+          <select id="pace">
+            <option value="10">10 Minuten · 16×</option>
+            <option value="30">30 Minuten · 5,33×</option>
+            <option value="60">60 Minuten · 2,67×</option>
+            <option value="160">160 Minuten · Echtzeit</option>
+          </select>
+          <label class="sound"><input type="checkbox" id="sound" checked /> Umgebungsgeräusche</label>
+        </div>
+        <p id="controls">
+          WASD oder Steuerkreis zum Gehen, Ziehen zum Umsehen. Mit R oder der goldenen Taste handeln. „Weg
+          folgen“ übernimmt das Gehen. Esc pausiert.
+        </p>
+        <div id="launch">
+          <button id="start" class="gold">23:40 · Kollision</button
+          ><button id="late">01:50 · Wassereinbruch</button>
+        </div>
+        <button id="resume" hidden class="gold">Weitergehen</button>
+        <button id="again" hidden>Neu beginnen</button>
+        <p id="error" role="alert" hidden></p>
+        <details id="log">
+          <summary>Chronik und Quelle</summary>
+          <ol></ol>
+          <a
+            href="https://titanicboston.us/wp-content/uploads/2024/07/Titanic-timeline-of-events-Updated-12-5-2023.pdf#page=2"
+            target="_blank"
+            rel="noopener"
+            >Titanic: The Artifact Exhibition · Chronologie ↗</a
+          >
+        </details>
+      </article>
+    </main>
+    <script type="module" src="./src/nightGame.ts"></script>
+  </body>
+</html>

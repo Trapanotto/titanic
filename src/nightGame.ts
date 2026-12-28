@@ -1,0 +1,316 @@
+import { Night, area, clamp, clock, events, launches } from './night.ts'
+import { nightScene } from './nightScene.ts'
+import { readLocal } from './preferences.ts'
+
+const el = (id: string) => document.getElementById(id)!
+const canvas = el('ocean') as HTMLCanvasElement
+const sound = el('sound') as HTMLInputElement
+const pace = el('pace') as HTMLSelectElement
+const preferences = readLocal('settings') as { sound?: boolean; ambience?: number; effects?: number } | null
+sound.checked = preferences?.sound !== false
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+const keys = new Set<string>()
+let game = new Night()
+let animation = 0
+let running = false,
+  loading = false,
+  assist = false
+let yaw = 0,
+  pitch = -0.13,
+  step = 0,
+  time = 0,
+  previous = 0
+let draw: Awaited<ReturnType<typeof nightScene>> | undefined
+const ambience = ['engine', 'wind', 'ocean1'].map((name) => {
+  const audio = new Audio('./audio/' + name + '.mp3')
+  audio.loop = true
+  audio.volume = 0
+  return audio
+})
+const sounds = ['door-01', 'splash', 'wood', 'step1', 'step3'].map(
+  (name) => new Audio('./audio/' + name + '.mp3'),
+)
+function play(i: number, gain = 0.38) {
+  if (!sound.checked || !running) return
+  const a = sounds[i]
+  a.volume = clamp(gain * (preferences?.effects ?? 1))
+  a.currentTime = 0
+  void a.play().catch(() => {})
+}
+function bell() {
+  if (!sound.checked) return
+  const ctx = audioContext
+  if (!ctx) return
+  for (const offset of [0, 0.32]) {
+    const source = ctx.createOscillator(),
+      env = ctx.createGain()
+    source.frequency.value = 970
+    const at = ctx.currentTime + offset
+    env.gain.setValueAtTime(0.077 * (preferences?.effects ?? 1), at)
+    env.gain.exponentialRampToValueAtTime(0.0001, at + 0.48)
+    source.connect(env).connect(ctx.destination)
+    source.start(at)
+    source.stop(at + 0.5)
+  }
+}
+let audioContext: AudioContext | undefined
+function mix() {
+  const gain = (preferences?.ambience ?? 1) * 0.42
+  ambience[0].volume = gain * clamp(1 - game.minutes / 14)
+  ambience[1].volume = gain * clamp((6 - game.player.z) / 15)
+  ambience[2].volume = gain * clamp(0.12 + game.water + (game.aboard >= 0 ? 0.8 : 0))
+}
+const stick = el('stick')
+let xStick = 0,
+  yStick = 0,
+  thumb = -1,
+  look = -1,
+  lastX = 0,
+  lastY = 0
+function auto(on: boolean) {
+  assist = on
+  el('assist').setAttribute('aria-pressed', String(on))
+  el('assist').textContent = on ? 'Anhalten' : 'Weg folgen'
+}
+function resetStick() {
+  thumb = -1
+  xStick = yStick = 0
+  stick.firstElementChild!.setAttribute('style', '')
+}
+function pause() {
+  if (!running) return
+  running = false
+  cancelAnimationFrame(animation)
+  keys.clear()
+  resetStick()
+  look = -1
+  auto(false)
+  for (const a of [...ambience, ...sounds]) a.pause()
+  el('overlay').hidden = false
+  el('instruments').hidden = true
+  el('intro').hidden = el('launch').hidden = true
+  el('again').hidden = false
+  el('resume').hidden = !!game.ended
+  el('options').hidden = el('controls').hidden = !!game.ended
+  el('summary').hidden = false
+  const log = el('summary')
+  const check = (done: boolean, label: string) => (done ? '✓ ' : '– ') + label
+  log.innerHTML =
+    `<small>${clock(game.minutes)} · ${game.aboard >= 0 ? 'Rettungsboot' : area(game.player.z)}</small><p><b>${game.ended || 'Pause · ' + game.event.title}</b></p>
+ <p>${check(game.jacket, 'Schwimmweste')} · ${check(game.bell, 'Nachbarn gewarnt')} · ${check(game.mustered, 'Sammelpunkt')} · ${check(game.aboard >= 0, 'Im Boot')}</p>` +
+    (game.ended
+      ? '<p>Hier endet deine fiktive Perspektive. Die Titanic sank am 15. April 1912 gegen 02:20 Uhr. Rund 1.500 Menschen verloren ihr Leben. Die Carpathia nahm Überlebende auf.</p>'
+      : '<p>' + game.target.text + '</p>')
+  el('log')
+    .querySelectorAll('li')
+    .forEach((li, i) => (li.style.opacity = events[i].at <= game.minutes ? '1' : '.6'))
+  el(game.ended ? 'again' : 'resume').focus({ preventScroll: true })
+}
+async function begin(fresh: boolean, late = false) {
+  if (loading || running) return
+  if (fresh) {
+    game = new Night(Number(pace.value), late)
+    yaw = step = time = 0
+    pitch = -0.13
+  }
+  game.duration = Number(pace.value)
+  loading = true
+  if (sound.checked) {
+    if (window.AudioContext) audioContext ??= new AudioContext()
+    void audioContext?.resume().catch(() => {})
+    for (const a of ambience) void a.play().catch(() => {})
+  }
+  el('error').hidden = false
+  el('error').textContent = 'Schiffsabschnitt wird eingerichtet …'
+  try {
+    draw ??= await nightScene(canvas)
+    running = true
+    el('error').hidden = true
+    el('overlay').hidden = true
+    el('overlay').classList.add('played')
+    el('instruments').hidden = false
+    el('log').removeAttribute('open')
+    previous = 0
+    if (fresh) play(2, 0.7)
+    animation = requestAnimationFrame(frame)
+  } catch (err) {
+    for (const a of ambience) a.pause()
+    el('error').textContent =
+      'Die 3D-Ansicht konnte nicht geladen werden. Prüfe WebGL 2 und lade die Seite neu.'
+    console.error(err)
+  } finally {
+    loading = false
+  }
+}
+function interact() {
+  if (!running || !game.target.action) return
+  const warned = game.bell,
+    aboard = game.aboard
+  game.act()
+  auto(false)
+  if (game.bell !== warned) bell()
+  else play(0)
+  if (aboard !== game.aboard) {
+    yaw = game.aboard === 0 ? -Math.PI / 2 : Math.PI / 2
+    pitch = -0.23
+  }
+}
+function forward() {
+  if (!running) return
+  const jump =
+    game.aboard >= 0
+      ? launches[game.aboard]
+      : ([25, 35, 65, 112, 130, 140, 145, 148, 153, 158, 160].find((v) => v > game.minutes + 0.05) ?? 160)
+  const at = game.aboard >= 0 && jump <= game.minutes ? jump + 4 : jump
+  game.advanceTo(at)
+  if (game.ended) pause()
+}
+el('start').onclick = () => void begin(true)
+el('late').onclick = () => void begin(true, true)
+el('resume').onclick = () => void begin(false)
+el('again').onclick = () => location.reload()
+el('pause').onclick = pause
+el('use').onclick = interact
+el('skip').onclick = forward
+el('assist').onclick = () => auto(!assist)
+el('log').querySelector('ol')!.innerHTML = events
+  .map((e) => `<li><b>${clock(e.at)}</b> ${e.title}</li>`)
+  .join('')
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && !e.repeat) {
+    if (running) pause()
+    else if (!el('resume').hidden) void begin(false)
+    return
+  }
+  if (!running) return
+  if (e.code === 'KeyR' && !e.repeat) interact()
+  if (['KeyA', 'KeyD', 'KeyS', 'KeyW', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(e.code)) {
+    e.preventDefault()
+    auto(false)
+    keys.add(e.code)
+  }
+})
+window.addEventListener('keyup', (e) => keys.delete(e.code))
+window.addEventListener('blur', pause)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause()
+})
+window.addEventListener('pagehide', pause)
+function drag(e: PointerEvent) {
+  if (thumb !== e.pointerId) return
+  const rect = stick.getBoundingClientRect(),
+    a = e.clientX - rect.left - rect.width / 2,
+    b = e.clientY - rect.top - rect.height / 2
+  const size = Math.max(31, Math.hypot(a, b))
+  xStick = a / size
+  yStick = -b / size
+  ;(stick.firstElementChild as HTMLElement).style.transform = `translate(${xStick * 29}px,${-yStick * 29}px)`
+}
+stick.onpointerdown = (e) => {
+  if (thumb !== -1) return
+  auto(false)
+  thumb = e.pointerId
+  stick.setPointerCapture(thumb)
+  drag(e)
+}
+stick.onpointermove = drag
+stick.onlostpointercapture = resetStick
+canvas.onpointerdown = (e) => {
+  if (look !== -1) return
+  look = e.pointerId
+  canvas.setPointerCapture(look)
+  lastX = e.clientX
+  lastY = e.clientY
+}
+canvas.onpointermove = (e) => {
+  if (e.pointerId !== look) return
+  yaw -= (e.clientX - lastX) * 0.005
+  pitch = clamp(pitch - (e.clientY - lastY) * 0.004, -1.2, 1.1)
+  lastX = e.clientX
+  lastY = e.clientY
+}
+canvas.onlostpointercapture = () => {
+  look = -1
+}
+const key = (name: string) => Number(keys.has(name))
+function walk(dt: number) {
+  if (game.aboard >= 0) return
+  const p = game.player,
+    goal = game.target
+  yaw += (key('ArrowLeft') - key('ArrowRight')) * dt * 1.8
+  const speed = (2.65 * dt) / (1 + 2.8 * game.water)
+  const forward = key('KeyW') + key('ArrowUp') - key('KeyS') - key('ArrowDown') + yStick
+  const right = key('KeyD') - key('KeyA') + xStick
+  let dx = right * Math.cos(yaw) - forward * Math.sin(yaw),
+    dz = -forward * Math.cos(yaw) - right * Math.sin(yaw)
+  if (assist) {
+    if (goal.action || game.boat < 0) {
+      auto(false)
+      return
+    }
+    dx = goal.x - p.x
+    dz = goal.z - p.z
+    // Align with the door and the stair opening before crossing their jambs.
+    if (goal.x === 0 && Math.abs(p.z - 7) < 1.3 && Math.abs(p.x) > 0.86) dz = 0
+    if (p.z > -2.7 && p.z < -1.6 && p.x * goal.x < 0.38 && dz < 0) dz = 0
+    if (p.z <= -10.3 && goal.z === -10 && Math.abs(p.x + 1) > 0.6) dz = 0
+    const target = Math.atan2(-dx, -dz) - yaw
+    yaw += Math.atan2(Math.sin(target), Math.cos(target)) * Math.min(1, dt * 6)
+  }
+  const scale = speed / Math.max(1, Math.hypot(dx, dz))
+  const before = { ...p }
+  game.move(dx * scale, dz * scale)
+  const previousStep = Math.floor(step / Math.PI)
+  step += Math.hypot(p.x - before.x, p.z - before.z) * 4.6
+  if (Math.floor(step / Math.PI) !== previousStep) play(game.water > 0.08 ? 1 : 3 + (previousStep % 2), 0.19)
+}
+function label(id: string, value: string) {
+  if (el(id).textContent !== value) el(id).textContent = value
+}
+function hud() {
+  const goal = game.target,
+    p = game.player
+  label('clock', clock(game.minutes))
+  label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z))
+  label('angle', 'Trimm ' + ((game.scene.trim * 180) / Math.PI).toFixed(1) + '°')
+  label('water', 'Wasser ' + Math.round(game.water * 100) + ' cm')
+  label('power', 'Licht ' + Math.round(game.scene.voltage * 100) + ' %')
+  label('event', clock(game.event.at) + ' · ' + game.event.title)
+  el('elapsed').style.width = game.minutes / 1.6 + '%'
+  const angle = Math.atan2(goal.x - p.x, p.z - goal.z) + yaw
+  el('arrow').style.transform = 'rotate(' + angle + 'rad)'
+  el('arrow').hidden = !!goal.action || game.aboard >= 0 || game.boat < 0
+  label(
+    'distance',
+    game.aboard >= 0
+      ? 'Rettungsboot'
+      : game.boat < 0
+        ? 'Letzte Minuten'
+        : goal.action
+          ? 'R · Interaktion'
+          : Math.ceil(Math.hypot(p.x - goal.x, p.z - goal.z)) + ' m · Wegweiser',
+  )
+  label('objective', goal.text)
+  el('use').hidden = !goal.action
+  label('use', goal.action)
+  el('assist').hidden = game.aboard >= 0 || game.boat < 0
+  label(
+    'skip',
+    game.aboard < 0 ? 'Zeit vor' : game.minutes < launches[game.aboard] ? 'Zum Ablegen' : 'Zum Epilog',
+  )
+}
+function frame(now: number) {
+  if (!running) return
+  const elapsed = previous ? Math.max(0, (now - previous) / 1000) : 0
+  const dt = Math.min(0.2, elapsed)
+  previous = now
+  time += dt
+  game.advance(elapsed)
+  walk(dt)
+  hud()
+  mix()
+  const shake = !reduced && game.minutes < 0.6 ? 0.014 * Math.sin(time * 38) * (1 - game.minutes / 0.6) : 0
+  draw!(game, yaw, pitch + shake, time, reduced ? 0 : step)
+  if (game.ended) pause()
+  else animation = requestAnimationFrame(frame)
+}

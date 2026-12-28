@@ -1,0 +1,80 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Vector3, Euler } from 'three'
+import { Night, clock, altitude, pose, floor, clear, closedAt, launches } from '../src/night.ts'
+
+test('Ship time crosses midnight and covers 160 minutes at every pace', () => {
+  assert.deepEqual([0, 20, ...launches, 160].map(clock), ['23:40', '00:00', '00:45', '02:05', '02:20'])
+  for (const pace of [10, 30, 60, 160]) {
+    const n = new Night(pace)
+    n.advance(30 * pace)
+    assert.equal(n.minutes, 80)
+    n.advance(30 * pace)
+    assert.equal(n.minutes, 160)
+    assert.equal(n.event.at, 160)
+    assert.ok(n.ended)
+  }
+})
+test('Flood depth follows the rendered deck in both axes', () => {
+  for (const t of [0, 38, 92, 130, 145, 155, 160]) {
+    const s = pose(t)
+    for (const [x, z] of [
+      [-9, -13],
+      [8, -22],
+      [1, -5],
+      [0, 11],
+    ]) {
+      const p = new Vector3(x, floor(z), z).applyEuler(new Euler(-s.trim, 0, s.roll, 'ZXY'))
+      assert.ok(Math.abs(altitude({ x, z }, s) - p.y - s.height) < 1e-8)
+    }
+  }
+  assert.equal(pose(146).voltage, 0)
+})
+test('Stair gate closes without trapping a traveller or tunneling through', () => {
+  const n = new Night()
+  n.player = { x: 1, z: -3.95 }
+  n.advanceTo(closedAt)
+  assert.ok(clear(n.player.x, n.player.z, n.minutes))
+  n.move(0, -6)
+  assert.ok(n.player.z > -4)
+  n.move(0, 2)
+  n.move(-2, 0)
+  n.move(0, -10)
+  assert.ok(n.player.z < -10)
+})
+test('Both evacuation paths require a jacket and muster and end after lowering', () => {
+  for (const i of [0, 1]) {
+    const n = new Night(30, !!i)
+    n.player = { x: 0, z: -16 }
+    n.act()
+    assert.equal(n.mustered, false)
+    n.player = { x: 0, z: 11 }
+    n.act()
+    assert.ok(n.jacket)
+    n.player = { x: 1, z: 2 }
+    n.act()
+    assert.ok(n.bell)
+    n.player = { x: 0, z: -16 }
+    n.act()
+    assert.ok(n.mustered)
+    n.player.x = n.boatSide * 8
+    n.act()
+    assert.equal(n.aboard, i)
+    n.advanceTo(launches[i])
+    assert.equal(n.ended, '')
+    n.advanceTo(launches[i] + 4)
+    assert.equal(n.ended, 'Im Rettungsboot')
+    assert.equal(n.water, 0)
+  }
+})
+test('Missed launches and rising water end the journey', () => {
+  const n = new Night()
+  n.advanceTo(65)
+  assert.equal(n.boat, 1)
+  n.advanceTo(145)
+  assert.equal(n.boat, -1)
+  n.advanceTo(153)
+  assert.match(n.ended, /Wasser/)
+  n.advance(60)
+  assert.equal(n.minutes, 153)
+})

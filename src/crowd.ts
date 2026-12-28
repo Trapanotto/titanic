@@ -84,6 +84,8 @@ function figure({ coat, lower, hat, brim, skirt, belt }: Look, n: number) {
   return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))
 }
 
+export const passengerModels = () => looks.map(figure)
+
 type Person = {
   // Film time of the cut on which this person is first and last seen.
   from: number
@@ -237,7 +239,7 @@ export function crowd(fore: T.Group, aft: T.Group) {
   const people = population()
   // Each variant is drawn once for either half of the ship.
   const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })
-  const models = looks.map(figure)
+  const models = passengerModels()
   const parts = [fore, aft].map((part) =>
     models.map((g) => {
       const m = new T.InstancedMesh(g, material, Math.ceil(people.length / looks.length) + 1)

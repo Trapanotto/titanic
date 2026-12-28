@@ -6,7 +6,17 @@ Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 
 
 ## Schnellstart
 
-Wähle **Meine Reise**, **Rundgang starten**, **Missionen** oder **Untergang ansehen**. Du kannst die Auswahl bereits treffen, während das Schiff lädt. **Fortsetzen** erscheint bei einem vorhandenen Standort oben. Am Rechner bewegst du dich mit WASD, blickst mit der Maus umher und benutzt Gegenstände mit **R**. Bei aktiver Maussteuerung gibt **Esc** die Maus frei. Auf dem Handy bewegst du dich links, schaust dich mit dem rechten Daumen um und tippst auf die goldene Aktionstaste.
+Wähle **Meine Reise**, **Rundgang starten**, **Missionen**, **Die letzte Nacht** oder **Film**. Du kannst die Auswahl bereits treffen, während das Schiff lädt. **Fortsetzen** erscheint bei einem vorhandenen Standort oben. Am Rechner bewegst du dich mit WASD, blickst mit der Maus umher und benutzt Gegenstände mit **R**. Bei aktiver Maussteuerung gibt **Esc** die Maus frei. Auf dem Handy bewegst du dich links, schaust dich mit dem rechten Daumen um und tippst auf die goldene Aktionstaste.
+
+### Die letzte Nacht
+
+Öffne **Die letzte Nacht** im Hauptmenü oder rufe im lokalen Vorschau-Server `/nacht.html` auf. Dieser eigenständige Prototyp verändert deinen Spielstand aus „Meine Reise“ nicht. Die Uhr startet um 23:40 Uhr bei der Kollision oder um 01:50 Uhr beim Wassereinbruch. Die gesamte Nacht dauert wahlweise 10, 30, 60 oder 160 Minuten. Beim späten Einstieg spielst du die verbleibenden 30 Bordminuten im gewählten Tempo.
+
+Lege in der Kabine die Weste an. Läute im Gang die Glocke, damit die Nachbarn aufbrechen. Nimm den Aufgang zum Bootsdeck und melde dich am Sammelpunkt. Das erste Boot legt um 00:45 Uhr an Backbord ab, das zweite um 02:05 Uhr an Steuerbord. Bei steigendem Wasser kommst du langsamer voran. Die rechte Treppe wird gesperrt und das Licht fällt im Schiffsabschnitt aus.
+
+Mit **WASD** oder dem Steuerkreis gehst du, durch Ziehen schaust du dich um. **Weg folgen** führt zur nächsten Aktion. Benutze **R** oder die goldene Taste zum Handeln. **Zeit vor** überspringt Zeit bis zum nächsten Ereignis und kann dich ein Boot kosten. Mit **Esc** oder der Pausentaste öffnest du die Chronik und kannst das Tempo ändern. Die Nacht wird beim Verlassen der Seite beendet.
+
+Die Eckzeiten orientieren sich an der [Chronologie der Titanic-Ausstellung](https://titanicboston.us/wp-content/uploads/2024/07/Titanic-timeline-of-events-Updated-12-5-2023.pdf#page=2). Die vier begehbaren Bereiche, die beiden Bootsplätze, die Reisenden, der Stromausfall und der Verlauf von Flutung und Neigung sind für das Spiel vereinfacht.
 
 ### Meine Reise
 
