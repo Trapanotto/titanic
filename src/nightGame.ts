@@ -1,3 +1,4 @@
+import { clipUrl } from './clips.ts'
 import { Night, area, clamp, clock, events, launches } from './night.ts'
 import { nightScene } from './nightScene.ts'
 import { readLocal } from './preferences.ts'
@@ -22,38 +23,24 @@ let yaw = 0,
   previous = 0
 let draw: Awaited<ReturnType<typeof nightScene>> | undefined
 const ambience = ['engine', 'wind', 'ocean1'].map((name) => {
-  const audio = new Audio('./audio/' + name + '.mp3')
+  const audio = new Audio(clipUrl(name))
   audio.loop = true
   audio.volume = 0
   return audio
 })
-const sounds = ['door-01', 'splash', 'wood', 'step1', 'step3'].map(
-  (name) => new Audio('./audio/' + name + '.mp3'),
+const sounds = new Map(
+  ['door-01', 'door-02', 'impact', 'dip', 'bell', 'step1', 'step2', 'step3', 'step4', 'creak'].map((name) => [
+    name,
+    new Audio(clipUrl(name)),
+  ]),
 )
-function play(i: number, gain = 0.38) {
+function play(name: string, gain = 0.38) {
   if (!sound.checked || !running) return
-  const a = sounds[i]
+  const a = sounds.get(name)!
   a.volume = clamp(gain * (preferences?.effects ?? 1))
   a.currentTime = 0
   void a.play().catch(() => {})
 }
-function bell() {
-  if (!sound.checked) return
-  const ctx = audioContext
-  if (!ctx) return
-  for (const offset of [0, 0.32]) {
-    const source = ctx.createOscillator(),
-      env = ctx.createGain()
-    source.frequency.value = 970
-    const at = ctx.currentTime + offset
-    env.gain.setValueAtTime(0.077 * (preferences?.effects ?? 1), at)
-    env.gain.exponentialRampToValueAtTime(0.0001, at + 0.48)
-    source.connect(env).connect(ctx.destination)
-    source.start(at)
-    source.stop(at + 0.5)
-  }
-}
-let audioContext: AudioContext | undefined
 function mix() {
   const gain = (preferences?.ambience ?? 1) * 0.42
   ambience[0].volume = gain * clamp(1 - game.minutes / 14)
@@ -85,7 +72,7 @@ function pause() {
   resetStick()
   look = -1
   auto(false)
-  for (const a of [...ambience, ...sounds]) a.pause()
+  for (const a of [...ambience, ...sounds.values()]) a.pause()
   el('overlay').hidden = false
   el('instruments').hidden = true
   el('intro').hidden = el('launch').hidden = true
@@ -116,8 +103,6 @@ async function begin(fresh: boolean, late = false) {
   game.duration = Number(pace.value)
   loading = true
   if (sound.checked) {
-    if (window.AudioContext) audioContext ??= new AudioContext()
-    void audioContext?.resume().catch(() => {})
     for (const a of ambience) void a.play().catch(() => {})
   }
   el('error').hidden = false
@@ -131,7 +116,7 @@ async function begin(fresh: boolean, late = false) {
     el('instruments').hidden = false
     el('log').removeAttribute('open')
     previous = 0
-    if (fresh) play(2, 0.7)
+    if (fresh) play(late ? 'creak' : 'impact', 0.62)
     animation = requestAnimationFrame(frame)
   } catch (err) {
     for (const a of ambience) a.pause()
@@ -148,8 +133,9 @@ function interact() {
     aboard = game.aboard
   game.act()
   auto(false)
-  if (game.bell !== warned) bell()
-  else play(0)
+  if (game.bell !== warned) play('bell', 0.48)
+  else if (aboard !== game.aboard) play('creak')
+  else play(game.mustered ? 'door-02' : 'door-01', 0.25)
   if (aboard !== game.aboard) {
     yaw = game.aboard === 0 ? -Math.PI / 2 : Math.PI / 2
     pitch = -0.23
@@ -262,7 +248,8 @@ function walk(dt: number) {
   game.move(dx * scale, dz * scale)
   const previousStep = Math.floor(step / Math.PI)
   step += Math.hypot(p.x - before.x, p.z - before.z) * 4.6
-  if (Math.floor(step / Math.PI) !== previousStep) play(game.water > 0.08 ? 1 : 3 + (previousStep % 2), 0.19)
+  if (Math.floor(step / Math.PI) !== previousStep)
+    play(game.water > 0.08 ? 'dip' : 'step' + (1 + (previousStep % 4)), game.water > 0.08 ? 0.22 : 0.74)
 }
 function label(id: string, value: string) {
   if (el(id).textContent !== value) el(id).textContent = value

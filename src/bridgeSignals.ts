@@ -19,6 +19,7 @@ function blow(audio: Sound) {
   if (!audio.enabled || !audio.ctx || !audio.effectBus) return
   const c = audio.ctx,
     t = c.currentTime
+  if (audio.samples?.play('whistle', 0.61)) return
   const wind = c.createGain()
   wind.gain.setValueAtTime(0, t)
   wind.gain.linearRampToValueAtTime(0.135, t + 0.161)

@@ -14,6 +14,7 @@ const suites = [
   'journey',
   'boarding',
   'ambientUpdates',
+  'audioBank',
   'latePainting',
   'partialHeads',
   'graphicsStartup',

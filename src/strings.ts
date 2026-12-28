@@ -165,18 +165,18 @@ const body: Record<Part, [hz: number, q: number, gain: number][]> = {
     [290, 2.4, 0.5],
     [470, 3, 0.62],
     [1050, 1.6, 0.5],
-    [2700, 1.3, 0.34],
+    [2420, 1.6, 0.29],
   ],
   1: [
     [250, 2.4, 0.6],
     [440, 3, 0.6],
-    [980, 1.6, 0.42],
+    [880, 1.8, 0.47],
     [2300, 1.4, 0.2],
   ],
   2: [
     [105, 1.8, 0.9],
     [215, 2.4, 0.8],
-    [420, 2, 0.5],
+    [381, 2.3, 0.54],
     [1300, 1.4, 0.16],
   ],
 }
@@ -200,17 +200,17 @@ export function bowed(
   out.gain.linearRampToValueAtTime(gain, at + length * 0.55)
   out.gain.linearRampToValueAtTime(gain * 0.7, at + length)
   out.gain.linearRampToValueAtTime(0.0001, stop)
-  shake.frequency.value = 5.3 + 0.7 * random()
+  shake.frequency.value = 4.9 + 0.8 * random()
   depth.gain.setValueAtTime(0, at)
-  depth.gain.linearRampToValueAtTime(length > 0.45 ? hz * 0.0065 : 0, at + Math.min(0.4, length))
+  depth.gain.linearRampToValueAtTime(length > 0.45 ? hz * 0.0048 : 0, at + Math.min(0.4, length))
   shake.connect(depth)
   const bow = c.createGain()
-  bow.gain.value = 0.3
+  bow.gain.value = 0.36
   const nodes: OscillatorNode[] = [shake]
   for (const off of [-1, 1]) {
     const saw = c.createOscillator()
-    saw.type = 'sawtooth'
-    saw.frequency.value = hz * (1 + off * (0.0011 + 0.0012 * random()))
+    saw.type = off < 0 ? 'sawtooth' : 'triangle'
+    saw.frequency.value = hz * (1 + off * (0.0007 + 0.0009 * random()))
     depth.connect(saw.frequency)
     saw.connect(bow)
     nodes.push(saw)

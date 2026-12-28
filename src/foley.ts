@@ -1,3 +1,4 @@
+import { clipUrl, effects } from './clips.ts'
 import type { Period } from './routines.ts'
 import { ambientTarget } from './ambientTarget.ts'
 import { clamp, rng } from './craft.ts'
@@ -48,13 +49,11 @@ export class Foley {
     this.filter.connect(ambience)
     this.motor.connect(this.bass).connect(ambience)
     this.wind.gain.value = this.motor.gain.value = this.waves.gain.value = 0
-    const names = ['wind', 'engine', 'splash', 'dip', 'wood', 'door-01', 'door-02']
-    for (let i = 1; i <= 4; i++) names.push('step' + i, 'wave' + i, 'ocean' + i)
-    for (const name of names) void this.load(name)
+    for (const name of effects) void this.load(name)
   }
   async load(name: string) {
     try {
-      const res = await fetch('./audio/' + name + '.mp3')
+      const res = await fetch(clipUrl(name))
       if (!res.ok) return
       const buf = await this.ctx.decodeAudioData(await res.arrayBuffer())
       this.buffers.set(name, buf)
@@ -62,7 +61,7 @@ export class Foley {
         const s = this.ctx.createBufferSource()
         s.buffer = buf
         s.loop = true
-        s.playbackRate.value = name === 'wind' ? 0.94 : 0.71
+        s.playbackRate.value = name === 'wind' ? 0.96 : 0.92
         s.connect(name === 'wind' ? this.wind : this.motor)
         s.start()
       }
@@ -98,7 +97,7 @@ export class Foley {
       p = c.createStereoPanner()
     p.pan.value = pan
     p.connect(this.mix)
-    const tones = [139, 394, 705, 1184, 2173]
+    const tones = [154, 372, 818, 1270, 2455]
     for (const [i, hz] of tones.entries()) {
       const osc = c.createOscillator(),
         v = c.createGain()
@@ -160,14 +159,14 @@ export class Foley {
       const pan = s ? Math.cos(s.yaw) * 0.47 * Math.sign(s.z) : 0
       this.play(
         type + (1 + Math.floor(this.random() * 4)),
-        0.84,
+        0.61,
         pan + this.random() * 0.69 - 0.345,
         0.73 + this.random() * 0.35,
         0,
         0,
         this.waves,
       )
-      this.next = now + (wet ? 0.41 : 0.71) + this.random() * 0.51
+      this.next = now + (wet ? 0.74 : 1.21) + this.random() * 0.51
     }
     if (move && now >= this.stride) {
       const i = this.step++ % 4,

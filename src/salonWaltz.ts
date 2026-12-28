@@ -1,3 +1,4 @@
+import {clipUrl} from './clips.ts'
 import * as T from 'three'
 import { Craft, clamp, group, type Tick } from './craft.ts'
 import type { Walker } from './passages.ts'
@@ -17,7 +18,7 @@ function load(ctx: AudioContext) {
   if (!pending) {
     pending = Promise.all(
       bank.map(async ([, name]) => {
-        const response = await fetch('./audio/piano-' + name + '.mp3')
+        const response = await fetch(clipUrl('piano-'+name))
         if (!response.ok) throw Error(response.statusText)
         return ctx.decodeAudioData(await response.arrayBuffer())
       }),

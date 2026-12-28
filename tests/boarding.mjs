@@ -1,3 +1,4 @@
+import { effects } from '../src/clips.ts'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -49,7 +50,9 @@ try {
   await p.click('[data-action=tour]:visible')
   await p.waitForFunction(() => !!window.qa)
   await p.evaluate(() => qa.go('boat'))
-  await p.waitForFunction(() => qa.audio.samples.buffers.size === 19, undefined, { timeout: 10000 })
+  await p.waitForFunction((names) => names.every((name) => qa.audio.samples.buffers.has(name)), effects, {
+    timeout: 20000,
+  })
   const energy = await p.evaluate(async () => {
     const c = qa.audio.ctx,
       a = c.createAnalyser(),
@@ -85,13 +88,18 @@ try {
   await p.fill('#finder', 'C41')
   await p.click('#found button:first-child')
   await snap('outside')
-  await walk('w', 1490)
-  await waitAction('light')
+  await p.keyboard.down('w')
+  await p
+    .waitForFunction(() => qa.world.state.action?.kind === 'light', undefined, { timeout: 15000 })
+    .finally(() => p.keyboard.up('w'))
   await snap('cabin')
   await p.keyboard.press('r')
   await snap('dark')
   await p.keyboard.press('r')
-  await walk('s', 1460)
+  await p.keyboard.down('s')
+  await p
+    .waitForFunction(() => !qa.world.state.current, undefined, { timeout: 15000 })
+    .finally(() => p.keyboard.up('s'))
   assert.ok(!(await state())[3])
   await p.keyboard.press('m')
   await p.fill('#finder', 'türkisches bad')

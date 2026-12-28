@@ -3,13 +3,13 @@ import type { Sound } from './sound.ts'
 
 export type Mechanism = 'chain' | 'slide' | 'saddle' | 'cam'
 const recipes = {
-  chain: { time: 0.131, modes: [907, 2048, 2963], decay: 42, noise: 25 },
-  slide: { time: 0.66, modes: [188, 407, 712], decay: 12, noise: 4.8 },
-  saddle: { time: 0.327, modes: [94, 246, 471], decay: 17, noise: 12 },
-  cam: { time: 0.446, modes: [142, 224, 398], decay: 14, noise: 8 },
+  chain: { time: 0.131, modes: [1140, 2210, 3650], decay: 53, noise: 33 },
+  slide: { time: 0.66, modes: [155, 328, 763], decay: 15, noise: 4.1 },
+  saddle: { time: 0.327, modes: [106, 218, 524], decay: 23, noise: 14 },
+  cam: { time: 0.446, modes: [131, 267, 422], decay: 18, noise: 11 },
 }
 function makeBeat(ctx: AudioContext, kind: Mechanism) {
-  const random = rng(1912)
+  const random = rng(recipes[kind].modes[0])
   const { time, modes, decay, noise } = recipes[kind]
   const b = ctx.createBuffer(1, Math.ceil(time * ctx.sampleRate), ctx.sampleRate)
   const data = b.getChannelData(0)

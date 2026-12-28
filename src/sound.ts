@@ -1,3 +1,4 @@
+import { cue } from './clips.ts'
 import { RoomSounds } from './roomSounds.ts'
 import { ambientTarget } from './ambientTarget.ts'
 import { Foley, type Listener } from './foley.ts'
@@ -53,7 +54,7 @@ export class Sound {
     events.connect(mix)
     this.samples = new Foley(c, events, environment)
     this.buffer = c.createBuffer(1, c.sampleRate * 6, c.sampleRate)
-    const rand = rng(27),
+    const rand = rng(19120414),
       data = this.buffer.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = 2 * rand() - 1
     const loop = (hz: number, bus = environment) => {
@@ -69,17 +70,17 @@ export class Sound {
       src.start()
       return vol
     }
-    const combustion = (this.draught = loop(1580))
+    const combustion = (this.draught = loop(1260))
     combustion.disconnect()
     this.flue = c.createStereoPanner()
     combustion.connect(this.flue).connect(environment)
-    this.tap = loop(4720, events)
-    this.sea = loop(620)
-    this.wind = loop(2300)
+    this.tap = loop(3980, events)
+    this.sea = loop(475)
+    this.wind = loop(1830)
     const motor = (this.motor = c.createGain())
     motor.gain.value = 0
     motor.connect(environment)
-    for (const f of [36, 37.4, 54, 73.3]) {
+    for (const f of [31, 32.1, 62, 93.4]) {
       const o = c.createOscillator()
       o.frequency.value = f
       o.connect(motor)
@@ -99,10 +100,12 @@ export class Sound {
       filter = c.createBiquadFilter()
     if (src instanceof AudioBufferSourceNode) src.buffer = this.buffer!
     else {
+      src.type = 'triangle'
       src.frequency.value = hz
       src.frequency.exponentialRampToValueAtTime(end, c.currentTime + length)
     }
     filter.type = 'lowpass'
+    filter.Q.value = noise ? 1.35 : 0.6
     filter.frequency.value = hz
     filter.frequency.exponentialRampToValueAtTime(end, c.currentTime + length)
     vol.gain.setValueAtTime(0.0001, c.currentTime)
@@ -133,7 +136,7 @@ export class Sound {
     const osc = (this.carrier = c.createOscillator())
     const volume = c.createGain()
     osc.frequency.value = hz
-    if (hz !== 731) osc.type = 'triangle'
+    osc.type = hz === 731 ? 'triangle' : 'sine'
     osc.connect(volume).connect(this.effectBus!)
     const t = c.currentTime
     for (const [start, end] of pulses) {
@@ -163,7 +166,7 @@ export class Sound {
     source.buffer = this.buffer
     source.loop = true
     filter.type = purring ? 'lowpass' : 'bandpass'
-    filter.frequency.value = purring ? 210 : 1450
+    filter.frequency.value = purring ? 243 : 1180
     filter.Q.value = purring ? 0.8 : 0.7
     const rate = 200,
       curve = new Float32Array(Math.round(length * rate))
@@ -172,11 +175,13 @@ export class Sound {
         ends = Math.min(1, t * 2, (length - t) * 1.4)
       if (kind === 'top') {
         // The hum of wood on wood, sinking as it slows.
-        curve[i] = 0.034 * Math.max(0, ends) * (1 - t / length) * (0.8 + 0.2 * Math.sin(t * 57))
+        curve[i] = 0.034 * Math.max(0, ends) * (1 - t / length) * (0.8 + 0.2 * Math.sin(t * (85 - 12 * t)))
         continue
       }
-      const breath = purring ? 0.62 + 0.38 * Math.sin(t * 4.1) : Math.max(0, Math.sin(t * 13)) ** 1.6
-      const beat = purring ? Math.max(0, Math.sin(2 * Math.PI * (25 + 2 * Math.sin(t * 4.1)) * t)) ** 2 : 1
+      const breath = purring
+        ? 0.62 + 0.38 * Math.sin(t * 4.1)
+        : Math.max(0, Math.sin(t * 12 + 0.46 * Math.sin(3 * t))) ** 1.6
+      const beat = purring ? Math.max(0, Math.sin(2 * Math.PI * (25 * t + 0.35 * Math.sin(t * 4.1)))) ** 2 : 1
       curve[i] = Math.max(0, ends) * breath * beat * (purring ? 0.62 : 0.05)
     }
     volume.gain.setValueCurveAtTime(curve, c.currentTime + 0.02, length)
@@ -189,8 +194,11 @@ export class Sound {
   bell(strokes = 1, force = 0.9) {
     this.wake()
     if (!this.ctx || !this.enabled) return
-    for (let i = 0; i < strokes; i++)
-      strike(this.ctx, this.effectBus!, this.ctx.currentTime + 0.02 + i * 0.62, force)
+    for (let i = 0; i < strokes; i++) {
+      const at = this.ctx.currentTime + 0.02 + i * 0.62
+      if (!cue(this.ctx, this.effectBus!, this.samples?.buffers.get('bell'), at, force * 0.75))
+        strike(this.ctx, this.effectBus!, at, force)
+    }
   }
   private rooms = new RoomSounds()
   private quietIn?: string
@@ -246,14 +254,19 @@ export class Sound {
       c.currentTime,
       0.19,
     )
-    if (film) (this.film ??= new FilmSound(c, this.buffer!, this.effectBus!)).update(t, c.currentTime, paused)
+    if (film)
+      (this.film ??= new FilmSound(c, this.buffer!, this.effectBus!, this.samples?.buffers)).update(
+        t,
+        c.currentTime,
+        paused,
+      )
     else if (this.film) {
       this.film.leave(c.currentTime)
       this.film = undefined
     }
     if (paused) return
     if (this.enabled && listener && this.ambience && !film)
-      this.rooms.update(c, this.ambientBus!, this.buffer!, id, moving, listener)
+      this.rooms.update(c, this.ambientBus!, this.buffer!, id, moving, listener, this.samples)
     if (moving && !this.samples?.buffers.has('wood') && c.currentTime - this.lastFoot > 0.435) {
       this.tone(hot ? 1760 : 585, 97, 0.255, 0.206, true)
       this.lastFoot = c.currentTime

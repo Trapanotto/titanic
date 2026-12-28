@@ -1,6 +1,6 @@
 # Titanic · 1912
 
-Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 nummerierten Kabineneinträgen. Ein eigener 80-sekündiger Kurzfilm zeigt den Untergang. Das Modell läuft mit TypeScript, Three.js und WebGL 2. Für einen Spielstart sind keine Dienste oder Schlüssel erforderlich. Bilder, Schriften, 24 Tondateien und Audioerzeugung sind lokal.
+Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 nummerierten Kabineneinträgen. Ein eigener 80-sekündiger Kurzfilm zeigt den Untergang. Das Modell läuft mit TypeScript, Three.js und WebGL 2. Für einen Spielstart sind keine Dienste oder Schlüssel erforderlich. Bilder, Schriften, 31 Tondateien und Audioerzeugung sind lokal.
 
 [Rundgang auf GitHub Pages starten](https://trapanotto.github.io/titanic/) · [Ein Telegramm schreiben](https://trapanotto.github.io/titanic/?raum=schreibzimmer&blick=sekretaer) · [Zu Fuß vom Bootsdeck zum Schreibzimmer](https://trapanotto.github.io/titanic/?ziel=telegramm)
 
@@ -280,6 +280,8 @@ Die vordere Freitreppe mit sieben Geschossen und fünf Zwischenabsätzen, der Em
 In den beiden Treppenhäusern der Kabinengänge bleiben die direkt benachbarten Decks sichtbar. Erst wenn du den seitlichen Gang verlässt und den Treppenabsatz betrittst, bereitet das Spiel ein weiteres Deck in Laufrichtung vor. Dadurch entfällt beim Brückenrundgang der wiederholte Aufbau des B-Decks hinter den Türen zum Bootsdeck.
 
 In den Stufen **Mittel**, **Hoch** und **Ultra** durchläuft jedes Bild dieselbe Kette: Umgebungslicht aus einem HDR-Himmel und aus Raumsonden, Materialien mit Normalen und Rauheit, Umgebungsverdeckung und Kontaktschatten, Spiegelungen im Bildraum, Dunst, zeitliche Kantenglättung, Bewegungsunschärfe aus Geschwindigkeiten, Überstrahlung und Tonwertkurve. Die Ablaufsteuerung steht in `src/lens.ts`, die einzelnen Schritte in `src/surfaces.ts`, `src/screenLight.ts`, `src/temporal.ts`, `src/glow.ts` und `src/probes.ts`. **Niedrig** zeichnet direkt, mit zweifacher Kantenglättung und auf dem Handy mit vierfacher. Wie viele Bildpunkte ein Bild bekommt, steht in `src/sharpness.ts`.
+
+Für die 31 [Tondateien](public/audio) wurden Geräusche und einzelne Klaviertöne mit OpenAI Sound generiert. Die vier Holzschritte liegen zeitlich passend zum Gang auf dem Deck. Wind, Maschine und Meeresrauschen haben überblendete Schleifen. Die Funkzeichen und Streicher entstehen zur Laufzeit.
 
 Die Lautstärken und Filter für Wind, Wellen und Maschinen laufen in Web Audio weiter. Das Spiel aktualisiert sie nur bei geänderten Zielwerten oder Übergangszeiten. Bei einer Pause blendet es die Umgebung einmal aus.
 

@@ -1,4 +1,4 @@
-import type { Listener } from './foley.ts'
+import type { Foley, Listener } from './foley.ts'
 import { rng } from './craft.ts'
 
 const dining = new Set(['dining', 'paris', 'restaurant', 'second', 'third', 'veranda'])
@@ -24,6 +24,7 @@ export class RoomSounds {
     id: string,
     moving: boolean,
     listener: Listener,
+    samples?: Foley,
   ) {
     const now = c.currentTime
     const kind = roomSound(id, moving, listener)
@@ -34,8 +35,11 @@ export class RoomSounds {
     if (!kind || now < this.next) return
     this.next =
       now + (3.8 + this.random() * 6) * (kind === 'china' && listener.period === 'evening' ? 0.55 : 1)
+    const position = this.random() * 1.45 - 0.725
+    const level = { china: 0.115, paper: 0.14, valve: 0.107, creak: 0.085 }[kind]
+    if (samples?.play(kind, level, position, 0.91 + this.random() * 0.18, 0, 0, bus)) return
     const pan = c.createStereoPanner()
-    pan.pan.value = this.random() * 1.45 - 0.725
+    pan.pan.value = position
     pan.connect(bus)
     const ring = (hz: number, end: number, level: number, length: number, delay = 0, rough = false) => {
       const at = now + delay,

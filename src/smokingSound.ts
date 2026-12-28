@@ -4,7 +4,7 @@ import type { Sound } from './sound.ts'
 // No persistent source. Each short cluster tails away by itself when the
 // visitor leaves the room, pauses the tour or closes the game.
 function hearth(ctx: AudioContext) {
-  const r = rng(1441912)
+  const r = rng(15041912)
   const bank = Array.from({ length: 8 }, () => {
     const rate = ctx.sampleRate
     const b = ctx.createBuffer(1, Math.ceil(rate * 0.394), rate),
@@ -12,20 +12,20 @@ function hearth(ctx: AudioContext) {
     let bass = 0,
       rumble = 0
     for (let j = 0; j < a.length; j++) {
-      bass += (r() - 0.5 - bass) * Math.min(1, 1980 / rate)
-      rumble += (bass - rumble) * Math.min(1, 244 / rate)
+      bass += (r() - 0.5 - bass) * Math.min(1, 1550 / rate)
+      rumble += (bass - rumble) * Math.min(1, 183 / rate)
       a[j] = (0.151 * bass + 0.569 * rumble) * Math.sin((j / a.length) * Math.PI) ** 2
     }
-    for (let k = 0; k < 15; k++) {
+    for (let k = 0; k < 9; k++) {
       const offset = Math.floor(rate * (0.033 + r() * 0.269))
       const amp = 0.022 + r() ** 5 * 0.23,
-        freq = 783 + r() * 1872,
-        shape = 142 + r() * 461
+        freq = 532 + r() * 2330,
+        shape = 103 + r() * 375
       let low = 0
       for (let j = 0; j < rate * 0.062; j++) {
         const t = j / rate
         low += (r() - 0.5 - low) * 0.35
-        a[offset + j] += amp * (low + 0.45 * Math.cos(freq * 6.283 * t)) * Math.exp(-shape * t)
+        a[offset + j] += amp * (low + 0.28 * Math.cos(freq * 6.283 * t)) * Math.exp(-shape * t)
       }
     }
     return b

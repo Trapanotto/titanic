@@ -16,7 +16,7 @@ Der Salon hat 15 Tischgruppen, 66 auswählbare Sitzplätze einschließlich der K
 
 An der Klavierbank mit **R** Platz nehmen. Bei eingeschaltetem Ton erklingt eine von zwei eigens geschriebenen kurzen Walzerpassagen in Es-Dur. Die 52 weißen und 36 schwarzen Tasten folgen dem Audiotakt. Erneutes **R** zum Aufstehen dämpft den Klang. Die gedruckten Noten auf dem Pult übertragen Tonhöhen und Taktpositionen aus denselben beiden Passagen in ein vereinfachtes Notenbild.
 
-Das Bild wird beim ersten Aufbau der verbundenen Räume geladen. Die fünf unveränderten MP3-Aufnahmen von [Alexander Holms Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano) in der [Fassung von Tone.js](https://tonejs.github.io/audio/salamander/) kommen erst beim ersten Hinsetzen mit Ton hinzu. Die Anwendung passt Tonhöhe, Lautstärke und Ausklang beim Abspielen an. Für die Aufnahmen gilt [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Die genaue Zuordnung steht in [public/credits/reception.txt](public/credits/reception.txt).
+Das Bild wird beim ersten Aufbau der verbundenen Räume geladen. Die fünf für das Projekt generierten und gestimmten Klaviertöne werden erst beim ersten Hinsetzen mit Ton geladen. Die Anwendung passt Tonhöhe, Lautstärke und Ausklang beim Abspielen an. Einzelheiten stehen in [public/credits/reception.txt](public/credits/reception.txt).
 
 ## Grenzen der Rekonstruktion
 

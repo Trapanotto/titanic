@@ -1,3 +1,4 @@
+import { cue } from './clips.ts'
 import { clamp, rng } from './craft.ts'
 import { strike } from './bell.ts'
 import { fadeAt } from './sequence.ts'
@@ -156,7 +157,14 @@ export class FilmSound {
   private readonly long: Record<keyof ReturnType<typeof levelsAt>, GainNode>
   private last = NaN
   private n = 0
-  constructor(c: BaseAudioContext, noise: AudioBuffer, bus: AudioNode) {
+  private readonly samples?: ReadonlyMap<string, AudioBuffer>
+  constructor(
+    c: BaseAudioContext,
+    noise: AudioBuffer,
+    bus: AudioNode,
+    samples?: ReadonlyMap<string, AudioBuffer>,
+  ) {
+    this.samples = samples
     this.c = c
     this.noise = noise
     this.out = c.createGain()
@@ -165,7 +173,7 @@ export class FilmSound {
     this.dry.connect(this.out)
     // Over open water a blow rolls away for some seconds.
     const tail = c.createBuffer(2, Math.floor(c.sampleRate * 2.8), c.sampleRate),
-      random = rng(9)
+      random = rng(1404)
     for (const channel of [0, 1]) {
       const data = tail.getChannelData(channel)
       let soft = 0
@@ -179,7 +187,7 @@ export class FilmSound {
     const echo = c.createConvolver()
     echo.buffer = tail
     this.far = c.createGain()
-    this.far.gain.value = 0.5
+    this.far.gain.value = 0.37
     this.far.connect(echo).connect(this.out)
     this.long = {
       grind: this.layer([
@@ -316,8 +324,10 @@ export class FilmSound {
     to.connect(this.far)
     const p = pitch,
       f = force
-    if (kind === 'bell') strike(c, to, at, f)
-    else if (kind === 'impact') {
+    if (kind === 'bell') {
+      if (!cue(c, to, this.samples?.get('bell'), at, f * 0.74)) strike(c, to, at, f)
+    } else if (kind === 'impact') {
+      if (cue(c, to, this.samples?.get('impact'), at, f * 0.86, p)) return
       this.ring(to, at, 0.6 * f, 74, 27, 0.02, 2.4)
       this.burst(to, at, 1.1 * f, ['lowpass', 900, 70, 0.7], 0.012, 2.1)
       this.burst(to, at, 0.5 * f, ['bandpass', 2300, 500, 1.2], 0.004, 0.55)
@@ -335,6 +345,7 @@ export class FilmSound {
     } else if (kind === 'patter')
       this.burst(to, at, 0.32 * f, ['bandpass', 2300 + 1900 * f, 1900, 4], 0.001, 0.09)
     else if (kind === 'plunge') {
+      cue(c, to, this.samples?.get('splash'), at, f * 0.42, p * 0.84)
       // First the slap, then the water that comes down again.
       this.ring(to, at, 0.42 * f, 92 * p, 30 * p, 0.012, 1.1 + 0.9 * f)
       this.burst(to, at, 0.95 * f, ['lowpass', 2600 * p, 180 * p, 0.5], 0.016, 1 + 1.3 * f)

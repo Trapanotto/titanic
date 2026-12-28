@@ -1,14 +1,7 @@
 Empfangssalon auf D-Deck
 
 Klaviersamples
-Alexander Holm, Salamander Grand Piano v3
-https://github.com/sfzinstruments/SalamanderGrandPiano
-Creative Commons Namensnennung 3.0 Unported
-https://creativecommons.org/licenses/by/3.0/
-
-Die MP3-Aufnahmen der fünf Einzeltöne C3, A3, Ds4, A4 und Ds5 stammen aus der Fassung von Tone.js.
-https://tonejs.github.io/audio/salamander/
-Die Dateien sind unverändert. Die Anwendung transponiert, gewichtet und dämpft die Töne zur Laufzeit für zwei eigene kurze Walzerkadenzen.
+Mit OpenAI Sound generierte Einzeltöne, geschnitten und auf C3, A3, Ds4, A4 und Ds5 gestimmt. A4 und Ds5 verwenden denselben Anschlag in unterschiedlicher Tonhöhe. Die Anwendung transponiert, gewichtet und dämpft die Töne zur Laufzeit für zwei eigene kurze Walzerkadenzen.
 
 Wandteppich
 Le Retour de la chasse, April der Chasses de Maximilien, Louvre OA 7315.
