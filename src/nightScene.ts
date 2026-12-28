@@ -151,7 +151,7 @@ function build(ship: T.Group, glow: T.Material) {
 }
 
 function ocean(scene: T.Scene) {
-  const uniforms = { t: { value: 0 } }
+  const uniforms = { t: { value: 0 }, beam: { value: new T.Vector3() } }
   const material = new T.ShaderMaterial({
     uniforms,
     side: T.DoubleSide,
@@ -167,6 +167,7 @@ function ocean(scene: T.Scene) {
     fragmentShader: `
  varying vec3 wp;
  uniform float t;
+ uniform vec3 beam;
  void main(){
  vec3 eye=normalize(cameraPosition-wp);
  float f=sin(7.*wp.x+3.*sin(4.*wp.z+t)+t*.9)+.6*cos(11.*wp.z+2.*cos(wp.x+t)+1.4*t);
@@ -176,6 +177,9 @@ function ocean(scene: T.Scene) {
  float streak=pow(max(0.,dot(r,normalize(vec3(.28,.43,-1.)))),42.);
  vec3 col=mix(vec3(.008,.052,.065),vec3(.115,.224,.28),edge)+vec3(.32,.57,.77)*streak;
  col+=vec3(.21,.15,.074)*pow(max(0.,sin(wp.z*.72+f*.12)),16.)*max(n.x,0.);
+ float cone=smoothstep(.85,.98,dot(-eye,beam));
+ vec3 delta=wp-cameraPosition;
+ col+=vec3(1.,.65,.28)*cone*max(dot(n,eye),0.)*3./(1.+dot(delta,delta));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`,
@@ -195,7 +199,7 @@ function ocean(scene: T.Scene) {
   const stars = new T.BufferGeometry()
   stars.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   scene.add(new T.Points(stars, new T.PointsMaterial({ color: 0xeaf6ff, size: 0.34, fog: false })))
-  return uniforms.t
+  return uniforms
 }
 
 export async function nightScene(canvas: HTMLCanvasElement) {
@@ -214,6 +218,12 @@ export async function nightScene(canvas: HTMLCanvasElement) {
   const moon = new T.DirectionalLight(0xabcfff, 1.4)
   moon.position.set(12, 24, -20)
   scene.add(moon)
+  // Keep the light in the graph to avoid recompiling materials at each toggle.
+  const torch = new T.SpotLight(0xffd491, 0, 12, 0.55, 0.68, 1.7)
+  torch.position.set(0.16, -0.24, 0)
+  torch.target.position.set(0, -0.24, -5)
+  camera.add(torch, torch.target)
+  scene.add(camera)
   const lamps = [10, 4, 0, -4, -10, -16].map((z) => {
     const lamp = new T.PointLight(0xffc57a, 10, 9, 1.8)
     lamp.position.set(0, floor(z) + 2.55, z)
@@ -268,7 +278,7 @@ export async function nightScene(canvas: HTMLCanvasElement) {
   }
   resize()
   window.addEventListener('resize', resize)
-  return (game: Night, yaw: number, pitch: number, t: number, walk: number) => {
+  return (game: Night, yaw: number, pitch: number, t: number, walk: number, lantern: boolean) => {
     const { height, trim, roll, voltage } = game.scene
     ship.rotation.set(-trim, 0, roll, 'ZXY')
     ship.position.y = height
@@ -288,7 +298,7 @@ export async function nightScene(canvas: HTMLCanvasElement) {
       neighbour.rotation.y = z <= -13.5 ? side * 2.5 : Math.PI - (z < -10.6 ? side * 1.1 : 0)
       neighbour.rotation.z = z <= -13.5 ? 0 : 0.035 * Math.sin(distance * 4)
     })
-    waves.value = t
+    waves.t.value = t
     for (const lamp of lamps) lamp.intensity = voltage * 13
     glow.color.set(0xffdf9c).multiplyScalar(1.9 * voltage)
     light.color.setRGB(4 * voltage, 2.35 * voltage, voltage)
@@ -331,6 +341,9 @@ export async function nightScene(canvas: HTMLCanvasElement) {
       camera.position.copy(boats[game.aboard].boat.position).add(new T.Vector3(0, 1.36, 0))
     else camera.position.set(x, floor(z) + 1.6 + Math.sin(walk) * 0.027, z).applyMatrix4(ship.matrixWorld)
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    torch.intensity = lantern ? 26 : 0
+    if (lantern) camera.getWorldDirection(waves.beam.value)
+    else waves.beam.value.set(0, 0, 0)
     renderer.render(scene, camera)
   }
 }

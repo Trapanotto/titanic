@@ -169,6 +169,13 @@ el('start').onclick = () => void begin(true)
 el('late').onclick = () => void begin(true, true)
 el('resume').onclick = () => void begin(false)
 el('again').onclick = () => location.reload()
+let lantern = false
+function toggleLantern() {
+  if (!running) return
+  lantern = !lantern
+  el('lantern').setAttribute('aria-pressed', String(lantern))
+}
+el('lantern').onclick = toggleLantern
 el('pause').onclick = pause
 el('use').onclick = interact
 el('skip').onclick = forward
@@ -183,6 +190,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (!running) return
+  if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleLantern()
   if (e.code === 'KeyR' && !e.repeat) interact()
   if (['KeyA', 'KeyD', 'KeyS', 'KeyW', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(e.code)) {
     e.preventDefault()
@@ -311,7 +319,7 @@ function frame(now: number) {
   hud()
   mix()
   const shake = !reduced && game.minutes < 0.6 ? 0.014 * Math.sin(time * 38) * (1 - game.minutes / 0.6) : 0
-  draw!(game, yaw, pitch + shake, time, reduced ? 0 : step)
+  draw!(game, yaw, pitch + shake, time, reduced ? 0 : step, lantern)
   if (game.ended) pause()
   else animation = requestAnimationFrame(frame)
 }

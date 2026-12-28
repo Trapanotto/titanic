@@ -202,8 +202,21 @@ header {
   color: #cfdfed;
   flex-wrap: wrap;
 }
-#pause {
+#lantern {
   margin-left: auto;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  color: var(--gold);
+}
+#lantern[aria-pressed='true'] {
+  background: var(--gold);
+  color: #182538;
+}
+#lantern,
+#pause {
+  flex: 0 0 44px;
+  height: 46px;
   font-size: 19px;
   padding: 8px;
   width: 46px;
@@ -355,6 +368,16 @@ footer {
   }
 }
 @media (max-width: 365px) {
+  header {
+    gap: 5px;
+    padding-inline: 6px;
+  }
+  #stats {
+    font-size: 11px;
+  }
+  #zone {
+    letter-spacing: 0;
+  }
   article {
     padding: 14px;
   }

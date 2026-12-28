@@ -12,7 +12,7 @@ Wähle **Meine Reise**, **Rundgang starten**, **Missionen**, **Die letzte Nacht*
 
 Öffne **Die letzte Nacht** im Hauptmenü oder rufe im lokalen Vorschau-Server `/nacht.html` auf. Dieser eigenständige Prototyp verändert deinen Spielstand aus „Meine Reise“ nicht. Die Uhr startet um 23:40 Uhr bei der Kollision oder um 01:50 Uhr beim Wassereinbruch. Die gesamte Nacht dauert wahlweise 10, 30, 60 oder 160 Minuten. Beim späten Einstieg spielst du die verbleibenden 30 Bordminuten im gewählten Tempo.
 
-Lege in der Kabine die Weste an. Läute im Gang die Glocke, damit die Nachbarn aufbrechen. Nimm den Aufgang zum Bootsdeck und melde dich am Sammelpunkt. Das erste Boot legt um 00:45 Uhr an Backbord ab, das zweite um 02:05 Uhr an Steuerbord. Bei steigendem Wasser kommst du langsamer voran. Die rechte Treppe wird gesperrt und das Licht fällt im Schiffsabschnitt aus.
+Lege in der Kabine die Weste an. Läute im Gang die Glocke, damit die Nachbarn aufbrechen. Nimm den Aufgang zum Bootsdeck und melde dich am Sammelpunkt. Das erste Boot legt um 00:45 Uhr an Backbord ab, das zweite um 02:05 Uhr an Steuerbord. Bei steigendem Wasser kommst du langsamer voran. Die rechte Treppe wird gesperrt und das Licht fällt im Schiffsabschnitt aus. Mit **L** oder dem Lampensymbol schaltest du die Handlampe ein. Der Lichtkegel folgt deiner Blickrichtung und beleuchtet auch das Wasser.
 
 Mit **WASD** oder dem Steuerkreis gehst du, durch Ziehen schaust du dich um. **Weg folgen** führt zur nächsten Aktion. Benutze **R** oder die goldene Taste zum Handeln. **Zeit vor** überspringt Zeit bis zum nächsten Ereignis und kann dich ein Boot kosten. Mit **Esc** oder der Pausentaste öffnest du die Chronik und kannst das Tempo ändern. Die Nacht wird beim Verlassen der Seite beendet.
 

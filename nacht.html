@@ -14,6 +14,27 @@
       <header>
         <div><small id="zone"></small><strong id="clock"></strong></div>
         <div id="stats"><span id="water"></span><span id="angle"></span><span id="power"></span></div>
+        <button
+          id="lantern"
+          aria-label="Handlampe"
+          aria-pressed="false"
+          aria-keyshortcuts="L"
+          title="Handlampe (L)"
+        >
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M8 4a4 4 0 0 1 8 0M7 5h10l2 3H5zM7 8l1 10h8l1-10M8 18l-2 3h12l-2-3M12 12v3" />
+          </svg>
+        </button>
         <button id="pause" aria-label="Pause und Chronik">Ⅱ</button>
       </header>
       <div class="track"><i id="elapsed"></i></div>
@@ -57,7 +78,8 @@
         </div>
         <p id="controls">
           WASD oder Steuerkreis zum Gehen, Ziehen zum Umsehen. Mit R oder der goldenen Taste handeln. „Weg
-          folgen“ übernimmt das Gehen. Esc pausiert.
+          folgen“ übernimmt das Gehen. Mit L oder dem Lampensymbol schaltest du die Handlampe ein und aus. Esc
+          pausiert.
         </p>
         <div id="launch">
           <button id="start" class="gold">23:40 · Kollision</button
