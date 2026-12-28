@@ -14,7 +14,7 @@ test('all onboard missions retain independent progress and completion across rep
     assert.equal(book.finish(new m.route(1)), false)
   }
   book = reload(book)
-  assert.equal(book.open.size, 8)
+  assert.equal(book.open.size, 12)
   for (const m of missions) {
     const saved = book.open.get(m.id)
     assert.equal(saved.index, 1)
@@ -25,11 +25,11 @@ test('all onboard missions retain independent progress and completion across rep
     assert.equal(book.open.has(m.id), false)
     assert.equal(book.finished.has(m.id), true)
   }
-  assert.match(missionPanel(book), /8 von 8 abgeschlossen/)
+  assert.match(missionPanel(book), /12 von 12 abgeschlossen/)
   const m = missions[0]
   book.save(new m.route(), checkpoint(m.start, { pitch: -0.09, ...m.start }))
   book = reload(book)
-  assert.equal(book.finished.size, 8)
+  assert.equal(book.finished.size, 12)
   assert.equal(book.open.size, 1)
   assert.equal(book.open.get(m.id).index, 0)
 })

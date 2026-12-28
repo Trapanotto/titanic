@@ -86,6 +86,31 @@ try {
   // Re-starting the exponential in the reference introduces slight rounding.
   // Bound the change to half a thousandth of full scale over every sample.
   assert.ok(difference < 0.0005)
+  const sounds = await page.evaluate(async () => {
+    const { RoomSounds } = await import('/src/roomSounds.ts')
+    const peaks = []
+    for (const id of ['restaurant', 'library', 'engine', 'hall3']) {
+      const ctx = new OfflineAudioContext(2, 48000 * 3, 48000)
+      const noise = ctx.createBuffer(1, 48000, 48000)
+      const data = noise.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+      const bus = ctx.createGain()
+      bus.connect(ctx.destination)
+      const room = new RoomSounds()
+      const fire = () => room.update(ctx, bus, noise, id, true, { period: 'day', cabin: id === 'hall3' })
+      fire()
+      const stop = ctx.suspend(2)
+      const render = ctx.startRendering()
+      await stop
+      fire()
+      await ctx.resume()
+      const result = await render
+      peaks.push(result.getChannelData(0).reduce((m, n) => Math.max(m, Math.abs(n)), 0))
+    }
+    return peaks
+  })
+  console.log('Room sound peaks', sounds)
+  assert.ok(sounds.every((n) => n > 0.001 && n < 1))
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

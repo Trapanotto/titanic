@@ -1,3 +1,4 @@
+import { byDesk, deskLabel } from './keepsakes.ts'
 import { windowViews } from './throughGlass.ts'
 import { returnGate, watchStops } from './watch.ts'
 import { navigationRoom } from './wheelhousePlan.ts'
@@ -1322,7 +1323,8 @@ export async function init(
     // Nobody sees the joints of a silhouette.
     if (film && silhouettes)
       for (const person of board.children) if (person.userData.role) person.visible = false
-    for (const tick of ticks) tick(t, dt)
+    const period = dusk ? 'evening' : night ? 'night' : 'day'
+    for (const tick of ticks) tick(t, dt, period)
     state.nearby = ''
     if (!film && id !== 'orbit') {
       let best = Infinity
@@ -1387,7 +1389,8 @@ export async function init(
         const facing = Math.sin(p.yaw) * c.dir * roomSide(c)
         const features = fittings(c)
         const open = network.extra.has(c.key)
-        if (depth < 1.58 && facing > 0.45)
+        if (byDesk(c, p)) a = { kind: 'keepsake', label: deskLabel(c) }
+        else if (depth < 1.58 && facing > 0.45)
           a = {
             kind: 'tap',
             label: 'Wasserhahn ' + (network.taps.has(c.key) ? 'zudrehen' : 'aufdrehen'),
@@ -1699,9 +1702,9 @@ export async function init(
               shadowSpan(sun, windowSun(to, node, sun, state.haze) || 32)
             }
             water.update(t, night, sea ? state.haze : 0, null, false, dusk)
-            if (sea) for (const tick of shipTicks) tick(t, dt)
+            if (sea) for (const tick of shipTicks) tick(t, dt, period)
           }
-          for (const tick of next.updates) tick(t, dt)
+          for (const tick of next.updates) tick(t, dt, period)
           next.tank?.present(remote, 0)
           next.salons?.present(to, remote, 0)
           const undo = doorShadow(link.gate.key, t, door.moving())
@@ -1753,7 +1756,7 @@ export async function init(
       }
     }
     windows.draw(id, camera, t, dt, state.high, network?.furnished, () => {
-      for (const tick of shipTicks) tick(t, dt)
+      for (const tick of shipTicks) tick(t, dt, period)
     })
     // At high refresh rates two successive frames can share a sun map.
     // Keep full resolution, redraw on any swing and on every 60 Hz frame.
@@ -1809,6 +1812,7 @@ export async function init(
     if (photo || paused) return audio.update(id, t, false, true)
     audio.update(id, t, walking && !pool && !stride.airborne, false, {
       ...state.view,
+      period,
       wet: !!swim,
       submerged: state.splash,
       running:

@@ -1,3 +1,4 @@
+import { Assignment, assignments } from './assignments.ts'
 import { RadioDrill, lessons } from './radioDrill.ts'
 import { ProvisionRound, orders } from './provisions.ts'
 import { MailRound, mailStops } from './mailRound.ts'
@@ -17,6 +18,7 @@ import { WatchRoute, watchStops } from './watch.ts'
 const pinKey = (m: Mark) => JSON.stringify([m.id, m.tier, m.goal.key, m.room, m.x, m.z, !!m.precise])
 
 export function rememberTour(route?: Navigator, pins: readonly Mark[] = []) {
+  if (route instanceof Assignment) return { kind: route.story, index: route.index }
   if (route instanceof CustomTour)
     return { kind: 'custom', index: route.index, stops: route.stops.map(destinationId) }
   if (route instanceof BridgeDrill) return { kind: 'drill', index: route.index }
@@ -51,6 +53,8 @@ export function restoreTour(view: unknown, pins: readonly Mark[] = []) {
     return stop && new Navigator(stop.goal, stop.point)
   }
   if (typeof index !== 'number' || !Number.isInteger(index) || index < 0) return
+  const assignment = assignments.find((m) => m.id === kind)
+  if (assignment && index < assignment.count) return new assignment.route(index)
   if (kind === 'radioDrill' && index < lessons.length) return new RadioDrill(index)
   if (kind === 'provisions' && index < orders.length) return new ProvisionRound(index)
   if (kind === 'mail' && index < mailStops.length) return new MailRound(index)

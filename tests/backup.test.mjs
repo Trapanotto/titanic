@@ -65,3 +65,14 @@ test('a failed storage write rolls back earlier keys and preserves device settin
   assert.equal(storage.get('titanic.1912.settings'), '{}')
   assert.equal(JSON.parse(storage.get('titanic.1912.view')).tour.index, 1)
 })
+
+test('Phase 1 files keep all stamps and start the new assignments empty', () => {
+  const old = JSON.parse(encodeProgress(fixture()))
+  for (const id of ['uhr', 'gepaeck', 'service', 'maschine']) delete old.data.missions[id]
+  const loaded = decodeProgress(JSON.stringify(old))
+  assert.equal(loaded.missions.funk.index, 1)
+  assert.equal(loaded.missions.wache.done, true)
+  assert.equal(loaded.missions.uhr.done, false)
+  delete old.data.missions.wache
+  assert.throws(() => decodeProgress(JSON.stringify(old)))
+})

@@ -1,3 +1,6 @@
+import { keepsake } from './keepsakes.ts'
+import { Assignment, assignments, assignmentPanel, stories, operate } from './assignments.ts'
+import './life.css'
 import { backupPanel, mountBackup } from './backup.ts'
 import './backup.css'
 import { mountPass, passPanel } from './boardingPass.ts'
@@ -377,6 +380,14 @@ function journalPanel() {
       ' von ' +
       experiences.length +
       ' Erlebnissen</p><button data-action="pass">Mein Bordpass →</button>' +
+      (route instanceof Assignment
+        ? `<section class="ship-story"><details><summary>${stories[route.story].title} · Notizen</summary>
+      ${stories[route.story].steps
+        .slice(0, route.index)
+        .map((step) => '<p>' + step.note + '</p>')
+        .join('')}
+      <p>Nächster Halt · ${route.task.point.name}</p></details></section>`
+        : '') +
       written +
       (open ? '<h3 class="group">Noch zu erleben</h3>' + open : '') +
       '<h3 class="group">Gespräche</h3><div id="logbook"></div>',
@@ -630,6 +641,11 @@ function map() {
       ' Frühstücksdienst · 4 Regale</button><button data-action="radio-drill">' +
       icon('book') +
       ' Funkübung · 3 Aufgaben</button>' +
+      assignments
+        .map(
+          (m) => `<button data-pass-walk="${m.id}">${icon('book')} ${m.title} · ${m.count} Aufgaben</button>`,
+        )
+        .join('') +
       marks
         .map(
           (m, i) =>
@@ -1729,7 +1745,17 @@ function act(action: string) {
       break
     case 'meet': {
       const s = world!.state
-      if (route instanceof RadioDrill && route.station(active, s.view)?.ready && telegram.stage !== 'sending') {
+      if (route instanceof Assignment && route.station(active, s.view, s.floor.tier)?.ready) {
+        $('tip').classList.remove('show')
+        showPanel('assignment', assignmentPanel(route))
+        dialog.scrollTop = 0
+        break
+      }
+      if (
+        route instanceof RadioDrill &&
+        route.station(active, s.view)?.ready &&
+        telegram.stage !== 'sending'
+      ) {
         $('tip').classList.remove('show')
         if (radio.running) leaveRadio()
         openRadioDrill(route)
@@ -1771,6 +1797,12 @@ function act(action: string) {
             'Hier ist Ihr Beleg. Bringen Sie ihn bitte dem Funker auf dem Bootsdeck.',
           )
         } else transmit()
+        break
+      }
+      if (s.action?.kind === 'keepsake' && s.current) {
+        record('keepsake')
+        showPanel('keepsake', keepsake(s.current))
+        dialog.scrollTop = 0
         break
       }
       if (s.action) {
@@ -1965,7 +1997,7 @@ document.addEventListener('click', (e) => {
     filterMissions($('inner'), b.dataset.filter)
     return
   }
-  if (b.dataset.passWalk && dialog.open && panel === 'pass') {
+  if (b.dataset.passWalk && dialog.open && (panel === 'pass' || panel === 'map')) {
     const mission = missions.find((m) => m.id === b.dataset.passWalk)
     if (mission && onTour() && active !== 'orbit') {
       storePosition()
@@ -1981,6 +2013,54 @@ document.addEventListener('click', (e) => {
     if (mission && !loading && dialog.open && (panel === 'missions' || panel === 'pass'))
       void launchMission(mission, !!b.dataset.mission).catch(screenError)
     return
+  }
+  if (dialog.open && panel === 'assignment' && route instanceof Assignment && b.closest('.ship-story')) {
+    if (operate($('inner'), b)) return
+    if (b.dataset.answer === undefined) return
+    const { answer, hint, note } = route.task
+    if (Number(b.dataset.answer) !== answer) {
+      b.disabled = true
+      $('clue').textContent = hint
+      $('clue').scrollIntoView({ block: 'nearest' })
+      return
+    }
+    const title = stories[route.story].title
+    advanceMission(route)
+    showPanel(
+      'result',
+      heading(title, route ? 'Notiz hinzugefügt' : 'Auftrag erfüllt') +
+        '<section class="ship-story"><div class="keepsake">' +
+        note +
+        '</div>' +
+        (route instanceof Assignment
+          ? '<p>Weiter zu ' +
+            route.task.point.name +
+            '</p><button data-travel>Direkt zur nächsten Station →</button><button data-dismiss>Zu Fuß weiter</button>'
+          : '<p>Der Stempel steht in deinem Bordpass.</p><button data-dismiss>Weiter erkunden</button>') +
+        '</section>',
+    )
+    dialog.scrollTop = 0
+    return
+  }
+  if (panel === 'result' && dialog.open) {
+    if (b.hasAttribute('data-dismiss')) {
+      dialog.close()
+      return
+    }
+    if (b.hasAttribute('data-travel') && route instanceof Assignment) {
+      const next = route,
+        point = next.task.point
+      dialog.close()
+      void go(point.id, point.goal.key, point)
+        .then(() => {
+          if (active === point.id) {
+            route = next
+            storePosition()
+          }
+        })
+        .catch(screenError)
+      return
+    }
   }
   if (route instanceof ProvisionRound && dialog.open && panel === 'provisions') {
     if (b.dataset.pack !== undefined) {
@@ -2297,9 +2377,11 @@ function loop(now: number) {
         const gym = route instanceof GymRound ? route.station(active, s.view, s.action) : undefined
         const bath = route instanceof BathRound ? route.station(active, s.view, s.action) : undefined
         const job =
-          route instanceof MailRound || route instanceof ProvisionRound || route instanceof RadioDrill
-            ? route.station(active, s.view)
-            : undefined
+          route instanceof Assignment
+            ? route.station(active, s.view, s.floor.tier)
+            : route instanceof MailRound || route instanceof ProvisionRound || route instanceof RadioDrill
+              ? route.station(active, s.view)
+              : undefined
         const guidance =
           job ??
           bath ??

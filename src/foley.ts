@@ -1,8 +1,10 @@
+import type { Period } from './routines.ts'
 import { ambientTarget } from './ambientTarget.ts'
 import { clamp, rng } from './craft.ts'
 import { hallDeck } from './manifest.ts'
 
 export type Listener = {
+  period?: Period
   fire?: { x: number; y: number; z: number; phase: number }
   section?: number
   listenerY?: number

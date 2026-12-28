@@ -13,6 +13,13 @@ export type Experience = {
 }
 export const experiences: Experience[] = [
   {
+    key: 'keepsake',
+    title: 'Eine Kabinenerinnerung entdecken',
+    hint: 'In C41 zum Schreibtisch gehen und gerade auf die Rückwand schauen',
+    entry: 'Auf dem Schreibtisch lag ein versiegelter Brief. Für einen Moment hatte die Nummer an der Tür eine Geschichte.',
+    on: [['', 'keepsake']],
+  },
+  {
     key: 'helm',
     title: 'Das Steuerrad drehen',
     hint: 'Auf der Brücke',

@@ -1,3 +1,4 @@
+import type {Period} from './routines.ts'
 import * as T from 'three'
 import { lamp } from './lampList.ts'
 import { picture } from './assets.ts'
@@ -422,7 +423,7 @@ export function lit(
   parent.add(l)
   return l
 }
-export type Tick = (seconds: number, dt: number) => void
+export type Tick = (seconds: number, dt: number, period?:Period) => void
 export function clamp(x: number, l = 0, h = 1) {
   return Math.min(h, Math.max(l, x))
 }

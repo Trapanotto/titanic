@@ -49,7 +49,7 @@ try {
   await page.waitForFunction(() => !document.pointerLockElement, null, { timeout: 4000 })
   if (await page.isHidden('#home')) await page.keyboard.press('Escape')
   await page.click('#home [data-action=missions]', { timeout: 6000 })
-  assert.match(await page.textContent('#mission-tally'), /1 von 8/)
+  assert.match(await page.textContent('#mission-tally'), /1 von 12/)
   assert.match(await page.textContent('[data-mission=wache]'), /Erneut spielen/)
   assert.equal(await page.locator('[data-restart=wache]').count(), 0)
   assert.deepEqual(errors, [])

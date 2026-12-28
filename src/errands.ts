@@ -1,3 +1,4 @@
+import { dwell, routine, type Period } from './routines.ts'
 import type * as T from 'three'
 import { clamp } from './craft.ts'
 import { B, weatherDeck } from './hull.ts'
@@ -380,7 +381,8 @@ export function traffic(site?: Site, camera?: Eye) {
       }
       state.end = to
     }
-    function advance(dt: number) {
+    function advance(dt: number, period: Period = 'day') {
+      if (stopping && state.hold === Infinity) state.duty = routine(role, period, id, state.started)
       // Carry fractional time through footfalls. A slow graphics frame must
       // neither introduce a double support pause nor change the walking speed.
       let remaining = dt
@@ -392,8 +394,9 @@ export function traffic(site?: Site, camera?: Eye) {
           continue
         }
         if (stopping) {
-          const used = Math.min(state.hold - state.started, remaining)
-          state.started += used
+          const pace = dwell(role, period)
+          const used = Math.min((state.hold - state.started) * pace, remaining)
+          state.started += used / pace
           remaining -= used
           if (state.started >= state.hold - 1e-8) {
             stopping = false

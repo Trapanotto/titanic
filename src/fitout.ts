@@ -1,3 +1,4 @@
+import { deskStyle } from './keepsakes.ts'
 import { barber } from './lowerBarber.ts'
 import { dutyFit } from './dutyCabins.ts'
 import { commanders } from './navigationFittings.ts'
@@ -224,9 +225,13 @@ export function fit(
       }
       // What stands on the desk says who lives here: a reader, a family, a
       // businessman or somebody who has hardly unpacked.
-      const habit = (number * 5 + deck) % 4
+      const habit = deskStyle(c)
       const stand = (item: Craft, x: number, z: number, yaw: number) =>
         k.merge(item, offset + x, 0.888, -4.03 + z, yaw)
+      if (kind === 'class1' && number) {
+        stand(props.letters(), -0.275, 0.09, -0.16)
+        k.tube(0x912b24, offset - 0.275, 0.914, -3.94, 0.019, 0.006)
+      }
       if (habit === 1) {
         stand(props.photographs(), 0.37, 0, -0.35)
         stand(props.bookBlue(), 0.1, -0.09, 0.5)

@@ -53,6 +53,16 @@ try {
     qa.world.state.high = true
     qa.world.resize()
   })
+  await page.evaluate(() => {
+    const { current: c, view } = qa.world.state
+    Object.assign(view, { x: c.x, z: c.z + c.dir * 2.15, yaw: c.dir === 1 ? Math.PI : 0, pitch: -0.38 })
+  })
+  await action('keepsake')
+  await page.keyboard.press('r')
+  await page.click('.ship-story details:last-child summary')
+  assert.match(await page.textContent('.ship-story details:last-child'), /Brief aus C41/)
+  await snap('letter')
+  await page.keyboard.press('Escape')
   for (const id of ['C45', 'C40']) {
     const room = rooms.find((c) => code(c) === id)
     const side = roomSide(room) * room.dir * (id === 'C45' ? 1 : -1)

@@ -118,8 +118,8 @@ export function company(
     const orientation = new T.Quaternion()
     const spot = new T.Vector3(),
       kept = [new T.Quaternion(), new T.Quaternion(), new T.Quaternion()]
-    ticks.push((t, dt) => {
-      const { body, feet, gait, counter, cycle, cushion, look, gesture } = traveler.advance(dt)
+    ticks.push((t, dt, period) => {
+      const { body, feet, gait, counter, cycle, cushion, look, gesture } = traveler.advance(dt, period)
       if (site === 'weather') g.userData.stridePhase = cycle
       const steps = planted(body, feet, g.scale.x, counter, cushion)
       g.rotation.y = body.yaw

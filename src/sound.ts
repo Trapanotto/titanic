@@ -1,3 +1,4 @@
+import { RoomSounds } from './roomSounds.ts'
 import { ambientTarget } from './ambientTarget.ts'
 import { Foley, type Listener } from './foley.ts'
 import { rng, clamp } from './craft.ts'
@@ -191,6 +192,7 @@ export class Sound {
     for (let i = 0; i < strokes; i++)
       strike(this.ctx, this.effectBus!, this.ctx.currentTime + 0.02 + i * 0.62, force)
   }
+  private rooms = new RoomSounds()
   private quietIn?: string
   update(id: string, t: number, moving: boolean, paused: boolean, listener?: Listener) {
     const c = this.ctx
@@ -250,6 +252,8 @@ export class Sound {
       this.film = undefined
     }
     if (paused) return
+    if (this.enabled && listener && this.ambience && !film)
+      this.rooms.update(c, this.ambientBus!, this.buffer!, id, moving, listener)
     if (moving && !this.samples?.buffers.has('wood') && c.currentTime - this.lastFoot > 0.435) {
       this.tone(hot ? 1760 : 585, 97, 0.255, 0.206, true)
       this.lastFoot = c.currentTime

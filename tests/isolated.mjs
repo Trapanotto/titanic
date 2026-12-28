@@ -71,6 +71,7 @@ const suites = [
   'mailRound',
   'provisions',
   'missions',
+  'assignments',
   'boardingPass',
   'galley',
   'infirmary',

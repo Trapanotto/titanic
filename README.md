@@ -18,15 +18,30 @@ Die Sicherung enthält den letzten Standort samt Wegziel, Missionsstände und St
 
 ### Missionen und einzelne Spielstände
 
-Öffne im Hauptmenü **Missionen**. Acht Karten zeigen Startort, Aufgaben und Fortschritt. **Begonnen** zeigt laufende Durchgänge, **Offen** alle noch fehlenden Stempel und **Erledigt** abgeschlossene Missionen. Wähle **Starten**, um direkt zur ersten Station zu gelangen. Im Deckplan kannst du die Missionen wie bisher von deinem aktuellen Standort aus zu Fuß beginnen.
+Öffne im Hauptmenü **Missionen**. Zwölf Karten zeigen Startort, Aufgaben und Fortschritt. **Begonnen** zeigt laufende Durchgänge, **Offen** alle noch fehlenden Stempel und **Erledigt** abgeschlossene Missionen. Wähle **Starten**, um direkt zur ersten Station zu gelangen. Im Deckplan kannst du die Missionen wie bisher von deinem aktuellen Standort aus zu Fuß beginnen.
 
 Jede Mission speichert ihren letzten begehbaren Standort und die offene Aufgabe separat in diesem Browser. Über **Missionen → Fortsetzen** kannst du zwischen mehreren Aufträgen wechseln. **Neu starten** setzt nur den aktuellen Durchlauf dieser Mission zurück. Der Haken für abgeschlossene Missionen bleibt auch beim erneuten Spielen erhalten. Der allgemeine Knopf **Fortsetzen** im Hauptmenü bringt dich weiterhin zum zuletzt gespeicherten Ort.
 
+### Leben an Bord
+
+Vier fiktive Aufträge führen zu 15 Stationen. Folge dem Pfeil, drehe dich am Ziel zum Gegenstand und drücke **R** oder tippe auf die eingeblendete Aktion. Nach jeder gelösten Aufgabe kannst du weiterlaufen oder direkt zur nächsten Station wechseln. Deine Notizen findest du an der nächsten Station und im Reisetagebuch (**J**). Sicherungen mit den bisherigen acht Missionen lassen sich weiterhin importieren.
+
+| Auftrag | Was du an Bord machst |
+|---|---|
+| [Verlorene Taschenuhr](https://trapanotto.github.io/titanic/?weg=uhr) | Befrage den Zahlmeister, entziffere eine Nachricht und vergleiche die Gravur mit den Verlustanzeigen. |
+| [Gepäckdienst](https://trapanotto.github.io/titanic/?weg=gepaeck) | Gleiche Marken und Namen ab und bringe zwei Gepäckstücke in die Kabinen im Vorschiff. |
+| [Abendservice](https://trapanotto.github.io/titanic/?weg=service) | Nimm die Bestellung auf und tippe an der Anrichte die passenden Getränke für dein Tablett an. |
+| [Maschinenwache](https://trapanotto.github.io/titanic/?weg=maschine) | Ermittle die Drehzahl aus zwei Zählerständen und bediene den Übungsregler. Die Werte gelten nur für das Spiel. |
+
+In den Standardkabinen der ersten Klasse, etwa [C41](https://trapanotto.github.io/titanic/?kabine=C41), kannst du am Schreibtisch eine persönliche Erinnerung untersuchen und einen Brief aufklappen. Schau dafür gerade zur Rückwand. Die Briefe und ihre Verfasser sind erfunden.
+
+Mit **N** wechselst du zwischen Tag, Abend und Nacht. Die Figuren wechseln Tätigkeiten und Pausenzeiten auf ihren angestammten Wegen. Abends bedienen die Stewards zügiger, nachts halten die Offiziere länger Ausschau. Das Klirren des Geschirrs verstummt nachts. Papier raschelt im Schreibzimmer, der Boden knarrt in den Kabinen und bei den Maschinen zischt Dampf. Die Lautstärke folgt dem Regler für die Umgebung.
+
 ### Mein Bordpass
 
-Unter **Missionen → Mein Bordpass** sammelst du acht Stempel in den Reihen **Schiffsbetrieb** und **Bordleben**. Jeder erste Abschluss zählt einmal, auch aus älteren Spielständen. Pro Reihe kannst du direkt zur nächsten offenen Mission springen. Angefangene Missionen haben Vorrang.
+Unter **Missionen → Mein Bordpass** sammelst du zwölf Stempel in den Reihen **Schiffsbetrieb**, **Bordleben** und **Aufträge**. Jeder erste Abschluss zählt einmal, auch aus älteren Spielständen. Pro Reihe kannst du direkt zur nächsten offenen Mission springen. Angefangene Missionen haben Vorrang.
 
-Unterwegs öffnest du den Pass über das **Reisetagebuch** (J). Mit **Zu Fuß** weist dir der Pfeil von deinem Standort den Weg zur offenen Aufgabe. Das ersetzt das aktuelle Wegziel. Der Pass zeigt auch die Zahl deiner Tagebucherlebnisse. **Als PNG speichern** lädt eine Bilddatei mit 1832 × 1460 Pixeln herunter. Ein optional eingetragener Name erscheint auf dem Bild und wird nicht im Spielstand gespeichert.
+Unterwegs öffnest du den Pass über das **Reisetagebuch** (J). Mit **Zu Fuß** weist dir der Pfeil von deinem Standort den Weg zur offenen Aufgabe. Das ersetzt das aktuelle Wegziel. Der Pass zeigt auch die Zahl deiner Tagebucherlebnisse. **Als PNG speichern** lädt eine Bilddatei mit 1832 × 1864 Pixeln herunter. Ein optional eingetragener Name erscheint auf dem Bild und wird nicht im Spielstand gespeichert.
 
 ### Funkübung im Marconi-Raum
 
@@ -160,7 +175,7 @@ Der Browser-Test startet einen eigenen Vorschau-Server für `dist/` unter `/tita
 | Esc · Klick ins Bild | Maus freigeben · wieder einfangen |
 | L | Kamera, Licht, Ton und Lesbarkeit einstellen |
 | G | Telegramm, Weg und Durchschlag |
-| J | Reisetagebuch mit 23 Erlebnissen und die letzten 30 Gesprächseinträge |
+| J | Reisetagebuch mit 24 Erlebnissen und die letzten 30 Gesprächseinträge |
 | Umschalt halten | Rennen |
 | Leertaste | Hüpfen |
 | C halten | Kriechen |
@@ -201,7 +216,7 @@ Auf den Außendecks und in den Gängen zeigt die Minikarte zum Bug und nennt die
 
 ### Erlebnisse an Bord
 
-Das Reisetagebuch (**J**) schlägt 23 Dinge vor, die sich an Bord ausprobieren lassen, und hält sie mit einem kurzen Eintrag fest, sobald sie erlebt sind (`src/journal.ts`). Dazu gehören die Glocke im Krähennest am Fockmast, ein Funkgruß, der Airedale an Backbord auf der Promenade, die Katze auf dem Sortiertisch der Schiffspost und der Kreisel eines Jungen an Steuerbord. Der Fotomodus steht in den Einstellungen unter **L**.
+Das Reisetagebuch (**J**) schlägt 24 Dinge vor, die sich an Bord ausprobieren lassen, und hält sie mit einem kurzen Eintrag fest, sobald sie erlebt sind (`src/journal.ts`). Dazu gehören die Glocke im Krähennest am Fockmast, ein Funkgruß, der Airedale an Backbord auf der Promenade, die Katze auf dem Sortiertisch der Schiffspost und der Kreisel eines Jungen an Steuerbord. Der Fotomodus steht in den Einstellungen unter **L**.
 
 **Zu Fuß** im Tagebuch führt dich auch innerhalb einer Station zum gewählten Erlebnis. Für den Hund und den Kreisel wählt der Wegpfeil jeweils einen Zugang auf der passenden Schiffsseite. Die Suche im Deckplan bringt dich mit einem Klick direkt zum Hund, zum Kreisel, zur Katze, zur Dampfpfeife, zum Flügel im Empfangssalon oder zur Speisekarte am Buffet. Dort schaust du schon in die richtige Richtung und kannst **R** drücken oder die goldene Taste antippen.
 

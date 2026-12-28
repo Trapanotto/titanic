@@ -3,6 +3,7 @@ import { missions, type MissionBook } from './missions.ts'
 const series = [
   { title: 'Schiffsbetrieb', ids: ['wache', 'funk', 'heizer', 'post'], ink: '#873f32' },
   { title: 'Bordleben', ids: ['proviant', 'training', 'baeder', 'bruecke'], ink: '#14565b' },
+  { title: 'Aufträge', ids: ['uhr', 'gepaeck', 'service', 'maschine'], ink: '#4c456e' },
 ]
 export function collections(book: MissionBook) {
   return series.map((group) => {
@@ -42,11 +43,11 @@ function ticket(book: MissionBook, experiences: number, total: number) {
       ${stamps}</g>`
     })
     .join('')
-  return `<svg id="pass-art" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 916 730" width="916" height="730" role="img" aria-label="Bordpass mit ${book.finished.size} von ${missions.length} Stempeln" font-family="Georgia,serif" fill="#193349" text-anchor="middle">
+  return `<svg id="pass-art" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 916 932" width="916" height="932" role="img" aria-label="Bordpass mit ${book.finished.size} von ${missions.length} Stempeln" font-family="Georgia,serif" fill="#193349" text-anchor="middle">
     <defs><linearGradient id="paper" x2="1" y2="1"><stop stop-color="#f9ebcc"/><stop offset=".55" stop-color="#fffae7"/><stop offset="1" stop-color="#e9d2a2"/></linearGradient></defs>
-    <rect width="916" height="730" fill="url(#paper)"/>
-    <rect x="15" y="15" width="886" height="700" fill="none" stroke="#193349" stroke-width="4"/>
-    <rect x="23" y="23" width="870" height="684" fill="none" stroke="#9c7949" stroke-width="2"/>
+    <rect width="916" height="932" fill="url(#paper)"/>
+    <rect x="15" y="15" width="886" height="902" fill="none" stroke="#193349" stroke-width="4"/>
+    <rect x="23" y="23" width="870" height="886" fill="none" stroke="#9c7949" stroke-width="2"/>
     <g transform="translate(458 84)">
       <path d="M-198 0h396l-17 19h-360zM-149-12h293v12h-293zM-118-22h238v10h-238z"/>
       <path d="M-158 0v-46l58 31m254 15v-46l-58 31M-213 24h426" stroke="#193349" fill="none" stroke-width="2"/>
@@ -56,8 +57,8 @@ function ticket(book: MissionBook, experiences: number, total: number) {
     <text x="458" y="163" font-size="53" letter-spacing="6">R.M.S. TITANIC</text>
     <text x="458" y="221" font-size="36" font-style="italic" id="pass-name">Mein Bordpass</text>
     ${rows}
-    <rect x="34" y="653" width="848" height="44" fill="#193349"/>
-    <text x="458" y="683" font-family="sans-serif" font-size="20" letter-spacing="2" fill="#ffedca">${book.finished.size === missions.length ? 'ALLE STEMPEL GESAMMELT' : book.finished.size + ' / ' + missions.length + ' STEMPEL'}  ·  ${experiences} / ${total} ERLEBNISSE</text>
+    <rect x="34" y="855" width="848" height="44" fill="#193349"/>
+    <text x="458" y="885" font-family="sans-serif" font-size="20" letter-spacing="2" fill="#ffedca">${book.finished.size === missions.length ? 'ALLE STEMPEL GESAMMELT' : book.finished.size + ' / ' + missions.length + ' STEMPEL'}  ·  ${experiences} / ${total} ERLEBNISSE</text>
   </svg>`
 }
 

@@ -16,7 +16,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   const show = async () => {
     await page.tap('#home.sailing [data-action=missions]')
-    assert.equal(await page.locator('#missions article').count(), 8)
+    assert.equal(await page.locator('#missions article').count(), 12)
   }
   const back = async () => {
     await page.tap('#hud [data-action=back]')

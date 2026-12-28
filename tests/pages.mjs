@@ -59,7 +59,7 @@ try {
   }
   const phone = await fresh(true)
   await phone.tap('#home [data-action=missions]')
-  assert.equal(await phone.locator('#missions article').count(), 8)
+  assert.equal(await phone.locator('#missions article').count(), 12)
   await phone.tap('[data-filter=open]')
   if (play) await phone.waitForSelector('#no-missions:visible')
   else {

@@ -46,6 +46,17 @@ export function decodeProgress(text: string) {
   if (text.length > limit) throw Error()
   const raw = JSON.parse(text)
   if (raw?.format !== format || raw.version !== 1 || !raw.data) throw Error()
+  // Phase 1 files contain exactly the original eight mission records.
+  const old = raw.data.missions
+  if (
+    old &&
+    Object.keys(old).length === 8 &&
+    ['post', 'wache', 'funk', 'proviant', 'heizer', 'baeder', 'training', 'bruecke'].every((id) =>
+      Object.hasOwn(old, id),
+    )
+  ) {
+    raw.data.missions = { ...new MissionBook(null).data(), ...old }
+  }
   const data = clean(raw.data)
   // A partial restore could erase a mission or redirect a pin. Compare all
   // expected fields after validation; object key order is irrelevant.
