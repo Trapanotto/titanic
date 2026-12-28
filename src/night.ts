@@ -70,6 +70,7 @@ export class Night {
   minutes = 0
   duration = 10
   player = { x: 0, z: 11.2 }
+  letter: 'off' | 'desk' | 'carried' | 'delivered' = 'off'
   jacket = false
   bell = false
   alarmAge = 0
@@ -130,6 +131,7 @@ export class Night {
     let dz = goal.z - p.z
     // Approach the jacket from the aisle if the bed is in the way.
     if (!this.jacket && p.z >= 12.75) dx = -1 - p.x
+    if (this.letter === 'desk' && this.jacket && p.z >= 12.4 && p.x > 2.2) dx = 1.8 - p.x
     if (goal.x === 0 && Math.abs(p.z - 7) < 1.3 && Math.abs(p.x) > 0.86) dz = 0
     if (p.z > -2.7 && p.z < -1.6 && p.x * goal.x < 0.38 && dz < 0) dz = 0
     if (p.z <= -10.3 && goal.z === -10 && Math.abs(p.x + 1) > 0.6) {
@@ -152,12 +154,14 @@ export class Night {
           : 'Das Boot wird gefiert',
       )
     if (this.boat < 0) return goal(0, -16, 'Alle Boote abgelegt · Chronik ansehen')
-    if (!this.jacket) {
+    if (!this.jacket || this.letter === 'desk') {
       if (z <= -10.3) return goal(-1, -10, 'Zurück zum Aufgang')
       if (z <= -2.7 && x > 0 && this.minutes >= closedAt && z < -4)
         return goal(1, -11, 'Über das Bootsdeck zur linken Treppe')
       if (z <= -2.7) return goal(x > 0 ? 1 : -1, -2, 'Hinunter zum Gang')
       if (z < 7.35) return goal(0, 7.6, 'Zur Kabine zurück')
+      if (this.jacket)
+        return goal(2.82, 8.55, 'Brief auf dem Schreibtisch', near(2.82, 8.55, 1.65) ? 'Brief mitnehmen' : '')
       return goal(-1.86, 10.2, 'Schwimmweste am Bett', near(-1.86, 10.2, 2.45) ? 'Weste anlegen' : '')
     }
     if (z > 6.8) return goal(0, 6.3, 'Durch die Kabinentür')
@@ -172,6 +176,8 @@ export class Night {
       return goal(Math.sign(x), -10.8, 'Hinauf zum Bootsdeck')
     }
     if (!this.mustered) return goal(0, -16, 'Am Sammelpunkt melden', near(0, -16) ? 'Gruppe anmelden' : '')
+    if (this.letter === 'carried')
+      return goal(-8, -17.8, 'Steward an Backbord', near(-8, -17.8, 1.8) ? 'Brief übergeben' : '')
     const side = this.boatSide
     return goal(
       8.85 * side,
@@ -183,8 +189,10 @@ export class Night {
   act() {
     if (!this.target.action || this.ended) return
     if (!this.jacket) this.jacket = true
+    else if (this.letter === 'desk') this.letter = 'carried'
     else if (this.player.z > -1.2) this.bell = true
     else if (!this.mustered) this.mustered = true
+    else if (this.letter === 'carried') this.letter = 'delivered'
     else this.aboard = this.boat
   }
 }

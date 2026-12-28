@@ -146,8 +146,16 @@ function build(ship: T.Group, glow: T.Material) {
   for (const y of [0.98, 1.55]) gate.box(0x952119, 1, y, -4, 1.86, 0.12, 0.06)
   gate.box(enamel('GESPERRT'), 1, 1.32, -4, 1.38, 0.34, 0.06)
   gate.bake(barrier)
-  ship.add(jacket, barrier)
-  return { jacket, barrier }
+  const letter = new T.Group(),
+    envelope = new Craft()
+  envelope.box(0xffedbd, 0, 0, 0, 0.28, 0.009, 0.17)
+  for (const s of sides) envelope.rod(0xb69558, [s * 0.138, 0.006, -0.083], [0, 0.006, 0.023], 0.0025)
+  envelope.tube(0x9d271e, 0, 0.009, 0.022, 0.023, 0.008)
+  envelope.bake(letter)
+  letter.position.set(2.815, 0.835, 8.55)
+  letter.rotation.y = 0.16
+  ship.add(jacket, barrier, letter)
+  return { jacket, barrier, letter }
 }
 
 function ocean(scene: T.Scene) {
@@ -212,7 +220,7 @@ export async function nightScene(canvas: HTMLCanvasElement) {
   scene.fog = new T.FogExp2(0x12283e, 0.014)
   scene.add(ship)
   const glow = new T.MeshBasicMaterial({ color: 0xffdf9c })
-  const { jacket, barrier } = build(ship, glow)
+  const { jacket, barrier, letter } = build(ship, glow)
   const waves = ocean(scene)
   scene.add(new T.HemisphereLight(0xbad9ff, 0x65554c, 0.78))
   const moon = new T.DirectionalLight(0xabcfff, 1.4)
@@ -300,13 +308,17 @@ export async function nightScene(canvas: HTMLCanvasElement) {
     for (const lamp of lamps) lamp.intensity = voltage * 13
     glow.color.set(0xffdf9c).multiplyScalar(1.9 * voltage)
     light.color.setRGB(4 * voltage, 2.35 * voltage, voltage)
+    letter.visible = game.letter === 'desk'
     jacket.visible = !game.jacket
     barrier.visible = game.minutes >= closedAt
     const target = game.target
     marker.visible = game.aboard < 0 && game.boat >= 0
     marker.position.set(
       target.x,
-      Math.max(floor(target.z) + 0.045, 0.05 - height - target.z * trim - target.x * roll),
+      Math.max(
+        game.letter === 'desk' && game.jacket && target.z === 8.55 ? 0.87 : floor(target.z) + 0.045,
+        0.05 - height - target.z * trim - target.x * roll,
+      ),
       target.z,
     )
     marker.scale.setScalar(1 + 0.1 * Math.sin(t * 3))

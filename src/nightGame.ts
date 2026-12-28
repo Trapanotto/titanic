@@ -39,6 +39,7 @@ function prepareAudio() {
     'door-02',
     'impact',
     'dip',
+    'paper',
     'bell',
     'step1',
     'step2',
@@ -126,6 +127,16 @@ function pause() {
     (game.ended
       ? '<p>Hier endet deine fiktive Perspektive. Die Titanic sank am 15. April 1912 gegen 02:20 Uhr. Rund 1.500 Menschen verloren ihr Leben. Die Carpathia nahm Überlebende auf.</p>'
       : '<p>' + game.target.text + '</p>')
+  if (game.letter !== 'off') {
+    const note = document.createElement('p')
+    note.textContent =
+      game.letter === 'delivered'
+        ? 'Der Steward hat den Brief an deine Schwester in Empfang genommen.'
+        : game.letter === 'carried'
+          ? 'Der Brief an deine Schwester steckt in deiner Tasche.'
+          : 'Dein Brief liegt noch auf dem Schreibtisch.'
+    log.append(note)
+  }
   el('log')
     .querySelectorAll('li')
     .forEach((li, i) => (li.style.opacity = events[i].at <= game.minutes ? '1' : '.6'))
@@ -135,6 +146,7 @@ async function begin(fresh: boolean, late = false) {
   if (loading || running) return
   if (fresh) {
     game = new Night(Number(pace.value), late)
+    if ((el('letterMission') as HTMLInputElement).checked) game.letter = 'desk'
     lantern = false
     el('lantern').setAttribute('aria-pressed', 'false')
     yaw = step = time = 0
@@ -176,11 +188,13 @@ async function begin(fresh: boolean, late = false) {
 }
 function interact() {
   if (!running || !game.target.action) return
-  const warned = game.bell,
+  const letter = game.letter,
+    warned = game.bell,
     aboard = game.aboard
   game.act()
   auto(false)
-  if (game.bell !== warned) play('bell', 0.48)
+  if (game.letter !== letter) play('paper', 0.45)
+  else if (game.bell !== warned) play('bell', 0.48)
   else if (aboard !== game.aboard) play('creak')
   else play(game.mustered ? 'door-02' : 'door-01', 0.25)
   if (aboard !== game.aboard) {

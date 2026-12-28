@@ -124,3 +124,25 @@ test('Guide returns to the jacket from either side of the deckhouse and behind t
     }
   }
 })
+
+test('Letter detour reaches the desk and port steward before either lifeboat', () => {
+  for (const late of [false, true]) {
+    const game = new Night(30, late)
+    game.letter = 'desk'
+    for (const action of [
+      'Weste anlegen',
+      'Brief mitnehmen',
+      'Glocke läuten',
+      'Gruppe anmelden',
+      'Brief übergeben',
+      'Ins Boot steigen',
+    ]) {
+      const route = traceRoute(game)
+      assert.equal(route.goal.action, action)
+      game.player = route.points.at(-1)
+      game.act()
+    }
+    assert.equal(game.letter, 'delivered')
+    assert.equal(game.aboard, Number(late))
+  }
+})
