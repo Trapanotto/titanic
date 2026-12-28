@@ -16,6 +16,8 @@ Lege in der Kabine die Weste an. Läute im Gang die Glocke, damit die Nachbarn a
 
 Mit **WASD** oder dem Steuerkreis gehst du, durch Ziehen schaust du dich um. **Weg folgen** führt zur nächsten Aktion. Benutze **R** oder die goldene Taste zum Handeln. **Zeit vor** überspringt Zeit bis zum nächsten Ereignis und kann dich ein Boot kosten. Mit **Esc** oder der Pausentaste öffnest du die Chronik und kannst das Tempo ändern. Die Nacht wird beim Verlassen der Seite beendet.
 
+Mit **M** oder über **Pause → Fluchtplan** hältst du die Bordzeit an. Der Pfeil markiert deinen Standort und deine Blickrichtung. Die gestrichelte Linie zeigt den Weg zur nächsten Aktion. Mit **Weg folgen** im Plan gehst du direkt dorthin. Der Plan berücksichtigt den aktuellen Wasserstand und die Treppensperre. Sobald du weitergehst, läuft die Zeit wieder und der Weg kann sich ändern.
+
 Die Eckzeiten orientieren sich an der [Chronologie der Titanic-Ausstellung](https://titanicboston.us/wp-content/uploads/2024/07/Titanic-timeline-of-events-Updated-12-5-2023.pdf#page=2). Die vier begehbaren Bereiche, die beiden Bootsplätze, die Reisenden, der Stromausfall und der Verlauf von Flutung und Neigung sind für das Spiel vereinfacht.
 
 ### Meine Reise

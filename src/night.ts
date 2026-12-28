@@ -125,11 +125,17 @@ export class Night {
   guidance() {
     const p = this.player,
       goal = this.target
-    const dx = goal.x - p.x
+    let dx = goal.x - p.x
     let dz = goal.z - p.z
+    // Approach the jacket from the aisle if the bed is in the way.
+    if (!this.jacket && p.z >= 12.75) dx = -1 - p.x
     if (goal.x === 0 && Math.abs(p.z - 7) < 1.3 && Math.abs(p.x) > 0.86) dz = 0
     if (p.z > -2.7 && p.z < -1.6 && p.x * goal.x < 0.38 && dz < 0) dz = 0
-    if (p.z <= -10.3 && goal.z === -10 && Math.abs(p.x + 1) > 0.6) dz = 0
+    if (p.z <= -10.3 && goal.z === -10 && Math.abs(p.x + 1) > 0.6) {
+      // Clear the forward deckhouse before crossing to the port stair.
+      if (p.z < -20.1) dx = 0
+      else dz = 0
+    }
     return { dx, dz }
   }
   get target() {

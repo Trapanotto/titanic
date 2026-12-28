@@ -105,3 +105,22 @@ test('Chart stops at deep water and removes routes once the last boat is gone', 
   n.advanceTo(145)
   assert.equal(traceRoute(n), undefined)
 })
+
+test('Guide returns to the jacket from either side of the deckhouse and behind the bed', () => {
+  for (const minutes of [0, closedAt]) {
+    const n = new Night()
+    n.advanceTo(minutes)
+    for (const [x, z] of [
+      [-9, -22],
+      [9, -22],
+      [-2, 13],
+      [1, -5],
+      [1, -3],
+    ]) {
+      n.player = { x, z }
+      const route = traceRoute(n)
+      assert.equal(route.goal.action, 'Weste anlegen')
+      assert.ok(route.points.every((p) => clear(p.x, p.z, minutes)))
+    }
+  }
+})
