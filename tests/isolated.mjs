@@ -76,6 +76,7 @@ const suites = [
   'travel',
   'night',
   'lantern',
+  'nightMap',
   'boardingPass',
   'galley',
   'infirmary',

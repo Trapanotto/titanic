@@ -1,3 +1,4 @@
+import { nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
 import { Night, area, clamp, clock, events, launches } from './night.ts'
 import { nightScene } from './nightScene.ts'
@@ -77,6 +78,7 @@ function resetStick() {
   xStick = yStick = 0
   stick.firstElementChild!.setAttribute('style', '')
 }
+const plan = el('escapePlan') as HTMLDetailsElement
 function pause() {
   if (!running) return
   running = false
@@ -86,7 +88,11 @@ function pause() {
   look = -1
   auto(false)
   for (const a of [...ambience, ...sounds.values()]) a.pause()
+  plan.open = false
+  plan.hidden = !!game.ended
+  if (!game.ended) el('nightMap').innerHTML = nightMap(game, yaw)
   el('overlay').hidden = false
+  el('overlay').scrollTop = 0
   el('instruments').hidden = true
   el('intro').hidden = el('launch').hidden = true
   el('again').hidden = false
@@ -167,7 +173,7 @@ function forward() {
 }
 el('start').onclick = () => void begin(true)
 el('late').onclick = () => void begin(true, true)
-el('resume').onclick = () => void begin(false)
+el('resume').onclick = el('mapResume').onclick = () => void begin(false)
 el('again').onclick = () => location.reload()
 let lantern = false
 function toggleLantern() {
@@ -184,6 +190,17 @@ el('log').querySelector('ol')!.innerHTML = events
   .map((e) => `<li><b>${clock(e.at)}</b> ${e.title}</li>`)
   .join('')
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey) {
+    if (running) pause()
+    if (plan.hidden) return
+    if (plan.open) void begin(false)
+    else {
+      plan.open = true
+      plan.querySelector('summary')!.focus({ preventScroll: true })
+      plan.scrollIntoView({ block: 'start' })
+    }
+    return
+  }
   if (e.code === 'Escape' && !e.repeat) {
     if (running) pause()
     else if (!el('resume').hidden) void begin(false)

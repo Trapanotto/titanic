@@ -389,3 +389,19 @@ footer {
     font-size: 11px;
   }
 }
+#escapePlan {
+  padding: 12px;
+  background: #041526;
+  border: var(--line);
+  border-radius: 8px;
+  text-align: center;
+}
+#nightMap svg {
+  display: block;
+  margin: 8px auto;
+  width: 100%;
+  max-width: 420px;
+}
+#nightMap p {
+  color: var(--gold);
+}
