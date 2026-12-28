@@ -16,6 +16,7 @@ export function nightSave(game: Night, view: View) {
   } = game
   return {
     version: 1,
+    signalAge: game.signalAge < 6.9 ? game.signalAge : null,
     letter,
     postscript,
     minutes,
@@ -35,6 +36,7 @@ export function restoreNight(raw: unknown) {
   if (!raw || typeof raw !== 'object') return
   const {
     version,
+    signalAge,
     letter = 'off',
     postscript = 'none',
     minutes,
@@ -88,5 +90,7 @@ export function restoreNight(raw: unknown) {
   })
   game.advanceTo(minutes)
   if (game.ended) return
+  game.signalAge =
+    typeof signalAge === 'number' && signalAge >= 0 && signalAge < 6.9 && minutes >= 65 ? signalAge : Infinity
   return { game, yaw, pitch, lantern }
 }

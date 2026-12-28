@@ -15,6 +15,8 @@ export function clock(min: number) {
 }
 export const deck = 3.1
 export const launches = [65, 145]
+// Illustrative signal times in the playable section, independent of film time.
+export const signalTimes = [65, 76, 88, 100, 112, 121, 130, 140]
 export const floor = (z: number) => deck * clamp((-3 - z) / 7)
 export const area = (z: number) =>
   z > 7 ? 'Kabine · A-Deck' : z > -3 ? 'Gang · A-Deck' : z > -10 ? 'Aufgang' : 'Bootsdeck'
@@ -68,6 +70,10 @@ export function clear(x: number, z: number, t: number) {
 }
 export class Night {
   minutes = 0
+  signalAge = Infinity
+  get canWatchSignal() {
+    return this.signalAge < 6.9 && (this.aboard >= 0 || this.player.z <= -10.3)
+  }
   duration = 10
   player = { x: 0, z: 11.2 }
   letter: 'off' | 'desk' | 'carried' | 'delivered' = 'off'
@@ -99,11 +105,20 @@ export class Night {
   }
   advance(seconds: number) {
     if (this.ended) return
-    this.advanceTo(this.minutes + (seconds * 160) / (60 * this.duration))
+    this.advanceTo(this.minutes + (seconds * 160) / (60 * this.duration), seconds)
   }
-  advanceTo(at: number) {
+  advanceTo(at: number, elapsed = Infinity) {
     if (this.ended) return
+    const before = this.minutes
     this.minutes = clamp(at, this.minutes, 160)
+    if (this.minutes > before) {
+      const launch = signalTimes.findLast((t) => t <= this.minutes)
+      this.signalAge =
+        launch !== undefined && launch > before
+          ? ((this.minutes - launch) * 60 * this.duration) / 160
+          : this.signalAge + elapsed
+      if (this.signalAge >= 6.9) this.signalAge = Infinity
+    }
     // Keep a traveller already crossing the gate on the nearer side when it closes.
     if (this.minutes >= closedAt && this.player.x > 0 && Math.abs(this.player.z + 4) < 0.4)
       this.player.z = this.player.z <= -4 ? -4.41 : -3.59

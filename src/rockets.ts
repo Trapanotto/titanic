@@ -8,7 +8,7 @@ import { toWorld } from './whitewater.ts'
 // table drives the sparks, the light on the ship and the sound. There were about
 // eight, the last before collapsible C left. The film shows every other one.
 type Rocket = { launch: number; burst: number; x: number; y: number; z: number }
-const climb = 1.9
+export const climb = 1.9
 export const lasting = 5
 // The height is the height above the bridge. The real ones went far higher, out
 // of every picture that still shows the ship.
@@ -41,7 +41,7 @@ export function flashAt(t: number) {
 const sparks = 200,
   stars = 34,
   tail = 24
-export function distress(scene: T.Scene, smoke: { visible: boolean }[] & { show(): void }) {
+export function rocketShell(scene: T.Scene) {
   const plane = new T.PlaneGeometry(1, 1),
     g = new T.InstancedBufferGeometry(),
     random = rng(1912)
@@ -155,6 +155,11 @@ void main(){
   mesh.frustumCulled = false
   mesh.visible = false
   scene.add(mesh)
+  return { mesh, u, random }
+}
+
+export function distress(scene: T.Scene, smoke: { visible: boolean }[] & { show(): void }) {
+  const { mesh, u, random } = rocketShell(scene)
   const puffs = smoke as unknown as {
     position: T.Vector3
     scale: T.Vector3

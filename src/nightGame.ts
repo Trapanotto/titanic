@@ -317,6 +317,16 @@ function toggleLantern() {
   lantern = !lantern
   el('lantern').setAttribute('aria-pressed', String(lantern))
 }
+let signalViewed = false
+function watchSignal() {
+  if (!running || !game.canWatchSignal) return
+  auto(false)
+  signalViewed = true
+  const x = game.aboard < 0 ? game.player.x : game.aboard === 0 ? -11 : 11
+  yaw = -Math.atan2(16 - x, 58 + game.player.z)
+  pitch = 0.54
+}
+el('signal').onclick = watchSignal
 el('lantern').onclick = toggleLantern
 el('pause').onclick = pause
 el('use').onclick = interact
@@ -343,6 +353,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (!running) return
+  if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) watchSignal()
   if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleLantern()
   if (e.code === 'KeyR' && !e.repeat) interact()
   if (['KeyA', 'KeyD', 'KeyS', 'KeyW', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(e.code)) {
@@ -429,6 +440,8 @@ function label(id: string, value: string) {
 function hud() {
   const goal = game.target,
     p = game.player
+  if (!game.canWatchSignal) signalViewed = false
+  el('signal').hidden = !game.canWatchSignal || signalViewed
   label('clock', clock(game.minutes))
   label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z))
   label('angle', 'Trimm ' + ((game.scene.trim * 180) / Math.PI).toFixed(1) + '°')

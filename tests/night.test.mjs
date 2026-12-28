@@ -146,3 +146,21 @@ test('Letter detour reaches the desk and port steward before either lifeboat', (
     assert.equal(game.aboard, Number(late))
   }
 })
+
+test('Distress shells use seconds at every pace and do not replay skipped signals', () => {
+  for (const pace of [10, 30, 60, 160]) {
+    const n = new Night(pace)
+    n.advanceTo(65)
+    assert.equal(n.canWatchSignal, false)
+    n.player.z = -16
+    assert.equal(n.canWatchSignal, true)
+    n.advance(2)
+    assert.equal(n.signalAge, 2)
+    n.advance(5)
+    assert.equal(n.canWatchSignal, false)
+    n.advanceTo(112)
+    assert.equal(n.canWatchSignal, true)
+    n.advanceTo(128)
+    assert.equal(n.canWatchSignal, false)
+  }
+})

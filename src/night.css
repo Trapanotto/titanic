@@ -459,3 +459,21 @@ footer {
   border-left: 2px solid var(--gold);
   padding-left: 14px;
 }
+#signal {
+  align-self: center;
+  color: var(--gold);
+  border-color: currentColor;
+  background: #081a2f;
+}
+@media (max-width: 960px) {
+  #signal {
+    position: absolute;
+    top: 220px;
+  }
+}
+@media (max-height: 520px) {
+  #signal {
+    position: absolute;
+    top: 110px;
+  }
+}

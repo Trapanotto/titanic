@@ -1,9 +1,10 @@
+import { rocketShell, climb } from './rockets.ts'
 import { passengerModels } from './crowd.ts'
 import * as T from 'three'
 import { Craft, brass, cream, dark, half, light, materials, rng, sides } from './craft.ts'
 import { bed, desk, chandelier } from './furniture.ts'
 import { enamel, shipBoat, jib, coil } from './yard.ts'
-import { clamp, closedAt, deck, floor, launches, type Night } from './night.ts'
+import { clamp, closedAt, deck, floor, launches, signalTimes, type Night } from './night.ts'
 
 function build(ship: T.Group, glow: T.Material) {
   const k = new Craft()
@@ -222,6 +223,8 @@ export async function nightScene(canvas: HTMLCanvasElement) {
   const glow = new T.MeshBasicMaterial({ color: 0xffdf9c })
   const { jacket, barrier, letter } = build(ship, glow)
   const waves = ocean(scene)
+  const shell = rocketShell(scene)
+  const subdued = matchMedia('(prefers-reduced-motion: reduce)').matches
   scene.add(new T.HemisphereLight(0xbad9ff, 0x65554c, 0.78))
   const moon = new T.DirectionalLight(0xabcfff, 1.4)
   moon.position.set(12, 24, -20)
@@ -290,6 +293,17 @@ export async function nightScene(canvas: HTMLCanvasElement) {
     ship.rotation.set(-trim, 0, roll, 'ZXY')
     ship.position.y = height
     ship.updateMatrixWorld()
+    shell.mesh.visible = game.canWatchSignal
+    let flare = 0
+    if (shell.mesh.visible) {
+      const index = signalTimes.findLastIndex((at) => at <= game.minutes)
+      shell.u.origin.value.set(7, deck + 3, -35).applyMatrix4(ship.matrixWorld)
+      shell.u.rise.value.set(6 + (index % 3) * 3, 31 + (index % 2) * 4, -23)
+      shell.u.clock.value = game.signalAge
+      const age = game.signalAge - climb
+      if (age > 0 && !subdued) flare = clamp(age / 0.23) * clamp((4 - age) / 3)
+    }
+    moon.intensity = 1.4 + flare * 2.6
     neighbours.forEach(({ neighbour, side, steward }, i) => {
       steward.rotation.y = -side * (game.minutes < launches[i] ? 0.55 : 1.9)
       if (!game.bell) {
