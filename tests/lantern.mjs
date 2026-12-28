@@ -42,9 +42,12 @@ try {
           ),
         ),
     )
+  assert.match(await page.innerText('#event'), /Stromausfall/)
+  assert.ok(await page.isVisible('#lantern.needed'))
   const dark = await brightness()
   await page.tap('#lantern')
   const lit = await brightness()
+  assert.doesNotMatch(await page.innerText('#event'), /Stromausfall/)
   console.log({ dark, lit })
   assert.ok(lit > dark + 2)
   await page.tap('#pause')
@@ -52,6 +55,32 @@ try {
   assert.equal(await page.getAttribute('#lantern', 'aria-pressed'), 'true')
   await page.keyboard.press('l')
   assert.equal(await page.getAttribute('#lantern', 'aria-pressed'), 'false')
+  await page.waitForSelector('#lantern.needed')
+  for (const [width, height] of [
+    [320, 690],
+    [390, 844],
+    [667, 375],
+    [1280, 720],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const layout = await page.evaluate(() => {
+      const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
+      const lamp = rect('#lantern')
+      const hint = rect('#event')
+      const compass = rect('#compass')
+      return {
+        fits: rect('#pause').right <= innerWidth && rect('#stats').right <= lamp.left,
+        accessible: lamp.width >= 44 && lamp.height >= 44,
+        unobstructed: hint.bottom <= compass.top,
+      }
+    })
+    assert.ok(Object.values(layout).every(Boolean), width + ' ' + JSON.stringify(layout))
+    const before = await brightness()
+    await page.keyboard.press('l')
+    const after = await brightness()
+    assert.ok(after > before + 2, width + ' ' + JSON.stringify({ before, after }))
+    await page.keyboard.press('l')
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

@@ -209,6 +209,10 @@ header {
   padding: 8px;
   color: var(--gold);
 }
+#lantern.needed {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px #ffce7570;
+}
 #lantern[aria-pressed='true'] {
   background: var(--gold);
   color: #182538;

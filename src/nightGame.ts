@@ -284,7 +284,14 @@ function hud() {
   label('angle', 'Trimm ' + ((game.scene.trim * 180) / Math.PI).toFixed(1) + '°')
   label('water', 'Wasser ' + Math.round(game.water * 100) + ' cm')
   label('power', 'Licht ' + Math.round(game.scene.voltage * 100) + ' %')
-  label('event', clock(game.event.at) + ' · ' + game.event.title)
+  const blackout = game.scene.voltage === 0 && !lantern && game.aboard < 0
+  el('lantern').classList.toggle('needed', blackout)
+  label(
+    'event',
+    blackout
+      ? 'Stromausfall · Handlampe mit L oder Symbol einschalten'
+      : clock(game.event.at) + ' · ' + game.event.title,
+  )
   el('elapsed').style.width = game.minutes / 1.6 + '%'
   const angle = Math.atan2(goal.x - p.x, p.z - goal.z) + yaw
   el('arrow').style.transform = 'rotate(' + angle + 'rad)'
