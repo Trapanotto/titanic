@@ -22,18 +22,30 @@ let yaw = 0,
   time = 0,
   previous = 0
 let draw: Awaited<ReturnType<typeof nightScene>> | undefined
-const ambience = ['engine', 'wind', 'ocean1'].map((name) => {
-  const audio = new Audio(clipUrl(name))
-  audio.loop = true
-  audio.volume = 0
-  return audio
-})
-const sounds = new Map(
-  ['door-01', 'door-02', 'impact', 'dip', 'bell', 'step1', 'step2', 'step3', 'step4', 'creak'].map((name) => [
-    name,
-    new Audio(clipUrl(name)),
-  ]),
-)
+const ambience: HTMLAudioElement[] = []
+const sounds = new Map<string, HTMLAudioElement>()
+function prepareAudio() {
+  if (ambience.length) return
+  for (const name of ['engine', 'wind', 'ocean1']) {
+    const audio = new Audio(clipUrl(name))
+    audio.loop = true
+    audio.volume = 0
+    ambience.push(audio)
+  }
+  for (const name of [
+    'door-01',
+    'door-02',
+    'impact',
+    'dip',
+    'bell',
+    'step1',
+    'step2',
+    'step3',
+    'step4',
+    'creak',
+  ])
+    sounds.set(name, new Audio(clipUrl(name)))
+}
 function play(name: string, gain = 0.38) {
   if (!sound.checked || !running) return
   const a = sounds.get(name)!
@@ -42,6 +54,7 @@ function play(name: string, gain = 0.38) {
   void a.play().catch(() => {})
 }
 function mix() {
+  if (!sound.checked) return
   const gain = (preferences?.ambience ?? 1) * 0.42
   ambience[0].volume = gain * clamp(1 - game.minutes / 14)
   ambience[1].volume = gain * clamp((6 - game.player.z) / 15)
@@ -103,6 +116,7 @@ async function begin(fresh: boolean, late = false) {
   game.duration = Number(pace.value)
   loading = true
   if (sound.checked) {
+    prepareAudio()
     for (const a of ambience) void a.play().catch(() => {})
   }
   el('error').hidden = false

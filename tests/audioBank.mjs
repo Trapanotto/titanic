@@ -23,7 +23,17 @@ try {
       return play.call(this)
     }
   })
+  const requested = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('.mp3')) requested.push(request.url())
+  })
   await page.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  await page.uncheck('#sound')
+  await page.click('#start')
+  await page.waitForSelector('#use:visible')
+  await page.click('#pause')
+  assert.deepEqual(requested, [], 'Muted startup must not download audio')
+  await page.reload()
   const stats = await page.evaluate(async (urls) => {
     const c = new OfflineAudioContext(2, 48000, 48000)
     const results = []
