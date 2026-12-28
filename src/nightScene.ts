@@ -224,6 +224,7 @@ export async function nightScene(canvas: HTMLCanvasElement) {
   const { jacket, barrier, letter } = build(ship, glow)
   const waves = ocean(scene)
   const shell = rocketShell(scene)
+  const sight = new T.Vector3()
   const subdued = matchMedia('(prefers-reduced-motion: reduce)').matches
   scene.add(new T.HemisphereLight(0xbad9ff, 0x65554c, 0.78))
   const moon = new T.DirectionalLight(0xabcfff, 1.4)
@@ -288,7 +289,15 @@ export async function nightScene(canvas: HTMLCanvasElement) {
   }
   resize()
   window.addEventListener('resize', resize)
-  return (game: Night, yaw: number, pitch: number, t: number, walk: number, lantern: boolean) => {
+  return (
+    game: Night,
+    yaw: number,
+    pitch: number,
+    t: number,
+    walk: number,
+    lantern: boolean,
+    watchingSince?: number,
+  ) => {
     const { height, trim, roll, voltage } = game.scene
     ship.rotation.set(-trim, 0, roll, 'ZXY')
     ship.position.y = height
@@ -364,6 +373,22 @@ export async function nightScene(canvas: HTMLCanvasElement) {
     if (game.aboard >= 0)
       camera.position.copy(boats[game.aboard].boat.position).add(new T.Vector3(0, 1.36, 0))
     else camera.position.set(x, floor(z) + 1.6 + Math.sin(walk) * 0.027, z).applyMatrix4(ship.matrixWorld)
+    if (watchingSince !== undefined && game.canWatchSignal) {
+      // Mirror the shader's ballistic path, then drift down with the stars.
+      // Never overwrite the player's actual view or the saved direction.
+      const age = game.signalAge
+      const q = subdued ? 1 : clamp(age / climb)
+      const rise = shell.u.rise.value
+      sight.set(rise.x * q * q, rise.y * (1 - (1 - q) ** 1.7), rise.z * q)
+      sight.add(shell.u.origin.value).sub(camera.position)
+      if (!subdued) sight.y -= 1.6 * Math.max(0, age - climb)
+      const delta = Math.atan2(-sight.x, -sight.z) - yaw
+      const tilt = Math.atan2(sight.y, Math.hypot(sight.x, sight.z))
+      const fraction = subdued ? 1 : clamp(Math.min((age - watchingSince) / 0.36, (6.9 - age) / 0.75))
+      const blend = fraction * fraction * (3 - 2 * fraction)
+      yaw += blend * Math.atan2(Math.sin(delta), Math.cos(delta))
+      pitch += blend * (tilt - pitch)
+    }
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
     torch.intensity = lantern ? 26 : 0
     if (lantern) camera.getWorldDirection(waves.beam.value)

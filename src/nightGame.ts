@@ -71,6 +71,7 @@ let xStick = 0,
   lastX = 0,
   lastY = 0
 function auto(on: boolean) {
+  if (on) watchingSince = undefined
   assist = on
   el('assist').setAttribute('aria-pressed', String(on))
   el('assist').textContent = on ? 'Anhalten' : 'Weg folgen'
@@ -114,6 +115,7 @@ closing.onchange = () => {
 el('foldLetter').onclick = () => void begin(false)
 function pause() {
   if (!running) return
+  watchingSince = undefined
   running = false
   cancelAnimationFrame(animation)
   keys.clear()
@@ -231,6 +233,7 @@ async function begin(fresh: boolean, late = false) {
 }
 function interact() {
   if (!running || !game.target.action) return
+  watchingSince = undefined
   const letter = game.letter,
     warned = game.bell,
     aboard = game.aboard
@@ -254,6 +257,7 @@ function interact() {
 }
 function forward() {
   if (!running) return
+  watchingSince = undefined
   const jump =
     game.aboard >= 0
       ? launches[game.aboard]
@@ -317,14 +321,13 @@ function toggleLantern() {
   lantern = !lantern
   el('lantern').setAttribute('aria-pressed', String(lantern))
 }
-let signalViewed = false
+let watchingSince: number | undefined
 function watchSignal() {
   if (!running || !game.canWatchSignal) return
   auto(false)
-  signalViewed = true
-  const x = game.aboard < 0 ? game.player.x : game.aboard === 0 ? -11 : 11
-  yaw = -Math.atan2(16 - x, 58 + game.player.z)
-  pitch = 0.54
+  keys.clear()
+  resetStick()
+  watchingSince = watchingSince === undefined ? game.signalAge : undefined
 }
 el('signal').onclick = watchSignal
 el('lantern').onclick = toggleLantern
@@ -359,6 +362,7 @@ window.addEventListener('keydown', (e) => {
   if (['KeyA', 'KeyD', 'KeyS', 'KeyW', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(e.code)) {
     e.preventDefault()
     auto(false)
+    watchingSince = undefined
     keys.add(e.code)
   }
 })
@@ -381,6 +385,7 @@ function drag(e: PointerEvent) {
 stick.onpointerdown = (e) => {
   if (thumb !== -1) return
   auto(false)
+  watchingSince = undefined
   thumb = e.pointerId
   stick.setPointerCapture(thumb)
   drag(e)
@@ -389,6 +394,7 @@ stick.onpointermove = drag
 stick.onlostpointercapture = resetStick
 canvas.onpointerdown = (e) => {
   if (look !== -1) return
+  watchingSince = undefined
   look = e.pointerId
   canvas.setPointerCapture(look)
   lastX = e.clientX
@@ -440,8 +446,9 @@ function label(id: string, value: string) {
 function hud() {
   const goal = game.target,
     p = game.player
-  if (!game.canWatchSignal) signalViewed = false
-  el('signal').hidden = !game.canWatchSignal || signalViewed
+  if (!game.canWatchSignal) watchingSince = undefined
+  el('signal').hidden = !game.canWatchSignal || watchingSince !== undefined
+  el('compass').hidden = watchingSince !== undefined
   label('clock', clock(game.minutes))
   label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z))
   label('angle', 'Trimm ' + ((game.scene.trim * 180) / Math.PI).toFixed(1) + '°')
@@ -490,7 +497,7 @@ function frame(now: number) {
   hud()
   mix()
   const shake = !reduced && game.minutes < 0.6 ? 0.014 * Math.sin(time * 38) * (1 - game.minutes / 0.6) : 0
-  draw!(game, yaw, pitch + shake, time, reduced ? 0 : step, lantern)
+  draw!(game, yaw, pitch + shake, time, reduced ? 0 : step, lantern, watchingSince)
   if (game.ended) pause()
   else animation = requestAnimationFrame(frame)
 }
