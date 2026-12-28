@@ -102,10 +102,16 @@ function pause() {
   el('intro').hidden = el('launch').hidden = true
   el('loadPause').hidden = el('loadNight').hidden = true
   el('saveNight').hidden = !!game.ended
+  if (!game.ended) {
+    const previousSave = restoreNight(readLocal(saveKey))
+    el('saveNight').textContent = previousSave
+      ? 'Stand von ' + clock(previousSave.game.minutes) + ' ersetzen'
+      : 'Stand speichern'
+  }
   el('saveStatus').hidden = !!game.ended
   if (!game.ended) {
     el('saveStatus').textContent = storeNight(pauseKey)
-      ? 'Pause automatisch gesichert. „Stand speichern“ belegt einen separaten Speicherplatz.'
+      ? 'Pause automatisch gesichert. Dein manueller Spielstand bleibt erhalten.'
       : 'Automatisches Speichern nicht möglich. Du kannst weiterspielen.'
   }
   el('again').hidden = false
@@ -152,6 +158,11 @@ async function begin(fresh: boolean, late = false) {
     el('instruments').hidden = false
     el('log').removeAttribute('open')
     previous = 0
+    // A tab may have been hidden while the first scene was loading.
+    if (document.hidden) {
+      pause()
+      return
+    }
     if (fresh) play(late ? 'creak' : 'impact', 0.62)
     animation = requestAnimationFrame(frame)
   } catch (err) {
@@ -232,9 +243,10 @@ el('saveNight').onclick = () => {
   if (running || loading || game.ended) return
   const status = el('saveStatus')
   status.hidden = false
-  status.textContent = storeNight(saveKey)
-    ? 'Auf diesem Gerät gespeichert · ' + clock(game.minutes)
-    : 'Speichern nicht möglich. Prüfe die Speichereinstellungen deines Browsers.'
+  if (storeNight(saveKey)) {
+    status.textContent = 'Auf diesem Gerät gespeichert · ' + clock(game.minutes)
+    el('saveNight').textContent = 'Stand von ' + clock(game.minutes) + ' ersetzen'
+  } else status.textContent = 'Speichern nicht möglich. Prüfe die Speichereinstellungen deines Browsers.'
 }
 function toggleLantern() {
   if (!running) return
