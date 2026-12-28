@@ -58,6 +58,12 @@ try {
     return p
   }
   const phone = await fresh(true)
+  await phone.tap('#home [data-action=travel]')
+  await phone.tap('[data-trip=role-second]')
+  await phone.fill('#traveller', 'Mira')
+  for (const step of ['issue', 'check', 'choose-1']) await phone.tap('[data-trip=' + step + ']')
+  assert.equal(await phone.textContent('#modalTitle'), 'An Bord')
+  await phone.tap('dialog .close')
   await phone.tap('#home [data-action=missions]')
   assert.equal(await phone.locator('#missions article').count(), 12)
   await phone.tap('[data-filter=open]')
@@ -116,6 +122,12 @@ try {
   await upload(bytes)
   await Promise.all([desktop.waitForEvent('domcontentloaded'), desktop.click('#backup-apply')])
   await desktop.waitForSelector('#home #continue:visible')
+  await desktop.click('#home [data-action=travel]')
+  await desktop.click('[data-trip=role-second]')
+  assert.equal(await desktop.textContent('#modalTitle'), 'An Bord')
+  assert.equal(await desktop.locator('.travel-ticket strong').first().textContent(), 'Mira')
+  assert.match(await desktop.textContent('.travel-log'), /Notizbuch/)
+  await desktop.click('dialog .close')
   assert.equal(
     await desktop.evaluate(() => JSON.parse(localStorage.getItem('titanic.1912.view')).tour.index),
     1,

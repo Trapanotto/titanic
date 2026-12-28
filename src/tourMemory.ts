@@ -1,3 +1,4 @@
+import { TravelRoute, roles, type Travels } from './travel.ts'
 import { Assignment, assignments } from './assignments.ts'
 import { RadioDrill, lessons } from './radioDrill.ts'
 import { ProvisionRound, orders } from './provisions.ts'
@@ -18,6 +19,7 @@ import { WatchRoute, watchStops } from './watch.ts'
 const pinKey = (m: Mark) => JSON.stringify([m.id, m.tier, m.goal.key, m.room, m.x, m.z, !!m.precise])
 
 export function rememberTour(route?: Navigator, pins: readonly Mark[] = []) {
+  if (route instanceof TravelRoute) return { kind: 'travel', role: route.role.id }
   if (route instanceof Assignment) return { kind: route.story, index: route.index }
   if (route instanceof CustomTour)
     return { kind: 'custom', index: route.index, stops: route.stops.map(destinationId) }
@@ -39,11 +41,18 @@ export function rememberTour(route?: Navigator, pins: readonly Mark[] = []) {
   return { kind: 'destination', target: destinationId({ goal, point, name: point?.name ?? nameOf(goal) }) }
 }
 
-export function restoreTour(view: unknown, pins: readonly Mark[] = []) {
+export function restoreTour(view: unknown, pins: readonly Mark[] = [], travels: Travels = {}) {
   if (!view || typeof view !== 'object' || !('tour' in view)) return
   const { tour } = view
   if (!tour || typeof tour !== 'object') return
   const { kind, index, stops, target } = tour as Record<string, unknown>
+  if (kind === 'travel') {
+    const role = roles.find((r) => r.id === (tour as { role?: unknown }).role)
+    const entry = role && travels[role.id]
+    if (role && entry && entry.choices.length > 0 && entry.choices.length < 7)
+      return new TravelRoute(role, entry)
+    return
+  }
   if (kind === 'pin') {
     const mark = pins.find((m) => pinKey(m) === target)
     return mark && new Navigator(mark.goal, mark)

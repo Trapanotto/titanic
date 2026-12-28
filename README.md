@@ -6,7 +6,24 @@ Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 
 
 ## Schnellstart
 
-Wähle **Rundgang starten**, **Missionen** oder **Untergang ansehen**. Du kannst die Auswahl bereits treffen, während das Schiff lädt. **Fortsetzen** erscheint bei einem vorhandenen Standort oben. Am Rechner bewegst du dich mit WASD, blickst mit der Maus umher und benutzt Gegenstände mit **R**. Bei aktiver Maussteuerung gibt **Esc** die Maus frei. Auf dem Handy bewegst du dich links, schaust dich mit dem rechten Daumen um und tippst auf die goldene Aktionstaste.
+Wähle **Meine Reise**, **Rundgang starten**, **Missionen** oder **Untergang ansehen**. Du kannst die Auswahl bereits treffen, während das Schiff lädt. **Fortsetzen** erscheint bei einem vorhandenen Standort oben. Am Rechner bewegst du dich mit WASD, blickst mit der Maus umher und benutzt Gegenstände mit **R**. Bei aktiver Maussteuerung gibt **Esc** die Maus frei. Auf dem Handy bewegst du dich links, schaust dich mit dem rechten Daumen um und tippst auf die goldene Aktionstaste.
+
+### Meine Reise
+
+In [Meine Reise](https://trapanotto.github.io/titanic/?reise) spielst du acht Kapitel. Wähle eine fiktive Rolle und stelle deine Bordkarte mit einem Namen deiner Wahl aus. Die Karte kannst du als PNG speichern. Bei der illustrierten Einschiffung in Southampton zeigst du sie vor und entscheidest, was du bei dir behältst.
+
+| Rolle | Quartier | Begegnung |
+|---|---|---|
+| Fotografin der ersten Klasse | C41 | Ada möchte für ein Porträt stillhalten. |
+| Lehrer der zweiten Klasse | D92 | Oskar erinnert sich an seinen Vater. |
+| Schneiderin der dritten Klasse | D96 | Rosa braucht Hilfe mit ihrem Mantel. |
+| Steward | Vorschiff | Theo erzählt vom Dienst an Bord. |
+
+Die Kapitel 2 bis 7 spielen im begehbaren 3D-Schiff. Folge dem Wegweiser oder springe direkt zum Ziel. Drücke dort **R** oder tippe auf die goldene Taste. Deine Antworten beeinflussen die nächsten Treffpunkte und Dialoge. Im Reisetagebuch (**J**) findest du unter **Meine Reise** die Karte, frühere Entscheidungen und den Sprung zum nächsten Ziel. Die Beleuchtung folgt dem Kapitel, die Einstellungen des freien Rundgangs bleiben erhalten.
+
+Die Kollision und die Ereignisse auf dem Weg zum Bootsdeck werden erzählerisch dargestellt. Das Schiff bleibt während des Rundgangs aufrecht. Der Epilog blickt auf deine Entscheidungen zurück und lässt das Schicksal der fiktiven Figur offen.
+
+Nach jeder Entscheidung wird die Reise dieser Rolle im Browser gespeichert. Über **Meine Reise** und die jeweilige Rolle gelangst du wieder zum aktuellen Kapitel. **Fortsetzen** lädt den zuletzt gespeicherten Standort. Zum Neustart einer Rolle wählst du **Diese Rolle neu beginnen** und bestätigst das Ersetzen durch Ausstellen einer neuen Karte. Die anderen Reisen bleiben erhalten.
 
 ### Spielstand auf ein anderes Gerät übertragen
 
@@ -14,7 +31,7 @@ Wähle **Rundgang starten**, **Missionen** oder **Untergang ansehen**. Du kannst
 2. Öffne auf dem Zielgerät **Spielstand → JSON-Datei auswählen**. Vergleiche die angezeigten Fortschritte. Du kannst den bisherigen Stand vor dem Ersetzen ebenfalls herunterladen.
 3. **Spielstand ersetzen** übernimmt die Datei und lädt die Seite neu. **Abbrechen** verwirft die Auswahl.
 
-Die Sicherung enthält den letzten Standort samt Wegziel, Missionsstände und Stempel, Tagebucherlebnisse, Markierungen und den Entwurf des eigenen Rundgangs. Geräteabhängige Einstellungen bleiben vor Ort. Die Datei wird im Browser geprüft (Format 1, maximal 2 MB). Für den Transfer gibt es keinen Cloud-Dienst. Bei gesperrtem Browserspeicher ist keine dauerhafte Sicherung im Browser möglich.
+Die Sicherung enthält alle Reisen samt Namen und Entscheidungen, den letzten Standort samt Wegziel, Missionsstände und Stempel, Tagebucherlebnisse, Markierungen und den Entwurf des eigenen Rundgangs. Geräteabhängige Einstellungen bleiben vor Ort. Die Datei wird im Browser geprüft (Format 2, maximal 2 MB). Dateien aus Format 1 werden weiterhin gelesen. Sie enthalten keine Reisen und ersetzen beim Import auch die lokalen Reisen. Für den Transfer gibt es keinen Cloud-Dienst. Bei gesperrtem Browserspeicher ist keine dauerhafte Sicherung im Browser möglich.
 
 ### Missionen und einzelne Spielstände
 

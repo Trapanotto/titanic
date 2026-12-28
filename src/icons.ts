@@ -1,4 +1,5 @@
 const icons: Record<string, string> = {
+  ticket: '<path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 6v2m0 3v2m0 3v2M7 10h4m-4 4h3"/>',
   save: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   compass:
     '<circle cx="12" cy="12" r="9.4"/><path d="M7.6 16.4l2.6-6.2 6.2-2.6-2.6 6.2zM10.2 10.2l3.6 3.6"/>',

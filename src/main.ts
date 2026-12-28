@@ -1,3 +1,6 @@
+import { restoreTravels, TravelRoute, destinationFor } from './travel.ts'
+import { travelDesk, travelJournal, downloadCard } from './travelPanel.ts'
+import './travel.css'
 import { keepsake } from './keepsakes.ts'
 import { Assignment, assignments, assignmentPanel, stories, operate } from './assignments.ts'
 import './life.css'
@@ -83,7 +86,9 @@ const canvas = $<HTMLCanvasElement>('world'),
   scrub = $<HTMLInputElement>('scrub')
 const drawMap = minimap($<HTMLButtonElement>('minimap'))
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+let travelLight: { night: boolean; evening: boolean } | undefined
 const controls = preferences(readLocal('settings'), reducedMotion.matches, onPhone())
+const light = () => travelLight ?? controls
 audio.enabled = controls.sound
 const transcript: { name: string; opening: string }[] = []
 const journal = new Journal(readLocal('journal'))
@@ -170,7 +175,7 @@ function telephone() {
   else announce('Brücke', 'Was sehen Sie?', '„Eisberg, direkt voraus!“', 'film')
 }
 function speak(role: string) {
-  const talk = encounter(whereabouts(), role, controls.night, controls.evening)
+  const talk = encounter(whereabouts(), role, light().night, light().evening)
   announce(talk.name, talk.opening, talk.answer, talk.target)
   if (new Set(transcript.map((t) => t.name)).size >= 5) record('talk')
 }
@@ -290,18 +295,21 @@ function apply() {
   if (world) {
     redraw = true
     const resize = world.state.high !== rich() || world.state.tier !== controls.tier
-    Object.assign(world.state, controls, { high: rich() })
+    Object.assign(world.state, controls, travelLight, { high: rich() })
     if (resize) world.resize()
   }
-  actionButtons(
-    'day',
-    !controls.night ? 'sunset' : controls.evening ? 'moon' : 'sun',
-    !controls.night ? 'Zum Abend (N)' : controls.evening ? 'Zur Nacht (N)' : 'Zum Tag (N)',
-  )
+  timeButton()
   actionButtons(
     'sound',
     audio.enabled ? 'volume' : 'mute',
     audio.enabled ? 'Ton ausschalten' : 'Ton einschalten',
+  )
+}
+function timeButton() {
+  actionButtons(
+    'day',
+    !light().night ? 'sunset' : light().evening ? 'moon' : 'sun',
+    !light().night ? 'Zum Abend (N)' : light().evening ? 'Zur Nacht (N)' : 'Zum Tag (N)',
   )
 }
 function notice(msg: string) {
@@ -380,6 +388,7 @@ function journalPanel() {
       ' von ' +
       experiences.length +
       ' Erlebnissen</p><button data-action="pass">Mein Bordpass →</button>' +
+      (route instanceof TravelRoute ? travelJournal(route) : '') +
       (route instanceof Assignment
         ? `<section class="ship-story"><details><summary>${stories[route.story].title} · Notizen</summary>
       ${stories[route.story].steps
@@ -424,6 +433,7 @@ function visibility() {
   $('status').classList.remove('show')
   if (active !== 'film') canvas.style.cursor = ''
 }
+const travels = restoreTravels(readLocal('travels'))
 let lastView = readLocal('view')
 let lastPosition = savedView(lastView)
 const savedMissions = readLocal('missions')
@@ -930,7 +940,7 @@ function settings() {
     controls.rate = +$<HTMLSelectElement>('rate').value
     apply()
   }
-  $<HTMLSelectElement>('light').selectedIndex = !controls.night ? 0 : controls.evening ? 1 : 2
+  $<HTMLSelectElement>('light').selectedIndex = !light().night ? 0 : light().evening ? 1 : 2
   $<HTMLSelectElement>('mist').selectedIndex = controls.haze
   $('volume').onchange = () => {
     audio.mute(!$<HTMLInputElement>('volume').checked)
@@ -948,8 +958,8 @@ function settings() {
   }
   $('light').onchange = () => {
     const time = $<HTMLSelectElement>('light').selectedIndex
-    controls.night = time > 0
-    controls.evening = time === 1
+    light().night = time > 0
+    light().evening = time === 1
     apply()
   }
   $('mist').onchange = () => {
@@ -1510,6 +1520,44 @@ function takePhoto() {
   }, 'image/png')
   bar.flash()
 }
+async function enterTravel(next: TravelRoute, walk: boolean) {
+  if (loading) return
+  const a = next.entry.choices
+  if (walk && onTour()) dialog.close()
+  else {
+    const p = walk && a.length > 1 ? destinationFor(next.role, a.slice(0, -1)) : next.point
+    const corridor = walk && a.length === 1
+    await go(p.id, p.goal.key, corridor ? undefined : { ...p, key: p.goal.key, pitch: p.pitch ?? -0.15 })
+    if (active !== p.id) return
+  }
+  route = next
+  storePosition()
+  if (walk) notice('Folge dem Pfeil · ' + next.point.label)
+}
+const desk = travelDesk(travels, {
+  show(html) {
+    showPanel('travel', html)
+    dialog.scrollTop = 0
+  },
+  save() {
+    saveLocal('travels', travels)
+  },
+  leave() {
+    if (onTour()) back()
+  },
+  enter(next, walk) {
+    void enterTravel(next, walk).catch(screenError)
+  },
+  finish(next) {
+    if (route instanceof TravelRoute) {
+      route = next
+      storePosition()
+    }
+  },
+  home() {
+    back()
+  },
+})
 function act(action: string) {
   if (loading) return
   if (world?.state.photo && action !== 'photo' && action !== 'full') return
@@ -1521,6 +1569,9 @@ function act(action: string) {
     case 'back':
       if (active === 'orbit' && ashore) void lookOutside()
       else back()
+      break
+    case 'travel':
+      desk.menu()
       break
     case 'backup':
       if (!active) {
@@ -1551,7 +1602,7 @@ function act(action: string) {
     case 'continue':
       if (lastPosition) {
         const position = lastPosition
-        const tour = restoreTour(lastView, marks)
+        const tour = restoreTour(lastView, marks, travels)
         void go(position.id, position.key, position).then(() => {
           if (active === position.id) route = tour
         })
@@ -1745,6 +1796,11 @@ function act(action: string) {
       break
     case 'meet': {
       const s = world!.state
+      if (route instanceof TravelRoute && route.station(active, s.view, s.floor.tier, s.current?.key)) {
+        $('tip').classList.remove('show')
+        desk.meet(route)
+        break
+      }
       if (route instanceof Assignment && route.station(active, s.view, s.floor.tier)?.ready) {
         $('tip').classList.remove('show')
         showPanel('assignment', assignmentPanel(route))
@@ -1966,8 +2022,8 @@ function act(action: string) {
       break
     case 'day':
       // Day, evening, night and round again.
-      if (controls.evening) controls.evening = false
-      else controls.evening = controls.night = !controls.night
+      if (light().evening) light().evening = false
+      else light().evening = light().night = !light().night
       apply()
       break
     case 'weather':
@@ -1993,6 +2049,14 @@ document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button')
   if (!b) return
   if (b.closest('#radio-practice')) return
+  if (b.dataset.trip && dialog.open && !loading) {
+    if (b.dataset.trip === 'download' && b.closest('.journey')) {
+      void downloadCard(b)
+    } else if (panel === 'travel') desk.handle(b.dataset.trip)
+    else if (panel === 'history' && b.dataset.trip === 'jump' && route instanceof TravelRoute)
+      void enterTravel(route, false).catch(screenError)
+    return
+  }
   if (b.dataset.filter && panel === 'missions') {
     filterMissions($('inner'), b.dataset.filter)
     return
@@ -2259,6 +2323,7 @@ canvas.addEventListener('webglcontextlost', (e) => {
 function setHidden(element: HTMLElement, hidden: boolean) {
   if (element.hidden !== hidden) element.hidden = hidden
 }
+let litTravel: TravelRoute | undefined
 const pace = new Pace()
 function loop(now: number) {
   if (active && !pace.ready(now, controls.rate)) {
@@ -2266,6 +2331,16 @@ function loop(now: number) {
     return
   }
   try {
+    const story = route instanceof TravelRoute ? route : undefined
+    if (world && litTravel !== story) {
+      litTravel = story
+      const chapter = story?.entry.choices.length
+      travelLight = chapter ? { night: chapter >= 4, evening: chapter === 4 } : undefined
+      world.state.night = light().night
+      world.state.evening = light().evening
+      timeButton()
+      redraw = true
+    }
     if (!active) menuFrame(now)
     else if (world) {
       const preview = redraw && (active === 'film' ? !world.state.photo : dialog.open)
@@ -2377,11 +2452,13 @@ function loop(now: number) {
         const gym = route instanceof GymRound ? route.station(active, s.view, s.action) : undefined
         const bath = route instanceof BathRound ? route.station(active, s.view, s.action) : undefined
         const job =
-          route instanceof Assignment
-            ? route.station(active, s.view, s.floor.tier)
-            : route instanceof MailRound || route instanceof ProvisionRound || route instanceof RadioDrill
-              ? route.station(active, s.view)
-              : undefined
+          route instanceof TravelRoute
+            ? route.station(active, s.view, s.floor.tier, s.current?.key)
+            : route instanceof Assignment
+              ? route.station(active, s.view, s.floor.tier)
+              : route instanceof MailRound || route instanceof ProvisionRound || route instanceof RadioDrill
+                ? route.station(active, s.view)
+                : undefined
         const guidance =
           job ??
           bath ??
@@ -2449,7 +2526,7 @@ function loop(now: number) {
               ? 'Kopfhörer aufsetzen'
               : s.action?.label) ??
           (s.nearby
-            ? addressed(encounter(whereabouts(), s.nearby, controls.night, controls.evening).name) +
+            ? addressed(encounter(whereabouts(), s.nearby, light().night, light().evening).name) +
               ' ansprechen'
             : '')
         if ($('meet').dataset.label !== label) {
@@ -2486,6 +2563,7 @@ motionButton()
 visibility()
 // Let visitors choose a destination while WebGL and the rooms are loading.
 $('home').classList.add('preparing')
+if (query.has('reise')) desk.menu()
 $('busy').hidden = true
 $('underway').hidden = false
 requestAnimationFrame(loop)

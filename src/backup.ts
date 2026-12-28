@@ -1,3 +1,4 @@
+import { restoreTravels } from './travel.ts'
 import { restorePlan, destinationId } from './directory.ts'
 import { pinData, restorePins } from './floorChart.ts'
 import { Journal } from './journal.ts'
@@ -7,7 +8,7 @@ import { rememberTour, restoreTour } from './tourMemory.ts'
 
 const format = 'titanic.1912'
 const limit = 2 * 1024 * 1024
-const keys = ['view', 'missions', 'draft', 'journal', 'pins'] as const
+const keys = ['view', 'missions', 'draft', 'journal', 'pins', 'travels'] as const
 type Fields = Record<(typeof keys)[number], unknown>
 
 // Only transfer progress. The other device keeps its own performance and
@@ -15,10 +16,12 @@ type Fields = Record<(typeof keys)[number], unknown>
 function clean(data: Fields) {
   const pins = restorePins(data.pins)
   const position = savedView(data.view)
-  const tour = restoreTour(data.view, pins)
+  const travels = restoreTravels(data.travels)
+  const tour = restoreTour(data.view, pins, travels)
   const missions = new MissionBook(data.missions)
   if (!data.missions && position) missions.save(tour, position)
   return {
+    travels,
     view: position ? { ...position, tour: rememberTour(tour, pins) } : null,
     missions: missions.data(),
     draft: restorePlan(data.draft).map(destinationId),
@@ -29,6 +32,7 @@ function clean(data: Fields) {
 type Progress = ReturnType<typeof clean>
 export function currentProgress() {
   return clean({
+    travels: readLocal('travels'),
     view: readLocal('view'),
     missions: readLocal('missions'),
     draft: readLocal('draft'),
@@ -37,7 +41,7 @@ export function currentProgress() {
   })
 }
 export function encodeProgress(data: Progress) {
-  const text = JSON.stringify({ format, version: 1, data })
+  const text = JSON.stringify({ format, version: 2, data })
   if (new Blob([text]).size > limit) throw Error('Die Sicherung ist größer als 2 MB.')
   return text
 }
@@ -45,10 +49,16 @@ export function encodeProgress(data: Progress) {
 export function decodeProgress(text: string) {
   if (text.length > limit) throw Error()
   const raw = JSON.parse(text)
-  if (raw?.format !== format || raw.version !== 1 || !raw.data) throw Error()
+  if (raw?.format !== format || ![1, 2].includes(raw.version) || !raw.data || typeof raw.data !== 'object')
+    throw Error()
+  if (raw.version === 1) {
+    if (Object.hasOwn(raw.data, 'travels')) throw Error()
+    raw.data.travels = {}
+  }
   // Phase 1 files contain exactly the original eight mission records.
   const old = raw.data.missions
   if (
+    raw.version === 1 &&
     old &&
     Object.keys(old).length === 8 &&
     ['post', 'wache', 'funk', 'proviant', 'heizer', 'baeder', 'training', 'bruecke'].every((id) =>
@@ -118,6 +128,7 @@ function summary(data: Progress) {
   const book = new MissionBook(data.missions)
   return [
     data.view?.label ?? 'Kein gespeicherter Standort',
+    Object.keys(data.travels).length + ' Reisen',
     book.finished.size + ' abgeschlossen',
     book.open.size + ' begonnen',
     data.journal.length + ' Erlebnisse',

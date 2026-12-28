@@ -27,7 +27,7 @@ test('progress round trip retains the route, draft, mission stamps, pins and jou
 })
 test('partial, oversized, incompatible or tampered files cannot replace local progress', () => {
   for (const mutate of [
-    (v) => (v.version = 2),
+    (v) => (v.version = 3),
     (v) => delete v.data.pins,
     (v) => v.data.journal.push('bad'),
     (v) => (v.data.draft[0] = 'unknown'),
@@ -68,6 +68,8 @@ test('a failed storage write rolls back earlier keys and preserves device settin
 
 test('Phase 1 files keep all stamps and start the new assignments empty', () => {
   const old = JSON.parse(encodeProgress(fixture()))
+  old.version = 1
+  delete old.data.travels
   for (const id of ['uhr', 'gepaeck', 'service', 'maschine']) delete old.data.missions[id]
   const loaded = decodeProgress(JSON.stringify(old))
   assert.equal(loaded.missions.funk.index, 1)

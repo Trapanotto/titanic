@@ -72,6 +72,7 @@ const suites = [
   'provisions',
   'missions',
   'assignments',
+  'travel',
   'boardingPass',
   'galley',
   'infirmary',
