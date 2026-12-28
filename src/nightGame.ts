@@ -1,8 +1,9 @@
+import { nightSave, restoreNight } from './nightSave.ts'
 import { nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
 import { Night, area, clamp, clock, events, launches } from './night.ts'
 import { nightScene } from './nightScene.ts'
-import { readLocal } from './preferences.ts'
+import { readLocal, saveLocal } from './preferences.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const canvas = el('ocean') as HTMLCanvasElement
@@ -99,6 +100,9 @@ function pause() {
   el('overlay').scrollTop = 0
   el('instruments').hidden = true
   el('intro').hidden = el('launch').hidden = true
+  el('loadNight').hidden = true
+  el('saveNight').hidden = !!game.ended
+  el('saveStatus').hidden = true
   el('again').hidden = false
   el('resume').hidden = !!game.ended
   el('options').hidden = el('controls').hidden = !!game.ended
@@ -186,6 +190,36 @@ el('mapGuide').onclick = async () => {
 }
 el('again').onclick = () => location.reload()
 let lantern = false
+const saveKey = 'night.v1'
+const saved = restoreNight(readLocal(saveKey))
+if (saved) {
+  const load = el('loadNight')
+  load.hidden = false
+  const location = saved.game.aboard >= 0 ? 'Rettungsboot' : area(saved.game.player.z)
+  load.textContent = 'Fortsetzen · ' + clock(saved.game.minutes) + ' · ' + location
+  load.onclick = () => {
+    if (loading || running) return
+    game = saved.game
+    yaw = saved.yaw
+    pitch = saved.pitch
+    lantern = saved.lantern
+    el('lantern').setAttribute('aria-pressed', String(lantern))
+    pace.value = String(game.duration)
+    void begin(false)
+  }
+}
+el('saveNight').onclick = () => {
+  if (running || loading || game.ended) return
+  const snapshot = nightSave(game, { yaw, pitch, lantern })
+  snapshot.duration = Number(pace.value)
+  saveLocal(saveKey, snapshot)
+  const status = el('saveStatus')
+  status.hidden = false
+  status.textContent =
+    JSON.stringify(readLocal(saveKey)) === JSON.stringify(snapshot)
+      ? 'Auf diesem Gerät gespeichert · ' + clock(game.minutes)
+      : 'Speichern nicht möglich. Prüfe die Speichereinstellungen deines Browsers.'
+}
 function toggleLantern() {
   if (!running) return
   lantern = !lantern
@@ -345,6 +379,7 @@ function frame(now: number) {
   const dt = Math.min(0.2, elapsed)
   previous = now
   time += dt
+  if (game.bell) game.alarmAge = Math.min(10, game.alarmAge + dt)
   game.advance(elapsed)
   walk(dt)
   hud()

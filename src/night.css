@@ -405,3 +405,12 @@ footer {
 #nightMap p {
   color: var(--gold);
 }
+#loadNight {
+  width: 100%;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+#saveStatus {
+  color: var(--gold);
+  font-size: 14px;
+}

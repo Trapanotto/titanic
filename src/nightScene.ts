@@ -262,7 +262,6 @@ export async function nightScene(canvas: HTMLCanvasElement) {
     }
     return { neighbour, side, steward }
   })
-  let alarmTime: number | undefined
   const marker = new T.Mesh(
     new T.RingGeometry(0.39, 0.43, 40).rotateX(-half),
     new T.MeshBasicMaterial({ color: 0xffcc74, side: T.DoubleSide }),
@@ -283,14 +282,13 @@ export async function nightScene(canvas: HTMLCanvasElement) {
     ship.rotation.set(-trim, 0, roll, 'ZXY')
     ship.position.y = height
     ship.updateMatrixWorld()
-    if (game.bell) alarmTime ??= t
     neighbours.forEach(({ neighbour, side, steward }, i) => {
       steward.rotation.y = -side * (game.minutes < launches[i] ? 0.55 : 1.9)
-      if (alarmTime === undefined) {
+      if (!game.bell) {
         neighbour.visible = false
         return
       }
-      const distance = (t - alarmTime - i * 1.4) * 1.85
+      const distance = (game.alarmAge - i * 1.4) * 1.85
       const z = Math.max(-13.5, -2 - distance)
       const x = -1.35 + clamp((-z - 10.6) / 2.9) * (1.35 + side * 5.8)
       neighbour.visible = distance >= 0 && Math.hypot(game.player.x - x, game.player.z - z) > 0.65

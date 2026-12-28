@@ -72,6 +72,7 @@ export class Night {
   player = { x: 0, z: 11.2 }
   jacket = false
   bell = false
+  alarmAge = 0
   mustered = false
   aboard = -1
   ended = ''
