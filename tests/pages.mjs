@@ -1,0 +1,142 @@
+// Exercise the built artifact at the same subpath as GitHub Pages, without QA hooks.
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+
+const play = process.argv.includes('--play')
+const server = await preview({
+  base: '/titanic/',
+  preview: { host: '127.0.0.1', port: 0 },
+  logLevel: 'error',
+})
+const url = 'http://127.0.0.1:' + server.httpServer.address().port + '/titanic/'
+let browser
+try {
+  browser = await chromium.launch({
+    channel: process.env.BROWSER || undefined,
+    args: ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
+  })
+  const errors = []
+  const fresh = async (mobile) => {
+    const p = await browser.newPage({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1100, height: 720 },
+      hasTouch: mobile,
+      isMobile: mobile,
+    })
+    p.setDefaultTimeout(play ? 120000 : 20000)
+    if (!play) {
+      // Hold a texture so the early menu must work before the first WebGL frame.
+      await p.route('**/atelier.webp', () => {})
+      if (mobile)
+        await p.addInitScript(() => {
+          const position = {
+            id: 'wireless',
+            key: '0-63',
+            tier: 0,
+            label: 'Morsetaste',
+            x: -0.37,
+            z: 0.332,
+            yaw: -0.086,
+            pitch: -0.698,
+          }
+          localStorage.setItem(
+            'titanic.1912.view',
+            JSON.stringify({ ...position, tour: { kind: 'radioDrill', index: 1 } }),
+          )
+          localStorage.setItem(
+            'titanic.1912.missions',
+            JSON.stringify({ funk: { index: 1, position }, wache: { done: true } }),
+          )
+        })
+    }
+    p.on('pageerror', (e) => errors.push(e.message))
+    p.on('response', (r) => {
+      if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
+    })
+    await p.goto(url, { waitUntil: 'domcontentloaded' })
+    return p
+  }
+  const phone = await fresh(true)
+  await phone.tap('#home [data-action=missions]')
+  assert.equal(await phone.locator('#missions article').count(), 8)
+  await phone.tap('[data-filter=open]')
+  if (play) await phone.waitForSelector('#no-missions:visible')
+  else {
+    assert.equal(await phone.locator('#missions article:visible').count(), 1)
+    assert.ok(await phone.isVisible('[data-mission=funk]'))
+    await phone.tap('[data-filter=done]')
+    assert.ok(await phone.isVisible('[data-mission=wache]'))
+  }
+  await phone.tap('[data-filter=todo]')
+  console.log('Filters OK')
+  assert.ok((await phone.isHidden('[data-mission=wache]')) === !play)
+  if (play) {
+    await phone.tap('[data-mission=funk]')
+    await phone.waitForFunction(() =>
+      document.querySelector('#meet').textContent.includes('Funkübung öffnen'),
+    )
+  } else {
+    await phone.keyboard.press('Escape')
+    await phone.waitForFunction(() =>
+      performance.getEntriesByType('resource').some((r) => r.name.endsWith('/mobile/sky.webp')),
+    )
+  }
+  const files = await phone.evaluate(() =>
+    performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname),
+  )
+  assert.ok(files.includes('/titanic/mobile/sky.webp'))
+  assert.ok(!files.includes('/titanic/sky.webp') && !files.includes('/titanic/atelier.webp'))
+  if (play) {
+    await phone.tap('#meet')
+    for (const key of 'MPA') await phone.tap('[data-key=' + key + ']')
+    await phone.tap('[data-confirm]')
+    assert.equal(await phone.textContent('#modalTitle'), 'Nach Gehör')
+    await phone.keyboard.press('Escape')
+    await phone.tap('#hud [data-action=back]')
+  }
+  await phone.tap('#home [data-action=backup]')
+  const download = phone.waitForEvent('download')
+  await phone.tap('#backup-save')
+  const bytes = await readFile(await (await download).path())
+  assert.equal(JSON.parse(bytes).data.missions.funk.index, 1)
+  await phone.close()
+  console.log('Mobile mission, filtering, textures and backup OK')
+
+  const desktop = await fresh(false)
+  await desktop.click('#home [data-action=backup]')
+  const upload = (buffer) =>
+    desktop.setInputFiles('#backup-file', { name: 'Spiel.json', mimeType: 'application/json', buffer })
+  await upload(Buffer.from('{}'))
+  await desktop.waitForSelector('#backup-info:not(:empty)')
+  assert.ok(await desktop.isHidden('#backup-check'))
+  await upload(bytes)
+  await desktop.click('#backup-cancel')
+  assert.equal(await desktop.evaluate(() => localStorage.getItem('titanic.1912.missions')), null)
+  await upload(bytes)
+  await Promise.all([desktop.waitForEvent('domcontentloaded'), desktop.click('#backup-apply')])
+  await desktop.waitForSelector('#home #continue:visible')
+  assert.equal(
+    await desktop.evaluate(() => JSON.parse(localStorage.getItem('titanic.1912.view')).tour.index),
+    1,
+  )
+  if (play) {
+    await desktop.click('#home #continue')
+    await desktop.waitForFunction(() =>
+      document.querySelector('#meet').textContent.includes('Funkübung öffnen'),
+    )
+    await desktop.keyboard.press('r')
+    await desktop.waitForSelector('#radio-practice')
+    assert.equal(await desktop.textContent('#modalTitle'), 'Nach Gehör')
+  } else {
+    await desktop.click('#home [data-action=missions]')
+    await desktop.click('[data-filter=open]')
+    await desktop.click('[data-mission=funk]')
+    await desktop.waitForSelector('#busy:visible')
+  }
+  assert.deepEqual(errors, [])
+  console.log('Desktop validation, cancellation and resume after transfer OK')
+} finally {
+  await browser?.close()
+  await server.close()
+}

@@ -4,9 +4,21 @@ Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 
 
 [Rundgang auf GitHub Pages starten](https://trapanotto.github.io/titanic/) · [Ein Telegramm schreiben](https://trapanotto.github.io/titanic/?raum=schreibzimmer&blick=sekretaer) · [Zu Fuß vom Bootsdeck zum Schreibzimmer](https://trapanotto.github.io/titanic/?ziel=telegramm)
 
+## Schnellstart
+
+Wähle **Rundgang starten**, **Missionen** oder **Untergang ansehen**. Du kannst die Auswahl bereits treffen, während das Schiff lädt. **Fortsetzen** erscheint bei einem vorhandenen Standort oben. Am Rechner bewegst du dich mit WASD, blickst mit der Maus umher und benutzt Gegenstände mit **R**. Bei aktiver Maussteuerung gibt **Esc** die Maus frei. Auf dem Handy bewegst du dich links, schaust dich mit dem rechten Daumen um und tippst auf die goldene Aktionstaste.
+
+### Spielstand auf ein anderes Gerät übertragen
+
+1. Öffne im Hauptmenü **Spielstand → Spielstand herunterladen**. Bewahre die JSON-Datei auf.
+2. Öffne auf dem Zielgerät **Spielstand → JSON-Datei auswählen**. Vergleiche die angezeigten Fortschritte. Du kannst den bisherigen Stand vor dem Ersetzen ebenfalls herunterladen.
+3. **Spielstand ersetzen** übernimmt die Datei und lädt die Seite neu. **Abbrechen** verwirft die Auswahl.
+
+Die Sicherung enthält den letzten Standort samt Wegziel, Missionsstände und Stempel, Tagebucherlebnisse, Markierungen und den Entwurf des eigenen Rundgangs. Geräteabhängige Einstellungen bleiben vor Ort. Die Datei wird im Browser geprüft (Format 1, maximal 2 MB). Für den Transfer gibt es keinen Cloud-Dienst. Bei gesperrtem Browserspeicher ist keine dauerhafte Sicherung im Browser möglich.
+
 ### Missionen und einzelne Spielstände
 
-Öffne im Hauptmenü **Missionen**. Acht Karten zeigen Startort, Aufgaben und Fortschritt. Wähle **Starten**, um direkt zur ersten Station zu gelangen. Im Deckplan kannst du die Missionen wie bisher von deinem aktuellen Standort aus zu Fuß beginnen.
+Öffne im Hauptmenü **Missionen**. Acht Karten zeigen Startort, Aufgaben und Fortschritt. **Begonnen** zeigt laufende Durchgänge, **Offen** alle noch fehlenden Stempel und **Erledigt** abgeschlossene Missionen. Wähle **Starten**, um direkt zur ersten Station zu gelangen. Im Deckplan kannst du die Missionen wie bisher von deinem aktuellen Standort aus zu Fuß beginnen.
 
 Jede Mission speichert ihren letzten begehbaren Standort und die offene Aufgabe separat in diesem Browser. Über **Missionen → Fortsetzen** kannst du zwischen mehreren Aufträgen wechseln. **Neu starten** setzt nur den aktuellen Durchlauf dieser Mission zurück. Der Haken für abgeschlossene Missionen bleibt auch beim erneuten Spielen erhalten. Der allgemeine Knopf **Fortsetzen** im Hauptmenü bringt dich weiterhin zum zuletzt gespeicherten Ort.
 
@@ -18,7 +30,7 @@ Unterwegs öffnest du den Pass über das **Reisetagebuch** (J). Mit **Zu Fuß** 
 
 ### Funkübung im Marconi-Raum
 
-Wähle **Missionen → Funkübung** oder öffne [die Morsetaste](http://127.0.0.1:4188/?weg=funk). Drücke **R** oder tippe auf **Funkübung öffnen**. Entziffere das erste Rufzeichen auf dem Streifen und das zweite nach Gehör. Mit **Anhören** kannst du die Folge wiederholen. Bei ausgeschaltetem Spielton ist der Streifen direkt sichtbar. Wähle die passenden Buchstaben oder tippe sie auf der Tastatur ein.
+Wähle **Missionen → Funkübung** oder öffne [die Morsetaste](https://trapanotto.github.io/titanic/?weg=funk). Drücke **R** oder tippe auf **Funkübung öffnen**. Entziffere das erste Rufzeichen auf dem Streifen und das zweite nach Gehör. Mit **Anhören** kannst du die Folge wiederholen. Bei ausgeschaltetem Spielton ist der Streifen direkt sichtbar. Wähle die passenden Buchstaben oder tippe sie auf der Tastatur ein.
 
 Gib anschließend **MGY** mit Punkt und Strich ein (Tastatur `.` und `-`). Fehler lassen richtige Zeichen stehen. **MGY senden** bewegt die Morsetaste im Raum. Jede bestätigte Aufgabe wird gespeichert. Die Übung verwendet die Rufzeichen aus dem Spiel und ist vom nächtlichen Funkverkehr unabhängig.
 
@@ -40,21 +52,21 @@ Die Suche versteht auch „Cafe“, „C 1“ für C01 und „F-Deck Schwimmbad�
 
 ### Postdienst auf G und Orlop
 
-[Postdienst lokal starten](http://127.0.0.1:4188/?weg=post) oder im Deckplan **Postdienst · 5 Aufgaben** wählen. In diesem erfundenen Spielauftrag begleitest du eine Sendung vom Sortierfach bis zum Kettenzug. Folge dem Pfeil und drehe dich zum Arbeitsplatz. **R** oder die goldene Taste öffnet den Beleg. Lies die Anschrift, wiege das Paket, gleiche den Eintrag im Paketbuch ab und suche unten im Lager den passenden Postsack. Bei einer falschen Antwort bekommst du einen Hinweis und kannst es direkt erneut versuchen.
+[Postdienst starten](https://trapanotto.github.io/titanic/?weg=post) oder im Deckplan **Postdienst · 5 Aufgaben** wählen. In diesem erfundenen Spielauftrag begleitest du eine Sendung vom Sortierfach bis zum Kettenzug. Folge dem Pfeil und drehe dich zum Arbeitsplatz. **R** oder die goldene Taste öffnet den Beleg. Lies die Anschrift, wiege das Paket, gleiche den Eintrag im Paketbuch ab und suche unten im Lager den passenden Postsack. Bei einer falschen Antwort bekommst du einen Hinweis und kannst es direkt erneut versuchen.
 
 **Fortsetzen** führt zur offenen Aufgabe. Am Kettenzug hebt sich der Postsack und die Reise bekommt einen Eintrag im **Reisetagebuch**. Solange der Eintrag noch fehlt, lässt sich der Auftrag auch dort starten.
 
 ### Bäderrunde auf dem F-Deck
 
-Öffne im Deckplan **Bäderrunde · 4 Stationen** oder [starte direkt am Trinkbrunnen](http://127.0.0.1:4188/?weg=baeder). Öffne und schließe den Brunnen mit **R** oder der goldenen Taste. Folge dem Pfeil ins Dampfbad und über den Treppenabsatz zur zweiten Dusche im Schwimmbad. Steige zum Abschluss ins Becken und mit derselben Taste wieder heraus. **Fortsetzen** führt zur offenen Station zurück.
+Öffne im Deckplan **Bäderrunde · 4 Stationen** oder [starte direkt am Trinkbrunnen](https://trapanotto.github.io/titanic/?weg=baeder). Öffne und schließe den Brunnen mit **R** oder der goldenen Taste. Folge dem Pfeil ins Dampfbad und über den Treppenabsatz zur zweiten Dusche im Schwimmbad. Steige zum Abschluss ins Becken und mit derselben Taste wieder heraus. **Fortsetzen** führt zur offenen Station zurück.
 
 ### Training im Gymnastikraum
 
-Wähle im Deckplan **Training · 4 Geräte** oder öffne die [lokale Trainingsrunde](http://127.0.0.1:4188/?weg=training) und drücke **Training starten**. Der Pfeil führt zum Fahrrad, zum mechanischen Kamel, zum Rudergerät und zum mechanischen Pferd. Probiere das angezeigte Gerät mit **R** oder der goldenen Taste aus. Stehe mit derselben Taste wieder auf, um die Station abzuschließen. Bei mehreren Geräten desselben Typs kannst du frei wählen. **Fortsetzen** führt nach einer Pause zur offenen Aufgabe.
+Wähle im Deckplan **Training · 4 Geräte** oder öffne die [Trainingsrunde](https://trapanotto.github.io/titanic/?weg=training) und drücke **Training starten**. Der Pfeil führt zum Fahrrad, zum mechanischen Kamel, zum Rudergerät und zum mechanischen Pferd. Probiere das angezeigte Gerät mit **R** oder der goldenen Taste aus. Stehe mit derselben Taste wieder auf, um die Station abzuschließen. Bei mehreren Geräten desselben Typs kannst du frei wählen. **Fortsetzen** führt nach einer Pause zur offenen Aufgabe.
 
 ### Heizerrunde im Kesselraum 3
 
-[Heizerrunde lokal starten](http://127.0.0.1:4188/?weg=heizer) bringt dich direkt vor den ersten Kessel. Über **M → Heizerrunde · 3 Feuerstände** kannst du auch von deinem aktuellen Standort aus losgehen.
+[Heizerrunde starten](https://trapanotto.github.io/titanic/?weg=heizer) bringt dich direkt vor den ersten Kessel. Über **M → Heizerrunde · 3 Feuerstände** kannst du auch von deinem aktuellen Standort aus losgehen.
 
 Öffne und schließe mit **R** oder der goldenen Taste jeweils die mittlere Feuertür. Der Wegpfeil führt dich von Feuerstand 3.3 zum nächsten Kessel und dann durch den Zwischenraum auf dessen Rückseite. Erst das Schließen der richtigen Tür zählt. **Fortsetzen** führt zur offenen Aufgabe zurück. Die Runde ist eine erfundene Erkundungsaufgabe.
 
@@ -62,7 +74,7 @@ Der Browserlauf `node tests/isolated.mjs fireRound` prüft den Fußweg, alle dre
 
 ### Brückenwache mit fünf Aufgaben
 
-[Brückenwache lokal starten](http://127.0.0.1:4188/?weg=wache) oder unterwegs im Deckplan **Brückenwache · 5 Aufgaben** wählen. Drehe das Steuerrad, lies am Kartentisch die Mittagsposition ab, bediene den Maschinentelegrafen, peile an Backbord und sende den Schiffsnamen als Lichtsignal.
+[Brückenwache starten](https://trapanotto.github.io/titanic/?weg=wache) oder unterwegs im Deckplan **Brückenwache · 5 Aufgaben** wählen. Drehe das Steuerrad, lies am Kartentisch die Mittagsposition ab, bediene den Maschinentelegrafen, peile an Backbord und sende den Schiffsnamen als Lichtsignal.
 
 Folge dem Wegpfeil bis zum Instrument. Bleib bei „Zum Instrument drehen“ stehen und richte den Blick in Pfeilrichtung. Mit **R** oder der goldenen Taste am Handy bedienst du das Instrument. Erst dann beginnt die nächste Aufgabe. Über **Fortsetzen** lässt sich eine unterbrochene Wache wieder aufnehmen. Die Übung ist für den Rundgang erfunden.
 
@@ -84,49 +96,60 @@ Am Sekretär im Schreibzimmer auf A mit **R** einen kurzen Text schreiben. Die V
 
 GitHub Pages veröffentlicht den Neubau aus [main](https://github.com/Trapanotto/titanic/tree/main). Die [vorherige Version](https://github.com/Trapanotto/titanic/tree/codex/main-vor-neubau-a23a34b) bleibt im Archiv verfügbar.
 
-## Auf diesem Rechner
+## Wege durch das Schiff
 
-Die folgenden Beispiele verwenden die [lokale Vorschau](http://127.0.0.1:4188/). Die Anleitung für die Vorschau und die [Entwicklungsfassung](http://127.0.0.1:5188/) steht unter [Start und Build](#start-und-build).
+Die Links öffnen die öffentliche Version. Wähle im Hauptmenü das angezeigte Ziel. Hinweise für die lokale Entwicklung stehen unter [Start und Build](#start-und-build).
 
 ### Direkt ausprobieren
 
 Der Ladebalken folgt dem Einlesen der Texturen, dem Aufbau von Schiff und Besatzung sowie der ersten berechneten Kameraansicht. Das Menü zeigt das dreidimensionale Schiff in der Abenddämmerung. Der Pausenknopf oben hält die Animation an. Bei reduzierter Bewegung im Betriebssystem bleibt die Kamera ruhig, während sich Wasser und Rauch weiter bewegen.
 
-* [Vom Zahlmeister zur Morsetaste](http://127.0.0.1:4188/?raum=zahlmeister&blick=rohrpost&ziel=morsetaste) führt vom Schalter auf C zur [Marconi-Station](WIRELESS.md). Mit **R** lassen sich die Rohrpost und die Morsetaste bedienen.
-* [Vom Sortierraum ins Postlager](http://127.0.0.1:4188/?raum=schiffspost&ziel=kettenzug) führt über die interne Treppe vom G-Deck hinunter auf Orlop. Am anderen Ende des Lagers führt eine zweite Tür auf den Gang. Die [Schiffspost und die sechs Vorratskammern](POST.md) sind einzeln begehbar.
-* [Vom Café Parisien zum Restaurant](http://127.0.0.1:4188/?raum=paris&ziel=tischfuerzwei) führt durch die verglaste Schiebetür. Der [Speisesaal auf F](DRITTE-KLASSE.md) ist sowohl vom F-Deck als auch von der [Scotland Road auf E](http://127.0.0.1:4188/?raum=scotlandroad&ziel=fruehstueckskarte) erreichbar.
-* Die [Quartiere](QUARTIERE.md) sind über die [Mannschaftsräume auf E](http://127.0.0.1:4188/?raum=mannschaft) und die [Mehrbettkabinen auf G](http://127.0.0.1:4188/?raum=mehrbettkabinen&blick=sechsbettkabine) erreichbar. Der Deckplan enthält außerdem die [medizinischen Räume](LAZARETT.md), [Küchen und Anrichten](KUECHEN.md) sowie [Laderäume](LADERAEUME.md).
+* [Vom Zahlmeister zur Morsetaste](https://trapanotto.github.io/titanic/?raum=zahlmeister&blick=rohrpost&ziel=morsetaste) führt vom Schalter auf C zur [Marconi-Station](WIRELESS.md). Mit **R** lassen sich die Rohrpost und die Morsetaste bedienen.
+* [Vom Sortierraum ins Postlager](https://trapanotto.github.io/titanic/?raum=schiffspost&ziel=kettenzug) führt über die interne Treppe vom G-Deck hinunter auf Orlop. Am anderen Ende des Lagers führt eine zweite Tür auf den Gang. Die [Schiffspost und die sechs Vorratskammern](POST.md) sind einzeln begehbar.
+* [Vom Café Parisien zum Restaurant](https://trapanotto.github.io/titanic/?raum=paris&ziel=tischfuerzwei) führt durch die verglaste Schiebetür. Der [Speisesaal auf F](DRITTE-KLASSE.md) ist sowohl vom F-Deck als auch von der [Scotland Road auf E](https://trapanotto.github.io/titanic/?raum=scotlandroad&ziel=fruehstueckskarte) erreichbar.
+* Die [Quartiere](QUARTIERE.md) sind über die [Mannschaftsräume auf E](https://trapanotto.github.io/titanic/?raum=mannschaft) und die [Mehrbettkabinen auf G](https://trapanotto.github.io/titanic/?raum=mehrbettkabinen&blick=sechsbettkabine) erreichbar. Der Deckplan enthält außerdem die [medizinischen Räume](LAZARETT.md), [Küchen und Anrichten](KUECHEN.md) sowie [Laderäume](LADERAEUME.md).
 
-* [Vom Steuerbordcafé in den Rauchsalon](http://127.0.0.1:4188/?raum=veranda&ziel=kohlenfeuer) führt über die achtere Promenade zum Backbordcafé und durch die Drehtür. Auf dem Weg genügt es, dem Pfeil mit **W** zu folgen und mit der Maus zu lenken.
-* [Vom Schreibzimmer in den Salon](http://127.0.0.1:4188/?raum=schreibzimmer&ziel=salon) führt durch einen gemeinsamen Gang. Am Sekretär lässt sich mit **R** ein Brief schreiben.
-* Auf dem Bootsdeck kann man [am Steuer beginnen](http://127.0.0.1:4188/?raum=bruecke&ziel=gymnastik), am Telegrafen Befehle einstellen und im [Gymnastikraum](http://127.0.0.1:4188/?raum=gymnastik) ein Gerät ausprobieren. In der [Bibliothek auf C](http://127.0.0.1:4188/?raum=bibliothek) liegen vier Bücher zum Aufklappen.
-* Der [Weg von Kesselraum 1 nach Kesselraum 6](http://127.0.0.1:4188/?raum=kesselraum1&ziel=kesselraum6) führt direkt durch die Querbunker. Der [Weg vom Feuerstand zum Manöverstand](http://127.0.0.1:4188/?raum=kesselraum2&blick=feuerstand23achtern&ziel=manoeverstand) führt durch Schott K. Vor den [Feuerungen](SCOTCH.md) öffnet und schließt **R** die Tür.
+* [Vom Steuerbordcafé in den Rauchsalon](https://trapanotto.github.io/titanic/?raum=veranda&ziel=kohlenfeuer) führt über die achtere Promenade zum Backbordcafé und durch die Drehtür. Auf dem Weg genügt es, dem Pfeil mit **W** zu folgen und mit der Maus zu lenken.
+* [Vom Schreibzimmer in den Salon](https://trapanotto.github.io/titanic/?raum=schreibzimmer&ziel=salon) führt durch einen gemeinsamen Gang. Am Sekretär lässt sich mit **R** ein Brief schreiben.
+* Auf dem Bootsdeck kann man [am Steuer beginnen](https://trapanotto.github.io/titanic/?raum=bruecke&ziel=gymnastik), am Telegrafen Befehle einstellen und im [Gymnastikraum](https://trapanotto.github.io/titanic/?raum=gymnastik) ein Gerät ausprobieren. In der [Bibliothek auf C](https://trapanotto.github.io/titanic/?raum=bibliothek) liegen vier Bücher zum Aufklappen.
+* Der [Weg von Kesselraum 1 nach Kesselraum 6](https://trapanotto.github.io/titanic/?raum=kesselraum1&ziel=kesselraum6) führt direkt durch die Querbunker. Der [Weg vom Feuerstand zum Manöverstand](https://trapanotto.github.io/titanic/?raum=kesselraum2&blick=feuerstand23achtern&ziel=manoeverstand) führt durch Schott K. Vor den [Feuerungen](SCOTCH.md) öffnet und schließt **R** die Tür.
 
-Ein Klick auf die erste Schaltfläche im Hauptmenü startet den Rundgang mit Wegpfeil. Für eine kurze Strecke eignet sich [von der Freitreppe auf D durch den Empfang zum Speisesaal](http://127.0.0.1:4188/?treppe=D&blick=empfang&ziel=speisesaal). Der [Weg vom Kühlraum auf F zum Speisesaal auf D](http://127.0.0.1:4188/?raum=bad&blick=kuehlraum&ziel=speisesaal) führt über E. Weitere Beispiele sind [Schwimmbad bis Umkleide 13](http://127.0.0.1:4188/?raum=schwimmbad&ziel=Umkleide13) und [C41 bis B51](http://127.0.0.1:4188/?kabine=C41&blick=spiegel&ziel=B51). Die Entfernung gilt für die gerade angezeigte Etappe.
+Ein Klick auf den angezeigten Rundgang im Hauptmenü startet den Rundgang mit Wegpfeil. Für eine kurze Strecke eignet sich [von der Freitreppe auf D durch den Empfang zum Speisesaal](https://trapanotto.github.io/titanic/?treppe=D&blick=empfang&ziel=speisesaal). Der [Weg vom Kühlraum auf F zum Speisesaal auf D](https://trapanotto.github.io/titanic/?raum=bad&blick=kuehlraum&ziel=speisesaal) führt über E. Weitere Beispiele sind [Schwimmbad bis Umkleide 13](https://trapanotto.github.io/titanic/?raum=schwimmbad&ziel=Umkleide13) und [C41 bis B51](https://trapanotto.github.io/titanic/?kabine=C41&blick=spiegel&ziel=B51). Die Entfernung gilt für die gerade angezeigte Etappe.
 
-* [Freitreppe auf dem Bootsdeck](http://127.0.0.1:4188/?treppe=Boot) öffnet den oberen Eingang. Neben dem Geländer beginnen die beiden Läufe zur Uhr. Für einen vollständigen Abstieg mit **M** nach „Freitreppe F-Deck“ suchen und **Zu Fuß** wählen. Auf F geht es links und rechts der Gangtür zum [Schwimmbad](http://127.0.0.1:4188/?raum=schwimmbad) und zum [türkischen Bad](http://127.0.0.1:4188/?raum=bad).
-* Auf dem [A-Deck](http://127.0.0.1:4188/?treppe=A) zur linken Wand drehen, vor ein Aufzugsgitter treten, **R** drücken und D auswählen. Am [Absatz auf D](http://127.0.0.1:4188/?treppe=D) führt die offene Halle gegenüber der Treppe in den [Empfangssalon](http://127.0.0.1:4188/?raum=empfang). **R** an der Klavierbank setzt die Musik in Gang.
+* [Freitreppe auf dem Bootsdeck](https://trapanotto.github.io/titanic/?treppe=Boot) öffnet den oberen Eingang. Neben dem Geländer beginnen die beiden Läufe zur Uhr. Für einen vollständigen Abstieg mit **M** nach „Freitreppe F-Deck“ suchen und **Zu Fuß** wählen. Auf F geht es links und rechts der Gangtür zum [Schwimmbad](https://trapanotto.github.io/titanic/?raum=schwimmbad) und zum [türkischen Bad](https://trapanotto.github.io/titanic/?raum=bad).
+* Auf dem [A-Deck](https://trapanotto.github.io/titanic/?treppe=A) zur linken Wand drehen, vor ein Aufzugsgitter treten, **R** drücken und D auswählen. Am [Absatz auf D](https://trapanotto.github.io/titanic/?treppe=D) führt die offene Halle gegenüber der Treppe in den [Empfangssalon](https://trapanotto.github.io/titanic/?raum=empfang). **R** an der Klavierbank setzt die Musik in Gang.
 * Über **M → Zu Fuß** kannst du auch innerhalb eines Bereichs die Ebene wechseln. Suche in der Schiffspost nach „Postlager auf Orlop“ oder auf dem Squashplatz nach „Squashgalerie“. Der Pfeil begleitet dich bis zum Treppenabsatz. In der Maschinenanlage kannst du einzelne Kesselräume als Ziel wählen.
 * Auf **M → Freies Ziel wählen** einen Bereich auswählen, mit Mausrad oder Plus und Minus vergrößern und einen freien Punkt anklicken. Auf dem Handy kannst du den Grundriss mit zwei Fingern vergrößern und mit einem Finger verschieben. Erst ein einzelnes Tippen wählt das Ziel. Beim Zoomen und Verschieben zeichnet der Plan nur die sichtbaren Kabinen und Hindernisse und bündelt schnelle Eingaben pro Bild. **Zu Fuß** startet den Kompass. Mit **Punkt merken** speicherst du das Ziel. Im Grundriss tragen gemerkte Punkte dieselben Nummern wie im Deckplan. Tippe eine Nummer an oder wähle oben unter **Gemerkte Punkte** ein Ziel auf einem anderen Deck. Der Plan zeigt dann automatisch den passenden Bereich. Innerhalb des aktuellen Grundrisses zeigt eine Linie den Weg um die Hindernisse.
-* Auf [F-Deck](http://127.0.0.1:4188/?treppe=F) mit **M** beispielsweise „Umkleide 13“, „Dusche 2“ oder „Kühlraum“ suchen und **Zu Fuß** wählen. Im Schwimmbad mit Blick zum Wasser über **R** einsteigen. Im Kühlraum steht neben dem Spiegel ein Trinkbrunnen mit drehbarem Handrad.
-* Die beiden Türen neben der Tapisserie öffnen den [Speisesaal](http://127.0.0.1:4188/?raum=speisesaal). Vor dem Buffet unter der Uhr öffnet **R** die Speisekarte.
+* Auf [F-Deck](https://trapanotto.github.io/titanic/?treppe=F) mit **M** beispielsweise „Umkleide 13“, „Dusche 2“ oder „Kühlraum“ suchen und **Zu Fuß** wählen. Im Schwimmbad mit Blick zum Wasser über **R** einsteigen. Im Kühlraum steht neben dem Spiegel ein Trinkbrunnen mit drehbarem Handrad.
+* Die beiden Türen neben der Tapisserie öffnen den [Speisesaal](https://trapanotto.github.io/titanic/?raum=speisesaal). Vor dem Buffet unter der Uhr öffnet **R** die Speisekarte.
 
-* [Privatpromenade B51](http://127.0.0.1:4188/?kabine=B51&blick=promenade) startet im verglasten Wandelgang. Vor einem Fenster mit R den Schieber absenken. Der Weg zum öffentlichen Gang führt über den Salon oder durch die vordere Doppeltür in die Einschiffung.
-* [B52](http://127.0.0.1:4188/?kabine=B52), [C55](http://127.0.0.1:4188/?kabine=C55) und [C62](http://127.0.0.1:4188/?kabine=C62) öffnen die drei anderen Salons. M zeigt zusätzlich einen anklickbaren Detailplan mit dem Standort.
-* [C41 am Spiegel](http://127.0.0.1:4188/?kabine=C41&blick=spiegel) öffnet den Rundgang nach Klick auf „C41 betreten“ am Waschtisch. Mit R das Wasser aufdrehen, seitlich gehen und dabei das Spiegelbild beobachten.
-* In [C45](http://127.0.0.1:4188/?kabine=C45) bis neben das Bett gehen, zur Wand drehen und mit R die Oberkoje ausklappen. In [C40](http://127.0.0.1:4188/?kabine=C40) lässt sich das Sofa zum Schlafplatz umbauen.
+* [Privatpromenade B51](https://trapanotto.github.io/titanic/?kabine=B51&blick=promenade) startet im verglasten Wandelgang. Vor einem Fenster mit R den Schieber absenken. Der Weg zum öffentlichen Gang führt über den Salon oder durch die vordere Doppeltür in die Einschiffung.
+* [B52](https://trapanotto.github.io/titanic/?kabine=B52), [C55](https://trapanotto.github.io/titanic/?kabine=C55) und [C62](https://trapanotto.github.io/titanic/?kabine=C62) öffnen die drei anderen Salons. M zeigt zusätzlich einen anklickbaren Detailplan mit dem Standort.
+* [C41 am Spiegel](https://trapanotto.github.io/titanic/?kabine=C41&blick=spiegel) öffnet den Rundgang nach Klick auf „C41 betreten“ am Waschtisch. Mit R das Wasser aufdrehen, seitlich gehen und dabei das Spiegelbild beobachten.
+* In [C45](https://trapanotto.github.io/titanic/?kabine=C45) bis neben das Bett gehen, zur Wand drehen und mit R die Oberkoje ausklappen. In [C40](https://trapanotto.github.io/titanic/?kabine=C40) lässt sich das Sofa zum Schlafplatz umbauen.
 * Auf dem Bootsdeck zwischen den Rettungsbootgruppen an die offene Reling gehen und die Leertaste drücken. Nach dem Eintauchen mit WASD schwimmen und mit R an Bord zurückkehren.
 
 ## Start und Build
 
-Mit einer aktuellen Node-Version, hier getestet mit 26.15.0, im Projektverzeichnis ausführen.
+Für die lokale Entwicklung benötigst du Node.js 22.18 oder neuer. Führe im Projektverzeichnis diese Befehle aus.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-`npm run build` prüft TypeScript und erstellt die statische Website in `dist/`. `npm run preview` bedient diesen Ordner lokal. Für beide Server wird ausschließlich die IPv4-Loopback-Adresse verwendet. Die Seite über HTTP öffnen, da das direkte Öffnen der HTML-Datei den Modulimport einschränkt.
+`npm run build` prüft TypeScript und erstellt die statische Website in `dist/`. `npm run preview` bedient diesen Ordner lokal. Die [Entwicklungsfassung](http://127.0.0.1:5188/) und die [lokale Vorschau](http://127.0.0.1:4188/) sind nur auf diesem Rechner erreichbar. Die Seite über HTTP öffnen, da das direkte Öffnen der HTML-Datei den Modulimport einschränkt.
+
+### Prüfung vor der Veröffentlichung
+
+```sh
+npm test
+npm run build
+node node_modules/playwright-core/cli.js install --only-shell chromium
+npm run test:pages
+```
+
+Der Browser-Test startet einen eigenen Vorschau-Server für `dist/` unter `/titanic/`. Er hält eine Textur zurück und prüft während des Ladens das mobile Menü, die Missionsfilter und den Transfer eines vorbereiteten Spielstands auf den Desktop. Auf einem Rechner mit WebGL spielt `BROWSER=msedge npm run test:pages -- --play` zusätzlich die erste Funkübung in Edge und setzt sie nach dem Transfer am Desktop fort. Der [Pages-Workflow](.github/workflows/pages.yml) prüft Pull Requests nach `main`. Nur ein erfolgreicher Lauf auf `main` darf das geprüfte Artefakt veröffentlichen. Schreibrechte für Pages erhält ausschließlich der Deployment-Job.
 
 ## Rundgang
 
@@ -192,13 +215,13 @@ Die Gänge, Treppen, vier großen Suiten und die meisten Kabinen liegen in zusam
 
 ### Sicht aufs Schiff
 
-Von der Promenade aus sieht man in der Nähe von [A29](http://127.0.0.1:4188/?kabine=A29) den Schreibtisch, den Schrank und die Tür. Beim seitlichen Gehen verschieben sie sich hinter dem Fensterrahmen. Aus der Kabine sieht man die geschützte Promenade und dahinter das Meer.
+Von der Promenade aus sieht man in der Nähe von [A29](https://trapanotto.github.io/titanic/?kabine=A29) den Schreibtisch, den Schrank und die Tür. Beim seitlichen Gehen verschieben sie sich hinter dem Fensterrahmen. Aus der Kabine sieht man die geschützte Promenade und dahinter das Meer.
 
 Direkte Einstiege führen in die [Kapitänskajüte](https://trapanotto.github.io/titanic/?raum=kapitaenskajuete), den [Kartenraum](https://trapanotto.github.io/titanic/?raum=kartenraum), das [Privatbad des Kapitäns](https://trapanotto.github.io/titanic/?raum=privatbaddeskapitaens) und die [Offiziersmesse](https://trapanotto.github.io/titanic/?raum=offiziersmesse). Mit `?raum=` lassen sich auch weitere eindeutig benannte Räume öffnen. Für den Weg zu Fuß wählt man `?ziel=` mit dem Raumnamen.
 
 Auf Bootsdeck und A sind 131 Fenster zugeordnet. 49 zeigen einzelne Räume, 42 die Gänge und 40 größere Bereiche wie den Gymnastikraum und das Treppenhaus. Der Blick verwendet die Raumgeometrie des Rundgangs. In den Einzelräumen und Gängen wird auch der Gegenblick aufs Deck berechnet. Bei großer Entfernung und an den übrigen Fenstern bleibt die Darstellung vereinfacht. Die Anordnung folgt dem spielbaren Grundriss.
 
-Der [Weg zum Rauchzimmer der Ingenieure](http://127.0.0.1:4188/?ziel=rauchzimmer-der-ingenieure) führt über einen der 32 seitlichen Zugänge zum Längsgang. Die [Prüfung der Raumfolge](STATIONEN.md) beschreibt den Abgleich mit den Deckplänen und die Grenzen des Modells.
+Der [Weg zum Rauchzimmer der Ingenieure](https://trapanotto.github.io/titanic/?ziel=rauchzimmer-der-ingenieure) führt über einen der 32 seitlichen Zugänge zum Längsgang. Die [Prüfung der Raumfolge](STATIONEN.md) beschreibt den Abgleich mit den Deckplänen und die Grenzen des Modells.
 
 ### Umfang und Grenzen
 
@@ -236,7 +259,7 @@ Auf dem Handy bremst vor allem der Prozessor: Jeder einzelne Zeichenaufruf koste
 
 Auf dem Handy und beim Start in **Niedrig** lädt das Spiel die sieben [Kopfmodelle](tools/heads/README.md) in einer kleineren Fassung. Die Geometrie für diese Qualitätsstufe bleibt unverändert. Die sieben Dateien umfassen zusammen 1,81 MB statt 2,97 MB. Das spart beim ersten Laden rund 1,16 MB. Diese Stufe überspringt auch die ungenutzte Wimperntextur. Sobald die Pflichtbilder bereit sind, wartet das Spiel nach jeder fertig geladenen Kopfdatei noch höchstens zwei Sekunden auf die nächste. Fehlt ein einzelnes Modell oder dessen Hauttextur, wechseln nur die betroffenen Figuren zum einfacheren Porträt. Fehlen die gemeinsamen Augen- oder Haartexturen, gilt der Ersatz für alle.
 
-Der Ladebalken zählt geladene Bytes und vorbereitete Räume. Die Anzeige bündelt parallele Downloads pro Bildschirmbild. Bei einem erneuten Versuch zählt sie bereits empfangene Dateiteile nur einmal. Screenreader erhalten den Namen des Ladeschritts erst wieder, wenn er sich ändert. Das Startbild erscheint, sobald Schiff und Meer bereit sind, und wartet nur auf die Shader dieses einen Bildes. Räume und Fensterblicke folgen mit eigener Prozentanzeige unter dem Menü. Die Landschaftsgemälde laden unabhängig davon. Bei langsamer Verbindung hängen zunächst dunkle Leinwände in den Rahmen. Die Bilder erscheinen nach dem Laden auch während des Rundgangs. Auch Bildschirme beginnen mit dem kleinen Himmel (1,3 MB) und tauschen ihn später gegen den großen (4,8 MB). Eisberg, Stuck und die Bronzefigur der Treppe berechnet ein Worker neben der Seite (`src/aside.ts`). Bleibt ein Worker 20 Sekunden lang ohne Ergebnis oder blockiert der Browser ihn, berechnet das Spiel die fehlenden Modelle bei Bedarf selbst. Weitere Räume bereitet das Spiel beim ersten Betreten vor. So lange bleibt das vorige Bild stehen, und Türen öffnen erst danach. Was zum Ort gehört, aber noch nicht zu sehen ist, etwa der nächste Treppenabsatz, übersetzt der Treiber schon beim Gehen (`src/foresight.ts`). Die Suche nach noch fehlenden Shadern läuft in kleinen Schritten. Nach jeweils 32 Schritten prüft sie, ob bereits 0,65 Millisekunden vergangen sind. Spätestens nach 512 Schritten setzt sie beim nächsten Renderdurchlauf fort. Dunkle Lampen halten die Lampenzahl auf wenigen Stufen, damit nicht jedes Deck eigene Shader braucht (`src/evenLamps.ts`). Der Film zeigt keine Räume und wartet deshalb nicht auf sie: Wer ihn gleich wählt, sieht ihn sofort, und die Räume folgen im Menü danach. Bricht ein Download ab oder bleibt zwölf Sekunden lang stumm, fordert ihn die Seite neu an. Fehlen danach nur Gemälde oder Köpfe, beginnt die Reise mit einfachem Ersatz.
+Der Ladebalken zählt geladene Bytes und vorbereitete Räume. Die Anzeige bündelt parallele Downloads pro Bildschirmbild. Bei einem erneuten Versuch zählt sie bereits empfangene Dateiteile nur einmal. Screenreader erhalten den Namen des Ladeschritts erst wieder, wenn er sich ändert. Das Menü verwendet zunächst ein Standbild aus dem Spiel und wechselt zur bewegten Ansicht, sobald Schiff und Meer bereit sind. Räume und Fensterblicke folgen mit eigener Prozentanzeige unter dem Menü. Die Landschaftsgemälde laden unabhängig davon. Bei langsamer Verbindung hängen zunächst dunkle Leinwände in den Rahmen. Die Bilder erscheinen nach dem Laden auch während des Rundgangs. Touchgeräte ohne Mauszeiger verwenden kompakte Materialbilder und einen Himmel von 0,34 MB (`node tools/pack.mjs --mobile`). Am Desktop sind es zunächst 1,26 MB für den Himmel. Erst bei hoher Grafikqualität im Freien oder im Film lädt eine detailliertere Fassung nach (1,26 MB mobil, 4,79 MB am Desktop). Eisberg, Stuck und die Bronzefigur der Treppe berechnet ein Worker neben der Seite (`src/aside.ts`). Bleibt ein Worker 20 Sekunden lang ohne Ergebnis oder blockiert der Browser ihn, berechnet das Spiel die fehlenden Modelle bei Bedarf selbst. Weitere Räume bereitet das Spiel beim ersten Betreten vor. So lange bleibt das vorige Bild stehen, und Türen öffnen erst danach. Was zum Ort gehört, aber noch nicht zu sehen ist, etwa der nächste Treppenabsatz, übersetzt der Treiber schon beim Gehen (`src/foresight.ts`). Die Suche nach noch fehlenden Shadern läuft in kleinen Schritten. Nach jeweils 32 Schritten prüft sie, ob bereits 0,65 Millisekunden vergangen sind. Spätestens nach 512 Schritten setzt sie beim nächsten Renderdurchlauf fort. Dunkle Lampen halten die Lampenzahl auf wenigen Stufen, damit nicht jedes Deck eigene Shader braucht (`src/evenLamps.ts`). Der Film zeigt keine Räume und wartet deshalb nicht auf sie: Wer ihn gleich wählt, sieht ihn sofort, und die Räume folgen im Menü danach. Bricht ein Download ab oder bleibt zwölf Sekunden lang stumm, fordert ihn die Seite neu an. Fehlen danach nur Gemälde oder Köpfe, beginnt die Reise mit einfachem Ersatz.
 
 Die unverkleinerten Bildtafeln und der HDR-Himmel liegen in `originals/`. Nach einer Änderung erzeugt `node tools/pack.mjs` daraus die WebP-Dateien in `public/`. Die dabei ausgegebenen Dateigrößen gehören in die Liste in `src/assets.ts`.
 

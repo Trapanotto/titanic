@@ -3,8 +3,12 @@
 // ordinary picture: the shared exponents stand below the colours. The last
 // line lists the sizes that the loading bar in src/assets.ts counts against.
 import { chromium } from 'playwright-core'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
+// --mobile builds only the smaller touch-device atlases and HDR sky.
+const mobile = process.argv.includes('--mobile')
+const prefix = mobile ? 'mobile/' : ''
+await mkdir('public/' + prefix, { recursive: true })
 const pictures = ['atelier', 'yard', 'cast', 'backs', 'portraits', 'coats', 'trims', 'cabinet']
 const browser = await chromium.launch({ channel: process.env.BROWSER || 'msedge', headless: true })
 const sizes = {}
@@ -27,25 +31,31 @@ try {
   })
   const save = async (name, data) => {
     const bytes = Buffer.from(data, 'base64')
-    await writeFile('public/' + name, bytes)
-    sizes[name] = bytes.length
+    await writeFile('public/' + prefix + name, bytes)
+    sizes[prefix + name] = bytes.length
   }
   for (const name of pictures)
     await save(
       name + '.webp',
-      await page.evaluate(async (name) => {
-        const image = new Image()
-        image.src = '/' + name + '.png'
-        await image.decode()
-        const canvas = new OffscreenCanvas(image.width, image.height)
-        canvas.getContext('2d').drawImage(image, 0, 0)
-        return text(await canvas.convertToBlob({ type: 'image/webp', quality: 0.95 }))
-      }, name),
+      await page.evaluate(
+        async ({ name, mobile }) => {
+          const image = new Image()
+          image.src = '/' + name + '.png'
+          await image.decode()
+          const scale = mobile ? 0.75 : 1
+          const canvas = new OffscreenCanvas(image.width * scale, image.height * scale)
+          canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+          return text(await canvas.convertToBlob({ type: 'image/webp', quality: mobile ? 0.72 : 0.95 }))
+        },
+        { name, mobile },
+      ),
     )
-  for (const [name, step] of [
-    ['sky.webp', 1],
-    ['sky-small.webp', 2],
-  ])
+  for (const [name, step] of mobile
+    ? [['sky.webp', 4]]
+    : [
+        ['sky.webp', 1],
+        ['sky-small.webp', 2],
+      ])
     await save(
       name,
       await page.evaluate(async (step) => {

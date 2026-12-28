@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build --base=./",
     "preview": "vite preview --host 127.0.0.1 --port 4188 --strictPort",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:pages": "node tests/pages.mjs",
     "test:browser": "node tests/journey.mjs",
     "test:tour": "node tests/boarding.mjs && node tests/cabin.mjs",
     "test:all-tours": "node tests/isolated.mjs",

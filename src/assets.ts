@@ -4,6 +4,16 @@ import { screenPass } from './temporal.ts'
 // Everything the ship needs before it can sail, with its size in bytes as
 // printed by tools/pack.mjs. The loading bar counts what has really arrived.
 const sizes = {
+  'mobile/atelier.webp': 185252,
+  'mobile/backs.webp': 43318,
+  'mobile/cabinet.webp': 152434,
+  'mobile/cast.webp': 44092,
+  'mobile/coats.webp': 106946,
+  'mobile/portraits.webp': 75552,
+  'mobile/sky.webp': 338948,
+  'mobile/trims.webp': 200822,
+  'mobile/yard.webp': 83454,
+
   'atelier.webp': 831208,
   'yard.webp': 568354,
   'cast.webp': 216990,
@@ -164,8 +174,8 @@ export async function picture(name: File) {
 // The sky file holds colours above and their shared exponents below. The
 // graphics card multiplies them out in one draw. Doing it there is quick, and
 // browsers that blur canvas read-outs for privacy cannot damage the exponents.
-export async function skyPicture(small: boolean) {
-  const blob = await asset(small ? 'sky-small.webp' : 'sky.webp')
+export async function skyPicture(size: 'mobile' | 'small' | 'full') {
+  const blob = await asset(size === 'mobile' ? 'mobile/sky.webp' : size === 'small' ? 'sky-small.webp' : 'sky.webp')
   return createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
 }
 export function unpackSky(renderer: T.WebGLRenderer, image: ImageBitmap, into?: T.WebGLRenderTarget) {

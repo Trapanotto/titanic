@@ -39,7 +39,8 @@ export const missions = [
     start: radioDesk,
     count: lessons.length,
     description: 'Entziffere zwei Rufzeichen und morse die Antwort der Titanic.',
-    drawing: '<circle cx="16" cy="11" r="2"/><path d="M11 6a7 7 0 0 0 0 10m10-10a7 7 0 0 1 0 10M7 2a13 13 0 0 0 0 18M25 2a13 13 0 0 1 0 18M10 30l6-17 6 17M12 25h8"/>',
+    drawing:
+      '<circle cx="16" cy="11" r="2"/><path d="M11 6a7 7 0 0 0 0 10m10-10a7 7 0 0 1 0 10M7 2a13 13 0 0 0 0 18M25 2a13 13 0 0 1 0 18M10 30l6-17 6 17M12 25h8"/>',
   },
   {
     id: 'proviant',
@@ -151,7 +152,7 @@ export function missionPanel(book: MissionBook) {
       const done = book.finished.has(m.id)
       const current = progress && new m.route(progress.index).mark!.label
       const label = progress ? 'Fortsetzen' : done ? 'Erneut spielen' : 'Starten'
-      return `<article>
+      return `<article data-open="${!!progress}" data-done="${done}">
       <div class="mission-top"><svg viewBox="0 0 32 32" aria-hidden="true">${m.drawing}</svg>
         <span>${m.deck}</span>${done ? '<b>✓ Erledigt</b>' : ''}</div>
       <h3>${m.title}</h3><p>${m.description}</p>
@@ -165,5 +166,38 @@ export function missionPanel(book: MissionBook) {
   return `<small>R.M.S. Titanic</small><h2 id="modalTitle">Missionen</h2>
     <div id="mission-tally">${book.finished.size} von ${missions.length} abgeschlossen · Jede Mission hat ihren eigenen Spielstand.</div>
     <button data-action="pass">Mein Bordpass · ${book.finished.size} / ${missions.length} Stempel →</button>
-    <div id="missions">${cards}</div>`
+    <div id="mission-filters" role="group" aria-label="Missionen filtern">
+      <button aria-pressed="true" data-filter="all">Alle</button>
+      <button aria-pressed="false" data-filter="open">Begonnen</button>
+      <button aria-pressed="false" data-filter="todo">Offen</button>
+      <button aria-pressed="false" data-filter="done">Erledigt</button>
+    </div>
+    <div id="missions">${cards}</div><p role="status" id="no-missions" hidden></p>`
+}
+
+export function filterMissions(root: HTMLElement, filter: string) {
+  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-filter]'))
+    button.setAttribute('aria-pressed', String(button.dataset.filter === filter))
+  let visible = 0
+  for (const card of root.querySelectorAll<HTMLElement>('#missions article')) {
+    const done = card.dataset.done === 'true'
+    card.hidden =
+      filter === 'open'
+        ? card.dataset.open !== 'true'
+        : filter === 'todo'
+          ? done
+          : filter === 'done'
+            ? !done
+            : false
+    if (!card.hidden) visible++
+  }
+  const note = root.querySelector<HTMLElement>('#no-missions')!
+  note.hidden = visible > 0
+  note.textContent = visible
+    ? ''
+    : filter === 'open'
+      ? 'Keine laufenden Missionen.'
+      : filter === 'todo'
+        ? 'Alle Missionen abgeschlossen.'
+        : 'Noch keine Mission abgeschlossen.'
 }

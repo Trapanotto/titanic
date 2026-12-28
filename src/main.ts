@@ -1,10 +1,12 @@
+import { backupPanel, mountBackup } from './backup.ts'
+import './backup.css'
 import { mountPass, passPanel } from './boardingPass.ts'
 import './boardingPass.css'
 import { RadioDrill, mountRadio, radioPanel } from './radioDrill.ts'
 import './radioDrill.css'
 import { ProvisionRound, provisionPanel, updateBasket } from './provisions.ts'
 import './provisions.css'
-import { missions, MissionBook, missionPanel, type Mission } from './missions.ts'
+import { missions, MissionBook, missionPanel, filterMissions, type Mission } from './missions.ts'
 import './missions.css'
 import { MailRound, mailPanel } from './mailRound.ts'
 import './mailRound.css'
@@ -395,7 +397,7 @@ function visibility() {
   if (world?.state.photo) leavePhoto()
   silence()
   if (!walking()) mouse.release()
-  $('home').classList.remove('arrived', 'sailing')
+  $('home').classList.remove('arrived', 'sailing', 'preparing')
   $('home').hidden = !!active
   $('hud').hidden = !onTour()
   $('cinema').hidden = active !== 'film'
@@ -425,6 +427,7 @@ function advanceMission(current: InstanceType<Mission['route']>) {
 let savedRoute: Navigator | undefined | null = null
 let savedAt = 0
 function updateContinue() {
+  $('mission-count').textContent = missionBook.finished.size + ' / ' + missions.length
   const button = $('continue')
   button.hidden = !lastPosition
   if (lastPosition) button.textContent = 'Fortsetzen · ' + lastPosition.label
@@ -974,6 +977,7 @@ const haste = { film: false }
 // Ship and sea are drawn: show them with the menu, and let a slim bar count
 // the rooms. Whoever has already chosen a tour keeps the full screen.
 function titleReady() {
+  $('prepare-title').textContent = 'Innenräume werden vorbereitet'
   if (loading || active) return
   $('busy').hidden = true
   canvas.style.visibility = 'visible'
@@ -1183,7 +1187,7 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
           : stick
             ? 'Links gehen · Rechts wischen zum Umsehen · Minikarte für Ziele'
             : mouse.available()
-              ? 'WASD gehen · Maus umsehen · M Deckplan · H Hilfe'
+              ? 'WASD gehen · R benutzen · Esc Maus freigeben · M Deckplan'
               : 'WASD gehen · Ziehen zum Umsehen · M Deckplan · H Hilfe'
         $('tip').classList.add('show')
         clearTimeout(tip)
@@ -1501,6 +1505,13 @@ function act(action: string) {
     case 'back':
       if (active === 'orbit' && ashore) void lookOutside()
       else back()
+      break
+    case 'backup':
+      if (!active) {
+        showPanel('backup', backupPanel)
+        mountBackup($('inner'))
+        dialog.scrollTop = 0
+      }
       break
     case 'pass':
       if (dialog.open && (panel === 'history' || panel === 'missions')) {
@@ -1950,6 +1961,10 @@ document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button')
   if (!b) return
   if (b.closest('#radio-practice')) return
+  if (b.dataset.filter && panel === 'missions') {
+    filterMissions($('inner'), b.dataset.filter)
+    return
+  }
   if (b.dataset.passWalk && dialog.open && panel === 'pass') {
     const mission = missions.find((m) => m.id === b.dataset.passWalk)
     if (mission && onTour() && active !== 'orbit') {
@@ -2387,4 +2402,8 @@ function loop(now: number) {
 }
 motionButton()
 visibility()
+// Let visitors choose a destination while WebGL and the rooms are loading.
+$('home').classList.add('preparing')
+$('busy').hidden = true
+$('underway').hidden = false
 requestAnimationFrame(loop)

@@ -107,10 +107,10 @@ function watchCoat(img: ImageBitmap | HTMLImageElement) {
   }
   return c
 }
-export async function materials() {
+export async function materials(compact = false) {
   const [atelier, yard, front, back, portraits, coats, trims, cabinet] = await Promise.all(
     (['atelier', 'yard', 'cast', 'backs', 'portraits', 'coats', 'trims', 'cabinet'] as const).map((name) =>
-      picture(`${name}.webp`),
+      compact ? picture(`mobile/${name}.webp`) : picture(`${name}.webp`),
     ),
   )
   for (const [i, img] of [front, back, portraits, watchCoat(coats)].entries()) {

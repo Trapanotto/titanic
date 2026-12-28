@@ -127,7 +127,8 @@ export async function init(
   // Carving, castings, stucco and ice are worked out beside the page.
   const carved = Promise.all([carveAhead(), modelAhead(), drawAhead()])
   void freezeAhead()
-  const required = Promise.all([skyPicture(true), materials()])
+  const compact = onPhone()
+  const required = Promise.all([skyPicture(compact ? 'mobile' : 'small'), materials(compact)])
   // Start the shared textures before measuring the GPU. Only the head
   // geometry and later stages depend on the selected quality.
   const high = initialQuality()
@@ -137,11 +138,7 @@ export async function init(
   // The rest is not in the title picture and must not hold it up.
   const landing = landingPictures()
   let fullSky: ImageBitmap | undefined
-  if (!onPhone())
-    skyPicture(false).then(
-      (image) => void (fullSky = image),
-      () => {},
-    )
+  let skyRequested = false
   report?.(41, 'Licht und Atlantik')
   if (report) await new Promise(requestAnimationFrame)
   // The scene is multisampled in the HDR target. The canvas only presents
@@ -171,6 +168,15 @@ export async function init(
     panorama = skyTarget.texture
   // Between two pictures the full sky takes the place of the small one.
   function clearSky() {
+    // A menu or a cabin does not need a second panorama. Wait until the
+    // visitor actually goes outside or watches the film in high quality.
+    if (!skyRequested && !submitting && state.high && (state.id === 'film' || outdoor.has(state.id))) {
+      skyRequested = true
+      skyPicture(compact ? 'small' : 'full').then(
+        (image) => void (fullSky = image),
+        () => {},
+      )
+    }
     if (!fullSky || submitting) return
     const image = fullSky
     fullSky = undefined
@@ -1108,7 +1114,6 @@ export async function init(
   }
   function arrival(t: number, reducedMotion = false) {
     packing.work()
-    clearSky()
     renderer.toneMappingExposure = 1.08
     if (state.id !== 'orbit') start('orbit')
     approachAtSea(camera, reducedMotion ? 0 : t)

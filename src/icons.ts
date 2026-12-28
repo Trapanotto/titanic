@@ -1,4 +1,5 @@
 const icons: Record<string, string> = {
+  save: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
   compass:
     '<circle cx="12" cy="12" r="9.4"/><path d="M7.6 16.4l2.6-6.2 6.2-2.6-2.6 6.2zM10.2 10.2l3.6 3.6"/>',
   play: '<path d="M6 4.8Q6 3 7.7 4l12 7q1.6 1 0 2l-12 7Q6 21 6 19.2Z"/>',

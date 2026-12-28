@@ -1,0 +1,28 @@
+#backup p {
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 8px 0 16px;
+  overflow-wrap: anywhere;
+}
+#backup button {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 6px;
+  border: 1px solid var(--edge);
+  margin-bottom: 8px;
+  color: var(--gold);
+}
+#backup #backup-save,
+#backup #backup-apply {
+  background: var(--gold);
+  color: var(--ink);
+}
+#backup-info {
+  font-size: 14px;
+  color: var(--gold);
+  margin: 6px 0;
+}
+#backup-check {
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+}

@@ -19,21 +19,33 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="./star.svg" />
     <link rel="stylesheet" href="./src/screen.css" />
-    <link rel="preload" as="fetch" crossorigin href="./atelier.webp" />
-    <link rel="preload" as="fetch" crossorigin href="./yard.webp" />
-    <link rel="preload" as="fetch" crossorigin href="./cast.webp" />
-    <link rel="preload" as="fetch" crossorigin href="./backs.webp" />
-    <link rel="preload" as="fetch" crossorigin href="./portraits.webp" />
-    <link rel="preload" as="fetch" crossorigin href="./coats.webp" />
-    <link rel="preload" as="fetch" crossorigin href="./trims.webp" />
-    <link rel="preload" as="fetch" crossorigin href="./cabinet.webp" />
-    <link rel="preload" as="fetch" crossorigin href="./sky-small.webp" />
+    <link rel="preload" as="image" media="(orientation:portrait)" href="./arrival-touch.jpg" fetchpriority="high" />
+    <link rel="preload" as="image" media="(orientation:landscape)" href="./arrival.jpg" fetchpriority="high" />
+    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./sky-small.webp" />
+    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./atelier.webp" />
+    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./yard.webp" />
+    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./cast.webp" />
+    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./backs.webp" />
+    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./portraits.webp" />
+    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./coats.webp" />
+    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./trims.webp" />
+    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./cabinet.webp" />
+    <link rel="preload" as="fetch" crossorigin media="(hover: none) and (pointer: coarse)" href="./mobile/sky.webp" />
+    <link rel="preload" as="fetch" crossorigin media="(hover: none) and (pointer: coarse)" href="./mobile/atelier.webp" />
+    <link rel="preload" as="fetch" crossorigin media="(hover: none) and (pointer: coarse)" href="./mobile/yard.webp" />
+    <link rel="preload" as="fetch" crossorigin media="(hover: none) and (pointer: coarse)" href="./mobile/cast.webp" />
+    <link rel="preload" as="fetch" crossorigin media="(hover: none) and (pointer: coarse)" href="./mobile/backs.webp" />
+    <link rel="preload" as="fetch" crossorigin media="(hover: none) and (pointer: coarse)" href="./mobile/portraits.webp" />
+    <link rel="preload" as="fetch" crossorigin media="(hover: none) and (pointer: coarse)" href="./mobile/coats.webp" />
+    <link rel="preload" as="fetch" crossorigin media="(hover: none) and (pointer: coarse)" href="./mobile/trims.webp" />
+    <link rel="preload" as="fetch" crossorigin media="(hover: none) and (pointer: coarse)" href="./mobile/cabinet.webp" />
   </head>
   <body>
     <canvas id="world" aria-label="Begehbares Schiffsmodell"></canvas>
     <div id="fade"></div>
     <div id="fitting" aria-hidden="true"><i></i><span>Raum wird eingerichtet</span></div>
     <main id="home">
+      <picture id="preview-ship"><source media="(orientation:portrait)" srcset="./arrival-touch.jpg"><img src="./arrival.jpg" alt="" fetchpriority="high"></picture>
       <header>
         <div class="brand"><img src="./star.svg" alt="" /> White Star Line</div>
         <div class="actions">
@@ -49,17 +61,18 @@
         <div class="route">Southampton <span></span> New York</div>
         <div class="modes">
           <button class="primary" data-action="tour" data-icon="compass">Rundgang starten</button>
+          <button data-action="missions" data-icon="book">Missionen<span id="mission-count"></span></button>
           <button data-action="movie" data-icon="play">Untergang ansehen</button>
           <button data-action="continue" id="continue" hidden>Fortsetzen</button>
           <div id="underway" hidden>
-            <div><span>Innenräume werden vorbereitet</span><span id="underwayPercent"></span></div>
+            <div><span id="prepare-title">Schiff wird geladen</span><span id="underwayPercent"></span></div>
             <progress id="underwayBar" aria-label="Innenräume laden" value="0" max="100"></progress>
           </div>
         </div>
       </section>
       <footer>
         <div class="links">
-          <button data-action="missions" data-icon="compass">Missionen</button>
+          <button data-action="backup" data-icon="save">Spielstand</button>
           <button data-action="map" data-icon="map">Deckplan</button>
           <button data-action="help" data-icon="keys">Steuerung</button>
           <button data-action="info" data-icon="book">Geschichte</button>
