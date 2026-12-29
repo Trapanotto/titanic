@@ -52,7 +52,20 @@ try {
     await page.emulateMedia({ reducedMotion: 'reduce' })
   }
   assert.match(await page.innerText('#fallTitle'), /1 \/ 3/)
+  await page.locator('#bow').focus()
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowRight')
+  }
+  assert.match(await page.innerText('#fallStatus'), /schwimmt/)
   await page.tap('#fallClose')
+  await page.evaluate(() =>
+    sessionStorage.setItem('titanic.davits.v1', JSON.stringify({ level: 1, path: ['bow'] })),
+  )
+  await page.reload()
+  await page.tap('#boatOpen')
+  assert.match(await page.innerText('#fallTitle'), /1 \/ 3/)
+  assert.ok(await page.isDisabled('#fallUndo'))
   assert.deepEqual(errors, [])
   console.log('Boat lowering, animation, unsafe pull, reload, undo and three exercises OK')
 } finally {

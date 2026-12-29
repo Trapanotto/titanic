@@ -64,6 +64,13 @@ export function pictureBoat(open: HTMLElement) {
     const y = (end: End) => 40 + (120 * depth[end]) / total
     for (const end of ends) {
       button(end).textContent = name[end] + (game.step(end) ? ' ↓ ' + game.step(end) : ' ✓')
+      button(end).setAttribute(
+        'aria-label',
+        name[end] +
+          (game.step(end)
+            ? ' um ' + game.step(end) + (game.step(end) === 1 ? ' Stufe' : ' Stufen') + ' senken'
+            : ' am Wasser'),
+      )
       button(end).disabled = !game.step(end)
       button(end).classList.remove('suggest')
     }
@@ -72,9 +79,10 @@ export function pictureBoat(open: HTMLElement) {
       'Bug ' + depth.bow + ' / ' + total + ' · Heck ' + depth.stern + ' / ' + total
     status.textContent = landed
       ? 'Das Boot schwimmt! Beide Leinen sind gleich lang.'
-      : 'Senke beide Seiten bis zum Wasser. Maximaler Unterschied · ' +
+      : 'Die Pfeile zeigen den nächsten Zug. Halte Bug und Heck höchstens ' +
         limit +
-        (limit === 1 ? ' Stufe.' : ' Stufen.')
+        (limit === 1 ? ' Stufe' : ' Stufen') +
+        ' auseinander.'
     next.hidden = !landed
     next.textContent = level === descents.length - 1 ? 'Noch mal' : 'Weiter'
     button('fallUndo').disabled = !game.path.length
@@ -86,9 +94,12 @@ export function pictureBoat(open: HTMLElement) {
         status.textContent = 'Das Boot würde kippen. Senke zuerst die andere Seite.'
         return
       }
+      const focused = document.activeElement
       game = lowering(level, [...game.path, end])
       draw()
       if (game.landed) next.focus()
+      else if (focused === button(end) && button(end).disabled)
+        button(end === 'bow' ? 'stern' : 'bow').focus()
     }
   button('fallUndo').onclick = () => {
     game = lowering(level, game.path.slice(0, -1))
@@ -107,7 +118,7 @@ export function pictureBoat(open: HTMLElement) {
     level = (level + 1) % descents.length
     game = lowering(level, [])
     draw()
-    button('bow').focus()
+    button(ends.find(game.safe) ?? 'bow').focus()
   }
   panel.onkeydown = (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return

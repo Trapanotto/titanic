@@ -24,6 +24,8 @@ Im **Funkraum** (Bild 3) öffnest du den **Funkdienst**. Entschlüssle drei Meld
 
 Auf der **Kommandobrücke** (Bild 4) übernimmst du die **Ruderwache**. Tippe oder ziehe am Kompassrand und bestätige jeden der vier Kurse. Die Pfeiltasten links und rechts drehen die Nadel um 5°, mit Umschalttaste um 45°. Bei den letzten beiden Aufträgen zeigt ein Goldpunkt den Ausgangskurs. Nach einem Fehlversuch erfährst du, wie weit du noch drehen musst. Im selben Tab kannst du die Wache nach dem Neuladen fortsetzen, wenn Sitzungsspeicher verfügbar ist.
 
+An der **Reling** (Bild 5) kannst du bei der **Bootswache** ein Rettungsboot ins Wasser lassen. Tippe auf **Bug** oder **Heck** oder nutze die linke und rechte Pfeiltaste. Die Zahl am Pfeil zeigt, um wie viele Stufen die jeweilige Seite sinkt. In drei Übungen ändern sich die Schrittweiten und der erlaubte Höhenunterschied. Ein Zug, der das Boot zu stark neigen würde, wird abgewiesen. **Tipp** zeigt einen möglichen Zug, **Zurück** nimmt die letzte Bewegung zurück.
+
 Im **Hörquiz** ordnest du fünf Bordgeräusche den passenden Orten zu. **Erneut hören** wiederholt den Ton, **Ton lesen** zeigt die Beschreibung. Nach der Auswertung kannst du gezielt die verwechselten Geräusche üben. Die Audiodateien werden erst beim Spielen geladen. Wenn eine Aufnahme nicht startet, erscheint nach spätestens fünf Sekunden der Texthinweis.
 
 Die Seite `bilder.html` benötigt kein WebGL und lädt jeweils nur das ausgewählte Bild. Falls der mobile 3D-Start unterbrochen wurde, erscheint beim erneuten Aufruf im selben Tab für kurze Zeit ein direkter Link zum Bilderrundgang. Für einen erneuten 3D-Versuch mit niedriger Auflösung und 30 Bildern pro Sekunde kannst du `?sparmodus=1` verwenden.
