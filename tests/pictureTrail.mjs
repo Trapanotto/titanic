@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { webkit, chromium } from 'playwright-core'
 const browser =
@@ -102,14 +103,21 @@ try {
   assert.ok((await snapshot()) === dot)
   await p.tap('#sketchRedo')
   assert.ok((await snapshot()) === drawn)
-  await p.setViewportSize({ width: 568, height: 320 })
-  assert.ok(
-    await p
-      .locator('#sketchbook')
-      .evaluate((d) => d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight),
-  )
-  assert.ok((await snapshot()) === drawn)
-  await p.setViewportSize({ width: 393, height: 852 })
+  for (const [width, height] of [
+    [568, 320],
+    [852, 393],
+    [320, 568],
+    [393, 852],
+  ]) {
+    await p.setViewportSize({ width, height })
+    assert.ok(
+      await p
+        .locator('#sketchbook')
+        .evaluate((d) => d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight),
+      'Card overflow ' + width + 'x' + height,
+    )
+    assert.equal(await snapshot(), drawn)
+  }
   await p.reload()
   await p.tap('#trailOpen')
   await p.tap('#trailChoices button:text("Postkarte")')
@@ -120,7 +128,14 @@ try {
   assert.ok(await p.isDisabled('#sketchRedo'))
   const download = p.waitForEvent('download')
   await p.tap('#sketchSave')
-  assert.equal((await download).suggestedFilename(), 'Titanic-Postkarte.png')
+  const file = await download
+  assert.equal(file.suggestedFilename(), 'Titanic-Postkarte.png')
+  const png = await readFile(await file.path())
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+  assert.equal(png.readUInt32BE(16), 960)
+  assert.equal(png.readUInt32BE(20), 600)
+  assert.ok(png.equals(Buffer.from(await card.evaluate((c) => c.toDataURL().split(',')[1]), 'base64')))
+  await file.delete()
   await p.tap('#sketchClose')
   await p.tap('#trailChoices button:text("Von vorn")')
   assert.match(await p.innerText('#trailTitle'), /Freitreppe/)
@@ -139,7 +154,7 @@ try {
   assert.ok(await p.isHidden('#trailListen'))
   await p.tap('#trailChoices button:text("Speisesaal")')
   assert.match(await p.innerText('#trailTitle'), /Speisesaal/)
-  console.log('Pencil trail, hint, return, five pictures and replay OK')
+  console.log('Pencil trail, hint, return, five pictures, sketch restoration, PNG export and replay OK')
 } finally {
   await browser.close()
 }
