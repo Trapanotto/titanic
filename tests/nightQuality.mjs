@@ -37,6 +37,20 @@ try {
   await page.selectOption('#graphics', 'sharp')
   await page.tap('#resume')
   await width(1184)
+  // Simulate sustained frame pressure without depending on the host GPU.
+  await page.tap('#pause')
+  await page.selectOption('#graphics', 'auto')
+  await page.evaluate(() => {
+    const request = window.requestAnimationFrame.bind(window)
+    let stamp = performance.now()
+    window.requestAnimationFrame = (cb) => request(() => cb((stamp += 40)))
+  })
+  await page.tap('#resume')
+  await width(Math.floor(740 * (1.6 * 0.69)))
+  await page.keyboard.press('p')
+  await width(1184)
+  await page.keyboard.press('Escape')
+  await width(Math.floor(740 * (1.6 * 0.69)))
   assert.deepEqual(errors, [])
   console.log('Eco, full photo resolution, screen rotation and sharp mode OK', info)
 } finally {

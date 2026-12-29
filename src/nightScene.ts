@@ -321,16 +321,9 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   )
   ship.add(marker)
   const up = new T.Vector3(0, 1, 0)
-  let ratio = 0
-  function resize() {
-    ratio = nightRatio(devicePixelRatio, quality.mode, quality.level)
-    renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
-    camera.aspect = innerWidth / innerHeight
-    camera.fov = camera.aspect < 0.8 ? 82 : 67
-    camera.updateProjectionMatrix()
-  }
-  resize()
-  window.addEventListener('resize', resize)
+  let ratio = 0,
+    width = 0,
+    heightPx = 0
   return (
     game: Night,
     yaw: number,
@@ -342,11 +335,17 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     photoZoom?: number,
   ) => {
     const scale = nightRatio(devicePixelRatio, photoZoom ? 'sharp' : quality.mode, quality.level)
-    if (scale !== ratio) {
+    // Resize once at presentation time, including when a photo rotates in eco mode.
+    const resized = width !== innerWidth || heightPx !== innerHeight
+    if (resized || scale !== ratio) {
+      width = innerWidth
+      heightPx = innerHeight
       ratio = scale
-      renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
+      renderer.setDrawingBufferSize(width, heightPx, ratio)
     }
-    if (camera.zoom !== (photoZoom ?? 1)) {
+    if (resized || camera.zoom !== (photoZoom ?? 1)) {
+      camera.aspect = width / Math.max(1, heightPx)
+      camera.fov = camera.aspect < 0.8 ? 82 : 67
       camera.zoom = photoZoom ?? 1
       camera.updateProjectionMatrix()
     }
