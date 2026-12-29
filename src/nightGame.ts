@@ -634,12 +634,21 @@ function forward() {
   if (game.ended) pause()
 }
 const progressKey = 'night.scenes.v1'
-function updateScenes() {
+function updateScenes(source = game) {
   const stored = readLocal(progressKey)
-  const done = completedScenes(stored, game)
+  const done = completedScenes(stored, source)
   if (done.length && JSON.stringify(stored) !== JSON.stringify(done)) saveLocal(progressKey, done)
   label('sceneCount', done.length + ' / ' + sceneIds.length + ' abgeschlossen')
   for (const id of sceneIds) el('done-' + id).hidden = !done.includes(id)
+  const progress = el('sceneProgress')
+  progress.hidden = !done.length
+  progress.textContent =
+    'Über alle Reisen · ' +
+    done.length +
+    ' / ' +
+    sceneIds.length +
+    ' abgeschlossen · ' +
+    done.map((id) => scenes[id].title).join(' · ')
 }
 for (const id of sceneIds) {
   const scene = scenes[id]
@@ -707,6 +716,7 @@ el('replay').onclick = () => {
 function offerNight(key: string, id: string, label: string) {
   const saved = restoreNight(readLocal(key))
   if (!saved) return
+  updateScenes(saved.game)
   const load = el(id)
   load.hidden = false
   const location = saved.game.aboard >= 0 ? 'Rettungsboot' : area(saved.game.player.z, saved.game.player.x)

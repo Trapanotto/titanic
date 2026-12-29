@@ -17,7 +17,7 @@ export const scenes = {
     memory: 'rowed',
     title: 'Im Rettungsboot',
     at: 64,
-    hint: 'Beobachte die Notrakete beim Ablegen und rudere mit der Gruppe.',
+    hint: 'Nach dem Ablegen führen sechs Ruderschläge zum Epilog. Halte Ausschau nach der Notrakete.',
   },
 }
 export type SceneStart = keyof typeof scenes
