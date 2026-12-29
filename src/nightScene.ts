@@ -172,7 +172,45 @@ function build(ship: T.Group, glow: T.Material) {
 }
 
 function ocean(scene: T.Scene) {
-  const uniforms = { t: { value: 0 }, beam: { value: new T.Vector3() } }
+  const uniforms = {
+    t: { value: 0 },
+    beam: { value: new T.Vector3() },
+    power: { value: 1 },
+    flareLight: { value: 0 },
+    flareOrigin: { value: new T.Vector3() },
+    toShip: { value: new T.Matrix4() },
+  }
+  const sky = new T.Mesh(
+    new T.SphereGeometry(265, 36, 20),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      uniforms,
+      vertexShader: `
+      varying vec3 direction;
+      void main(){
+        direction=position;
+        gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+      }`,
+      fragmentShader: `
+      varying vec3 direction;
+      uniform float flareLight;
+      uniform vec3 flareOrigin;
+      void main(){
+        vec3 d=normalize(direction);
+        float haze=exp(-max(0.,d.y)*8.);
+        vec3 sky=mix(vec3(.0014,.003,.011),vec3(.014,.033,.063),haze);
+        if(flareLight>0.){
+          float facing=max(0.,dot(d,normalize(flareOrigin-cameraPosition)));
+          sky+=vec3(.14,.19,.25)*flareLight*pow(facing,14.);
+        }
+        gl_FragColor=vec4(sky,1.);
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+  sky.renderOrder = -10
+  scene.add(sky)
   const material = new T.ShaderMaterial({
     uniforms,
     side: T.DoubleSide,
@@ -189,15 +227,37 @@ function ocean(scene: T.Scene) {
  varying vec3 wp;
  uniform float t;
  uniform vec3 beam;
+ uniform mat4 toShip;
+ uniform float power;
+ uniform float flareLight;
+ uniform vec3 flareOrigin;
  void main(){
  vec3 eye=normalize(cameraPosition-wp);
  float f=sin(7.*wp.x+3.*sin(4.*wp.z+t)+t*.9)+.6*cos(11.*wp.z+2.*cos(wp.x+t)+1.4*t);
  vec3 n=normalize(vec3(.12*f,1.,.13*sin(5.*wp.z+f-2.*t)));
- float edge=pow(1.-max(dot(n,eye),0.),3.);
+ float edge=pow(1.-clamp(dot(n,eye),0.,1.),3.);
  vec3 r=reflect(-eye,n);
  float streak=pow(max(0.,dot(r,normalize(vec3(.28,.43,-1.)))),42.);
- vec3 col=mix(vec3(.008,.052,.065),vec3(.115,.224,.28),edge)+vec3(.32,.57,.77)*streak;
- col+=vec3(.21,.15,.074)*pow(max(0.,sin(wp.z*.72+f*.12)),16.)*max(n.x,0.);
+ vec3 col=mix(vec3(.002,.01,.019),vec3(.017,.043,.076),edge)+vec3(.19,.36,.53)*streak;
+ // Trace the reflection to the ship's side in its tilted local frame.
+ vec3 p=(toShip*vec4(wp,1.)).xyz;
+ vec3 ray=mat3(toShip)*r;
+ if(power>0. && abs(p.x)>9.7 && ray.x*p.x<0.){
+   float dist=(sign(p.x)*9.71-p.x)/ray.x;
+   vec3 hit=p+ray*dist;
+   float along=abs(fract((hit.z+31.)/1.8+.5)-.5)*1.8;
+   vec4 rows=abs(vec4(hit.y)-vec4(1.6,-1.4,-4.9,-7.5));
+   float gap=min(min(rows.x,rows.y),min(rows.z,rows.w));
+   float footprint=.22+min(.55,.026*dist);
+   float shine=1.-smoothstep(.1,footprint,length(vec2(along,gap*.55)));
+   float span=1.-smoothstep(30.,32.,abs(hit.z));
+   col+=vec3(1.,.56,.19)*power*span*(.016+shine*.94)/(1.+.007*dist*dist);
+ }
+ if(flareLight>0.){
+   float light=max(0.,dot(r,normalize(flareOrigin-wp)));
+   col+=vec3(.63,.78,1.)*flareLight*(.04+pow(light,32.));
+ }
+ col=mix(col,vec3(.014,.033,.063),smoothstep(38.,155.,distance(cameraPosition,wp)));
  float cone=smoothstep(.85,.98,dot(-eye,beam));
  vec3 delta=wp-cameraPosition;
  col+=vec3(1.,.65,.28)*cone*max(dot(n,eye),0.)*3./(1.+dot(delta,delta));
@@ -390,6 +450,10 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       const age = game.signalAge - climb
       if (age > 0 && !subdued) flare = clamp(age / 0.23) * clamp((4 - age) / 3)
     }
+    waves.toShip.value.copy(ship.matrixWorld).invert()
+    waves.power.value = voltage
+    waves.flareLight.value = flare
+    if (flare > 0) waves.flareOrigin.value.copy(shell.u.origin.value).add(shell.u.rise.value)
     moon.intensity = 1.4 + flare * 2.6
     escort(game, walk)
     neighbours.forEach(({ neighbour, side, steward }, i) => {
