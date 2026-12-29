@@ -1,4 +1,4 @@
-import { walkableLine } from './nightWalk.ts'
+import { stops, walkableLine, walkRoute } from './nightWalk.ts'
 import { LampSignal, distress } from './nightMorse.ts'
 import { sketchArt } from './nightSketch.ts'
 import { NightReplay } from './nightReplay.ts'
@@ -183,11 +183,13 @@ let xStick = 0,
   look = -1,
   lastX = 0,
   lastY = 0
+let waypoints: Night['player'][] = []
 let destination: Night['player'] | undefined
 let floorTap: { x: number; y: number; start: number } | undefined
-function auto(on: boolean, point?: Night['player']) {
+function auto(on: boolean, path: Night['player'][] = []) {
   floorTap = undefined
-  destination = point
+  waypoints = [...path]
+  destination = waypoints.shift()
   if (on) watchingSince = undefined
   assist = on
   el('assist').setAttribute('aria-pressed', String(on))
@@ -254,10 +256,18 @@ const milestones = [
   { at: 146, title: 'Stromausfall' },
   { at: 160, title: 'Ende der Überfahrt' },
 ]
+const mapStop = el('mapStop') as HTMLSelectElement
+stops.forEach((stop, i) => mapStop.add(new Option(stop.name, String(i))))
+mapStop.onchange = drawPlan
+let mapPath: Night['player'][] | undefined
 function drawPlan() {
   const preview = forecastNight(game, mapTime.valueAsNumber)
   const future = preview.minutes > game.minutes
-  const chart = nightMap(preview, yaw)
+  mapStop.hidden = future || game.aboard >= 0 || game.boat < 0
+  const stop = mapStop.hidden || !mapStop.value ? undefined : stops[Number(mapStop.value)]
+  mapPath = stop ? walkRoute(game.player, stop, game.minutes) : undefined
+  const chart = nightMap(preview, yaw, stop ? { name: stop.name, path: mapPath } : undefined)
+  label('mapGuide', stop ? 'Zum Ziel gehen' : 'Weg folgen')
   el('nightMap').innerHTML = chart.markup
   el('mapClock').textContent = clock(preview.minutes) + (future ? ' · Vorschau' : ' · jetzt')
   mapTime.setAttribute('aria-valuetext', el('mapClock').textContent!)
@@ -273,6 +283,7 @@ function drawPlan() {
   el('mapGuide').hidden = future || !chart.canGuide
 }
 function resetPlan() {
+  mapStop.value = ''
   el('forecast').hidden = game.aboard >= 0
   const custom = new Option('Eigene Vorschau', '')
   custom.disabled = true
@@ -623,7 +634,7 @@ el('resume').onclick = el('mapResume').onclick = () => void begin(false)
 el('mapGuide').onclick = async () => {
   if (running || loading || game.ended) return
   await begin(false)
-  if (running) auto(true)
+  if (running) auto(true, mapPath)
 }
 el('again').onclick = () => location.reload()
 let lantern = false
@@ -1169,7 +1180,8 @@ canvas.onpointerup = (e) => {
   floorTap = undefined
   if (e.timeStamp - start > 420 || Math.hypot(e.clientX - x, e.clientY - y) > 8) return
   const point = draw.pickFloor(x, y)
-  if (point && walkableLine(game.player, point, game.minutes)) auto(true, point)
+  const path = point && walkRoute(game.player, point, game.minutes)
+  if (path) auto(true, path)
   else {
     auto(false)
     caption = 'Kein freier Weg · Näher auf den Boden tippen'
@@ -1203,9 +1215,18 @@ function walk(dt: number) {
     dx = destination.x - p.x
     dz = destination.z - p.z
     const length = Math.hypot(dx, dz)
-    if (length < 0.09 || game.boat < 0 || !walkableLine(p, destination, game.minutes)) {
+    if (length < 0.001) {
+      destination = waypoints.shift()
+      if (!destination) auto(false)
+      return
+    }
+    if (game.boat < 0 || !walkableLine(p, destination, game.minutes)) {
       auto(false)
       return
+    }
+    if (!reduced && stops.some((stop) => stop === (waypoints.at(-1) ?? destination))) {
+      const turn = Math.atan2(-dx, -dz) - yaw
+      yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 5)
     }
     const stride = Math.max(length, speed)
     dx /= stride
@@ -1281,24 +1302,32 @@ function hud() {
           : clock(game.event.at) + ' · ' + game.event.title,
   )
   el('elapsed').style.width = game.minutes / 1.6 + '%'
-  const angle = Math.atan2(goal.x - p.x, p.z - goal.z) + yaw
+  const aim = destination ?? goal
+  const angle = Math.atan2(aim.x - p.x, p.z - aim.z) + yaw
   el('arrow').style.transform = 'rotate(' + angle + 'rad)'
-  el('arrow').hidden = !!goal.action || game.aboard >= 0 || game.boat < 0
+  el('arrow').hidden = (!destination && !!goal.action) || game.aboard >= 0 || game.boat < 0
   label(
     'distance',
-    game.aboard >= 0
-      ? game.rowing && game.afloat
-        ? Math.round(game.rowDistance) + ' m gerudert'
-        : 'Rettungsboot'
-      : game.boat < 0
-        ? 'Letzte Minuten'
-        : goal.action
-          ? controls.tap
-            ? 'Kreismitte oder R'
-            : 'R · Interaktion'
-          : Math.ceil(Math.hypot(p.x - goal.x, p.z - goal.z)) + ' m · Wegweiser',
+    destination
+      ? Math.ceil(Math.hypot(destination.x - p.x, destination.z - p.z)) + ' m · Etappe'
+      : game.aboard >= 0
+        ? game.rowing && game.afloat
+          ? Math.round(game.rowDistance) + ' m gerudert'
+          : 'Rettungsboot'
+        : game.boat < 0
+          ? 'Letzte Minuten'
+          : goal.action
+            ? controls.tap
+              ? 'Kreismitte oder R'
+              : 'R · Interaktion'
+            : Math.ceil(Math.hypot(p.x - goal.x, p.z - goal.z)) + ' m · Wegweiser',
   )
-  label('objective', goal.text)
+  label(
+    'objective',
+    destination
+      ? (stops.find((stop) => stop === (waypoints.at(-1) ?? destination))?.name ?? 'Markierter Punkt')
+      : goal.text,
+  )
   stick.classList.toggle('ready', controls.tap && !!goal.action && game.aboard < 0)
   const recovering = game.rowing && game.afloat && !goal.action
   const use = el('use') as HTMLButtonElement

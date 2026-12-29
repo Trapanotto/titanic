@@ -85,7 +85,7 @@ export function floodedAreas(minutes: number, threshold = 0) {
 
 // Bow up. Deck coordinates in metres share a single projection so the marker
 // crosses both thresholds continuously, even when walking backwards.
-export function nightMap(game: Night, yaw: number) {
+export function nightMap(game: Night, yaw: number, custom?: { name: string; path?: Point[] }) {
   const x = (metres: number) => 180 + 8 * metres
   const y = (metres: number) => 210 + 8 * metres
   const closed = game.minutes >= closedAt
@@ -118,22 +118,34 @@ export function nightMap(game: Night, yaw: number) {
       (deep.length ? ' / Schraffiert · über ' + Math.round(wadingLimit * 100) + ' cm' : '') +
       '</div>'
     : ''
-  const route = traceRoute(game)
+  const route = custom ? undefined : traceRoute(game)
+  const trail = custom?.path && [player, ...custom.path]
   const destination = route?.goal.action ? route.goal : target
-  const canGuide = !!route?.goal.action && route.distance > 0
-  const line =
-    route && route.points.length > 1
+  const canGuide = custom ? !!trail : !!route?.goal.action && route.distance > 0
+  const line = trail
+    ? `<polyline points="${trail.map((p) => x(p.x) + ',' + y(p.z)).join(' ')}" fill="none" stroke="#81ffee" stroke-width="3" stroke-dasharray="5 3"/>`
+    : route && route.points.length > 1
       ? `<polyline points="${route.points.map((p) => x(p.x).toFixed(1) + ',' + y(p.z).toFixed(1)).join(' ')}" fill="none" stroke="${canGuide ? '#ffca66' : '#f8967f'}" stroke-width="2.7" stroke-dasharray="5 3"/>`
       : ''
   const instruction =
     game.ended ||
-    (!route
-      ? target.text
-      : canGuide
-        ? Math.ceil(route.distance) + ' m bis zur Aktion „' + destination.action + '“'
-        : route.goal.action || 'Weg derzeit blockiert')
-  const targetMark =
-    !game.ended && game.boat >= 0 && aboard < 0
+    (custom
+      ? custom.name +
+        (trail
+          ? ' · ' +
+            Math.ceil(
+              trail.slice(1).reduce((d, p, i) => d + Math.hypot(p.x - trail[i].x, p.z - trail[i].z), 0),
+            ) +
+            ' m'
+          : ' · Weg blockiert')
+      : !route
+        ? target.text
+        : canGuide
+          ? Math.ceil(route.distance) + ' m bis zur Aktion „' + destination.action + '“'
+          : route.goal.action || 'Weg derzeit blockiert')
+  const targetMark = trail
+    ? `<circle cx="${x(trail.at(-1)!.x)}" cy="${y(trail.at(-1)!.z)}" r="7" fill="none" stroke="#81ffee" stroke-width="2"/>`
+    : !custom && !game.ended && game.boat >= 0 && aboard < 0
       ? `<circle cx="${x(destination.x)}" cy="${y(destination.z)}" r="9" fill="none" stroke="#ffca66" stroke-width="3"/>`
       : ''
   const nora = game.nora

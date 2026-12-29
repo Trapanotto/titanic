@@ -401,6 +401,7 @@ footer {
   border-radius: 8px;
   text-align: center;
 }
+#mapStop { width: 100%; margin-top: 8px; }
 #nightMap svg {
   display: block;
   margin: 8px auto;

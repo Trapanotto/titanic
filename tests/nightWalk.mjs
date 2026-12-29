@@ -29,6 +29,13 @@ try {
   await p.waitForSelector('#pause:visible')
   await p.touchscreen.tap(195, 300)
   await p.waitForSelector('#event:text("Kein freier Weg")')
+  await p.keyboard.press('m')
+  await p.selectOption('#mapStop', '1')
+  assert.match(await p.innerText('#nightMap'), /Gästebuch/)
+  await p.tap('#mapGuide')
+  await p.waitForSelector('#readBook:visible')
+  await p.waitForSelector('#assist[aria-pressed="false"]')
+  assert.match(await p.innerText('#zone'), /Lesesalon/i)
   assert.deepEqual(errors, [])
   console.log('Touch walk, persistence and invalid destination OK')
 } finally {
