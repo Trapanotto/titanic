@@ -10,6 +10,11 @@ try {
   page.setDefaultTimeout(12000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
+  await page.addInitScript(() => {
+    const schedule = window.requestAnimationFrame.bind(window)
+    window.delayMs = 0
+    window.requestAnimationFrame = (cb) => schedule((now) => cb(now + window.delayMs))
+  })
   await page.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
   await page.uncheck('#sound')
   await page.tap('#start')
@@ -20,6 +25,22 @@ try {
       window.contextExtension = gl.getExtension('WEBGL_lose_context')
       window.contextExtension.loseContext()
     })
+  // A missing 30 seconds would otherwise cost eight minutes of ship time at 16×.
+  const clockAfterStall = await page.evaluate(async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    await frame()
+    await frame()
+    const clock = document.querySelector('#clock')
+    const before = clock.textContent
+    window.delayMs = 30000
+    await frame()
+    return [before, clock.textContent]
+  })
+  const minutes = (value) => {
+    const [h, m] = value.split(':').map(Number)
+    return h * 60 + m
+  }
+  assert.ok((minutes(clockAfterStall[1]) - minutes(clockAfterStall[0]) + 1440) % 1440 <= 1)
   await lose()
   await page.waitForSelector('#graphicsNotice:text("unterbrochen")')
   assert.ok(await page.isDisabled('#resume'))

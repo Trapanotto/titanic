@@ -808,7 +808,7 @@ function graphicsState(lost: boolean) {
   for (const button of document.querySelectorAll<HTMLButtonElement>(actions)) button.disabled = lost
   graphicsNotice.hidden = false
   graphicsNotice.textContent = lost
-    ? 'Grafik unterbrochen. Die Bordzeit steht still. Warte auf die Rückkehr des Bildes oder lade die Seite neu.'
+    ? 'Grafik unterbrochen. Die Bordzeit steht still. Warte auf die Wiederherstellung. Prüfe vor einem Neuladen, ob dein Stand gesichert ist.'
     : 'Grafik wieder verfügbar. Die Bordzeit läuft erst weiter, wenn du das Spiel fortsetzt.'
 }
 canvas.addEventListener('webglcontextlost', (event) => {
