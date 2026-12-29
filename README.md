@@ -14,6 +14,8 @@ Wähle **Meine Reise**, **Rundgang starten**, **Missionen**, **Die letzte Nacht*
 
 Über **Einstieg → Frei erkunden → Bilderrundgang** gelangst du zu fünf Suchbildern aus dem Schiffsmodell. Tippe das gesuchte Detail an. **Tipp** markiert die Stelle. Die nummerierten Tasten wechseln direkt zwischen den Stationen, ein Häkchen zeigt eine gelöste Aufgabe. Dein Browser merkt sich die letzte Station und die gefundenen Spuren, wenn lokaler Speicher verfügbar ist.
 
+Der **Bordpass** oben rechts öffnet alle fünf Spiele direkt. Schließe alle Runden eines Spiels ab, um seinen Stempel zu erhalten. Mit fünf Stempeln schaltest du **Bild speichern** frei und kannst deinen illustrierten Bordpass als PNG herunterladen. Die Stempel bleiben bei einem Neustart der Bildersuche erhalten. Der Browser speichert sie lokal, sofern er das zulässt.
+
 Mit **Lupe 2,5×** kannst du das Bild mit einem Finger verschieben und mit zwei Fingern bis auf das Vierfache vergrößern. Ein bereits markiertes Detail bleibt beim Einschalten der Lupe sichtbar. Mit der Tastatur verwendest du die Pfeiltasten sowie **+** und **−**. **Esc** oder **Übersicht** zeigt wieder das ganze Bild.
 
 An der **Großen Freitreppe** (Bild 1) öffnest du das **Uhrwerk**. Stelle alle drei Zeiger auf zwölf. Die Schlüssel **A**, **B** und **C** drehen jeweils mehrere Zeiger um 90° nach rechts. Tippe einen Schlüssel an oder drücke seinen Buchstaben auf der Tastatur. **Tipp** zeigt den nächsten Schritt einer kürzesten Lösung. **Zurück** nimmt eine Drehung zurück. Die drei Stufen lassen sich in zwei, vier und sechs Drehungen lösen.
