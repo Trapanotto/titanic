@@ -19,6 +19,13 @@ try {
   await page.tap('#quiz')
   await page.evaluate(() => {
     window.cues = []
+    window.started = 0
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      return play.call(this).then(() => {
+        window.started++
+      })
+    }
     const pads = [...document.querySelectorAll('#echoPads button')]
     new MutationObserver(() => {
       const lit = pads.findIndex((p) => p.classList.contains('flash'))
@@ -37,26 +44,37 @@ try {
   }
   const first = await read()
   assert.equal(first.length, 2)
+  assert.equal(await page.evaluate(() => window.started), 2)
   await pads.nth((first[0] + 1) % 5).tap()
   assert.match(await page.innerText('#echoStatus'), /Versuch/)
   await page.tap('#echoMute')
   await page.evaluate(() => (window.cues = []))
+  const started = await page.evaluate(() => window.started)
+  await page.setViewportSize({ width: 568, height: 320 })
+  const reverse = !process.argv.includes('--forward')
   let previous = first
   for (let size = 2; size <= 5; size++) {
-    await page.tap('#echoPlay')
+    await page.tap(reverse && size === 2 ? '#echoReverse' : '#echoPlay')
+    assert.ok(
+      await page
+        .locator('#echo')
+        .evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
+    )
     const sequence = await read()
     assert.equal(sequence.length, size)
     assert.deepEqual(sequence.slice(0, previous.length), previous)
-    for (const i of sequence) await pads.nth(i).tap()
+    assert.match(await page.innerText('#echoStatus'), reverse ? /rückwärts/ : /derselben/)
+    for (const i of reverse ? [...sequence].reverse() : sequence) await pads.nth(i).tap()
     await page.evaluate(() => (window.cues = []))
     previous = sequence
   }
-  assert.match(await page.innerText('#echoStatus'), /geschafft/)
+  assert.match(await page.innerText('#echoStatus'), /geschafft! Ein Fehlversuch/)
+  assert.equal(await page.evaluate(() => window.started), started)
   await page.tap('#echoPlay')
   await page.tap('#echoClose')
   assert.ok(await page.isVisible('#quizTitle'))
   assert.deepEqual(errors, [])
-  console.log('Bordecho, retry, silent play, four stages and return OK')
+  console.log('Bordecho, playback, retry, direction, silent play, four stages and return OK')
 } finally {
   await browser.close()
 }

@@ -38,6 +38,8 @@ An der **Reling** (Bild 5) kannst du bei der **Bootswache** ein Rettungsboot ins
 
 Im **Hörquiz** ordnest du fünf Bordgeräusche den passenden Orten zu. **Erneut hören** wiederholt den Ton, **Ton lesen** zeigt die Beschreibung. Nach der Auswertung kannst du gezielt die verwechselten Geräusche üben. Die Audiodateien werden erst beim Spielen geladen. Wenn eine Aufnahme nicht startet, erscheint nach spätestens fünf Sekunden der Texthinweis.
 
+**Hörquiz → Bordecho** spielt dir zwei Geräusche vor. Tippe die aufleuchtenden Orte anschließend in derselben Reihenfolge an. In jeder der vier Runden kommt ein Ton hinzu. **Rückwärts** spielt die aktuelle Folge noch einmal ab und verlangt die Antwort vom letzten bis zum ersten Ort. **Stumm** lässt dich allein mit den Lichtsignalen spielen. Am Ende siehst du die Anzahl deiner Fehlversuche.
+
 Die Seite `bilder.html` benötigt kein WebGL und lädt jeweils nur das ausgewählte Bild. Nach einem abgebrochenen mobilen Rundgang bietet das Startmenü im selben Tab für bis zu zehn Minuten den Sparmodus an. Für einen erneuten 3D-Versuch mit niedriger Auflösung und 30 Bildern pro Sekunde kannst du `?sparmodus=1` verwenden.
 
 ### Das letzte Boot auf der Karte

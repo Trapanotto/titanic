@@ -175,6 +175,10 @@
     #answers .correct {background:#ebcc93;color:#0b2130;opacity:1}
     #soundStatus {min-height:3em}
     #echoOpen {color:#91e6df;width:100%;margin-bottom:8px}
+    #echoHead {display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:8px}
+    #echoHead h2 {font-size:clamp(18px,5vw,22px);margin:0}
+    #echoReverse {font-size:14px;min-height:44px;padding:5px}
+    #echoReverse[aria-pressed=true] {background:#91e6df;color:#0b2130}
     #echoPads {display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
     #echoPads button:last-child {grid-column:1/-1}
     #echoPads button {padding:4px}
@@ -266,7 +270,7 @@
   <form method="dialog"><nav><button>Schließen</button><button type="button" id="advance">Nächster Ton</button></nav></form>
 </dialog>
 <dialog id="echo" aria-labelledby="echoTitle">
-  <h2 id="echoTitle">Bordecho</h2>
+  <div id="echoHead"><h2 id="echoTitle">Bordecho</h2><button id="echoReverse" aria-pressed="false">Rückwärts</button></div>
   <div id="echoPads"></div>
   <p id="echoStatus" role="status"></p>
   <nav><button id="echoClose">Zurück</button><button id="echoMute" aria-pressed="false">Stumm</button><button id="echoPlay">Vorspielen</button></nav>

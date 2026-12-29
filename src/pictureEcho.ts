@@ -6,6 +6,9 @@ export function pictureEcho(sounds: { place: string; clip: string }[], stopQuiz:
   const button = (id: string) => document.querySelector<HTMLButtonElement>('#echo' + id)!
   const play = button('Play')
   const mute = button('Mute')
+  const reverse = button('Reverse')
+  let backwards = false
+  let mistakes = 0
   const status = document.getElementById('echoStatus')!
   const title = document.getElementById('echoTitle')!
   const audio = new Audio()
@@ -55,6 +58,7 @@ export function pictureEcho(sounds: { place: string; clip: string }[], stopQuiz:
   }
   function show() {
     phase = 'watch'
+    reverse.disabled = false
     lock(true)
     play.textContent = 'Wiederholen'
     title.textContent = 'Bordecho · Runde ' + (sequence.length - 1) + ' / 4'
@@ -63,13 +67,16 @@ export function pictureEcho(sounds: { place: string; clip: string }[], stopQuiz:
       if (cursor === sequence.length) {
         cursor = 0
         phase = 'repeat'
-        status.textContent = 'Tippe die ' + sequence.length + ' Orte in derselben Reihenfolge an.'
+        status.textContent = backwards
+          ? 'Tippe die ' + sequence.length + ' Orte rückwärts an. Beginne mit dem letzten.'
+          : 'Tippe die ' + sequence.length + ' Orte in derselben Reihenfolge an.'
         lock(false)
         return
       }
       const index = sequence[cursor++]
       signal(index, 850)
-      status.textContent = cursor + ' / ' + sequence.length + ' · ' + names[index]
+      status.textContent =
+        (backwards ? 'Rückwärts merken · ' : '') + cursor + ' / ' + sequence.length + ' · ' + names[index]
       timer = window.setTimeout(tick, 1100)
     }
     tick()
@@ -77,8 +84,10 @@ export function pictureEcho(sounds: { place: string; clip: string }[], stopQuiz:
   function answer(index: number) {
     if (phase !== 'repeat') return
     signal(index, 420)
-    if (sequence[cursor] !== index) {
-      status.textContent = 'Hier kam ' + names[sequence[cursor]] + '. Versuch es noch einmal.'
+    const expected = sequence[backwards ? sequence.length - 1 - cursor : cursor]
+    if (expected !== index) {
+      mistakes++
+      status.textContent = 'Hier kam ' + names[expected] + '. Versuch es noch einmal.'
       phase = 'paused'
       lock(true)
       play.focus()
@@ -90,15 +99,22 @@ export function pictureEcho(sounds: { place: string; clip: string }[], stopQuiz:
       return
     }
     lock(true)
+    reverse.disabled = true
     const won = sequence.length === 5
     phase = won ? 'done' : 'next'
     status.textContent = won
-      ? 'Alle vier Folgen geschafft! Du kennst die Geräusche an Bord.'
+      ? 'Alle vier Folgen geschafft! ' +
+        (mistakes === 0
+          ? 'Fehlerfrei gespielt.'
+          : mistakes === 1
+            ? 'Ein Fehlversuch.'
+            : mistakes + ' Fehlversuche.')
       : 'Richtig! Jetzt kommt ein Geräusch dazu.'
     play.textContent = won ? 'Neu spielen' : 'Weiter'
     play.focus()
   }
   function start() {
+    mistakes = 0
     sequence = []
     extend()
     extend()
@@ -112,6 +128,11 @@ export function pictureEcho(sounds: { place: string; clip: string }[], stopQuiz:
   play.onclick = () => {
     if (phase === 'done') return start()
     if (phase === 'next') extend()
+    show()
+  }
+  reverse.onclick = () => {
+    backwards = !backwards
+    reverse.setAttribute('aria-pressed', String(backwards))
     show()
   }
   mute.onclick = () => {
