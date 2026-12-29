@@ -1096,3 +1096,23 @@ footer {
   #dawnBar small { display: none; }
   #dawnBar { gap: 4px; }
 }
+
+#voyage {
+  background: #08192a;
+  border-radius: 10px;
+  overflow: hidden;
+  border: var(--line);
+}
+#voyageArt svg { display: block; width: 100%; }
+#voyageControls {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+}
+#voyageControls button { padding: 0; font-size: 24px; }
+#voyageControls button:disabled { opacity: .42; cursor: default; }
+#voyageTime { width: 100%; min-width: 0; height: 36px; accent-color: var(--gold); }
+#voyageCaption { padding: 0 14px 12px; min-height: 5.5em; }
+#voyageCaption strong { display: block; color: var(--gold); }

@@ -218,6 +218,15 @@
         <details id="journal" hidden>
           <summary>Mein Logbuch · J</summary>
           <p id="sceneProgress" class="note"></p>
+          <section id="voyage" aria-label="Meine Nacht im Zeitraffer">
+            <div id="voyageArt"></div>
+            <div id="voyageControls">
+              <button id="voyagePrev" aria-label="Vorheriger Eintrag">‹</button>
+              <input type="range" min="0" step="1" id="voyageTime" aria-label="Zeitreise im Logbuch" />
+              <button id="voyageNext" aria-label="Nächster Eintrag">›</button>
+            </div>
+            <div id="voyageCaption" aria-live="polite"></div>
+          </section>
           <ol id="memories"></ol>
           <button id="downloadJournal">Logbuch als Text speichern</button>
         </details>

@@ -1,3 +1,4 @@
+import { voyageStops, voyageArt } from './nightTimeline.ts'
 import { guideCue, NightStereo } from './nightStereo.ts'
 import { scenes, startScene, completedScenes, sceneIds, sceneIllustration } from './nightStarts.ts'
 import { stops, walkableLine, walkRoute } from './nightWalk.ts'
@@ -429,7 +430,28 @@ function findSketch() {
 }
 el('findSketch').onclick = findSketch
 el('sketchResume').onclick = () => void begin(false)
+const voyageTime = el('voyageTime') as HTMLInputElement
+const voyagePrev = el('voyagePrev') as HTMLButtonElement
+const voyageNext = el('voyageNext') as HTMLButtonElement
 function refreshJournal() {
+  const stops = voyageStops(game)
+  voyageTime.max = String(stops.length - 1)
+  const show = (index: number) => {
+    const row = stops[index]
+    voyageTime.value = String(index)
+    voyagePrev.disabled = index === 0
+    voyageNext.disabled = index === stops.length - 1
+    el('voyageArt').innerHTML = voyageArt(row.at)
+    const title = clock(row.at) + ' · ' + (row.personal ? 'Mein Logbuch' : 'Bordzeit')
+    voyageTime.setAttribute('aria-valuetext', title + ' · ' + row.text)
+    const head = document.createElement('strong')
+    head.textContent = title
+    el('voyageCaption').replaceChildren(head, row.text)
+  }
+  voyageTime.oninput = () => show(voyageTime.valueAsNumber)
+  voyagePrev.onclick = () => show(voyageTime.valueAsNumber - 1)
+  voyageNext.onclick = () => show(voyageTime.valueAsNumber + 1)
+  show(stops.length - 1)
   updateScenes()
   el('memories').replaceChildren(
     ...game.logbook.map(({ at, text }) => {
