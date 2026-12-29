@@ -1081,3 +1081,18 @@ footer {
   background: conic-gradient(var(--gold) var(--arc,0deg),#ffffffaf 0);
   mask: radial-gradient(closest-side,transparent calc(100% - 4px),black calc(100% - 3px));
 }
+#sunPercent {
+  width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--gold);
+}
+@media (max-width: 360px) {
+  #daybreak { width: 30vw; }
+  #dawnBar label { gap: 6px; }
+}
+@media (max-height: 380px) {
+  #dawnBar small { display: none; }
+  #dawnBar { gap: 4px; }
+}

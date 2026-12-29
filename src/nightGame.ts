@@ -999,10 +999,11 @@ function updateMirror(dt: number) {
       ? 'Schiebe das Morgengrauen auf mindestens 25 %.'
       : mirror.aligned
         ? 'Ruhig halten …'
-        : 'Ziehe den Dampfer in den Ring oder wähle „Ausrichten“.',
+        : 'Ziehe die Schiffsbrücke in den Ring oder wähle „Ausrichten“.',
   )
   if (mirror.held >= 1) {
     mirror.replyAge = 0
+    if (el('mirrorBar').contains(document.activeElement)) el('dawnBack').focus({ preventScroll: true })
     setMirror(false)
     el('mirrorOpen').hidden = true
     label('mirrorHint', 'Signal gesendet …')
@@ -1025,6 +1026,7 @@ function morningFrame(now: number) {
       if (morning.progress >= 100) setPlayback(false)
     }
     const sun = daybreak.valueAsNumber / 100
+    label('sunPercent', Math.floor(daybreak.valueAsNumber) + ' %')
     if (sound.checked && preferences.ambience) {
       const levels = [0, 0.16 * (1 - sun), 0.28 + 0.04 * Math.sin((now - morning.start) / 2600), 0.12 * sun]
       ambience.forEach((audio, i) => {
@@ -1117,6 +1119,8 @@ window.addEventListener('blur', closeMorning)
 window.addEventListener('keydown', (e) => {
   if (morning) {
     if (e.code === 'Escape') closeMorning()
+    else if (mirror.active && e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)
+      mirror.aim = true
     else if (e.target !== daybreak && e.code.startsWith('Arrow')) {
       e.preventDefault()
       keys.add(e.code)
