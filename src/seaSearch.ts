@@ -46,7 +46,8 @@ export function seaSearch(open: HTMLButtonElement) {
     fog = sessionStorage.getItem(storageKey + '.fog') === 'on'
     const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]')
     if (Array.isArray(saved)) route = seaRoute(saved)
-    else if (saved?.current === true && Array.isArray(saved.path)) route = seaRoute(saved.path, true)
+    else if ((saved?.current === true || saved?.current === 'tide') && Array.isArray(saved.path))
+      route = seaRoute(saved.path, saved.current)
   } catch {
     // The search works without storage.
   }
@@ -114,7 +115,10 @@ export function seaSearch(open: HTMLButtonElement) {
   function draw(saved = false) {
     const { left, arrived, rescued, path } = route
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify(route.current ? { current: true, path } : path))
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify(route.current ? { current: route.current, path } : path),
+      )
       sessionStorage.setItem(storageKey + '.fog', fog ? 'on' : 'off')
     } catch {
       // Keep in-memory undo available.
@@ -122,8 +126,13 @@ export function seaSearch(open: HTMLButtonElement) {
     signal.stop()
     chart.hidden = !arrived
     dialog.querySelector<HTMLElement>('#seaLegend')!.hidden = arrived
-    chart.textContent = route.current ? 'Zur ersten Karte' : 'Zweite Suche · In der Strömung'
-    title.textContent = route.current ? 'Strömung' : 'Lichter im Eis'
+    chart.textContent =
+      route.current === 'tide'
+        ? 'Zur ersten Karte'
+        : route.current
+          ? 'Dritte Suche · Treibeis'
+          : 'Zweite Suche · In der Strömung'
+    title.textContent = route.current === 'tide' ? 'Treibeis' : route.current ? 'Strömung' : 'Lichter im Eis'
     sea.classList.toggle('fog', fog)
     sea.style.setProperty('--boat-x', (((route.boat % columns) + 0.5) / columns) * 100 + '%')
     sea.style.setProperty(
@@ -155,9 +164,13 @@ export function seaSearch(open: HTMLButtonElement) {
               ? 'Alle sind im Boot. Lausche dem Nebelhorn des Schiffs.'
               : 'Im Nebel siehst du nur nahe Lichter. „Lauschen“ zeigt die Richtung zum nächsten Signal.'
             : 'Rette möglichst viele Menschen und erreiche das Schiff, bevor deine Kraft nachlässt.'
-    if (route.current && !arrived && left && !saved && rescued < 3) {
+    if (route.current === true && !arrived && left && !saved && rescued < 3) {
       dialog.querySelector('#seaStory')!.textContent =
         'Pfeile tragen dich ein Feld weiter, ohne Kraft zu kosten. Rette drei Menschen und erreiche das Schiff.'
+    }
+    if (route.current === 'tide' && !arrived && left && !saved) {
+      dialog.querySelector('#seaStory')!.textContent =
+        'Rette drei Menschen. Zahlen zeigen, wie viele Züge die Passage offen bleibt. × sperrt sie für einen Zug.'
     }
     tiles.forEach((tile, i) => {
       const actual = route.kind(i)
@@ -165,6 +178,19 @@ export function seaSearch(open: HTMLButtonElement) {
       tile.classList.remove('hint', 'landing')
       tile.dataset.kind = kind
       tile.disabled = !route.canRow(i)
+      const turns = route.channel(i)
+      if (turns !== undefined && kind !== 'boat') {
+        tile.dataset.kind = turns ? 'channel' : 'blocked'
+        tile.textContent = turns ? String(turns) : '×'
+        tile.setAttribute(
+          'aria-label',
+          'Eispassage · ' +
+            coordinate(i) +
+            ' · ' +
+            (turns === 0 ? 'jetzt gesperrt' : turns === 1 ? 'nur jetzt offen' : 'zwei Züge offen'),
+        )
+        return
+      }
       const arrow = arrows.get(route.drift(i) ?? 0)
       if (arrow) {
         const landing = coordinate(i + route.drift(i)!)
@@ -207,7 +233,7 @@ export function seaSearch(open: HTMLButtonElement) {
     draw()
   }
   chart.onclick = () => {
-    route = seaRoute([], !route.current)
+    route = seaRoute([], route.current === true ? 'tide' : !route.current)
     draw()
     fogButton.focus()
   }

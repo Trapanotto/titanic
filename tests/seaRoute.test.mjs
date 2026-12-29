@@ -60,3 +60,21 @@ test('Currents move one extra square on a single stroke and survive replay', () 
   assert.ok(current.arrived)
   assert.equal(current.rescued, 3)
 })
+
+test('Ice channels close for a stroke and course planning accounts for their cycle', () => {
+  let r = seaRoute([], 'tide')
+  assert.equal(r.channel(16), 0)
+  assert.equal(r.channel(25), 2)
+  assert.equal(seaRoute([26, 25], 'tide').channel(25), 0)
+  assert.ok(seaRoute([26, 25], 'tide').canRow(24))
+  assert.equal(seaRoute([26], 'tide').canRow(20), false)
+  for (let i = 0; i < 20; i++) {
+    const hint = seaHint(r)
+    assert.equal(hint.distance, 20 - i)
+    assert.equal(hint.rescued, 3)
+    assert.ok(r.canRow(hint.next))
+    r = seaRoute([...r.path, hint.next], 'tide')
+  }
+  assert.equal(r.rescued, 3)
+  assert.ok(r.arrived)
+})

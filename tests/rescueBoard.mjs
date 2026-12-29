@@ -141,6 +141,14 @@ try {
   assert.match(await page.innerText('#seaStats'), /^2 /)
   await checkLayout()
   await page.tap('#seaChart')
+  assert.equal(await page.innerText('#seaTitle'), 'Treibeis')
+  await checkLayout()
+  for (let move = 0; move < 20; move++) {
+    await page.tap('#seaHint')
+    await page.tap('#sea .hint')
+  }
+  assert.match(await page.innerText('#seaStory'), /Alle drei/)
+  await page.tap('#seaChart')
   assert.match(await page.innerText('#seaStats'), /^17 /)
   await page.tap('#seaClose')
   await page.waitForFunction(() => window.lastSignal.context.state === 'closed')
