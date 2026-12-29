@@ -392,7 +392,7 @@ function showChapter() {
   }
 }
 chapter.onchange = showChapter
-const showTelegram = telegramDesk()
+const showTelegram = telegramDesk((card, title) => photoAlbum.store(card, title))
 const trunk = el('trunk') as HTMLDetailsElement
 const dialSymbols = ['☸', '≋', '⚓︎', '★']
 const dialNames = ['Rad', 'Wellen', 'Anker', 'Stern']

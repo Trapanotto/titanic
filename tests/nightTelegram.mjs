@@ -31,9 +31,20 @@ try {
     }
     assert.match(await p.innerText('#wireHint'), /vollständig/)
     assert.ok(await p.isDisabled('#wireShort'))
+    assert.ok(await p.isVisible('#wireCard'))
+    if (word === 'GERETTET') {
+      if (process.env.WIRE_FRAME) await p.locator('#wireCard').screenshot({ path: process.env.WIRE_FRAME })
+      await p.tap('#wireKeep')
+      await p.waitForSelector('#wireStatus:text("Im Fotoalbum gespeichert")')
+      assert.ok(await p.isDisabled('#wireKeep'))
+    }
     await p.tap('#wireReset')
+    assert.ok(await p.isHidden('#wireCard'))
     assert.ok(await p.isEnabled('#wireShort'))
   }
+  await p.tap('#photoAlbum summary')
+  await p.waitForSelector('#albumStatus:text("Funktelegramm · GERETTET")')
+  await p.waitForFunction(() => document.querySelector('#albumImage').naturalWidth === 1080)
   assert.deepEqual(errors, [])
   console.log('Telegram after rescue, retry, three messages, touch and keys OK')
 } finally {

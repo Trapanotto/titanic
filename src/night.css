@@ -1285,3 +1285,11 @@ footer {
 #wireStrip .received { color: #00604e; text-decoration: underline; }
 #wireKeys button { flex: 1 0 auto; }
 #wireHint { color: var(--gold); }
+#wireCard {
+  display: block;
+  position: static;
+  height: auto;
+  margin: 14px auto;
+  touch-action: pan-y;
+}
+#wireStatus { color: var(--gold); }
