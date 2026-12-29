@@ -1121,6 +1121,11 @@ function frame(now: number) {
   walk(dt)
   mix(dt)
   hud()
+  if (message && optics) {
+    // Keep the target in frame while the lifeboat moves during transmission.
+    optics.aim = true
+    updateMessage(dt)
+  }
   const shake = !reduced && game.minutes < 0.6 ? 0.014 * Math.sin(time * 38) * (1 - game.minutes / 0.6) : 0
   const view = draw!(
     game,
@@ -1133,33 +1138,36 @@ function frame(now: number) {
     undefined,
     optics,
   )
-  if (message) updateMessage(dt)
-  else if (optics) {
+  if (optics) {
     if (optics.aim) {
       optics.yaw = view.y
       optics.pitch = view.x
       optics.aim = false
     }
-    if (optics.check) {
-      if (optics.aligned) {
-        game.remember('steamer')
-        el('morseStart').hidden = game.journal.some((entry) => entry.key === 'sos')
-        label('sighting', 'Dampfer gesichtet · Im Logbuch')
-      } else label('sighting', 'Sicht versperrt · Standort wechseln')
-      optics.held = -1
-      optics.check = false
-    } else if (!optics.aligned) {
-      el('morseStart').hidden = true
-      optics.held = 0
-      label('sighting', '')
-    } else if (optics.held >= 0) {
-      optics.held += dt
-      optics.check = optics.held >= 1
-      label('sighting', 'Horizont beobachten …')
-    }
+    if (!message) updateSighting(optics, dt)
   }
   lastView.yaw = view.y
   lastView.pitch = view.x
   if (game.ended) pause()
   else animation = requestAnimationFrame(frame)
+}
+
+function updateSighting(scope: NonNullable<typeof optics>, dt: number) {
+  if (scope.check) {
+    if (scope.aligned) {
+      game.remember('steamer')
+      el('morseStart').hidden = game.journal.some((entry) => entry.key === 'sos')
+      label('sighting', 'Dampfer gesichtet · Im Logbuch')
+    } else label('sighting', 'Sicht versperrt · Standort wechseln')
+    scope.held = -1
+    scope.check = false
+  } else if (!scope.aligned) {
+    el('morseStart').hidden = true
+    scope.held = 0
+    label('sighting', '')
+  } else if (scope.held >= 0) {
+    scope.held += dt
+    scope.check = scope.held >= 1
+    label('sighting', 'Horizont beobachten …')
+  }
 }

@@ -72,6 +72,8 @@ try {
   await page.tap('#loadPause')
   await page.tap('#pause')
   assert.match(await page.textContent('#memories'), /Dampfers/)
+  assert.match(await page.textContent('#memories'), /Handlampe SOS/)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 640, height: 360 })
   for (const aboard of [false, true]) {
     const n = new Night(160)
@@ -98,10 +100,19 @@ try {
     const msg = await page.innerText('#sighting')
     console.log(aboard ? 'Lifeboat' : 'Behind deckhouse', msg)
     assert.match(msg, aboard ? /Dampfer/ : /versperrt/)
+    if (aboard) {
+      await page.tap('#morseStart')
+      for (const key of '111222111') await page.keyboard.press(key)
+      await page.waitForSelector('#morseHint:text("Sende SOS")')
+      assert.equal(await page.locator('#morse.lit').count(), 0)
+      await page.tap('#cancelMark')
+      await page.waitForSelector('#morseStart:visible')
+    } else assert.ok(await page.isHidden('#morseStart'))
     await page.keyboard.press('Escape')
     assert.ok(await page.isHidden('#lens'))
     await page.tap('#pause')
     assert.equal((await page.textContent('#memories')).includes('Dampfers'), aboard)
+    assert.doesNotMatch(await page.textContent('#memories'), /Handlampe SOS/)
   }
   assert.deepEqual(errors, [])
   console.log('Binoculars touch, keys, zoom and pause OK')
