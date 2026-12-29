@@ -25,6 +25,12 @@ export class NightReplay {
   get labels() {
     return this.chapters.map(({ title, save }) => clock(save.minutes) + ' · ' + title)
   }
+  get rowingStart() {
+    return this.chapters.findLastIndex(
+      ({ save }) =>
+        save.rowing && save.aboard >= 0 && !save.strokes && save.minutes >= launches[save.aboard] + 3,
+    )
+  }
   // If all boats have gone, start the selector before the last departure.
   // This only identifies a remaining boat, not a guaranteed route to it.
   get lastBoardingChance() {

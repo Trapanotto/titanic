@@ -97,6 +97,36 @@ export class NightStereo {
     this.pulse = pulse
     this.nextPulse = ctx.currentTime + cue.interval
   }
+  private knock?: AudioBuffer
+  private oar?: AudioBufferSourceNode
+  oarReady(level: number) {
+    const ctx = this.context
+    if (!level || ctx?.state !== 'running') return
+    // Short wooden impact with two damped resonances and a noisy attack.
+    if (!this.knock) {
+      this.knock = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.16), ctx.sampleRate)
+      const samples = this.knock.getChannelData(0)
+      for (let i = 0; i < samples.length; i++) {
+        const t = i / ctx.sampleRate
+        const body = Math.sin(2 * Math.PI * 402 * t) * Math.exp(-42 * t)
+        const edge = Math.sin(2 * Math.PI * 947 * t) * Math.exp(-81 * t)
+        const strike = (Math.random() * 2 - 1) * Math.exp(-260 * t)
+        samples[i] = Math.min(1, t * 1200) * (0.5 * body + 0.24 * edge + 0.25 * strike)
+      }
+    }
+    const hit = ctx.createBufferSource()
+    const gain = ctx.createGain()
+    hit.buffer = this.knock
+    gain.gain.value = 0.55 * level
+    hit.connect(gain).connect(ctx.destination)
+    hit.onended = () => {
+      hit.disconnect()
+      gain.disconnect()
+      if (this.oar === hit) this.oar = undefined
+    }
+    this.oar = hit
+    hit.start()
+  }
   private signals = new Map<SignalSound, AudioBuffer>()
   private shell?: AudioBufferSourceNode
   private shellPan?: { node: StereoPannerNode; x: number; z: number; width: number }
@@ -193,6 +223,8 @@ export class NightStereo {
     }
   }
   pause() {
+    this.oar?.stop()
+    this.oar = undefined
     this.stopSignal()
     this.guide(undefined, 0)
     if (this.context?.state === 'running') void this.context.suspend().catch(() => {})

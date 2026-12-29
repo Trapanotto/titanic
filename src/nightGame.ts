@@ -820,6 +820,17 @@ function pause() {
     if (game.strokes > 1)
       result.append(' · Im Takt ' + game.onBeat + ' / ' + (game.strokes - 1))
     log.append(result)
+    const start = replay.rowingStart
+    if (start >= 0) {
+      const retry = document.createElement('button')
+      retry.id = 'retryRowing'
+      retry.textContent = 'Rudern wiederholen'
+      retry.onclick = () => {
+        chapter.value = String(start)
+        el('replay').click()
+      }
+      log.append(retry)
+    }
   }
   if (game.escort !== 'off') {
     const note = document.createElement('p')
@@ -2390,7 +2401,10 @@ function frame(now: number) {
   controller()
   if (!running) return
   // A delayed frame must not consume more rescue time than movement permits.
+  const recoveringOar = game.strokeAge < strokeSeconds
   game.advance(dt)
+  if (recoveringOar && game.strokeAge >= strokeSeconds && game.beatLeft > 0 && !game.ended && sound.checked)
+    spatial.oarReady(preferences.effects)
   walk(dt)
   if (!running) return
   mix(dt)

@@ -17,7 +17,7 @@ export const scenes = {
     memory: 'rowed',
     title: 'Im Rettungsboot',
     at: 64,
-    hint: 'Nach dem Ablegen führen sechs Ruderschläge zum Epilog. Halte Ausschau nach der Notrakete.',
+    hint: 'Rudere sechsmal. Ziehe beim Holzklopfen oder wenn der Balken gold wird.',
   },
 }
 export type SceneStart = keyof typeof scenes
