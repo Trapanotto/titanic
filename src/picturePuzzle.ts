@@ -1,4 +1,4 @@
-// Reuse the decoded scene. The nine canvases together hold one 720 × 486 image.
+// Reuse the decoded scene. All tiles together use about 720 × 486 pixels, regardless of difficulty.
 export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) {
   const dialog = document.querySelector<HTMLDialogElement>('#puzzle')!
   const pieces = document.getElementById('pieces')!
@@ -6,9 +6,44 @@ export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) 
   const button = (name: string) => document.querySelector<HTMLButtonElement>('#puzzle' + name)!
   const preview = button('Preview')
   const undo = button('Undo')
-  const slots = Array.from({ length: 9 }, (_, i) => i)
-  const games = new Map<string, { order: number[]; moves: [number, number][] }>()
-  let game: { order: number[]; moves: [number, number][] }
+  const size = document.querySelector<HTMLSelectElement>('#puzzleSize')!
+  let side = 3
+  let slots: number[] = []
+  let key = ''
+  type Game = { order: number[]; moves: [number, number][] }
+  function save() {
+    try {
+      sessionStorage.setItem(key, JSON.stringify(game))
+      sessionStorage.setItem('titanic.puzzle.size', String(side))
+    } catch {
+      // The game is still available for this visit.
+    }
+  }
+  function restore(): Game | undefined {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
+      if (
+        Array.isArray(saved?.order) &&
+        saved.order.length === slots.length &&
+        slots.every((i) => saved.order.includes(i)) &&
+        Array.isArray(saved.moves) &&
+        saved.moves.every(
+          (pair: unknown) => Array.isArray(pair) && pair.length === 2 && pair.every((i) => slots.includes(i)),
+        )
+      )
+        return saved
+    } catch {
+      // Ignore malformed data or blocked storage.
+    }
+  }
+  try {
+    const last = sessionStorage.getItem('titanic.puzzle.size')
+    if (last && ['2', '3', '4'].includes(last)) size.value = last
+  } catch {
+    // Default to nine pieces.
+  }
+  const games = new Map<string, Game>()
+  let game: Game
   let chosen = -1
   let viewing = false
   function shuffle() {
@@ -29,6 +64,7 @@ export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) 
       if (chosen !== i) {
         swap(i, chosen)
         game.moves.push([i, chosen])
+        save()
       }
       chosen = -1
     }
@@ -37,8 +73,8 @@ export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) 
   function createTile(i: number) {
     const tile = document.createElement('button')
     const canvas = document.createElement('canvas')
-    canvas.width = 240
-    canvas.height = 162
+    canvas.width = 720 / side
+    canvas.height = Math.round(486 / side)
     tile.append(canvas)
     tile.onclick = () => select(i)
     pieces.append(tile)
@@ -58,16 +94,34 @@ export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) 
       : won
         ? 'Bild vollendet! ' + moves + ' Züge.'
         : right +
-          ' / 9 richtig · ' +
+          ' / ' +
+          slots.length +
+          ' richtig · ' +
           moves +
-          ' Züge. ' +
+          (moves === 1 ? ' Zug. ' : ' Züge. ') +
           (chosen < 0 ? 'Tippe zwei Teile zum Tauschen an.' : 'Wähle das zweite Teil.')
-    const w = image.naturalWidth / 3,
-      h = image.naturalHeight / 3
+    const w = image.naturalWidth / side,
+      h = image.naturalHeight / side
     tiles.forEach((tile, i) => {
       const source = viewing ? i : game.order[i]
-      const c = tile.querySelector('canvas')!.getContext('2d')!
-      c.drawImage(image, (source % 3) * w, Math.floor(source / 3) * h, w, h, 0, 0, 240, 162)
+      const stamp = image.dataset.id + ':' + source
+      if (tile.dataset.source !== stamp) {
+        const canvas = tile.querySelector('canvas')!
+        canvas
+          .getContext('2d')!
+          .drawImage(
+            image,
+            (source % side) * w,
+            Math.floor(source / side) * h,
+            w,
+            h,
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+          )
+        tile.dataset.source = stamp
+      }
       tile.disabled = viewing || won
       tile.setAttribute('aria-pressed', String(chosen === i && !viewing))
       tile.setAttribute(
@@ -83,23 +137,32 @@ export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) 
   undo.onclick = () => {
     const move = game.moves.pop()
     if (move) swap(...move)
+    save()
     chosen = -1
     render()
   }
   function start(mix = false) {
-    const id = image.dataset.id!
-    game = (!mix && games.get(id)) || shuffle()
-    games.set(id, game)
+    side = Number(size.value)
+    if (tiles.length !== side * side) {
+      pieces.replaceChildren()
+      pieces.style.gridTemplateColumns = 'repeat(' + side + ',minmax(0,1fr))'
+      slots = Array.from({ length: side * side }, (_, i) => i)
+      tiles = slots.map(createTile)
+    }
+    key = 'titanic.puzzle.v1.' + image.dataset.id + '.' + side
+    game = (!mix && (games.get(key) ?? restore())) || shuffle()
+    games.set(key, game)
+    save()
     chosen = -1
     viewing = false
     document.getElementById('puzzleTitle')!.textContent = 'Bildpuzzle · ' + image.alt
     render()
   }
+  size.onchange = () => start()
   button('Mix').onclick = () => start(true)
   button('Close').onclick = () => dialog.close()
   open.onclick = () => {
     if (!image.complete || !image.naturalWidth) return
-    if (!tiles.length) tiles = slots.map(createTile)
     start()
     dialog.showModal()
   }

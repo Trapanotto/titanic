@@ -26,6 +26,8 @@ Der **Bordpass** oben rechts öffnet alle fünf Spiele direkt. Schließe alle Ru
 
 Über **Bordpass → Reisecode** überträgst du die gefundenen Spuren und gesammelten Stempel. Kopiere die sechs Ziffern oder schreibe sie ab. Gib sie auf dem Zielgerät oder in der Offline-Datei im selben Menü ein. Auf der Website kannst du bei verfügbarer Zwischenablage auch **Link kopieren** wählen. Beim Öffnen des Links erscheint die Vorschau direkt. Erst **Ergänzen** übernimmt die neuen Funde. Dein vorhandener Fortschritt bleibt erhalten. Der Code enthält keine Zeichnungen, laufenden Rätsel oder Rettungspartien.
 
+Im **Bildpuzzle** setzt du das aktuelle Bild aus 4, 9 oder 16 Teilen zusammen. Tippe zwei Teile an, um sie zu tauschen. **Vorlage** zeigt das Original, **Rückgängig** nimmt einen Tausch zurück. Pro Bild und Schwierigkeitsstufe bleibt das Puzzle im selben Tab erhalten, bei verfügbarem Sitzungsspeicher auch nach dem Neuladen. **Mischen** startet nur das aktuelle Puzzle neu.
+
 Mit **Lupe 2,5×** kannst du das Bild mit einem Finger verschieben und mit zwei Fingern bis auf das Vierfache vergrößern. Ein bereits markiertes Detail bleibt beim Einschalten der Lupe sichtbar. Mit der Tastatur verwendest du die Pfeiltasten sowie **+** und **−**. **Esc** oder **Übersicht** zeigt wieder das ganze Bild.
 
 An der **Großen Freitreppe** (Bild 1) öffnest du das **Uhrwerk**. Stelle alle drei Zeiger auf zwölf. Die Schlüssel **A**, **B** und **C** drehen jeweils mehrere Zeiger um 90° nach rechts. Tippe einen Schlüssel an oder drücke seinen Buchstaben auf der Tastatur. **Tipp** zeigt den nächsten Schritt einer kürzesten Lösung. **Zurück** nimmt eine Drehung zurück. Die drei Stufen lassen sich in zwei, vier und sechs Drehungen lösen.

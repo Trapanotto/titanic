@@ -64,7 +64,11 @@
     }
     #puzzleOpen {color:#91e6df;margin-bottom:8px}
     #puzzle {width:min(96%,680px);padding:10px}
-    #puzzleTitle {font-size:20px;margin:0 0 8px}
+    #puzzleHead {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+    #puzzleTitle {font-size:18px;margin:0}
+    #puzzleSize {color:#ffe5b6;background:#163246;border:1px solid #b6a17c;border-radius:8px;min-height:44px;font-size:16px;padding:4px}
+    #pieces button {min-width:0}
+    #pieces button[aria-pressed=true]::after {content:"";position:absolute;inset:0;border:4px solid #ffda82}
     #pieces {display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#071622}
     #pieces button {border:0;border-radius:0;padding:0;min-height:0;position:relative}
     #pieces canvas {width:100%;height:auto;display:block}
@@ -79,6 +83,9 @@
       #pieces {grid-column:1;grid-row:1/4;width:min(100%,125dvh);justify-self:center}
       #puzzleTools {display:grid;grid-template-columns:1fr 1fr}
       #puzzleInfo,#puzzleTitle {margin:0}
+      #puzzleHead {flex-direction:column;align-items:stretch;margin:0}
+      #puzzleInfo {font-size:14px}
+      #puzzleTitle {font-size:16px}
     }
     #trailOpen {margin-bottom:8px;color:#91e6df}
     #trailNote {font:19px/1.45 Georgia}
@@ -320,7 +327,9 @@
   <form method="dialog"><nav><button>Schließen</button><button type="button" id="advance">Nächster Ton</button></nav></form>
 </dialog>
 <dialog id="puzzle" aria-labelledby="puzzleTitle">
-  <h2 id="puzzleTitle"></h2>
+  <div id="puzzleHead"><h2 id="puzzleTitle"></h2>
+    <select id="puzzleSize" aria-label="Anzahl Puzzleteile"><option value="2">4 Teile</option><option value="3" selected>9 Teile</option><option value="4">16 Teile</option></select>
+  </div>
   <div id="pieces" role="group" aria-label="Puzzleteile"></div>
   <p id="puzzleInfo" role="status"></p>
   <div id="puzzleTools"><button id="puzzleClose">Zurück</button><button id="puzzlePreview" aria-pressed="false">Vorlage</button><button id="puzzleUndo">Rückgängig</button><button id="puzzleMix">Mischen</button></div>
