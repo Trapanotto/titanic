@@ -57,8 +57,23 @@ try {
       return result
     }
   })
+  // A slow cabinet texture must not block decoding other ready atlases.
+  let release
+  const gate = new Promise((resolve) => {
+    release = resolve
+  })
+  await p.route('**/mobile/cabinet.webp', async (route) => {
+    await gate
+    await route.continue()
+  })
   await p.goto(process.env.URL || 'http://127.0.0.1:4188/')
   await p.tap('#home.preparing [data-action=tour]')
+  try {
+    await p.waitForFunction(() => window.atlas.closed === 4)
+    assert.equal(await p.evaluate(() => window.atlas.tiles), 29)
+  } finally {
+    release()
+  }
   await p.waitForSelector('#stick:visible')
   await p.waitForSelector('#fitting.show', { state: 'hidden' })
   const m = await p.evaluate(() => window.atlas)

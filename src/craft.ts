@@ -115,52 +115,57 @@ export async function materials(compact = false) {
   // Download in parallel. Only the three textures used directly by WebGL
   // retain their source image. Close each temporary atlas after copying it.
   const bitmaps = typeof location !== 'undefined' && typeof createImageBitmap === 'function'
+  let coat: HTMLCanvasElement | undefined
+  // Fetches overlap, but only one atlas is expanded at a time. Publish in
+  // material order even when the smaller files finish first.
+  const sheets = atlases.map(() => [] as T.CanvasTexture[])
+  let decoding = Promise.resolve()
+  const jobs = atlases.map(async (name, index) => {
+    const src = file(name)
+    const blob = bitmaps ? await asset(src) : undefined
+    decoding = decoding.then(async () => {
+      const img = blob ? await createImageBitmap(blob).catch(() => picture(src)) : await picture(src)
+      try {
+        if (name === 'coats') {
+          coat = watchCoat(img)
+          return
+        }
+        const n = name === 'atelier' ? 4 : name === 'trims' ? 2 : 3,
+          size = img.width / n
+        for (let i = 0; i < n * n; i++) {
+          const c = document.createElement('canvas')
+          // Whole blocks of four pixels, see squeeze.ts.
+          c.width = c.height = Math.floor((size - 4) / 4) * 4
+          c.getContext('2d')!.drawImage(
+            img,
+            (i % n) * size + 2,
+            Math.floor(i / n) * size + 2,
+            size - 4,
+            size - 4,
+            0,
+            0,
+            c.width,
+            c.height,
+          )
+          const t = new T.CanvasTexture(c)
+          t.colorSpace = T.SRGBColorSpace
+          t.wrapS = t.wrapT = T.RepeatWrapping
+          t.anisotropy = 8
+          sheets[index].push(t)
+        }
+      } finally {
+        if ('close' in img) img.close()
+      }
+    })
+    await decoding
+  })
   const [front, back, portraits] = await Promise.all([
     picture(file('cast')),
     picture(file('backs')),
     picture(file('portraits')),
-    bitmaps && Promise.all(atlases.map((name) => asset(file(name)))),
+    Promise.all(jobs),
   ])
-  const prepared: T.CanvasTexture[] = []
-  let coat: HTMLCanvasElement | undefined
-  for (const name of atlases) {
-    const src = file(name)
-    const img = bitmaps
-      ? await createImageBitmap(await asset(src)).catch(() => picture(src))
-      : await picture(src)
-    try {
-      if (name === 'coats') {
-        coat = watchCoat(img)
-        continue
-      }
-      const n = name === 'atelier' ? 4 : name === 'trims' ? 2 : 3,
-        size = img.width / n
-      for (let i = 0; i < n * n; i++) {
-        const c = document.createElement('canvas')
-        // Whole blocks of four pixels, see squeeze.ts.
-        c.width = c.height = Math.floor((size - 4) / 4) * 4
-        c.getContext('2d')!.drawImage(
-          img,
-          (i % n) * size + 2,
-          Math.floor(i / n) * size + 2,
-          size - 4,
-          size - 4,
-          0,
-          0,
-          c.width,
-          c.height,
-        )
-        const t = new T.CanvasTexture(c)
-        t.colorSpace = T.SRGBColorSpace
-        t.wrapS = t.wrapT = T.RepeatWrapping
-        t.anisotropy = 8
-        prepared.push(t)
-      }
-    } finally {
-      if ('close' in img) img.close()
-    }
-  }
-  tiles.push(...prepared)
+  for (const sheet of sheets) tiles.push(...sheet)
   for (const [i, img] of [front, back, portraits, coat!].entries()) {
     const t = costumes[i]
     t.image = img
