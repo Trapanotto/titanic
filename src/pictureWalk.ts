@@ -1,3 +1,4 @@
+import { pictureTrail } from './pictureTrail.ts'
 import { pictureMedia } from './pictureMedia.ts'
 import { picturePass } from './picturePass.ts'
 import { pictureBoat } from './pictureBoat.ts'
@@ -185,10 +186,15 @@ next.onclick = () => {
   show()
 }
 show()
-const stamp = picturePass((index) => {
+function visit(index: number) {
   current = index
   show()
-})
+}
+pictureTrail(
+  visit,
+  stops.map((stop) => stop[2]),
+)
+const stamp = picturePass(visit)
 pictureSounds(get('quiz') as HTMLButtonElement)
 pictureRadio(get('radioOpen'), () => stamp('radio'))
 pictureHelm(get('helmOpen'), () => stamp('helm'))
