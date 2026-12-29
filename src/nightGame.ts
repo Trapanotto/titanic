@@ -354,8 +354,7 @@ function drawTrial() {
   )
   const result =
     boat >= 0 ? 'Einstieg an ' + (boat === 0 ? 'Backbord' : 'Steuerbord') : reason || 'Keine Route gefunden'
-  const reserve =
-    spare >= 60 ? Math.floor(spare / 60) + ' min ' + Math.floor(spare % 60) + ' s' : Math.floor(spare) + ' s'
+  const reserve = routeReserve(spare)
   label(
     'routeResult',
     result +
@@ -438,8 +437,39 @@ mapEvent.onchange = () => {
 }
 mapTime.oninput = drawPlan
 el('mapNow').onclick = resetPlan
+function routeReserve(spare: number) {
+  if (spare < 1) return 'unter 1 s'
+  return spare >= 60
+    ? Math.floor(spare / 60) + ' min ' + Math.floor(spare % 60) + ' s'
+    : Math.floor(spare) + ' s'
+}
 const chapter = el('chapter') as HTMLSelectElement
+el('suggestChapter').onclick = () => {
+  const result = replay.latestRoute()
+  if (result) {
+    chapter.value = String(result.index)
+    showChapter()
+    const boat = result.boat === 0 ? 'Backbord' : 'Steuerbord'
+    label(
+      'chapterAdvice',
+      'Probe ab ' +
+        chapter.selectedOptions[0].text +
+        ' · ' +
+        boat +
+        ' mit ' +
+        routeReserve(result.spare) +
+        ' Reserve bei einer Sekunde pro Aktion. Mit „Ab hier spielen“ startest du dort.',
+    )
+  } else {
+    label(
+      'chapterAdvice',
+      'Bei einer Sekunde pro Aktion erreicht die Wegführung aus keinem gespeicherten Abschnitt ein Boot.',
+    )
+  }
+  el('chapterAdvice').hidden = false
+}
 function showChapter() {
+  el('chapterAdvice').hidden = true
   const info = replay.preview(Number(chapter.value))
   const preview = el('chapterPreview')
   preview.replaceChildren()
@@ -2050,7 +2080,7 @@ function walk(dt: number) {
       captionUntil = time + 2
       return
     }
-    if (!reduced && stops.some((stop) => stop === (waypoints.at(-1) ?? destination))) {
+    if (!reduced && (detour || stops.some((stop) => stop === (waypoints.at(-1) ?? destination)))) {
       const turn = Math.atan2(-dx, -dz) - yaw
       yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 5)
     }

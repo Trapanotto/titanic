@@ -1,4 +1,5 @@
 import { area, clock, launches, type Night } from './night.ts'
+import { rehearseRoute } from './nightMap.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
 
 type View = Parameters<typeof nightSave>[1]
@@ -30,6 +31,15 @@ export class NightReplay {
     return this.chapters.findLastIndex(
       ({ save }) => save.aboard < 0 && save.minutes < launches[launches.length - 1],
     )
+  }
+  // Work backwards without truncating the timeline. Only replay() commits a choice.
+  latestRoute() {
+    for (let index = this.lastBoardingChance; index >= 0; index--) {
+      const saved = restoreNight(this.chapters[index].save)
+      if (!saved || saved.game.aboard >= 0) continue
+      const { boat, spare } = rehearseRoute(saved.game, saved.game.duration, 1)
+      if (boat >= 0) return { index, boat, spare }
+    }
   }
   preview(index: number) {
     const chapter = this.chapters[index]

@@ -33,6 +33,8 @@ try {
   assert.ok(await page.locator('#escapePlan').evaluate((el) => el.open))
   await page.tap('#routeChapters')
   assert.ok(await page.locator('#chapters').evaluate((el) => el.open))
+  await page.tap('#suggestChapter')
+  assert.match(await page.innerText('#chapterAdvice'), /keinem gespeicherten Abschnitt/)
   await page.tap('#routeManual')
   await page.waitForSelector('#pause:visible')
   await page.tap('#pause')

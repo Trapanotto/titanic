@@ -56,3 +56,19 @@ test('Repeating a chapter keeps the revised decision without a duplicate entry',
   assert.equal(history.labels.length, 1)
   assert.equal(history.replay(0).game.postscript, 'song')
 })
+
+test('Advice skips an impassable pre-departure chapter without erasing it', () => {
+  const history = new NightReplay()
+  const game = new Night(160, true)
+  game.jacket = game.bell = true
+  game.player = { x: -1, z: -2.69 }
+  history.record(game, view, 'Aufgang')
+  game.advanceTo(143)
+  history.record(game, view, 'Hochwasser')
+  assert.equal(history.lastBoardingChance, 1)
+  const suggestion = history.latestRoute()
+  assert.equal(suggestion.index, 0)
+  assert.equal(suggestion.boat, 1)
+  assert.ok(suggestion.spare > 0)
+  assert.equal(history.replay(1).game.minutes, 143)
+})
