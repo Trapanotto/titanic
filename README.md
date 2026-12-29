@@ -16,6 +16,8 @@ Wähle **Meine Reise**, **Rundgang starten**, **Missionen**, **Die letzte Nacht*
 
 Mit **Lupe 2,5×** kannst du das Bild mit einem Finger verschieben und mit zwei Fingern bis auf das Vierfache vergrößern. Ein bereits markiertes Detail bleibt beim Einschalten der Lupe sichtbar. Mit der Tastatur verwendest du die Pfeiltasten sowie **+** und **−**. **Esc** oder **Übersicht** zeigt wieder das ganze Bild.
 
+An der **Großen Freitreppe** (Bild 1) öffnest du das **Uhrwerk**. Stelle alle drei Zeiger auf zwölf. Die Schlüssel **A**, **B** und **C** drehen jeweils mehrere Zeiger um 90° nach rechts. Tippe einen Schlüssel an oder drücke seinen Buchstaben auf der Tastatur. **Tipp** zeigt den nächsten Schritt einer kürzesten Lösung. **Zurück** nimmt eine Drehung zurück. Die drei Stufen lassen sich in zwei, vier und sechs Drehungen lösen.
+
 Im **Speisesaal** (Bild 2) wartet **Tisch 7** mit zwei Sitzrätseln. Tippe zwei Platzkarten an, um sie zu tauschen. Links und rechts gelten aus deiner Sicht. **Prüfen** markiert den ersten unerfüllten Hinweis. Stimmen alle Plätze, beginnt mit **Dessert** die zweite Runde. Mit **Zurück** kannst du bis zu 50 Tauschaktionen rückgängig machen. Im selben Tab bleibt die Sitzordnung beim Neuladen erhalten, sofern der Sitzungsspeicher verfügbar ist.
 
 Im **Funkraum** (Bild 3) öffnest du den **Funkdienst**. Entschlüssle drei Meldungen, indem du die passenden Buchstaben antippst oder auf der Tastatur eingibst. **Nur hören** verdeckt die Morsezeichen auf dem Papierstreifen. **Anhören** wiederholt das Signal. **Stumm** lässt dich ohne Ton spielen. Nach der dritten Meldung erfährst du, wie viele Zeichen du beim ersten Versuch erkannt hast.
