@@ -1555,7 +1555,9 @@ const desk = travelDesk(travels, {
     }
   },
   home() {
-    back()
+    // Reopening an epilogue from the early menu does not enter the 3D tour.
+    if (!active) dialog.close()
+    else back()
   },
 })
 function act(action: string) {

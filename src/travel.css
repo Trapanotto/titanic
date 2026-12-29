@@ -284,3 +284,7 @@ details.journey[open] > summary::before {
   color: #773820;
   font: bold 15px/26px Georgia, serif;
 }
+.memory-paper svg {
+  float: right;
+  margin-left: 8px;
+}

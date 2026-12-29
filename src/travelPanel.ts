@@ -1,4 +1,4 @@
-import { travelEpilogue } from './travelEpilogue.ts'
+import { downloadMemories, travelEpilogue } from './travelEpilogue.ts'
 import {
   cleanName,
   dates,
@@ -229,6 +229,8 @@ export function travelDesk(book: Travels, hooks: Hooks) {
       book[role.id] = entry = { name, choices: [] }
       hooks.save()
       chapter()
+    } else if (key === 'memories' && entry?.choices.length === 7) {
+      downloadMemories(role, entry.choices, entry.name)
     } else if (key === 'check') converse()
     else if (key === 'direct' || key === 'walk') hooks.enter(new TravelRoute(role, entry), key === 'walk')
     else if (key === 'home') hooks.home()
