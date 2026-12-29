@@ -67,6 +67,26 @@ try {
   await page.waitForSelector('#depthValue:text("0 %")')
   const mono = await snapshot()
   assert.ok(!stereo.equals(mono))
+  // Decode the exported pixels. At zero depth the eye images must coincide.
+  const channelDifferences = (png) =>
+    page.evaluate(async (data) => {
+      const image = await createImageBitmap(new Blob([data], { type: 'image/png' }))
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      ctx.drawImage(image, 0, 0)
+      const { data: pixels } = ctx.getImageData(0, 0, image.width, image.height)
+      image.close()
+      let disparity = 0
+      let cyanMismatch = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (Math.abs(pixels[i] - pixels[i + 1]) > 5) disparity++
+        if (Math.abs(pixels[i + 1] - pixels[i + 2]) > 1) cyanMismatch++
+      }
+      return { disparity, cyanMismatch }
+    }, new Uint8Array(png))
+  assert.deepEqual(await channelDifferences(mono), { disparity: 0, cyanMismatch: 0 })
+  const channels = await channelDifferences(stereo)
+  assert.equal(channels.cyanMismatch, 0)
+  assert.ok(channels.disparity > 1000)
   await page.focus('#photoDepth')
   await page.keyboard.press('ArrowRight')
   assert.equal(await page.inputValue('#photoDepth'), '5')
@@ -111,8 +131,15 @@ try {
   await page.tap('#photoOpen')
   assert.ok(await page.isHidden('#photoGrid'))
   assert.ok(await page.isVisible('#photoBar'))
+  await page.check('#photoStereo')
+  assert.ok(!(await page.isChecked('#photoCard')))
+  await page.tap('#photoKeep')
+  await page.waitForSelector('#photoStatus:text("Im Fotoalbum gespeichert")')
   await page.tap('#photoBack')
   assert.ok(await page.isVisible('#resume'))
+  await page.reload()
+  await page.tap('#photoAlbum summary')
+  await page.waitForSelector('#albumStatus:text("3D Rot/Cyan")')
   assert.deepEqual(errors, [])
   console.log('Photo zoom, PNG download, rotation and both return paths OK')
 } finally {
