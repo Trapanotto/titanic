@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fünf Spuren · R.M.S. Titanic</title>
+  <link rel="icon" href="./star.svg">
+  <style>
+    * {box-sizing:border-box}
+    body {margin:0;background:#071622;color:#f6ead3;font:17px/1.45 system-ui}
+    main {width:min(96%,820px);margin:auto;padding:16px 8px}
+    header,nav {display:flex;align-items:center;justify-content:space-between;gap:8px}
+    a,small {color:#e4c48d}
+    small {letter-spacing:.15em;text-transform:uppercase}
+    h1 {font:normal clamp(26px,6vw,42px) Georgia;margin:8px 0 16px}
+    #view {position:relative;display:block;padding:0;width:100%;aspect-ratio:960/648;background:#112b3d;overflow:hidden}
+    img {display:block;width:100%;height:100%}
+    #ring {position:absolute;transform:translate(-50%,-50%);width:13%;aspect-ratio:1;border:3px solid white;box-shadow:0 0 0 2px #63401a,0 0 15px #000a inset;border-radius:50%;pointer-events:none}
+    section {margin:16px 0}
+    button {cursor:pointer;color:inherit;background:#163246;border:1px solid #b6a17c;border-radius:10px;padding:10px 13px;font:inherit;min-height:46px}
+    button:disabled {opacity:.45}
+    #next {background:#ebcc93;color:#0b2130}
+    #message {min-height:3em;margin:10px 0}
+    @media (orientation:landscape) and (max-height:540px) {
+      main {display:grid;grid-template-columns:1.3fr 1fr;gap:0 16px;padding:5px}
+      header {grid-column:1/-1;margin-bottom:6px}
+      #view {grid-row:2/4}
+      section {margin:0}
+      h1 {font-size:24px;margin:4px 0}
+      body,button {font-size:15px}
+      button {padding:6px 9px}
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header><a href="./">← Hauptmenü</a><span id="score"></span></header>
+  <button id="view" aria-label="Detail im Bild finden"><img id="scene" alt=""><span id="ring" hidden></span></button>
+  <section aria-live="polite">
+    <small id="deck"></small><h1></h1>
+    <p id="message"></p>
+  </section>
+  <nav><button id="back">Zurück</button><button id="hint">Tipp</button><button id="next">Weiter →</button></nav>
+</main>
+<script type="module" src="./src/pictureWalk.ts"></script>
+</body>
+</html>

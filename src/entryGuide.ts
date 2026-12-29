@@ -71,5 +71,5 @@ function selectEntry(key: string) {
       ? `<a href="./nacht.html">${mode.start} →</a>`
       : `<button data-action="${mode.key}">${mode.start} →</button>`
   document.getElementById('entryPreview')!.innerHTML =
-    `<small>${mode.tag}</small><h3>${mode.name}</h3><p>${mode.description}</p>${action}`
+    `<small>${mode.tag}</small><h3>${mode.name}</h3><p>${mode.description}</p>${action}${key === 'tour' ? '<a href="./bilder.html">Bilderrundgang · Ohne 3D →</a>' : ''}`
 }
