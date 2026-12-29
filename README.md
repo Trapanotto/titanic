@@ -24,6 +24,8 @@ Die Seite `bilder.html` benötigt kein WebGL und lädt jeweils nur das ausgewäh
 
 Wähle **Einstieg → Ein Rettungsboot erreichen → Auf der Karte spielen** oder öffne `rettung.html`. Der vereinfachte Fluchtplan funktioniert ohne WebGL. Du hast von 01:50 bis 02:05 Uhr Zeit. Entscheide, ob du Nora begleitest und Claras Brief übergibst. Die Bordzeit läuft nur bei einem Spielzug weiter. Jede Aktion zeigt die erwartete Ankunftszeit, **Beeilen** spart bis zu viermal Zeit. Unter **Deine Etappen** siehst du deinen Weg. **Zug zurücknehmen** stellt auch verbrauchte Eilzüge wieder her. Beim Neuladen im selben Tab bleibt die Partie erhalten, sofern der Browser Sitzungsspeicher zulässt. Die 3D-Spielstände bleiben unabhängig.
 
+Nach dem ersten Zug kannst du mit **In 3D weiterspielen** ins Nachtmenü wechseln. Wähle dort die Spieldauer und tippe auf **Von der Karte übernehmen**. Bordzeit, Position und erledigte Aufgaben bleiben erhalten. Wenn du einen Zusatzauftrag übersprungen hast, geht es als normale Nacht weiter. **Zurück zur Kartenpartie** führt zum letzten Kartenzug, auch wenn die 3D-Ansicht nicht lädt. Spätere 3D-Aktionen verändern die Kartenpartie nicht.
+
 ### Die letzte Nacht
 
 Öffne **Die letzte Nacht** im Hauptmenü oder rufe im lokalen Vorschau-Server `/nacht.html` auf. Dieser eigenständige Prototyp verändert deinen Spielstand aus „Meine Reise“ nicht. Die Uhr startet um 23:40 Uhr bei der Kollision oder um 01:50 Uhr beim Wassereinbruch. Die gesamte Nacht dauert wahlweise 10, 30, 60 oder 160 Minuten. Beim späten Einstieg spielst du die verbleibenden 30 Bordminuten im gewählten Tempo.

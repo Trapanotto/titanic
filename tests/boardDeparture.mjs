@@ -1,9 +1,12 @@
-import { chromium } from 'playwright-core'
+import { chromium, webkit } from 'playwright-core'
 import assert from 'node:assert/strict'
-const browser = await chromium.launch({
-  channel: process.env.BROWSER || 'msedge',
-  args: ['--ignore-gpu-blocklist'],
-})
+const browser =
+  process.env.BROWSER === 'webkit'
+    ? await webkit.launch()
+    : await chromium.launch({
+        channel: process.env.BROWSER || 'msedge',
+        args: ['--ignore-gpu-blocklist'],
+      })
 try {
   const p = await browser.newPage({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true })
   p.setDefaultTimeout(18000)
