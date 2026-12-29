@@ -748,3 +748,23 @@ footer {
     top: 54%;
   }
 }
+
+@media (max-width: 960px), (max-height: 520px) {
+  .freeView #use {
+    bottom: 5%;
+  }
+  .freeView #signal:not([hidden]) ~ #watch svg {
+    display: none;
+  }
+  .freeView #signal:not([hidden]) ~ #watch {
+    top: max(54%, 288px);
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .freeView #signal:not([hidden]) ~ #watch {
+    top: 59%;
+  }
+  .freeView #watch {
+    top: 53%;
+  }
+}
