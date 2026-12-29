@@ -174,6 +174,23 @@
     #answers {display:grid;gap:6px;margin-bottom:16px}
     #answers .correct {background:#ebcc93;color:#0b2130;opacity:1}
     #soundStatus {min-height:3em}
+    #echoOpen {color:#91e6df;width:100%;margin-bottom:8px}
+    #echoPads {display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+    #echoPads button:last-child {grid-column:1/-1}
+    #echoPads button {padding:4px}
+    #echoPads button:disabled {opacity:1}
+    #echoPads .flash {background:#ebcc93;color:#0b2130;outline:2px solid white}
+    #echoPads span {display:block;font-size:13px}
+    #echoStatus {min-height:3em;color:#91e6df}
+    #echo nav button {font-size:14px;padding:4px}
+    @media(max-height:450px){
+      #echo {width:min(96%,780px)}
+      #echoPads {grid-template-columns:repeat(5,1fr)}
+      #echoPads button {font-size:14px}
+      #echoPads button:last-child {grid-column:auto}
+      #echoStatus {margin:6px 0;min-height:2.6em}
+      #echoOpen {min-height:36px;padding:4px}
+    }
     #practice {width:100%;margin:0 0 12px;color:#ebcc93}
     @media(max-height:450px) {
       dialog {width:94%;padding:10px}
@@ -244,8 +261,15 @@
   <button id="listen">Erneut hören</button> <button id="caption">Ton lesen</button>
   <p id="soundStatus" role="status"></p>
   <div id="answers"></div>
+  <button id="echoOpen" aria-haspopup="dialog">Bordecho · Tonfolge merken</button>
   <button id="practice" hidden>Fehler üben</button>
   <form method="dialog"><nav><button>Schließen</button><button type="button" id="advance">Nächster Ton</button></nav></form>
+</dialog>
+<dialog id="echo" aria-labelledby="echoTitle">
+  <h2 id="echoTitle">Bordecho</h2>
+  <div id="echoPads"></div>
+  <p id="echoStatus" role="status"></p>
+  <nav><button id="echoClose">Zurück</button><button id="echoMute" aria-pressed="false">Stumm</button><button id="echoPlay">Vorspielen</button></nav>
 </dialog>
 <dialog id="radio" aria-labelledby="radioTitle">
   <h2 id="radioTitle"></h2>

@@ -1,3 +1,4 @@
+import { pictureEcho } from './pictureEcho.ts'
 import { pictureMedia } from './pictureMedia.ts'
 import { clipUrl } from './clips.ts'
 
@@ -47,6 +48,10 @@ export function pictureSounds(open: HTMLButtonElement) {
     audio.pause()
     audio.currentTime = 0
   }
+  pictureEcho(
+    sounds.map(([place, clip]) => ({ place, clip })),
+    stop,
+  )
   function play() {
     stop()
     const request = generation
