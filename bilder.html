@@ -11,6 +11,16 @@
     main {width:min(96%,820px);margin:auto;padding:16px 8px}
     header,nav {display:flex;align-items:center;justify-content:space-between;gap:8px}
     header a {display:inline-flex;align-items:center;min-height:44px}
+    #radioOpen {color:#ebcc93;margin-bottom:8px}
+    #tape {display:block;background:#eed8ad;color:#132739;text-align:center;font:bold 28px monospace;padding:8px;border-radius:4px}
+    #radioKeys {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+    #radioKeys button {font:bold 18px monospace;padding:6px}
+    #radioStatus {min-height:3em;margin:8px 0}
+    @media(max-height:450px) {
+      #radio[open] {display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+      #radioKeys {grid-column:2;grid-row:1/5}
+      #radio form {grid-column:1/-1}
+    }
     #quiz {padding:4px 9px;min-height:44px;color:#ebcc93}
     dialog {background:#0d2333;border:1px solid #b6a17c;color:inherit;border-radius:14px;width:min(94%,460px);padding:16px}
     dialog::backdrop {background:#020b13db}
@@ -74,6 +84,7 @@
     <button id="zoom" title="Bild verschieben und mit zwei Fingern oder + und − zoomen" aria-pressed="false" aria-controls="view" disabled>Lupe 2,5×</button>
     <small id="deck"></small><h1></h1>
     <p id="message"></p>
+    <button id="radioOpen" aria-haspopup="dialog" hidden>Funkdienst · Morsezeichen lesen</button>
   </section>
   <nav><button id="back">Zurück</button><button id="hint">Tipp</button><button id="next">Weiter →</button></nav>
 </main>
@@ -84,6 +95,13 @@
   <div id="answers"></div>
   <button id="practice" hidden>Fehler üben</button>
   <form method="dialog"><nav><button>Schließen</button><button type="button" id="advance">Nächster Ton</button></nav></form>
+</dialog>
+<dialog id="radio" aria-labelledby="radioTitle">
+  <h2 id="radioTitle"></h2>
+  <output id="tape"></output>
+  <p id="radioStatus" role="status"></p>
+  <div id="radioKeys"></div>
+  <form method="dialog"><nav><button>Schließen</button><button type="button" id="repeatSignal">Anhören</button><button type="button" id="nextSignal" hidden>Weiter</button></nav></form>
 </dialog>
 <script type="module" src="./src/pictureWalk.ts"></script>
 </body>

@@ -1,0 +1,119 @@
+const codes: Record<string, string> = {
+  C: '-.-.',
+  D: '-..',
+  E: '.',
+  G: '--.',
+  I: '..',
+  M: '--',
+  Q: '--.-',
+  S: '...',
+  Y: '-.--',
+}
+const messages = [
+  ['EIS', 'Eis voraus! Gib die Warnung an die Brücke weiter.'],
+  ['MGY', 'Du erkennst das Rufzeichen der Titanic.'],
+  ['CQD', 'Das ist ein Notruf. Halte die Frequenz frei.'],
+]
+const printed = (code: string) => code.replaceAll('.', '•').replaceAll('-', '━')
+
+export function pictureRadio(open: HTMLElement) {
+  const panel = document.querySelector<HTMLDialogElement>('#radio')!
+  const keys = panel.querySelector<HTMLElement>('#radioKeys')!
+  const tape = panel.querySelector<HTMLElement>('#tape')!
+  const status = panel.querySelector<HTMLElement>('#radioStatus')!
+  const repeat = panel.querySelector<HTMLButtonElement>('#repeatSignal')!
+  const next = panel.querySelector<HTMLButtonElement>('#nextSignal')!
+  let round = 0
+  let decoded = ''
+  let audio: AudioContext | undefined
+  let tone: OscillatorNode | undefined
+
+  function silence() {
+    tone?.disconnect()
+    tone = undefined
+  }
+  function play() {
+    silence()
+    try {
+      audio ??= new AudioContext()
+      void audio.resume().catch(silence)
+      const gain = audio.createGain()
+      gain.connect(audio.destination)
+      tone = audio.createOscillator()
+      tone.frequency.value = 640
+      tone.connect(gain)
+      let start = audio.currentTime + 0.03
+      gain.gain.value = 0
+      tone.start(start)
+      for (const mark of codes[messages[round][0][decoded.length]]) {
+        const end = start + (mark === '.' ? 0.14 : 0.42)
+        gain.gain
+          .setValueAtTime(0, start)
+          .linearRampToValueAtTime(0.065, start + 0.01)
+          .setValueAtTime(0.065, end - 0.01)
+          .linearRampToValueAtTime(0, end)
+        start = end + 0.14
+      }
+      tone.stop(start)
+    } catch {
+      silence() // The printed signal remains playable without Web Audio.
+    }
+  }
+  function show() {
+    const [word, result] = messages[round]
+    const complete = decoded === word
+    panel.querySelector('h2')!.textContent = 'Funkdienst · ' + (round + 1) + ' / 3'
+    repeat.hidden = complete
+    next.hidden = !complete
+    next.textContent = round === messages.length - 1 ? 'Noch mal' : 'Weiter'
+    for (const key of keys.querySelectorAll('button')) key.disabled = complete
+    if (complete) {
+      silence()
+      tape.textContent = decoded
+      tape.removeAttribute('aria-label')
+      status.textContent = result
+      next.focus()
+      return
+    }
+    const code = codes[word[decoded.length]]
+    tape.textContent = decoded.padEnd(word.length, '_') + '  ' + printed(code)
+    tape.setAttribute(
+      'aria-label',
+      decoded + ' ' + [...code].map((m) => (m === '.' ? 'kurz' : 'lang')).join(' '),
+    )
+    status.textContent = 'Welcher Buchstabe passt zum Signal? Vergleiche Punkte und Striche.'
+    play()
+  }
+  for (const letter of Object.keys(codes)) {
+    const key = document.createElement('button')
+    key.textContent = letter + ' ' + printed(codes[letter])
+    key.onclick = () => {
+      if (letter !== messages[round][0][decoded.length]) {
+        status.textContent = letter + ' passt nicht. Ein Punkt klingt kurz, ein Strich dreimal so lang.'
+        return
+      }
+      decoded += letter
+      show()
+    }
+    keys.append(key)
+  }
+  repeat.onclick = play
+  next.onclick = () => {
+    round = (round + 1) % messages.length
+    decoded = ''
+    show()
+    keys.querySelector('button')!.focus()
+  }
+  open.onclick = () => {
+    panel.showModal()
+    show()
+  }
+  panel.onclose = () => {
+    silence()
+    void audio?.close().catch(() => {})
+    audio = undefined
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) silence()
+  })
+}
