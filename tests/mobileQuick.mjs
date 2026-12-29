@@ -60,6 +60,48 @@ try {
   await p.tap('#quickFallback a[href="./bilder.html"]')
   await p.waitForSelector('#scene')
   assert.match(await p.innerText('#score'), /^1/)
+  await p.unroute('**/assets/main-*.js')
+  await p.evaluate(() =>
+    localStorage.setItem(
+      'titanic.1912.view',
+      JSON.stringify({
+        id: 'wireless',
+        key: '0-63',
+        tier: 0,
+        label: 'Morsetaste',
+        x: -0.37,
+        z: 0.332,
+        yaw: -0.086,
+        pitch: -0.698,
+      }),
+    ),
+  )
+  await p.goto(url)
+  await p.waitForSelector('#continue:visible')
+  for (const [width, height] of [
+    [568, 320],
+    [393, 701],
+    [393, 852],
+    [852, 393],
+  ]) {
+    await p.setViewportSize({ width, height })
+    assert.ok(
+      await p.evaluate(() => {
+        const buttons = Array.from(document.querySelectorAll('#home a, #home button'))
+          .map((e) => e.getBoundingClientRect())
+          .filter((r) => r.width && r.height)
+        return buttons.every(
+          (r, i) =>
+            r.top >= 0 &&
+            r.bottom <= innerHeight &&
+            buttons
+              .slice(i + 1)
+              .every((b) => b.left >= r.right || b.right <= r.left || b.top >= r.bottom || b.bottom <= r.top),
+        )
+      }),
+      String(width) + 'x' + height,
+    )
+  }
   console.log('Both mobile shortcuts launch without 3D on first visit')
 } finally {
   await browser.close()

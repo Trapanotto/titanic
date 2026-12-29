@@ -12,6 +12,8 @@ Wähle **Meine Reise**, **Rundgang starten**, **Missionen**, **Die letzte Nacht*
 
 ### Bilderrundgang ohne 3D
 
+Auf dem Handy öffnen **Bilderrundgang** und **Rettungskarte** direkt im Startmenü zwei Spiele ohne 3D. Unter den Tasten siehst du nach deiner Rückkehr die gefundenen Spuren und die Anzahl der Züge deiner Kartenpartie. Falls der Browser das Hauptmodul des Rundgangs nicht herunterladen kann, stehen beide Spiele auch auf der Fehlerseite zur Auswahl.
+
 Über **Einstieg → Frei erkunden → Bilderrundgang** gelangst du zu fünf Suchbildern aus dem Schiffsmodell. Tippe das gesuchte Detail an. **Tipp** markiert die Stelle. Die nummerierten Tasten wechseln direkt zwischen den Stationen, ein Häkchen zeigt eine gelöste Aufgabe. Dein Browser merkt sich die letzte Station und die gefundenen Spuren, wenn lokaler Speicher verfügbar ist.
 
 Der **Bordpass** oben rechts öffnet alle fünf Spiele direkt. Schließe alle Runden eines Spiels ab, um seinen Stempel zu erhalten. Mit fünf Stempeln schaltest du **Bild speichern** frei und kannst deinen illustrierten Bordpass als PNG herunterladen. Die Stempel bleiben bei einem Neustart der Bildersuche erhalten. Der Browser speichert sie lokal, sofern er das zulässt.
@@ -32,7 +34,7 @@ An der **Reling** (Bild 5) kannst du bei der **Bootswache** ein Rettungsboot ins
 
 Im **Hörquiz** ordnest du fünf Bordgeräusche den passenden Orten zu. **Erneut hören** wiederholt den Ton, **Ton lesen** zeigt die Beschreibung. Nach der Auswertung kannst du gezielt die verwechselten Geräusche üben. Die Audiodateien werden erst beim Spielen geladen. Wenn eine Aufnahme nicht startet, erscheint nach spätestens fünf Sekunden der Texthinweis.
 
-Die Seite `bilder.html` benötigt kein WebGL und lädt jeweils nur das ausgewählte Bild. Falls der mobile 3D-Start unterbrochen wurde, erscheint beim erneuten Aufruf im selben Tab für kurze Zeit ein direkter Link zum Bilderrundgang. Für einen erneuten 3D-Versuch mit niedriger Auflösung und 30 Bildern pro Sekunde kannst du `?sparmodus=1` verwenden.
+Die Seite `bilder.html` benötigt kein WebGL und lädt jeweils nur das ausgewählte Bild. Nach einem abgebrochenen mobilen Rundgang bietet das Startmenü im selben Tab für bis zu zehn Minuten den Sparmodus an. Für einen erneuten 3D-Versuch mit niedriger Auflösung und 30 Bildern pro Sekunde kannst du `?sparmodus=1` verwenden.
 
 ### Das letzte Boot auf der Karte
 
