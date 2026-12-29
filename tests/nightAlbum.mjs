@@ -1,3 +1,4 @@
+import { unzipSync } from 'three/addons/libs/fflate.module.js'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { readFile } from 'node:fs/promises'
@@ -48,6 +49,14 @@ try {
   const bytes = await readFile(await (await downloading).path())
   assert.ok(bytes.length > 15000)
   assert.equal(bytes.readUInt32BE(16), 360)
+  const exporting = p.waitForEvent('download')
+  await p.tap('#albumZip')
+  const file = await exporting
+  assert.equal(file.suggestedFilename(), 'Titanic-Fotoalbum.zip')
+  const archive = unzipSync(await readFile(await file.path()))
+  assert.equal(Object.keys(archive).filter((name) => name.endsWith('.png')).length, 2)
+  assert.ok(bytes.equals(archive['Titanic-Album-1.png']))
+  assert.match(new TextDecoder().decode(archive['Bildverzeichnis.txt']), /Titanic-Album-2.png.*Postkarte/)
   p.once('dialog', (d) => d.dismiss())
   await p.tap('#albumDelete')
   assert.match(await p.innerText('#albumStatus'), /2 \/ 2/)

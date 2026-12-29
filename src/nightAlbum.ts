@@ -84,7 +84,48 @@ export function nightAlbum() {
   let index = 0,
     revision = 0,
     url = ''
+  const zip = el('albumZip') as HTMLButtonElement
+  const archiveStatus = el('archiveStatus')
+  let job: AbortController | undefined
+  zip.onclick = async () => {
+    if (job) return job.abort()
+    if (!keys.length) return
+    const selection = [...keys]
+    const controller = (job = new AbortController())
+    const progress = (n: number) => {
+      archiveStatus.textContent = 'ZIP wird erstellt · ' + n + ' / ' + selection.length
+    }
+    progress(0)
+    zip.textContent = 'ZIP abbrechen'
+    try {
+      const { albumArchive } = await import('./nightArchive.ts')
+      const blob = await albumArchive(
+        selection,
+        (key) => albumRequest('readonly', (store) => store.get(key)),
+        progress,
+        controller.signal,
+      )
+      controller.signal.throwIfAborted()
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = 'Titanic-Fotoalbum.zip'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+      archiveStatus.textContent = 'Download gestartet · ' + selection.length + ' PNG mit Bildverzeichnis'
+    } catch (error) {
+      archiveStatus.textContent = controller.signal.aborted
+        ? 'ZIP abgebrochen.'
+        : error instanceof RangeError
+          ? 'Album zu groß. Speichere Bilder einzeln.'
+          : 'ZIP fehlgeschlagen. Öffne das Album erneut.'
+    } finally {
+      job = undefined
+      zip.textContent = 'Alle Bilder als ZIP speichern'
+    }
+  }
   function clear() {
+    job?.abort()
+    archiveStatus.textContent = ''
     revision++
     if (!album.open && large.open) large.close()
     if (url) URL.revokeObjectURL(url)
