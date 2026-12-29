@@ -1,3 +1,4 @@
+import { travelEpilogue } from '../src/travelEpilogue.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { TravelRoute, restoreTravels, logEntries, roles, scene, titles, cleanName } from '../src/travel.ts'
@@ -22,7 +23,16 @@ for (const r of roles)
         assert.deepEqual(restored.point, p)
         assert.equal(restoreTour(view, [], {}), undefined)
       }
-      assert.equal(logEntries(r, choices).length, 7)
+      const log = logEntries(r, choices)
+      assert.equal(log.length, 7)
+      const ending = travelEpilogue(r, choices)
+      assert.match(
+        ending,
+        log[6].startsWith('Die Namen') ? /Du gibst die Namen weiter/ : /Du bleibst bei den Wartenden/,
+      )
+      assert.match(ending, choices[0] ? /Notizbuch aufschlagen/ : /Familienfoto umdrehen/)
+      assert.ok(ending.includes(r.places[choices[1]]))
+      assert.ok(ending.includes(r.friend))
     }
   })
 test('all four personal cards survive a transfer, including a completed journey', () => {

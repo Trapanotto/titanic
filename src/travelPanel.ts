@@ -1,3 +1,4 @@
+import { travelEpilogue } from './travelEpilogue.ts'
 import {
   cleanName,
   dates,
@@ -161,8 +162,8 @@ export function travelDesk(book: Travels, hooks: Hooks) {
         'Kapitel 8 · ' + dates[7],
         'Was bleibt',
         ticket(role, entry) +
-          `<p>${a[6] ? 'Du gibst die Namen weiter. Als der Wind eine Stimme verschluckt, wiederholt ' + role.friend + ' den letzten Namen.' : 'Du bleibst bei den Wartenden. ' + role.friend + ' beginnt leise von der Begegnung am Kai zu erzählen.'} ${a[0] ? 'In deiner Tasche liegt das kleine Heft.' : 'Das Familienfoto steckt unter deiner Weste.'}</p>
- <p>Hier endet deine fiktive Geschichte. Die Titanic sank am 15. April 1912 gegen 2.20 Uhr. Rund 1.500 Menschen verloren ihr Leben. Der Ausgang für deine Figur bleibt offen.</p>` +
+          travelEpilogue(role, a) +
+          ` <p>Hier endet deine fiktive Geschichte. Die Titanic sank am 15. April 1912 gegen 2.20 Uhr. Rund 1.500 Menschen verloren ihr Leben. Der Ausgang für deine Figur bleibt offen.</p>` +
           log(role, entry) +
           button('home', 'Zum Hauptmenü', true) +
           button('menu', 'Weitere Reisen') +

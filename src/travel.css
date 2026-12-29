@@ -263,3 +263,24 @@ details.journey[open] > summary::before {
     font-size: 13px;
   }
 }
+.memory-paper {
+  padding: 20px;
+  border: 5px double #ae895b;
+  color: #382916;
+  background: radial-gradient(ellipse at top, #fff7dc, #ead4aa);
+  font: 18px/1.45 Georgia, serif;
+}
+.memory-paper.ruled {
+  background: repeating-linear-gradient(transparent 0 25px, #44778833 25px 26px), linear-gradient(90deg, #a58b64, #fff6da 6%, #fae7bd);
+  border-left: 6px solid #713c35;
+}
+.journey .memory-paper p {
+  margin: 13px 0 0;
+  color: inherit;
+  font: italic 17px/26px Georgia, serif;
+}
+.memory-paper b {
+  display: block;
+  color: #773820;
+  font: bold 15px/26px Georgia, serif;
+}
