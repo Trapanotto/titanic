@@ -832,3 +832,37 @@ footer {
 #lens:has(#sighting:not(:empty)) > div:first-child {
   visibility: hidden;
 }
+#morseStart {
+  position: absolute;
+  top: 27%;
+  border-color: var(--gold);
+  color: var(--gold);
+}
+#lens.sending > :not(#morse) {
+  display: none;
+}
+#morse {
+  position: absolute;
+  bottom: 4%;
+  padding: 12px;
+  border: var(--line);
+  background: var(--glass);
+  border-radius: 12px;
+  color: #fff5e6;
+  text-align: center;
+}
+#morse.lit {
+  box-shadow: 0 0 20px #ffd78588;
+  border-color: var(--gold);
+}
+#marks {
+  font-size: 21px;
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  color: #84929c;
+}
+#marks span:nth-child(3n+1):not(:first-child) { margin-left: 10px; }
+#marks .filled { color: var(--gold); }
+#marks .next { color: white; border-bottom: 2px solid var(--gold); }
+#morseHint { margin: 4px 0 8px; font-size: 14px; }

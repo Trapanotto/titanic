@@ -20,6 +20,17 @@
       <div id="lens" hidden>
         <div aria-hidden="true">┄ ┄ ┄ ＋ ┄ ┄ ┄</div>
         <span id="sighting" role="status"></span>
+        <button id="morseStart" hidden aria-keyshortcuts="K">SOS mit Licht senden · K</button>
+        <section id="morse" hidden aria-label="Lichtsignal">
+          <small>S O S · Lichtsignal</small>
+          <div id="marks" aria-hidden="true"></div>
+          <div id="morseHint" role="status"></div>
+          <div>
+            <button id="shortMark" aria-keyshortcuts="1">Kurz · 1</button>
+            <button id="longMark" aria-keyshortcuts="2">Lang · 2</button>
+            <button id="cancelMark">Zurück</button>
+          </div>
+        </section>
         <div><button id="horizon" aria-keyshortcuts="G">Horizont · G</button>
         <button id="magnify" aria-label="Vergrößerung wechseln">3×</button>
         <button id="lower">Absetzen · B</button></div>

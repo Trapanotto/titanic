@@ -115,6 +115,7 @@ export const memories = {
   bell: 'Die Nachbarn mit der Glocke gewarnt',
   deck: 'Das Bootsdeck erreicht',
   rowed: 'Gemeinsam vom Schiff weggerudert',
+  sos: 'Mit der Handlampe SOS zum unbekannten Dampfer gesendet',
   steamer: 'Im Fernglas die Lichter eines unbekannten Dampfers entdeckt',
   signal: 'Eine weiße Notrakete beobachtet',
   muster: 'Die Gruppe am Sammelpunkt angemeldet',

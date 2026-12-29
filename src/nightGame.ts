@@ -1,3 +1,4 @@
+import { LampSignal, distress } from './nightMorse.ts'
 import { sketchArt } from './nightSketch.ts'
 import { NightReplay } from './nightReplay.ts'
 import { nightControls, stickInput } from './nightControls.ts'
@@ -628,8 +629,62 @@ el('saveNight').onclick = () => {
 let optics:
   | { yaw: number; pitch: number; zoom: number; aim: boolean; aligned: boolean; check: boolean; held: number }
   | undefined
+let message: LampSignal | undefined
+let pulse = false
+const marks = [...distress].map((mark) => {
+  const node = document.createElement('span')
+  node.textContent = mark === '.' ? '•' : '━'
+  el('marks').append(node)
+  return node
+})
+function closeMessage() {
+  message = undefined
+  pulse = false
+  el('morse').hidden = true
+  el('morseStart').hidden = true
+  el('lens').classList.remove('sending')
+}
+function updateMessage(dt: number) {
+  if (!message) return
+  const { index, lit, done } = message.advance(dt)
+  if (done) {
+    game.remember('sos')
+    closeMessage()
+    label('sighting', 'SOS gesendet · Im Logbuch')
+    return
+  }
+  pulse = lit && !reduced
+  el('morse').classList.toggle('lit', pulse)
+  marks.forEach((node, i) => {
+    node.classList.toggle('filled', i < index)
+    node.classList.toggle('next', i === index)
+  })
+  el('shortMark').hidden = el('longMark').hidden = message.ready
+  label('cancelMark', message.ready ? 'Abbrechen' : 'Zurück')
+  const next = distress[index] === '.' ? 'kurz' : 'lang'
+  label(
+    'morseHint',
+    message.ready
+      ? 'Sende SOS · ' + (index + 1) + ' / 9'
+      : (message.mistake ? 'Noch einmal · ' : '') + (index + 1) + ' / 9 · ' + next,
+  )
+}
+el('morseStart').onclick = () => {
+  if (!optics || el('morseStart').hidden) return
+  message = new LampSignal()
+  el('morse').hidden = false
+  el('lens').classList.add('sending')
+  updateMessage(0)
+}
+el('shortMark').onclick = () => message?.enter('.')
+el('longMark').onclick = () => message?.enter('-')
+el('cancelMark').onclick = () => {
+  closeMessage()
+  el('morseStart').hidden = false
+}
 function lowerGlasses() {
   if (!optics) return
+  closeMessage()
   optics = undefined
   keys.clear()
   el('instruments').classList.remove('scanning')
@@ -773,6 +828,13 @@ window.addEventListener('keydown', (e) => {
   if (running && !e.altKey && !e.metaKey && !e.ctrlKey) {
     if (e.code === 'KeyB' && !e.repeat) return toggleGlasses()
     if (optics) {
+      if (message) {
+        if (!e.repeat && e.code === 'Escape') el('cancelMark').click()
+        if (!e.repeat && e.code === 'Digit1') message.enter('.')
+        if (!e.repeat && e.code === 'Digit2') message.enter('-')
+        return
+      }
+      if (e.code === 'KeyK' && !e.repeat) return el('morseStart').click()
       if (e.code === 'Escape' && !e.repeat) return lowerGlasses()
       if (e.code === 'KeyG' && !e.repeat) return el('horizon').click()
       if (e.code === 'KeyZ' && !e.repeat) return el('magnify').click()
@@ -880,7 +942,7 @@ canvas.onpointerdown = (e) => {
   lastY = e.clientY
 }
 canvas.onpointermove = (e) => {
-  if (e.pointerId !== look) return
+  if (e.pointerId !== look || message) return
   const dx = (e.clientX - lastX) * 0.005 * controls.speed
   const dy = (e.clientY - lastY) * 0.004 * controls.speed
   if (photo) {
@@ -902,6 +964,7 @@ canvas.onlostpointercapture = () => {
 }
 const key = (name: string) => Number(keys.has(name))
 function walk(dt: number) {
+  if (message) return
   if (optics) {
     const rate = (dt * 1.8) / optics.zoom
     optics.yaw += (key('ArrowLeft') - key('ArrowRight')) * rate
@@ -1042,12 +1105,13 @@ function frame(now: number) {
     optics?.pitch ?? pitch + shake,
     time,
     reduced || optics ? 0 : step,
-    lantern,
+    message && !reduced ? pulse : lantern,
     watchingSince,
     undefined,
     optics,
   )
-  if (optics) {
+  if (message) updateMessage(dt)
+  else if (optics) {
     if (optics.aim) {
       optics.yaw = view.y
       optics.pitch = view.x
@@ -1056,11 +1120,13 @@ function frame(now: number) {
     if (optics.check) {
       if (optics.aligned) {
         game.remember('steamer')
+        el('morseStart').hidden = game.journal.some((entry) => entry.key === 'sos')
         label('sighting', 'Dampfer gesichtet · Im Logbuch')
       } else label('sighting', 'Sicht versperrt · Standort wechseln')
       optics.held = -1
       optics.check = false
     } else if (!optics.aligned) {
+      el('morseStart').hidden = true
       optics.held = 0
       label('sighting', '')
     } else if (optics.held >= 0) {
