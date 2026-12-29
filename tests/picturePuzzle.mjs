@@ -20,6 +20,7 @@ try {
     tiles.evaluateAll((nodes) =>
       nodes.map((el) => Number(el.getAttribute('aria-label').match(/Teil (\d+)/)[1]) - 1),
     )
+  assert.equal(await tiles.count(), 0)
   await p.tap('#puzzleOpen')
   for (const [width, height] of [
     [320, 568],
@@ -28,6 +29,15 @@ try {
     [393, 852],
   ]) {
     await p.setViewportSize({ width, height })
+    await p.selectOption('#puzzleSize', '4')
+    assert.ok(
+      await tiles.evaluateAll((nodes) =>
+        nodes.every((el) => {
+          const rect = el.getBoundingClientRect()
+          return rect.width >= 44 && rect.height >= 44
+        }),
+      ),
+    )
     assert.ok(
       await p
         .locator('#puzzle')
@@ -35,6 +45,7 @@ try {
       String(width),
     )
   }
+  await p.selectOption('#puzzleSize', '3')
   const first = await order()
   assert.ok(first.every((x, i) => x !== i))
   await tiles.nth(1).tap()
@@ -72,8 +83,24 @@ try {
   assert.deepEqual(await order(), progress)
   await p.tap('#puzzleUndo')
   assert.deepEqual(await order(), expert)
+  await tiles.nth(0).focus()
+  await p.keyboard.press('Enter')
+  await p.keyboard.press('ArrowLeft')
+  await p.keyboard.press('ArrowDown')
+  await p.keyboard.press('Space')
+  assert.deepEqual(await order(), progress)
   await p.selectOption('#puzzleSize', '2')
   assert.equal(await tiles.count(), 4)
+  for (let i = 0; i < 4; i++) {
+    const a = await order()
+    if (a[i] !== i) {
+      await tiles.nth(i).tap()
+      await tiles.nth(a.indexOf(i)).tap()
+    }
+  }
+  assert.match(await p.innerText('#puzzleInfo'), /vollendet/)
+  await p.tap('#puzzleMix')
+  assert.ok((await order()).every((x, i) => x !== i))
   await p.selectOption('#puzzleSize', '3')
   assert.match(await p.innerText('#puzzleInfo'), /vollendet/)
   console.log('Mobile puzzle, undo, preview, solve and independent scenes OK')

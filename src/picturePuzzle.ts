@@ -77,6 +77,20 @@ export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) 
     canvas.height = Math.round(486 / side)
     tile.append(canvas)
     tile.onclick = () => select(i)
+    tile.onkeydown = (event) => {
+      if (event.altKey || event.metaKey || event.ctrlKey) return
+      const column = i % side
+      const steps: Record<string, number> = {
+        ArrowUp: -side,
+        ArrowDown: side,
+        ArrowLeft: column === 0 ? 0 : -1,
+        ArrowRight: column === side - 1 ? 0 : 1,
+      }
+      const step = steps[event.key]
+      if (step === undefined) return
+      event.preventDefault()
+      tiles[i + step]?.focus()
+    }
     pieces.append(tile)
     return tile
   }

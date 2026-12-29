@@ -67,13 +67,11 @@
     #puzzleHead {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
     #puzzleTitle {font-size:18px;margin:0}
     #puzzleSize {color:#ffe5b6;background:#163246;border:1px solid #b6a17c;border-radius:8px;min-height:44px;font-size:16px;padding:4px}
-    #pieces button {min-width:0}
-    #pieces button[aria-pressed=true]::after {content:"";position:absolute;inset:0;border:4px solid #ffda82}
     #pieces {display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#071622}
-    #pieces button {border:0;border-radius:0;padding:0;min-height:0;position:relative}
+    #pieces button {border:0;border-radius:0;padding:0;min-width:0;min-height:44px;position:relative}
     #pieces canvas {width:100%;height:auto;display:block}
     #pieces button:disabled {opacity:1}
-    #pieces button[aria-pressed=true] {outline:4px solid #ffda82;outline-offset:-4px;z-index:1}
+    #pieces button[aria-pressed=true]::after {content:"";position:absolute;inset:0;border:4px solid #ffda82}
     #pieces button:focus-visible {outline:3px solid white;outline-offset:-3px;z-index:2}
     #puzzleInfo {font-size:15px;min-height:3em;color:#91e6df}
     #puzzleTools {display:flex;gap:5px;flex-wrap:wrap}
