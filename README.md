@@ -28,6 +28,8 @@ Wähle **Einstieg → Ein Rettungsboot erreichen → Auf der Karte spielen** ode
 
 Sobald du im Boot sitzt, öffnet **Weiter auf See · Lichter im Eis** eine zweite Karte. Rudere in höchstens 17 Zügen zu den drei Lichtern und dann zum Schiff. Tippe auf ein umrandetes Nachbarfeld oder drücke eine Pfeiltaste. **Kurs** markiert den nächsten Schritt einer Route, auf der du möglichst viele Menschen zum Schiff bringst. **Zurück** nimmt einen Ruderschlag zurück. **Neustart** wiederholt nur die Suche auf See. Die Ruderzüge bleiben im selben Tab erhalten und zählen ausschließlich für das Kartenspiel.
 
+Schalte auf der Seekarte **Nebel** ein. Nur Lichter auf direkt benachbarten Feldern bleiben sichtbar. **Lauschen** kostet keinen Ruderschlag. Zwei kurze Pfiffe weisen zum nächsten Hilferuf, nach der letzten Rettung hörst du das tiefe Nebelhorn des Schiffs. Links und rechts hörst du in Stereo. Die Richtungsangabe in Feldern funktioniert auch ohne Ton. Sie beschreibt die direkte Lage des Signals. Um Eis musst du selbst herumrudern.
+
 Nach dem ersten Zug kannst du mit **In 3D weiterspielen** ins Nachtmenü wechseln. Wähle dort die Spieldauer und tippe auf **Von der Karte übernehmen**. Bordzeit, Position und erledigte Aufgaben bleiben erhalten. Wenn du einen Zusatzauftrag übersprungen hast, geht es als normale Nacht weiter. **Zurück zur Kartenpartie** führt zum letzten Kartenzug, auch wenn die 3D-Ansicht nicht lädt. Spätere 3D-Aktionen verändern die Kartenpartie nicht.
 
 ### Die letzte Nacht

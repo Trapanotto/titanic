@@ -109,7 +109,9 @@ try {
   await page.tap('#seaUndo')
   await page.keyboard.press('ArrowUp')
   assert.match(await page.innerText('#seaStory'), /Alle drei/)
+  assert.ok(await page.isDisabled('#seaListen'))
   await page.tap('#seaClose')
+  await page.waitForFunction(() => window.lastSignal.context.state === 'closed')
   await page.tap('#undo')
   assert.ok(await page.isHidden('#launchSearch'))
   assert.match(await page.innerText('#act'), /Ins Boot/)
@@ -126,6 +128,25 @@ try {
   await page.tap('#act')
   assert.equal(await page.innerText('#story'), 'Du bist im Boot.')
   assert.ok(!files.some((path) => /assets\/(nightScene|rockets|voyage|main)-/.test(path)))
+  await page.tap('#launchSearch')
+  assert.match(await page.innerText('#seaStats'), /^17 /)
+  for (const index of [18, 12, 6, 0, 1, 2, 8, 14, 15, 16, 17, 16]) {
+    await page.locator('#sea button').nth(index).tap()
+  }
+  await page.tap('#seaListen')
+  assert.match(await page.innerText('#seaStory'), /1 nach links/)
+  assert.ok(await page.evaluate(() => window.lastPan.pan.value < -0.8))
+  await page.tap('#seaClose')
+  await page.waitForFunction(() => window.lastSignal.context.state === 'closed')
+  await page.evaluate(() => {
+    window.AudioContext = undefined
+  })
+  await page.tap('#launchSearch')
+  await page.tap('#seaListen')
+  assert.match(await page.innerText('#seaStory'), /1 nach links/)
+  await page.tap('#seaFog')
+  assert.ok(await page.isHidden('#seaListen'))
+  assert.equal(await page.locator('#sea [data-kind=light]').count(), 1)
   assert.deepEqual(errors, [])
   console.log('Mobile map game, full rescue, failure and short route without 3D OK')
 } finally {
