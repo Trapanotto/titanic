@@ -72,14 +72,26 @@ export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) 
   }
   let drag: { id: number; from: number; x: number; y: number; target: number; active: boolean } | undefined
   let skipClick = false
+  function removeTarget() {
+    const target = drag && tiles[drag.target]
+    if (!target) return
+    target.classList.remove('drop')
+    target.querySelector('canvas')!.style.transform = ''
+  }
   function cancelDrag() {
     if (!drag) return
     const tile = tiles[drag.from]
     tile.classList.remove('lift')
     tile.querySelector('canvas')!.style.transform = ''
-    tiles[drag.target]?.classList.remove('drop')
+    removeTarget()
     drag = undefined
   }
+  dialog.addEventListener('cancel', (event) => {
+    if (!drag) return
+    event.preventDefault()
+    skipClick = true
+    cancelDrag()
+  })
   dialog.addEventListener('close', cancelDrag)
   window.addEventListener('resize', cancelDrag)
   window.addEventListener('blur', cancelDrag)
@@ -104,9 +116,17 @@ export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) 
       tile.classList.add('lift')
       canvas.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(.92)'
       const target = tiles.indexOf(document.elementFromPoint(e.clientX, e.clientY) as HTMLButtonElement)
-      tiles[drag.target]?.classList.remove('drop')
-      drag.target = target === i ? -1 : target
-      tiles[drag.target]?.classList.add('drop')
+      const destination = target === i ? -1 : target
+      if (destination === drag.target) return
+      removeTarget()
+      drag.target = destination
+      if (destination < 0) return
+      // Preview the displaced piece in the empty slot without changing the board.
+      const other = tiles[destination]
+      const x = tile.offsetLeft - other.offsetLeft
+      const y = tile.offsetTop - other.offsetTop
+      other.classList.add('drop')
+      other.querySelector('canvas')!.style.transform = 'translate(' + x + 'px,' + y + 'px)'
     }
     tile.onpointermove = track
     tile.onpointerup = (e) => {

@@ -72,8 +72,9 @@
     #pieces {touch-action:none;user-select:none;overflow:hidden}
     #pieces canvas {width:100%;height:auto;display:block;pointer-events:none}
     #pieces button:enabled {cursor:grab}
-    #pieces button.lift {z-index:4;cursor:grabbing}
-    #pieces button.lift canvas {opacity:.8;box-shadow:0 5px 16px #000b}
+    #pieces button.lift {cursor:grabbing}
+    #pieces button.lift canvas {position:relative;z-index:4;opacity:.8;box-shadow:0 5px 16px #000b}
+    #pieces button.drop canvas {position:relative;opacity:.7;z-index:2}
     #pieces button.drop::before {content:"";position:absolute;inset:0;border:4px dashed #91ffec;background:#00494155}
     #pieces button:disabled {opacity:1}
     #pieces button[aria-pressed=true]::after {content:"";position:absolute;inset:0;border:4px solid #ffda82}
