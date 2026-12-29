@@ -43,7 +43,7 @@ export function picturePass(visit: (index: number) => void) {
       play.focus()
       play.click()
     }
-    document.getElementById('passList')!.append(button)
+    document.getElementById('offlineWalk')!.before(button)
     return button
   })
   function draw() {

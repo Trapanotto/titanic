@@ -19,6 +19,17 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(new URL('bilder.html', process.env.URL || 'http://127.0.0.1:4188/').href)
   await page.tap('#passOpen')
+  await page.setViewportSize({ width: 568, height: 320 })
+  assert.ok(
+    await page.locator('#offlineWalk').evaluate((a) => {
+      const r = a.getBoundingClientRect()
+      return (
+        r.top > 0 &&
+        r.bottom <= innerHeight &&
+        document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === a
+      )
+    }),
+  )
   const waiting = page.waitForEvent('download')
   await page.tap('#offlineWalk')
   const file = await waiting
@@ -30,7 +41,23 @@ try {
     if (/^https?:/.test(r.url())) network.push(r.url())
   })
   await page.context().setOffline(true)
+  await page.addInitScript(() => {
+    window.offlineClips = new Set()
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      const pending = play.call(this)
+      const url = this.src
+      pending.then(
+        () => {
+          if (url.startsWith('data:audio/mpeg;')) window.offlineClips.add(url)
+        },
+        () => {},
+      )
+      return pending
+    }
+  })
   await page.goto(pathToFileURL(path).href)
+  await page.setViewportSize({ width: 393, height: 852 })
   for (let i = 1; i <= 5; i++) {
     await page.tap('#stops button:nth-child(' + i + ')')
     assert.ok(
@@ -46,9 +73,28 @@ try {
   await page.tap('#windHint')
   await page.tap('#windKeys .suggest')
   assert.ok(await page.isEnabled('#windUndo'))
+  await page.tap('#windClose')
+  for (const [index, control] of ['#places button', '#quiet', '[data-turn="45"]', '#bow'].entries()) {
+    await page.tap('#passOpen')
+    await page
+      .locator('#passList button')
+      .nth(index + 1)
+      .tap()
+    await page.locator(control).first().tap()
+    await page.keyboard.press('Escape')
+  }
+  await page.tap('#quiz')
+  for (let i = 1; i <= 5; i++) {
+    await page.waitForFunction((n) => window.offlineClips.size === n, i)
+    await page.locator('#answers button').first().tap()
+    await page.tap('#advance')
+  }
+  assert.match(await page.innerText('#soundStatus'), /von 5/)
   assert.deepEqual(errors, [])
   assert.deepEqual(network, [])
-  console.log('Downloaded standalone HTML, all five pictures and clockwork without network OK')
+  console.log(
+    'Downloaded standalone HTML, five pictures, five minigames and five sound clips without network OK',
+  )
 } finally {
   await browser.close()
   await rm(dir, { recursive: true, force: true })
