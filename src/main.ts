@@ -291,6 +291,7 @@ function apply() {
   $('speech').style.setProperty('--reading-size', String(controls.textSize))
   if (world) {
     redraw = true
+    requestFrame()
     const resize = world.state.high !== rich() || world.state.tier !== controls.tier
     Object.assign(world.state, controls, travelLight, { high: rich() })
     if (resize) world.resize()
@@ -411,6 +412,7 @@ function journalPanel() {
   }
 }
 function visibility() {
+  requestFrame()
   if (world?.state.photo) leavePhoto()
   silence()
   if (!walking()) mouse.release()
@@ -1058,6 +1060,7 @@ function resizeView() {
   resizeTimer = 0
   world?.resize()
   redraw = true
+  if (world) requestFrame()
 }
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer)
@@ -1260,6 +1263,7 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
   } finally {
     $('busy').hidden = true
     loading = false
+    requestFrame()
   }
 }
 function reveal() {
@@ -1601,6 +1605,7 @@ export function act(action: string) {
   switch (action) {
     case 'motion':
       motion = !motion
+      requestFrame()
       if (motion && !world) {
         $('home').classList.remove('sailing')
         $('underway').hidden = false
@@ -2372,9 +2377,16 @@ function setHidden(element: HTMLElement, hidden: boolean) {
 }
 let litTravel: TravelRoute | undefined
 const pace = new Pace()
+let framePending = false
+function requestFrame() {
+  if (framePending) return
+  framePending = true
+  requestAnimationFrame(loop)
+}
 function loop(now: number) {
+  framePending = false
   if (active && !pace.ready(now, recovering ? 30 : controls.rate)) {
-    requestAnimationFrame(loop)
+    requestFrame()
     return
   }
   try {
@@ -2613,7 +2625,10 @@ function loop(now: number) {
     back()
     screenError(err)
   }
-  requestAnimationFrame(loop)
+  // A static cover has no simulation to advance. Navigation, changes to the
+  // picture and the motion button wake this loop without starting a second one.
+  if (!active && !motion && (!world || !redraw) && $('home').classList.contains('sailing')) return
+  requestFrame()
 }
 motionButton()
 visibility()
@@ -2622,4 +2637,3 @@ $('home').classList.add('preparing')
 if (query.has('reise')) desk.menu()
 $('busy').hidden = true
 $('underway').hidden = !motion
-requestAnimationFrame(loop)
