@@ -11,35 +11,67 @@ for (const id of ['stairs', 'dining', 'wireless', 'bridge', 'boat']) {
 for (const name of ['wood', 'china', 'paper', 'bell', 'wave1']) {
   media[name] = await dataURL('audio/' + name + '.mp3', 'audio/mpeg')
 }
-const bundle = await build({
-  configFile: false,
-  publicDir: false,
-  logLevel: 'error',
-  build: {
-    write: false,
-    lib: { entry: 'src/pictureWalk.ts', name: 'TitanicWalk', formats: ['iife'] },
-    minify: true,
-  },
-})
-const { output } = Array.isArray(bundle) ? bundle[0] : bundle
-if (
-  output.length !== 1 ||
-  output[0].type !== 'chunk' ||
-  output[0].imports.length ||
-  output[0].dynamicImports.length
-)
-  throw new Error('Offline walk must contain one self-contained script')
+async function standaloneScript(entry) {
+  const bundle = await build({
+    configFile: false,
+    publicDir: false,
+    logLevel: 'error',
+    build: {
+      write: false,
+      lib: { entry, name: 'TitanicGame', formats: ['iife'] },
+      minify: true,
+    },
+  })
+  const { output } = Array.isArray(bundle) ? bundle[0] : bundle
+  if (
+    output.length !== 1 ||
+    output[0].type !== 'chunk' ||
+    output[0].imports.length ||
+    output[0].dynamicImports.length
+  )
+    throw new Error('Offline walk must contain one self-contained script')
+  return output[0].code.replace(/<\/script/gi, '<\\/script')
+}
+const boardEntry = '<script type="module" src="./src/rescueBoard.ts"></script>'
+const boardCode = await standaloneScript('src/rescueBoard.ts')
+const board = (await readFile('rettung.html', 'utf8'))
+  .replace('<link rel="icon" href="./star.svg">', '')
+  .replace('<a href="./nacht.html">← Nachtmenü</a>', '<span>Offline · Rettung</span>')
+  .replace(
+    '<a id="toNight" href="./nacht.html?karte=1" hidden>In 3D weiterspielen →</a>',
+    '<span id="toNight" hidden></span>',
+  )
+  .replace(boardEntry, () => `<script>${boardCode}</script>`)
+if (board.includes('./nacht.html') || !board.includes(boardCode))
+  throw new Error('Unexpected rescue board markup')
 const source = await readFile('bilder.html', 'utf8')
 const entry = '<script type="module" src="./src/pictureWalk.ts"></script>'
 if (!source.includes(entry)) throw new Error('Missing picture walk entry')
-const script = output[0].code.replace(/<\/script/gi, '<\\/script')
+const script = await standaloneScript('src/pictureWalk.ts')
+const boardMarkup = JSON.stringify(board).replaceAll('<', '\\u003c')
+const switcher = `
+<dialog id="offlineBoard" aria-label="Das letzte Boot" style="padding:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;background:#061522">
+  <form method="dialog" style="text-align:center"><button style="margin:3px;color:#f5e7ca">← Bilderrundgang</button></form>
+  <iframe title="Rettungskarte" style="display:block;width:100%;height:calc(100% - 52px);border:0"></iframe>
+</dialog>
+<script>
+  const rescuePanel=document.getElementById('offlineBoard')
+  const rescueFrame=rescuePanel.querySelector('iframe')
+  document.getElementById('offlineRescue').onclick=()=>{
+    rescuePanel.showModal()
+    if(!rescueFrame.hasAttribute('srcdoc'))rescueFrame.srcdoc=${boardMarkup}
+  }
+</script>`
 const html = source
   .replace('./star.svg', await dataURL('star.svg', 'image/svg+xml'))
-  .replace('<a href="./">← Hauptmenü</a>', '<span>Offline</span>')
+  .replace(
+    '<a href="./">← Hauptmenü</a>',
+    '<button id="offlineRescue" aria-haspopup="dialog" style="font-size:14px;padding:4px 8px">Rettung</button>',
+  )
   .replace(
     entry,
     () =>
-      `<script id="localMedia" type="application/json">${JSON.stringify(media)}</script><script>${script}</script>`,
+      `${switcher}<script id="localMedia" type="application/json">${JSON.stringify(media)}</script><script>${script}</script>`,
   )
 await writeFile('dist/Titanic-Offline.html', html)
 console.log('Standalone picture walk:', Buffer.byteLength(html), 'bytes')
