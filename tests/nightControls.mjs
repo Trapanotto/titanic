@@ -1,0 +1,37 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({
+  channel: process.env.BROWSER || 'msedge',
+  args: ['--ignore-gpu-blocklist'],
+})
+try {
+  const p = await browser.newPage({ viewport: { width: 320, height: 640 }, hasTouch: true })
+  await p.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  await p.tap('#nightControls summary')
+  for (const id of ['rightStick', 'turnStick', 'largeStick']) await p.check('#' + id)
+  await p.focus('#lookSpeed')
+  await p.keyboard.press('End')
+  await p.reload()
+  assert.equal(await p.inputValue('#lookSpeed'), '200')
+  await p.uncheck('#sound')
+  await p.tap('#start')
+  await p.waitForSelector('#stick:visible')
+  const stick = await p.locator('#stick').boundingBox()
+  const use = await p.locator('#use').boundingBox()
+  assert.ok(stick.width > 100 && stick.x > use.x + use.width)
+  const touch = await p.context().newCDPSession(p)
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: stick.x + stick.width * 0.85, y: stick.y + stick.height / 2 }],
+  })
+  await p.waitForTimeout(450)
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await p.tap('#pause')
+  const save = await p.evaluate(() => JSON.parse(localStorage.getItem('titanic.1912.night.pause.v1')))
+  assert.ok(save.yaw < -0.1)
+  assert.equal(save.x, 0)
+  assert.ok(Math.abs(save.z - 11.2) < 0.05)
+  console.log('Mirrored controls, large stick, persisted sensitivity and touch turning OK')
+} finally {
+  await browser.close()
+}

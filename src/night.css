@@ -535,22 +535,22 @@ footer {
   font-size: 12px;
   color: var(--gold);
 }
-#nightMix {
+:is(#nightMix, #nightControls) {
   flex-basis: 100%;
   margin-top: 0;
 }
-#nightMix label {
+:is(#nightMix, #nightControls) label {
   margin-top: 10px;
 }
-#nightMix label[for] {
+:is(#nightMix, #nightControls) label[for] {
   display: flex;
   justify-content: space-between;
 }
-#nightMix output {
+:is(#nightMix, #nightControls) output {
   font-variant-numeric: tabular-nums;
   color: var(--gold);
 }
-#nightMix input[type='range'] {
+:is(#nightMix, #nightControls) input[type='range'] {
   display: block;
   width: 100%;
   margin: 0;
@@ -603,4 +603,33 @@ footer {
   min-width: 0;
   font-size: 13px;
   margin-bottom: 6px;
+}
+.rightStick #stick {
+  left: auto;
+  right: 6%;
+}
+.rightStick footer {
+  right: auto;
+  left: 3%;
+}
+.largeStick #stick {
+  width: clamp(106px, 36vmin, 142px);
+  height: clamp(106px, 36vmin, 142px);
+}
+.largeStick #stick i {
+  width: 43%;
+  height: 43%;
+}
+.turnStick #stick::before {
+  content: '↶　　 ↷';
+  position: absolute;
+  top: 5%;
+  color: var(--gold);
+  font-size: 15px;
+}
+@media (max-width: 960px), (max-height: 520px) {
+  .rightStick #use, .rightStick footer {
+    right: auto;
+    left: 4%;
+  }
 }

@@ -151,6 +151,14 @@
             </select>
             <span id="renderInfo" hidden></span>
           </div>
+          <details id="nightControls">
+            <summary>Steuerung und Blicktempo</summary>
+            <label class="sound"><input type="checkbox" id="rightStick" /> Steuerkreis rechts, Aktionen links</label>
+            <label class="sound"><input type="checkbox" id="largeStick" /> Großer Steuerkreis</label>
+            <label class="sound"><input type="checkbox" id="turnStick" /> Mit einem Daumen gehen und drehen</label>
+            <label for="lookSpeed">Blicktempo <output id="speedValue"></output></label>
+            <input type="range" id="lookSpeed" min="50" max="200" step="5" />
+          </details>
           <details id="nightMix">
             <summary>Lautstärke und Geräuschhinweise</summary>
             <label for="ambientLevel">Meer, Wind und Schiff <output id="ambientValue"></output></label>

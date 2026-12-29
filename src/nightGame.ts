@@ -1,3 +1,4 @@
+import { nightControls, stickInput } from './nightControls.ts'
 import { NightQuality, nightMode } from './nightQuality.ts'
 import { NightCues, nightLevels, soundCaption } from './nightAudio.ts'
 import { postcard } from './nightPostcard.ts'
@@ -108,6 +109,26 @@ function mix(dt: number) {
     else if (target === 0 && audio.volume) audio.volume = 0
   })
 }
+const controlKey = 'night.controls.v1'
+const controls = nightControls(readLocal(controlKey))
+for (const key of ['right', 'large', 'turn'] as const) {
+  const input = el(key + 'Stick') as HTMLInputElement
+  input.checked = controls[key]
+  el('instruments').classList.toggle(key + 'Stick', controls[key])
+  input.onchange = () => {
+    controls[key] = input.checked
+    el('instruments').classList.toggle(key + 'Stick', input.checked)
+    saveLocal(controlKey, controls)
+  }
+}
+const lookSpeed = el('lookSpeed') as HTMLInputElement
+lookSpeed.value = String(controls.speed * 100)
+el('speedValue').textContent = lookSpeed.value + ' %'
+lookSpeed.oninput = () => {
+  controls.speed = lookSpeed.valueAsNumber / 100
+  el('speedValue').textContent = lookSpeed.value + ' %'
+}
+lookSpeed.onchange = () => saveLocal(controlKey, controls)
 const stick = el('stick')
 let xStick = 0,
   yStick = 0,
@@ -616,10 +637,12 @@ function drag(e: PointerEvent) {
   const rect = stick.getBoundingClientRect(),
     a = e.clientX - rect.left - rect.width / 2,
     b = e.clientY - rect.top - rect.height / 2
-  const size = Math.max(31, Math.hypot(a, b))
-  xStick = a / size
-  yStick = -b / size
-  ;(stick.firstElementChild as HTMLElement).style.transform = `translate(${xStick * 29}px,${-yStick * 29}px)`
+  const radius = rect.width * 0.32
+  const input = stickInput(a, b, radius)
+  xStick = input.x
+  yStick = input.y
+  ;(stick.firstElementChild as HTMLElement).style.transform =
+    `translate(${xStick * radius}px,${-yStick * radius}px)`
 }
 stick.onpointerdown = (e) => {
   if (thumb !== -1) return
@@ -641,8 +664,8 @@ canvas.onpointerdown = (e) => {
 }
 canvas.onpointermove = (e) => {
   if (e.pointerId !== look) return
-  const dx = (e.clientX - lastX) * 0.005
-  const dy = (e.clientY - lastY) * 0.004
+  const dx = (e.clientX - lastX) * 0.005 * controls.speed
+  const dy = (e.clientY - lastY) * 0.004 * controls.speed
   if (photo) {
     photo.yaw -= dx / photoZoom.valueAsNumber
     photo.pitch = clamp(photo.pitch - dy / photoZoom.valueAsNumber, -1.5, 1.5)
@@ -665,7 +688,8 @@ function walk(dt: number) {
     goal = game.target
   const speed = (2.65 * dt) / (1 + 2.8 * game.water)
   const forward = key('KeyW') + key('ArrowUp') - key('KeyS') - key('ArrowDown') + yStick
-  const right = key('KeyD') - key('KeyA') + xStick
+  if (controls.turn) yaw -= xStick * dt * 2.1 * controls.speed
+  const right = key('KeyD') - key('KeyA') + (controls.turn ? 0 : xStick)
   let dx = right * Math.cos(yaw) - forward * Math.sin(yaw),
     dz = -forward * Math.cos(yaw) - right * Math.sin(yaw)
   if (assist) {
