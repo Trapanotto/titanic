@@ -47,6 +47,9 @@ freeView.onchange = () => {
   saveLocal(viewKey, freeView.checked)
 }
 el('immersive').onclick = () => freeView.click()
+const followView = el('followView') as HTMLInputElement
+followView.checked = readLocal('night.follow.v1') === true
+followView.onchange = () => saveLocal('night.follow.v1', followView.checked)
 const mixKey = 'night.audio.v1'
 const savedMix = readLocal(mixKey) as { captions?: boolean } | null
 const preferences = parsePreferences(savedMix ?? readLocal('settings'), false)
@@ -1054,6 +1057,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (!running) return
   if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleWatch()
+  if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) followView.click()
   if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) freeView.click()
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) watchSignal()
   if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleLantern()
@@ -1387,6 +1391,7 @@ function frame(now: number) {
     optics,
     -1,
     destination,
+    followView.checked,
   )
   if (optics) {
     if (optics.aim) {

@@ -1,3 +1,4 @@
+import { nightPassenger } from './nightPassenger.ts'
 import { floorHit } from './nightWalk.ts'
 import { distantSteamer } from './nightSteamer.ts'
 import { nightRatio, type NightQuality } from './nightQuality.ts'
@@ -556,6 +557,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     new T.MeshBasicMaterial({ color: 0x81ffee, side: T.DoubleSide }),
   )
   ship.add(footstep)
+  let passenger: ReturnType<typeof nightPassenger> | undefined
   function pickFloor(x: number, y: number) {
     ray.setFromCamera(new T.Vector2((2 * x) / width - 1, 1 - (2 * y) / heightPx), camera)
     const local = ray.ray.clone().applyMatrix4(waves.toShip.value)
@@ -565,6 +567,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     const distance = local.origin.distanceTo(new T.Vector3(target.x, floor(target.z), target.z))
     for (const hit of ray.intersectObject(ship, true)) {
       if (hit.distance >= distance) break
+      if (passenger?.body.getObjectById(hit.object.id)) continue
       if (!hit.object.visible || hit.object === marker || hit.object === footstep) continue
       const point = hit.point.applyMatrix4(waves.toShip.value)
       if (point.y > floor(point.z) + 0.2) return
@@ -583,6 +586,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     optics?: { zoom: number; aim: boolean; aligned: boolean; check: boolean },
     dawn = -1,
     destination?: { x: number; z: number },
+    follow = false,
   ) => {
     const opticalZoom = optics?.zoom ?? 1
     const scale = nightRatio(devicePixelRatio, photoZoom ? 'sharp' : quality.mode, quality.level)
@@ -757,6 +761,15 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
         .applyQuaternion(boat.quaternion)
         .add(boat.position)
     } else camera.position.set(x, floor(z) + 1.6 + Math.sin(walk) * 0.027, z).applyMatrix4(ship.matrixWorld)
+    if (passenger) passenger.body.visible = false
+    if (follow && game.aboard < 0 && !optics && !photoZoom && watchingSince === undefined) {
+      if (!passenger) {
+        passenger = nightPassenger()
+        passenger.body.visible = false
+        ship.add(passenger.body)
+      }
+      passenger.follow(game, yaw, pitch, walk, camera, ship)
+    }
     if (watchingSince !== undefined && game.canWatchSignal) {
       // Mirror the shader's ballistic path, then drift down with the stars.
       // Never overwrite the player's actual view or the saved direction.
