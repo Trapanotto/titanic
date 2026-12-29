@@ -33,13 +33,18 @@ export function stereoField(name: string, game: Night, yaw: number, dawn = false
 
 export function guideCue(angle: number, distance: number) {
   const pan = Math.sin(angle)
-  const behind = Math.cos(angle) < 0
+  const forward = Math.cos(angle)
+  const behind = forward < -1e-6
   const text =
     Math.abs(pan) < 0.22
       ? behind
         ? 'Hinter dir'
         : 'Geradeaus'
-      : (behind ? 'Hinten ' : 'Vorne ') + (pan < 0 ? 'links' : 'rechts')
+      : Math.abs(forward) <= 1e-6
+        ? pan < 0
+          ? 'Links'
+          : 'Rechts'
+        : (behind ? 'Hinten ' : 'Vorne ') + (pan < 0 ? 'links' : 'rechts')
   return { pan, behind, text, interval: 0.65 + clamp(distance / 12) * 1.35 }
 }
 
@@ -97,7 +102,7 @@ export class NightStereo {
     if (!enabled && !this.context) return
     try {
       const ctx = (this.context ??= new AudioContext())
-      if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+      void ctx.resume().catch(() => {})
       if (!enabled)
         for (const { pan, filter } of this.channels.values()) {
           pan.pan.cancelScheduledValues(0)
