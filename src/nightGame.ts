@@ -972,6 +972,7 @@ function interact() {
     warned = game.bell,
     aboard = game.aboard
   if (aboard < 0 || !game.strokes) rememberChapter(game.target.action)
+  const before = game.journal.length
   game.act()
   auto(false)
   if (letter === 'desk' && game.letter === 'carried') {
@@ -995,6 +996,11 @@ function interact() {
   if (aboard !== game.aboard) {
     yaw = game.aboard === 0 ? -Math.PI / 2 : Math.PI / 2
     pitch = -0.23
+  }
+  if (game.journal.length > before) {
+    const key = game.journal.at(-1)?.key
+    const milestone = checkpoints.find((point) => point.id === key)
+    if (milestone) storeNight(milestone.key)
   }
 }
 function forward() {
@@ -1077,6 +1083,13 @@ el('again').onclick = () => location.reload()
 let lantern = false
 const saveKey = 'night.v1'
 const pauseKey = 'night.pause.v1'
+const checkpoints = [
+  ['jacket', 'Weste angelegt'],
+  ['bell', 'Glocke geläutet'],
+  ['muster', 'Am Sammelpunkt gemeldet'],
+  ['port', 'Im Boot an Backbord'],
+  ['starboard', 'Im Boot an Steuerbord'],
+].map(([id, title]) => ({ id, title, key: 'night.checkpoint.' + id + '.v1' }))
 function storeNight(key: string) {
   const snapshot = nightSave(game, { yaw, pitch, lantern })
   snapshot.duration = Number(pace.value)
@@ -1116,6 +1129,26 @@ function offerNight(key: string, id: string, label: string) {
     void begin(false)
   }
 }
+function offerCheckpoints() {
+  const list = el('checkpointList')
+  for (const point of checkpoints) {
+    const saved = restoreNight(readLocal(point.key))
+    if (!saved || saved.game.journal.at(-1)?.key !== point.id) continue
+    const button = document.createElement('button')
+    button.dataset.checkpoint = point.id
+    button.textContent = clock(saved.game.minutes) + ' · ' + point.title
+    button.onclick = () => {
+      if (loading || running || graphicsLost) return
+      applyNight(saved)
+      rememberChapter(point.title)
+      void begin(false)
+    }
+    list.append(button)
+  }
+  el('checkpoints').hidden = !list.childElementCount
+  label('checkpointCount', list.childElementCount + ' / ' + checkpoints.length)
+}
+offerCheckpoints()
 offerNight(saveKey, 'loadNight', 'Gespeicherter Stand')
 const lastPause = readLocal(pauseKey)
 if (JSON.stringify(lastPause) !== JSON.stringify(readLocal(saveKey))) {

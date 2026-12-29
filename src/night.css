@@ -420,6 +420,7 @@ footer {
 #nightMap p {
   color: var(--gold);
 }
+#checkpointList button,
 #loadPause,
 #loadNight {
   width: 100%;
