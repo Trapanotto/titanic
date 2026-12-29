@@ -181,6 +181,9 @@ function pause() {
   look = -1
   auto(false)
   for (const a of [...ambience, ...sounds.values()]) a.pause()
+  const info = el('renderInfo')
+  info.hidden = !quality.fps
+  info.textContent = 'Zuletzt ' + quality.fps + ' FPS · ' + canvas.width + ' × ' + canvas.height + ' Pixel'
   showLetter()
   plan.open = false
   plan.hidden = !!game.ended

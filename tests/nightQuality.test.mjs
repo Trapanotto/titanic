@@ -30,3 +30,16 @@ test('Adaptive resolution responds to sustained slow frames and preserves photo 
   assert.equal(nightRatio(3, 'eco', 0), 1)
   assert.equal(nightMode('unknown'), 'auto')
 })
+
+test('Rendered FPS excludes idle callbacks and pause time', () => {
+  const q = new NightQuality()
+  q.resume('eco')
+  for (let i = 0; i <= 120; i++) q.present((i * 1000) / 60)
+  assert.equal(q.fps, 30)
+  assert.ok(q.simpleSea)
+  q.resume('sharp')
+  assert.equal(q.fps, 0)
+  for (let i = 0; i <= 120; i++) q.present(50000 + (i * 1000) / 60)
+  assert.equal(q.fps, 60)
+  assert.ok(!q.simpleSea)
+})

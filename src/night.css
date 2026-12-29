@@ -563,3 +563,9 @@ footer {
   flex-wrap: wrap;
   gap: 8px 16px;
 }
+#renderInfo {
+  flex-basis: 100%;
+  color: #cfdfed;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

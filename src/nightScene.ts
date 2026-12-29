@@ -205,7 +205,11 @@ function ocean(scene: T.Scene) {
  #include <colorspace_fragment>
  }`,
   })
-  scene.add(new T.Mesh(new T.PlaneGeometry(130, 130, 220, 220).rotateX(-half), material))
+  // Share the same wave shader. Only the displacement grid changes density.
+  const coarse = new T.PlaneGeometry(130, 130, 110, 110).rotateX(-half)
+  const surface = new T.Mesh(coarse, material)
+  let fine: T.PlaneGeometry | undefined
+  scene.add(surface)
   const horizon = new T.Mesh(new T.RingGeometry(64, 320, 80).rotateX(-half), material)
   horizon.position.y = -0.06
   scene.add(horizon)
@@ -220,7 +224,13 @@ function ocean(scene: T.Scene) {
   const stars = new T.BufferGeometry()
   stars.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   scene.add(new T.Points(stars, new T.PointsMaterial({ color: 0xeaf6ff, size: 0.34, fog: false })))
-  return uniforms
+  return {
+    ...uniforms,
+    setDetail(simple: boolean) {
+      if (!simple) fine ??= new T.PlaneGeometry(130, 130, 220, 220).rotateX(-half)
+      surface.geometry = simple ? coarse : fine!
+    },
+  }
 }
 
 export async function nightScene(canvas: HTMLCanvasElement, quality: NightQuality) {
@@ -369,6 +379,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       neighbour.rotation.y = z <= -13.5 ? side * 2.5 : Math.PI - (z < -10.6 ? side * 1.1 : 0)
       neighbour.rotation.z = z <= -13.5 ? 0 : 0.035 * Math.sin(distance * 4)
     })
+    waves.setDetail(!photoZoom && quality.simpleSea)
     waves.t.value = t
     for (const lamp of lamps) lamp.intensity = voltage * 13
     glow.color.set(0xffdf9c).multiplyScalar(1.9 * voltage)

@@ -16,6 +16,12 @@ export class NightQuality {
   private budget = new FrameBudget()
   private next = 0
   private first = true
+  private since = 0
+  private frames = 0
+  fps = 0
+  get simpleSea() {
+    return this.mode === 'eco' || (this.mode === 'auto' && this.level === 2)
+  }
   mode: NightMode = 'auto'
   level = 0
   resume(mode: NightMode) {
@@ -26,6 +32,7 @@ export class NightQuality {
     this.mode = mode
     this.next = 0
     this.first = true
+    this.frames = this.fps = 0
   }
   present(now: number) {
     if (this.mode === 'eco') {
@@ -37,6 +44,14 @@ export class NightQuality {
       if (this.first) this.budget.idle(now)
       this.level = this.budget.update(now, true)
       this.first = false
+    }
+    if (!this.frames) this.since = now
+    this.frames++
+    const elapsed = now - this.since
+    if (elapsed >= 1000) {
+      this.fps = Math.round(((this.frames - 1) * 1000) / elapsed)
+      this.since = now
+      this.frames = 1
     }
     return true
   }
