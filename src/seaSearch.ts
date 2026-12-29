@@ -62,6 +62,7 @@ export function seaSearch(open: HTMLButtonElement) {
     const offset = route.drift(advice.next)
     const landing = offset ? ' → ' + coordinate(advice.next + offset) : ''
     tiles[advice.next].classList.add('hint')
+    if (offset) tiles[advice.next + offset].classList.add('landing')
     story.textContent =
       'Rudere nach ' +
       coordinate(advice.next) +
@@ -120,6 +121,7 @@ export function seaSearch(open: HTMLButtonElement) {
     }
     signal.stop()
     chart.hidden = !arrived
+    dialog.querySelector<HTMLElement>('#seaLegend')!.hidden = arrived
     chart.textContent = route.current ? 'Zur ersten Karte' : 'Zweite Suche · In der Strömung'
     title.textContent = route.current ? 'Strömung' : 'Lichter im Eis'
     sea.classList.toggle('fog', fog)
@@ -160,7 +162,7 @@ export function seaSearch(open: HTMLButtonElement) {
     tiles.forEach((tile, i) => {
       const actual = route.kind(i)
       const kind = fog && actual === 'light' && !route.canRow(i) ? 'water' : actual
-      tile.classList.remove('hint')
+      tile.classList.remove('hint', 'landing')
       tile.dataset.kind = kind
       tile.disabled = !route.canRow(i)
       const arrow = arrows.get(route.drift(i) ?? 0)

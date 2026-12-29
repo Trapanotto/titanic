@@ -64,22 +64,26 @@ try {
   await page.tap('#seaListen')
   assert.match(await page.innerText('#seaStory'), /4 nach oben/)
   assert.equal(await page.evaluate(() => window.lastPan.pan.value), 0)
-  for (const [width, height] of [
-    [320, 568],
-    [568, 320],
-    [852, 393],
-    [393, 852],
-  ]) {
-    await page.setViewportSize({ width, height })
-    assert.ok(
-      await page
-        .locator('#search')
-        .evaluate(
-          (dialog) => dialog.scrollWidth <= dialog.clientWidth && dialog.scrollHeight <= dialog.clientHeight,
-        ),
-      String(width),
-    )
+  async function checkLayout() {
+    for (const [width, height] of [
+      [320, 568],
+      [568, 320],
+      [852, 393],
+      [393, 852],
+    ]) {
+      await page.setViewportSize({ width, height })
+      assert.ok(
+        await page
+          .locator('#search')
+          .evaluate(
+            (dialog) =>
+              dialog.scrollWidth <= dialog.clientWidth && dialog.scrollHeight <= dialog.clientHeight,
+          ),
+        String(width),
+      )
+    }
   }
+  await checkLayout()
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp')
   assert.equal(await page.locator('#sea [data-kind=light]').count(), 1)
   await page.keyboard.press('ArrowUp')
@@ -110,13 +114,21 @@ try {
   await page.keyboard.press('ArrowUp')
   assert.match(await page.innerText('#seaStory'), /Alle drei/)
   assert.ok(await page.isDisabled('#seaListen'))
+  await checkLayout()
   await page.tap('#seaChart')
   assert.match(await page.innerText('#seaStats'), /^13 /)
   await page.tap('#seaHint')
   assert.match(await page.innerText('#seaStory'), /E5 → E4/)
+  assert.equal(await page.locator('#sea .landing').getAttribute('aria-label'), 'Wasser · E4')
   await page.locator('#sea button').nth(28).tap()
   assert.match(await page.innerText('#seaStory'), /Strömung.*E5.*E4/)
   assert.ok(await page.locator('#sea button').nth(28).isDisabled())
+  assert.equal(await page.locator('#sea .landing').count(), 0)
+  await page.reload()
+  await page.tap('#launchSearch')
+  assert.equal(await page.innerText('#seaTitle'), 'Strömung')
+  await page.tap('#seaListen')
+  await checkLayout()
   assert.match(await page.innerText('#seaStats'), /^12 .*1 \/ 3/)
   assert.equal(await page.locator('#sea button').nth(22).getAttribute('data-kind'), 'boat')
   await page.tap('#seaUndo')
@@ -127,6 +139,7 @@ try {
   }
   assert.match(await page.innerText('#seaStory'), /Alle drei/)
   assert.match(await page.innerText('#seaStats'), /^2 /)
+  await checkLayout()
   await page.tap('#seaChart')
   assert.match(await page.innerText('#seaStats'), /^17 /)
   await page.tap('#seaClose')
