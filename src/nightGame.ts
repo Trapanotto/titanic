@@ -1,3 +1,4 @@
+import { claraDrawing } from './nightClara.ts'
 import { soundTrial } from './nightTrial.ts'
 import { rescueClock, rescueProgress, rescueReport, rescueStart, rescueSteps } from './nightRescue.ts'
 import { telegramDesk } from './nightTelegram.ts'
@@ -773,7 +774,11 @@ function pause() {
       heading.textContent = 'Fiktiver Epilog · Einige Wochen später'
       const reply = document.createElement('p')
       reply.textContent = replies[game.postscript]
-      ending.append(heading, reply)
+      ending.append(
+        heading,
+        reply,
+        claraDrawing((image, title) => photoAlbum.store(image, title)),
+      )
       log.append(ending)
     }
   }

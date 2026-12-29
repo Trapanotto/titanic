@@ -1355,3 +1355,22 @@ footer {
 #routeDelay { accent-color: var(--gold); height: 32px; margin-inline: 0; }
 #routeSplit { margin-top: 8px; font-variant-numeric: tabular-nums; }
 #routeResult.tight { color: #ffb085; }
+#claraDrawing canvas {
+  display: block;
+  position: static;
+  height: auto;
+  margin: 10px auto;
+  cursor: crosshair;
+}
+#claraPens { display: flex; justify-content: space-between; }
+#claraPens button {
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--ink) 45%, #ecd7ad 48% 58%, transparent 61%);
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid transparent;
+}
+#claraPens button[aria-pressed="true"] { border-color: var(--gold); }
+#claraDrawing button:disabled { opacity: .55; }
+#claraDrawing > button { padding-inline: 10px; }
