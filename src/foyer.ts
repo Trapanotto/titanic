@@ -18,9 +18,14 @@ const works = [
   ['landscape', 1200 / 928],
 ] as const
 const pictures = new Map<string, T.MeshStandardMaterial>()
-function painting(name: (typeof works)[number][0]) {
+const waiting = new Map<string, () => void>()
+function painting(name: (typeof works)[number][0], defer = false) {
   if (!pictures.has(name)) {
     const map = new T.Texture()
+    map.colorSpace = T.SRGBColorSpace
+    map.anisotropy = 8
+    const material = new T.MeshStandardMaterial({ map, roughness: 0.704 })
+    pictures.set(name, material)
     if (typeof window !== 'undefined') {
       // Keep the same shader and material even if the download stalls.
       const blank = document.createElement('canvas')
@@ -30,21 +35,26 @@ function painting(name: (typeof works)[number][0]) {
       g.fillRect(0, 0, 4, 4)
       map.image = blank
       map.needsUpdate = true
-      void picture(`${name}.jpg`).then(
-        (image) => {
-          // WebGL's immutable storage cannot grow from 4x4 to the real size.
-          // Drop the allocation, keeping the shared texture in every frame.
-          map.dispose()
-          map.image = image
-          map.needsUpdate = true
-        },
-        () => {}, // Keep the dark canvas if the painting is unavailable.
-      )
+      const load = () => {
+        if (!waiting.delete(name)) return
+        material.onBeforeRender = T.Material.prototype.onBeforeRender
+        void picture(`${name}.jpg`).then(
+          (image) => {
+            // WebGL's immutable storage cannot grow from 4x4 to the real size.
+            // Drop the allocation, keeping the shared texture in every frame.
+            map.dispose()
+            map.image = image
+            map.needsUpdate = true
+          },
+          () => {}, // Keep the dark canvas if the painting is unavailable.
+        )
+      }
+      // A free camera or a view through a door can see beyond the nearby rails.
+      waiting.set(name, load)
+      material.onBeforeRender = load
     }
-    map.colorSpace = T.SRGBColorSpace
-    map.anisotropy = 8
-    pictures.set(name, new T.MeshStandardMaterial({ map, roughness: 0.704 }))
   }
+  if (!defer) waiting.get(name)?.()
   return pictures.get(name)!
 }
 // The same canvases, trimmed to a frame, for the walls of cabins.
@@ -204,7 +214,10 @@ function flights(k: Craft, d: number, root: T.Group) {
   for (const [i, material] of ([mahogany, brass, oak, brass] as Finish[]).entries()) {
     k.box(material, 0, mid + 1.566, -5.003 + 0.048 * i, width + 0.51 - 0.117 * i, 1.861 - 0.117 * i, 0.084)
   }
-  k.box(painting(name), 0, mid + 1.566, -4.816, width, 1.353, 0.027)
+  // Keep the upper paintings ready at boarding. Lower ones follow when
+  // their flight approaches. Cabins and preloaded desktop tours share them.
+  if (d >= 4) rails.userData.painting = name
+  k.box(painting(name, d >= 4), 0, mid + 1.566, -4.816, width, 1.353, 0.027)
   for (const s of sides) {
     const x = s * (width * 0.5 + 0.14)
     for (let i = -8; i <= 8; i++) k.ball(brass, x, mid + 1.566 + 0.084 * i, -4.803, 0.021, 0.033, 0.021)
@@ -259,7 +272,9 @@ export function portal(k: Craft, x: number, y: number, z: number, title: string,
 export function visibleRails(root: T.Group, localY: number) {
   for (const node of root.children) {
     const centre = node.userData.guardHeight
-    if (centre !== undefined) node.visible = Math.abs(centre - localY) < 7.4
+    if (centre === undefined) continue
+    node.visible = Math.abs(centre - localY) < 7.4
+    if (node.visible && waiting.size && node.userData.painting) waiting.get(node.userData.painting)?.()
   }
 }
 export function foyers(k: Craft, W: number, L: number, H: number, root: T.Group) {
