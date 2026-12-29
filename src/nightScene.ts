@@ -709,6 +709,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       replyAge?: number
       chart?: number
       star?: number
+      linesOnly?: boolean
     },
     dawn = -1,
     destination?: { x: number; z: number },
@@ -959,7 +960,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       pitch += blend * (tilt - pitch)
     }
     steamer.position.y = 0.05 * Math.sin(t * 0.6)
-    skyChart(camera, optics?.star, bearing, optics?.chart)
+    skyChart(camera, optics?.star, bearing, optics?.chart, optics?.linesOnly)
     if (optics && !reply.visible) {
       if (morning) reply.getWorldPosition(bearing).sub(camera.position)
       else if (optics.star === undefined) {

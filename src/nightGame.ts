@@ -1190,6 +1190,7 @@ let optics:
       held: number
       chart?: number
       star?: number
+      linesOnly?: boolean
     }
   | undefined
 let message: LampSignal | undefined
@@ -1267,7 +1268,15 @@ el('cancelMark').onclick = () => {
 el('skyPrint').onclick = () => downloadImage(skyPrint(), 'Sternkarte', 'skyStatus')
 const partialStars = new WeakMap<Night, number[]>()
 const keepStars = el('keepStars') as HTMLButtonElement
+const figureToggle = el('figureToggle')
+figureToggle.onclick = () => {
+  if (!optics || figureToggle.hidden) return
+  optics.linesOnly = !optics.linesOnly
+  figureToggle.setAttribute('aria-pressed', String(!optics.linesOnly))
+}
 function showFigure() {
+  figureToggle.hidden = false
+  figureToggle.setAttribute('aria-pressed', String(!optics?.linesOnly))
   keepStars.hidden = false
   label('horizon', 'Mitte · G')
   label('sighting', skies[optics?.chart ?? 0].title + ' · Im Logbuch')
@@ -1294,7 +1303,7 @@ el('nextSky').onclick = () => {
 }
 function starMode(active: boolean, chart = 0) {
   if (!optics || message) return
-  keepStars.hidden = true
+  keepStars.hidden = figureToggle.hidden = true
   optics.chart = chart
   const figure = skies[chart]
   const starCount = figure.stars.length
@@ -1774,12 +1783,13 @@ window.addEventListener('keydown', (e) => {
         if (!e.repeat && e.code === 'Digit2') message.enter('-')
         return
       }
-      if (e.code === 'KeyY' && !e.repeat) return el('nextSky').click()
+      if (e.code === 'KeyI' && !e.repeat) return figureToggle.click()
+      if (e.key.toLowerCase() === 'y' && !e.repeat) return el('nextSky').click()
       if (e.code === 'KeyN' && !e.repeat) return el('starMode').click()
       if (e.code === 'KeyK' && !e.repeat) return el('morseStart').click()
       if (e.code === 'Escape' && !e.repeat) return lowerGlasses()
       if (e.code === 'KeyG' && !e.repeat) return el('horizon').click()
-      if (e.code === 'KeyZ' && !e.repeat) return el('magnify').click()
+      if (e.key.toLowerCase() === 'z' && !e.repeat) return el('magnify').click()
       if (e.code.startsWith('Arrow')) {
         e.preventDefault()
         keys.add(e.code)

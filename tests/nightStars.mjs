@@ -27,6 +27,13 @@ try {
   }
   await p.waitForSelector('#sighting:text("Papierdrachen")')
   if (process.env.KITE_FRAME) await p.screenshot({ path: process.env.KITE_FRAME })
+  await p.tap('#figureToggle')
+  assert.equal(await p.getAttribute('#figureToggle', 'aria-pressed'), 'false')
+  await p.keyboard.press('i')
+  assert.equal(await p.getAttribute('#figureToggle', 'aria-pressed'), 'true')
+  await p.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyY', key: 'z' })))
+  assert.equal(await p.innerText('#magnify'), '6×')
+  await p.tap('#magnify')
   await p.tap('#pause', { trial: true })
   await p.tap('#keepStars')
   await p.waitForSelector('#sighting:text("Im Fotoalbum gespeichert")')
@@ -39,7 +46,9 @@ try {
     ['Wal', 9],
   ]) {
     if (count === 7) await p.tap('#nextSky')
-    else await p.keyboard.press('y')
+    else
+      await p.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ', key: 'y' })))
+    assert.ok(await p.isHidden('#figureToggle'))
     for (let i = 2; i <= count; i++) {
       await p.waitForSelector('#sighting:text("' + i + ' / ' + count + '")')
       await p.keyboard.press('g')
@@ -80,6 +89,8 @@ try {
   }
   await p.waitForSelector('#keepStars:visible')
   await p.tap('#keepStars', { trial: true })
+  await p.tap('#figureToggle', { trial: true })
+  assert.ok((await p.locator('#figureToggle').boundingBox()).width >= 44)
   if (process.env.SKY_FRAME) await p.screenshot({ path: process.env.SKY_FRAME + 'Landscape.png' })
   await p.tap('#lower')
   await p.keyboard.press('j')

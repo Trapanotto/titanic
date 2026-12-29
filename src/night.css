@@ -836,9 +836,27 @@ footer {
 .scanning #event {
   position: relative;
 }
-#sighting {
+#lensInfo {
   position: absolute;
   top: 65%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 94%;
+}
+#instruments #figureToggle {
+  width: 44px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0;
+}
+#figureToggle[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+#sighting {
   font-size: 14px;
   background: var(--glass);
   padding: 6px 10px;
@@ -1275,7 +1293,7 @@ footer {
 }
 #starMode[aria-pressed="true"] { border-color: var(--gold); }
 #instruments:has(#starMode[aria-pressed="true"]) #event { display: none; }
-#lens:has(#starMode[aria-pressed="true"]) #sighting { top: max(16%, 60px); }
+#lens:has(#starMode[aria-pressed="true"]) #lensInfo { top: max(14%, 60px); }
 #lens:has(#starMode[aria-pressed="true"]):has(#keepStars[hidden]) > div:first-child { visibility: visible; }
 #keepStars {
   position: absolute;
@@ -1404,7 +1422,7 @@ footer {
 }
 @media (min-aspect-ratio: 4/3) {
   #nextSky { left: 3%; max-width: 29%; bottom: 26%; }
-  #lens:has(#starMode[aria-pressed="true"]) #sighting { right: 3%; max-width: 29%; top: 32%; }
+  #lens:has(#starMode[aria-pressed="true"]) #lensInfo { right: 3%; max-width: 29%; top: 32%; flex-direction: column; }
 }
 #routeBlocked {
   display: grid;

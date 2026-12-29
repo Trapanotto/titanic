@@ -124,7 +124,7 @@ export function starSky(scene: T.Scene) {
   group.add(points, line, ring, illustration)
   scene.add(group)
 
-  return (camera: T.Camera, index: number | undefined, bearing: T.Vector3, chart = 0) => {
+  return (camera: T.Camera, index: number | undefined, bearing: T.Vector3, chart = 0, linesOnly = false) => {
     group.visible = index !== undefined
     if (index === undefined) return
     const { stars, centre, path, color } = skies[chart]
@@ -135,7 +135,7 @@ export function starSky(scene: T.Scene) {
     line.material.color.set(color)
     group.position.copy(camera.position)
     shape.setDrawRange(0, index === starCount ? path.length : index)
-    illustration.visible = index === starCount
+    illustration.visible = index === starCount && !linesOnly
     if (illustration.visible) {
       let texture = plates.get(chart)
       if (!texture) {
