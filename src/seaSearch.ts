@@ -61,7 +61,7 @@ export function seaSearch(open: HTMLButtonElement) {
     hint.disabled = arrived || !left
     undo.disabled = !path.length
     dialog.querySelector('#seaStats')!.textContent =
-      left + ' Ruderschläge übrig · ' + rescued + ' / 3 gerettet'
+      left + (left === 1 ? ' Ruderschlag übrig · ' : ' Ruderschläge übrig · ') + rescued + ' / 3 gerettet'
     dialog.querySelector('#seaStory')!.textContent = arrived
       ? rescued === 3
         ? 'Alle drei sind sicher an Bord. Die Besatzung reicht euch warme Decken.'
@@ -77,11 +77,15 @@ export function seaSearch(open: HTMLButtonElement) {
       tile.classList.remove('hint')
       tile.dataset.kind = kind
       tile.disabled = !route.canRow(i)
-      tile.textContent = symbols[kind][0]
+      if (kind === 'boat' || kind === 'ship') {
+        tile.innerHTML = `<svg aria-hidden="true" viewBox="0 0 32 32"><use href="#icon-${kind}"/></svg>`
+      } else tile.textContent = symbols[kind][0]
       tile.setAttribute('aria-label', symbols[kind][1] + ' · ' + coordinate(i))
     })
   }
-  dialog.onkeydown = (event) => {
+  // An occupied tile becomes disabled and Chromium can move focus to body.
+  document.addEventListener('keydown', (event) => {
+    if (!dialog.open || event.altKey || event.metaKey || event.ctrlKey) return
     const step = new Map([
       ['ArrowLeft', -1],
       ['ArrowRight', 1],
@@ -91,7 +95,7 @@ export function seaSearch(open: HTMLButtonElement) {
     if (!step) return
     event.preventDefault()
     if (!event.repeat) row(route.boat + step)
-  }
+  })
   undo.onclick = () => {
     route = seaRoute(route.path.slice(0, -1))
     draw()

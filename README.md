@@ -26,6 +26,8 @@ Die Seite `bilder.html` benötigt kein WebGL und lädt jeweils nur das ausgewäh
 
 Wähle **Einstieg → Ein Rettungsboot erreichen → Auf der Karte spielen** oder öffne `rettung.html`. Der vereinfachte Fluchtplan funktioniert ohne WebGL. Du hast von 01:50 bis 02:05 Uhr Zeit. Entscheide, ob du Nora begleitest und Claras Brief übergibst. Die Bordzeit läuft nur bei einem Spielzug weiter. Jede Aktion zeigt die erwartete Ankunftszeit, **Beeilen** spart bis zu viermal Zeit. Unter **Deine Etappen** siehst du deinen Weg. **Zug zurücknehmen** stellt auch verbrauchte Eilzüge wieder her. Beim Neuladen im selben Tab bleibt die Partie erhalten, sofern der Browser Sitzungsspeicher zulässt. Die 3D-Spielstände bleiben unabhängig.
 
+Sobald du im Boot sitzt, öffnet **Weiter auf See · Lichter im Eis** eine zweite Karte. Rudere in höchstens 17 Zügen zu den drei Lichtern und dann zum Schiff. Tippe auf ein umrandetes Nachbarfeld oder drücke eine Pfeiltaste. **Kurs** markiert den nächsten Schritt einer Route, auf der du möglichst viele Menschen zum Schiff bringst. **Zurück** nimmt einen Ruderschlag zurück. **Neustart** wiederholt nur die Suche auf See. Die Ruderzüge bleiben im selben Tab erhalten und zählen ausschließlich für das Kartenspiel.
+
 Nach dem ersten Zug kannst du mit **In 3D weiterspielen** ins Nachtmenü wechseln. Wähle dort die Spieldauer und tippe auf **Von der Karte übernehmen**. Bordzeit, Position und erledigte Aufgaben bleiben erhalten. Wenn du einen Zusatzauftrag übersprungen hast, geht es als normale Nacht weiter. **Zurück zur Kartenpartie** führt zum letzten Kartenzug, auch wenn die 3D-Ansicht nicht lädt. Spätere 3D-Aktionen verändern die Kartenpartie nicht.
 
 ### Die letzte Nacht

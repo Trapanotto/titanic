@@ -44,6 +44,25 @@ try {
   for (let i = 0; i < 7; i++) await page.tap(i < 4 ? '#rush' : '#act')
   assert.match(await page.innerText('#story'), /Boot.*Nora.*Brief/)
   await page.tap('#launchSearch')
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [852, 393],
+    [393, 852],
+  ]) {
+    await page.setViewportSize({ width, height })
+    assert.ok(
+      await page
+        .locator('#search')
+        .evaluate(
+          (dialog) => dialog.scrollWidth <= dialog.clientWidth && dialog.scrollHeight <= dialog.clientHeight,
+        ),
+      String(width),
+    )
+  }
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp')
+  assert.match(await page.innerText('#seaStats'), /^13 .*1 \/ 3/)
+  await page.tap('#seaReset')
   await page.tap('#seaHint')
   assert.match(await page.innerText('#seaStory'), /3 von 3/)
   await page.tap('#sea .hint')

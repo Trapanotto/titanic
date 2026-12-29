@@ -28,6 +28,8 @@
     #sea [data-kind=light] {color:#ffdb8b;text-shadow:0 0 10px #ffbb43}
     #sea [data-kind=ice] {color:#acccde;background:#aadfff17}
     #sea [data-kind=ship] {color:#fff}
+    #search svg {width:1.5em;height:1.5em;vertical-align:middle;fill:currentColor}
+    #sea button svg {display:block;width:80%;height:auto;margin:auto}
     #sea button.hint {background:#edc588;color:#081926;outline:2px solid #fff;outline-offset:-3px}
     #sea button:disabled {opacity:1;cursor:default}
     #search footer {display:flex;gap:6px}
@@ -74,6 +76,15 @@
   </style>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="icon-boat" viewBox="0 0 32 32">
+      <path fill="none" stroke="currentColor" stroke-width="2" d="M16 2Q5 10 11 28H21Q27 10 16 2ZM10 13H22M10 21H22M3 24L29 8M3 8L29 24"/>
+    </symbol>
+    <symbol id="icon-ship" viewBox="0 0 32 32">
+      <path d="M2 17H30L25 24H7ZM8 12H24V16H8ZM12 6H16V11H12ZM19 6H23V11H19Z"/>
+      <path fill="none" stroke="currentColor" stroke-width="1.6" d="M2 27Q6 25 10 27T18 27T26 27L30 28"/>
+    </symbol>
+  </svg>
   <main>
     <header><a href="./nacht.html">← Nachtmenü</a><time id="clock"></time></header>
     <div id="map"></div>
@@ -97,7 +108,7 @@
     <p id="seaStats"></p>
     <div id="sea" role="group" aria-label="Seekarte"></div>
     <p id="seaStory" role="status"></p>
-    <small>✦ Ruf um Hilfe · ▲ Eis · ⚓ Schiff<br>Tippe auf ein Nachbarfeld oder nutze die Pfeiltasten. „Kurs“ gibt einen Tipp.</small>
+    <small><svg aria-hidden="true"><use href="#icon-boat"/></svg> Boot · ✦ Hilferuf · ▲ Eis · <svg aria-hidden="true"><use href="#icon-ship"/></svg> Schiff<br>Tippe auf ein Nachbarfeld oder nutze die Pfeiltasten. „Kurs“ gibt einen Tipp.</small>
     <footer><button id="seaUndo">Zurück</button><button id="seaHint">Kurs</button><button id="seaReset">Neustart</button><button id="seaClose">Schließen</button></footer>
   </dialog>
   <script type="module" src="./src/rescueBoard.ts"></script>
