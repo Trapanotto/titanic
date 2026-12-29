@@ -1,3 +1,4 @@
+import { picturePuzzle } from './picturePuzzle.ts'
 import { pictureTrail } from './pictureTrail.ts'
 import { pictureMedia } from './pictureMedia.ts'
 import { picturePass } from './picturePass.ts'
@@ -57,6 +58,8 @@ const stops = [
 ] as const
 const get = (id: string) => document.getElementById(id)!
 const image = get('scene') as HTMLImageElement
+const puzzleOpen = get('puzzleOpen') as HTMLButtonElement
+picturePuzzle(puzzleOpen, image)
 const ring = get('ring')
 const back = get('back') as HTMLButtonElement
 const hint = get('hint') as HTMLButtonElement
@@ -70,7 +73,7 @@ let failed = false
 function loadImage(id: string, title: string) {
   const retry = failed && image.dataset.id === id
   zoom.reset()
-  zoomButton.disabled = true
+  puzzleOpen.disabled = zoomButton.disabled = true
   failed = false
   image.dataset.id = id
   image.alt = title
@@ -80,7 +83,7 @@ function loadImage(id: string, title: string) {
   image.src = pictureMedia[id] ?? './rundgang/' + id + '.jpg' + (retry ? '?retry=' + Date.now() : '')
 }
 image.onload = () => {
-  zoomButton.disabled = false
+  puzzleOpen.disabled = zoomButton.disabled = false
   loadState.hidden = true
   view.setAttribute('aria-label', image.alt + ' · Detail im Bild finden')
 }

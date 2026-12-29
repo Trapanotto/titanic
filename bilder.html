@@ -62,6 +62,24 @@
       #passList strong {font-size:17px}
       #pass[open] {width:min(95%,680px);padding:6px}
     }
+    #puzzleOpen {color:#91e6df;margin-bottom:8px}
+    #puzzle {width:min(96%,680px);padding:10px}
+    #puzzleTitle {font-size:20px;margin:0 0 8px}
+    #pieces {display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#071622}
+    #pieces button {border:0;border-radius:0;padding:0;min-height:0;position:relative}
+    #pieces canvas {width:100%;height:auto;display:block}
+    #pieces button:disabled {opacity:1}
+    #pieces button[aria-pressed=true] {outline:4px solid #ffda82;outline-offset:-4px;z-index:1}
+    #pieces button:focus-visible {outline:3px solid white;outline-offset:-3px;z-index:2}
+    #puzzleInfo {font-size:15px;min-height:3em;color:#91e6df}
+    #puzzleTools {display:flex;gap:5px;flex-wrap:wrap}
+    #puzzleTools button {font-size:14px;padding:4px;flex:1}
+    @media(orientation:landscape) and (max-height:510px) {
+      #puzzle[open] {display:grid;grid-template-columns:1fr 160px;align-items:center;gap:4px 10px}
+      #pieces {grid-column:1;grid-row:1/4;width:min(100%,125dvh);justify-self:center}
+      #puzzleTools {display:grid;grid-template-columns:1fr 1fr}
+      #puzzleInfo,#puzzleTitle {margin:0}
+    }
     #trailOpen {margin-bottom:8px;color:#91e6df}
     #trailNote {font:19px/1.45 Georgia}
     #trailChoices {display:grid;gap:6px}
@@ -287,6 +305,7 @@
     <button id="diningOpen" aria-haspopup="dialog" hidden>Tisch 7 · Plätze tauschen</button>
     <button id="helmOpen" aria-haspopup="dialog" hidden>Ruderwache · Kurs halten</button>
     <button id="radioOpen" aria-haspopup="dialog" hidden>Funkdienst · Morsezeichen lesen</button>
+    <button id="puzzleOpen" aria-haspopup="dialog" disabled>Bildpuzzle</button>
     <button id="trailOpen" aria-haspopup="dialog">Claras Spur</button>
   </section>
   <nav><button id="back">Zurück</button><button id="hint">Tipp</button><button id="next">Weiter →</button></nav>
@@ -299,6 +318,12 @@
   <button id="echoOpen" aria-haspopup="dialog">Bordecho · Tonfolge merken</button>
   <button id="practice" hidden>Fehler üben</button>
   <form method="dialog"><nav><button>Schließen</button><button type="button" id="advance">Nächster Ton</button></nav></form>
+</dialog>
+<dialog id="puzzle" aria-labelledby="puzzleTitle">
+  <h2 id="puzzleTitle"></h2>
+  <div id="pieces" role="group" aria-label="Puzzleteile"></div>
+  <p id="puzzleInfo" role="status"></p>
+  <div id="puzzleTools"><button id="puzzleClose">Zurück</button><button id="puzzlePreview" aria-pressed="false">Vorlage</button><button id="puzzleUndo">Rückgängig</button><button id="puzzleMix">Mischen</button></div>
 </dialog>
 <dialog id="echo" aria-labelledby="echoTitle">
   <div id="echoHead"><h2 id="echoTitle">Bordecho</h2><button id="echoReverse" aria-pressed="false">Rückwärts</button></div>
