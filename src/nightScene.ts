@@ -179,6 +179,10 @@ function ocean(scene: T.Scene) {
     flareLight: { value: 0 },
     flareOrigin: { value: new T.Vector3() },
     toShip: { value: new T.Matrix4() },
+    toBoat: { value: new T.Matrix4() },
+    drive: { value: 0 },
+    blade: { value: [new T.Vector3(), new T.Vector3()] },
+    strokePhase: { value: 1 },
   }
   const sky = new T.Mesh(
     new T.SphereGeometry(265, 36, 20),
@@ -228,6 +232,10 @@ function ocean(scene: T.Scene) {
  uniform float t;
  uniform vec3 beam;
  uniform mat4 toShip;
+ uniform mat4 toBoat;
+ uniform vec3 blade[2];
+ uniform float strokePhase;
+ uniform float drive;
  uniform float power;
  uniform float flareLight;
  uniform vec3 flareOrigin;
@@ -235,10 +243,36 @@ function ocean(scene: T.Scene) {
  vec3 eye=normalize(cameraPosition-wp);
  float f=sin(7.*wp.x+3.*sin(4.*wp.z+t)+t*.9)+.6*cos(11.*wp.z+2.*cos(wp.x+t)+1.4*t);
  vec3 n=normalize(vec3(.12*f,1.,.13*sin(5.*wp.z+f-2.*t)));
+ float foam=0.;
+ if(drive>0.){
+   vec2 local=(toBoat*vec4(wp,1.)).xz;
+   float aft=4.3-local.x;
+   if(aft>0. && aft<15.){
+     float flank=abs(local.y)-(.92*min(aft,1.)+.19*aft);
+     float wash=1.-smoothstep(.04,.65,abs(flank+.09*f));
+     foam=drive*wash*(1.-smoothstep(1.,15.,aft))*(.55+.25*f);
+   }
+ }
+ // Short rings spread from the immersed blades, then decay at the surface.
+ if(strokePhase<1.){
+   for(int i=0;i<2;i++){
+     vec2 offset=wp.xz-blade[i].xz;
+     float d=length(offset);
+     if(d<1.65 && blade[i].y<1.){
+       float radius=.16+1.35*max(0.,strokePhase-.34);
+       float envelope=(1.-smoothstep(.02,.5,abs(d-radius)))*smoothstep(.02,.13,strokePhase)*(1.-smoothstep(.56,1.,strokePhase));
+       float ripple=sin(23.*(d-radius)+f*.36)*envelope;
+       n.xz+=offset/max(.01,d)*ripple*.22;
+       foam+=max(0.,ripple);
+     }
+   }
+   n=normalize(n);
+ }
  float edge=pow(1.-clamp(dot(n,eye),0.,1.),3.);
  vec3 r=reflect(-eye,n);
  float streak=pow(max(0.,dot(r,normalize(vec3(.28,.43,-1.)))),42.);
  vec3 col=mix(vec3(.002,.01,.019),vec3(.017,.043,.076),edge)+vec3(.19,.36,.53)*streak;
+ col+=vec3(.135,.24,.32)*foam;
  // Trace the reflection to the ship's side in its tilted local frame.
  vec3 p=(toShip*vec4(wp,1.)).xyz;
  vec3 ray=mat3(toShip)*r;
@@ -408,6 +442,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   )
   ship.add(marker)
   const up = new T.Vector3(0, 1, 0)
+  let lastStroke = 0
   let ratio = 0,
     width = 0,
     heightPx = 0
@@ -489,6 +524,8 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       target.z,
     )
     marker.scale.setScalar(1 + 0.1 * Math.sin(t * 3))
+    waves.drive.value = 0
+    waves.strokePhase.value = 1
     for (const [i, { boat, ropes, s, origin, released }] of boats.entries()) {
       const progress = clamp((game.minutes - launches[i]) / 3)
       if (progress === 1) boat.position.copy(released)
@@ -516,6 +553,24 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       }
       boat.rotation.set(-trim * suspended, half * (1 - s * turn), roll * suspended, 'ZXY')
       boat.updateMatrixWorld()
+      if (rowing && !subdued && game.strokes && game.strokeAge < strokeSeconds) {
+        const phase = game.strokeAge / strokeSeconds
+        waves.drive.value = clamp(game.rowDistance / 6) * (1 - phase)
+        waves.toBoat.value.copy(boat.matrixWorld).invert()
+        waves.strokePhase.value = phase
+        if (lastStroke !== game.strokes) {
+          lastStroke = game.strokes
+          for (const centre of waves.blade.value) centre.y = 2
+        }
+        for (const [j, { pivot, side }] of sweeps.entries()) {
+          const centre = waves.blade.value[j]
+          // Keep the last surface contact fixed while the oar swings back.
+          if (!pivot.visible) centre.y = 2
+          else if (phase <= 0.55) {
+            centre.set(0, 0, side * 2.55).applyMatrix4(pivot.matrixWorld)
+          }
+        }
+      }
       for (const [j, line] of ropes.entries()) {
         line.visible = progress < 1
         if (!line.visible) continue
