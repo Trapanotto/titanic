@@ -10,6 +10,11 @@
     body {margin:0;background:#071622;color:#f6ead3;font:17px/1.45 system-ui}
     main {width:min(96%,820px);margin:auto;padding:16px 8px}
     header,nav {display:flex;align-items:center;justify-content:space-between;gap:8px}
+    header a {display:inline-flex;align-items:center;min-height:44px}
+    #stops {display:flex;gap:6px;justify-content:center;margin:8px 0}
+    #stops button {border-radius:50%;min-width:44px;padding:0;min-height:44px;background:transparent}
+    #stops button[aria-current] {outline:2px solid #ebcc93;outline-offset:2px}
+    #stops button.done {background:#ebcc93;color:#0b2130}
     a,small {color:#e4c48d}
     small {letter-spacing:.15em;text-transform:uppercase}
     h1 {font:normal clamp(26px,6vw,42px) Georgia;margin:8px 0 16px}
@@ -26,7 +31,10 @@
     @media (orientation:landscape) and (max-height:540px) {
       main {display:grid;grid-template-columns:1.3fr 1fr;gap:0 16px;padding:5px}
       header {grid-column:1/-1;margin-bottom:6px}
-      #view {grid-row:2/4}
+      #view {grid-row:2/4;place-self:start center;max-width:calc((100dvh - 116px) * 1.48)}
+      #stops {grid-column:1;grid-row:4;margin-block:4px}
+      nav {grid-column:2;grid-row:3/5;align-self:center}
+      section {grid-column:2;grid-row:2}
       section {margin:0}
       h1 {font-size:24px;margin:4px 0}
       body,button {font-size:15px}
@@ -38,6 +46,7 @@
 <main>
   <header><a href="./">← Hauptmenü</a><span id="score"></span></header>
   <button id="view" aria-label="Detail im Bild finden"><img id="scene" alt=""><span id="loadState" role="status">Bild wird geladen …</span><span id="ring" hidden></span></button>
+  <div id="stops" role="group" aria-label="Station auswählen"></div>
   <section aria-live="polite">
     <small id="deck"></small><h1></h1>
     <p id="message"></p>

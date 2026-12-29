@@ -10,6 +10,12 @@ Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 
 
 Wähle **Meine Reise**, **Rundgang starten**, **Missionen**, **Die letzte Nacht** oder **Film**. Du kannst die Auswahl bereits treffen, während das Schiff lädt. **Fortsetzen** erscheint bei einem vorhandenen Standort oben. Am Rechner bewegst du dich mit WASD, blickst mit der Maus umher und benutzt Gegenstände mit **R**. Bei aktiver Maussteuerung gibt **Esc** die Maus frei. Auf dem Handy bewegst du dich links, schaust dich mit dem rechten Daumen um und tippst auf die goldene Aktionstaste.
 
+### Bilderrundgang ohne 3D
+
+Über **Einstieg → Frei erkunden → Bilderrundgang** gelangst du zu fünf Suchbildern aus dem Schiffsmodell. Tippe das gesuchte Detail an. **Tipp** markiert die Stelle. Die nummerierten Tasten wechseln direkt zwischen den Stationen, ein Häkchen zeigt eine gelöste Aufgabe. Dein Browser merkt sich die letzte Station und die gefundenen Spuren, wenn lokaler Speicher verfügbar ist.
+
+Die Seite `bilder.html` benötigt kein WebGL und lädt jeweils nur das ausgewählte Bild. Falls der mobile 3D-Start unterbrochen wurde, erscheint beim erneuten Aufruf im selben Tab für kurze Zeit ein direkter Link zum Bilderrundgang. Für einen erneuten 3D-Versuch mit niedriger Auflösung und 30 Bildern pro Sekunde kannst du `?sparmodus=1` verwenden.
+
 ### Die letzte Nacht
 
 Öffne **Die letzte Nacht** im Hauptmenü oder rufe im lokalen Vorschau-Server `/nacht.html` auf. Dieser eigenständige Prototyp verändert deinen Spielstand aus „Meine Reise“ nicht. Die Uhr startet um 23:40 Uhr bei der Kollision oder um 01:50 Uhr beim Wassereinbruch. Die gesamte Nacht dauert wahlweise 10, 30, 60 oder 160 Minuten. Beim späten Einstieg spielst du die verbleibenden 30 Bordminuten im gewählten Tempo.

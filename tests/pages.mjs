@@ -97,6 +97,17 @@ try {
   )
   assert.ok(menuBytes > 0 && menuBytes < 180000, 'Night menu JavaScript budget exceeded: ' + menuBytes)
   console.log('Night menu JavaScript before playing:', menuBytes, 'bytes')
+  await freshPhone.goto(new URL('bilder.html', url).href)
+  await freshPhone.waitForSelector('#loadState[hidden]', { state: 'attached' })
+  const pictureBytes = await freshPhone.evaluate(() =>
+    performance.getEntriesByType('resource').reduce((total, entry) => total + entry.encodedBodySize, 0),
+  )
+  assert.ok(pictureBytes > 0 && pictureBytes < 230000, 'Picture walk resource budget exceeded: ' + pictureBytes)
+  assert.equal(requested.filter((path) => path.includes('/rundgang/')).length, 1)
+  await freshPhone.tap('#stops button:last-child')
+  await freshPhone.waitForSelector('#loadState[hidden]', { state: 'attached' })
+  assert.equal(await freshPhone.innerText('h1'), 'An der Reling')
+  console.log('Picture walk loads one image on entry:', pictureBytes, 'resource bytes')
   await freshPhone.close()
   console.log('Direct mobile night entry skips both tour modules')
   // A cold connection can leave the big tour module outstanding. The guide

@@ -85,7 +85,25 @@ try {
 } catch {
   // Private browsing or damaged data must not block the first picture.
 }
+const markers = stops.map(([, , title], index) => {
+  const marker = document.createElement('button')
+  marker.title = title
+  marker.onclick = () => {
+    current = index
+    show()
+  }
+  get('stops').append(marker)
+  return marker
+})
 function show() {
+  markers.forEach((button, index) => {
+    const done = found.has(index)
+    button.classList.toggle('done', done)
+    button.textContent = done ? '✓' : String(index + 1)
+    button.setAttribute('aria-label', index + 1 + ' · ' + button.title + (done ? ' · gefunden' : ' · offen'))
+    if (current === index) button.setAttribute('aria-current', 'step')
+    else button.removeAttribute('aria-current')
+  })
   try {
     localStorage.setItem(storageKey, JSON.stringify({ current, found: [...found] }))
   } catch {
