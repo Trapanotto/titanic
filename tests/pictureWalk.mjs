@@ -30,6 +30,21 @@ try {
       await page.setViewportSize({ width: 852, height: 393 })
     }
     await page.locator('#scene').evaluate((img) => img.decode())
+    if (i === 1) {
+      await page.tap('#hint')
+      await page.tap('#zoom')
+      for (const [width, height] of [
+        [393, 852],
+        [852, 393],
+      ]) {
+        await page.setViewportSize({ width, height })
+        const frame = await page.locator('#view').boundingBox()
+        const ring = await page.locator('#ring').boundingBox()
+        assert.ok(ring.x >= frame.x && ring.y >= frame.y)
+        assert.ok(ring.x + ring.width <= frame.x + frame.width)
+        assert.ok(ring.y + ring.height <= frame.y + frame.height)
+      }
+    }
     const r = await page.locator('#scene').boundingBox()
     await page.touchscreen.tap(r.x + (r.width * x) / 100, r.y + (r.height * y) / 100)
     assert.match(await page.innerText('#score'), new RegExp('^' + (i + 1)))

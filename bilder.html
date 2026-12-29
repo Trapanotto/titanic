@@ -39,6 +39,7 @@
     #view.zoomed:active {cursor:grabbing}
     #view.zoomed #ring {border-width:2px}
     #view.zoomed::after {content:attr(data-factor) ' · Ziehen oder mit zwei Fingern zoomen';position:absolute;bottom:4px;left:4px;font:12px system-ui;background:#071622cc;color:white;padding:3px 6px;border-radius:4px;pointer-events:none}
+    #view.zoomed.panned::after {content:attr(data-factor)}
     #zoom {float:right;padding:6px 10px;min-height:44px;color:#ebcc93;font-size:14px}
     #zoom[aria-pressed=true] {background:#ebcc93;color:#071622}
     img {display:block;width:100%;height:100%}

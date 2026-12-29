@@ -131,6 +131,10 @@ function show() {
   hint.textContent = 'Tipp'
   next.textContent = current < 4 ? 'Weiter →' : found.size === 5 ? 'Noch mal' : 'Offene Spur'
 }
+// A hint or a solved detail can sit outside the centre of the original frame.
+zoomButton.addEventListener('click', () => {
+  if (!ring.hidden) zoom.reveal(stops[current][4], stops[current][5])
+})
 function solve() {
   found.add(current)
   show()
@@ -145,7 +149,8 @@ view.onclick = (event) => {
     event.clientX - rect.left - (rect.width * x) / 100,
     event.clientY - rect.top - (rect.height * y) / 100,
   )
-  if (!event.detail || distance <= Math.max(30, rect.width * 0.105)) solve()
+  const tolerance = Math.max(30, Math.min(view.clientWidth * 0.15, rect.width * 0.105))
+  if (!event.detail || distance <= tolerance) solve()
   else get('message').textContent = 'Schau noch einmal. ' + clue
 }
 hint.onclick = () => {

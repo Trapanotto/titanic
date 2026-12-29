@@ -24,6 +24,7 @@ export function pictureZoom(view: HTMLElement, slide: HTMLElement, toggle: HTMLB
     toggle.setAttribute('aria-pressed', String(on))
     toggle.textContent = on ? 'Übersicht' : 'Lupe 2,5×'
     view.classList.toggle('zoomed', on)
+    view.classList.remove('panned')
     centre(50, 50)
   }
   function gesture() {
@@ -37,7 +38,10 @@ export function pictureZoom(view: HTMLElement, slide: HTMLElement, toggle: HTMLB
       y,
     }
   }
-  toggle.onclick = () => zoom(scale === 1)
+  toggle.onclick = (event) => {
+    zoom(scale === 1)
+    if (scale > 1 && !event.detail) view.focus({ preventScroll: true })
+  }
   view.onpointerdown = (e) => {
     if (scale === 1 || fingers.size >= 2 || e.button !== 0) return
     view.setPointerCapture(e.pointerId)
@@ -51,6 +55,7 @@ export function pictureZoom(view: HTMLElement, slide: HTMLElement, toggle: HTMLB
     const now = gesture()
     if (!moved && Math.hypot(now.left - origin.left, now.top - origin.top) < 6) return
     moved = true
+    view.classList.add('panned')
     if (fingers.size === 2)
       scale = Math.max(1.25, Math.min(4, (origin.scale * now.distance) / origin.distance))
     // Anchor the point under the fingers even as the midpoint moves.
