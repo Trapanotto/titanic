@@ -36,6 +36,35 @@ try {
   await p.goto(process.env.URL || 'http://127.0.0.1:4188/', { waitUntil: 'networkidle' })
   await p.waitForSelector('#home.sailing')
   await idle('returning')
+  const motion = p.locator('#home [data-action=motion]')
+  if (process.argv.includes('--animate-first')) {
+    const sky = '**/sky*.webp'
+    let resume
+    const hold = new Promise((resolve) => {
+      resume = resolve
+    })
+    await p.route(sky, async (route) => {
+      await hold
+      await route.continue()
+    })
+    const pending = p.waitForRequest(sky)
+    await motion.click()
+    await pending
+    await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1000)))
+    try {
+      await idle('waiting for sky')
+    } finally {
+      resume()
+    }
+    await p.waitForSelector('#home.sailing.arrived')
+    await p.click('#home [data-action=settings]')
+    await p.waitForSelector('dialog[open]')
+    await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)))
+    await idle('settings over animation')
+    await p.keyboard.press('Escape')
+    await p.waitForFunction((start) => framesRequested > start + 4, await p.evaluate(() => framesRequested))
+    await motion.click()
+  }
   await p.click('#home [data-action=tour]')
   await p.waitForSelector('#hud:visible')
   await p.waitForSelector('#fitting.show', { state: 'hidden' })
@@ -51,7 +80,6 @@ try {
   }
   await p.waitForSelector('#home.sailing.arrived')
   await idle('after walk')
-  const motion = p.locator('#home [data-action=motion]')
   await motion.click()
   await p.waitForFunction((start) => framesRequested > start + 4, await p.evaluate(() => framesRequested))
   await motion.click()

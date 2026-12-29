@@ -525,6 +525,7 @@ function showPanel(key: string, html: string) {
 }
 dialog.addEventListener('close', () => {
   if (!dialog.open) {
+    if (!active) requestFrame()
     if (panel === 'radio-drill') audio.stopMorse()
     if (world && active !== 'film') world.state.paused = false
     if (restoreMouse) mouse.capture()
@@ -1074,6 +1075,8 @@ window.addEventListener('resize', () => {
 function motionButton() {
   actionButtons('motion', motion ? 'pause' : 'play', motion ? 'Animation anhalten' : 'Animation abspielen')
 }
+// Only a moving cover schedules another frame. Loading, closing a dialog
+// and changes to the picture wake the menu when there is work to do.
 function menuFrame(now: number) {
   // The static cover works without a WebGL context or the 3D bundle.
   if (!motion && !world && !starting && !loading && !menuError) {
@@ -1118,10 +1121,13 @@ function menuFrame(now: number) {
         menuError = true
         screenError(err)
       })
-      .finally(() => (resting = false))
+      .finally(() => {
+        resting = false
+        requestFrame()
+      })
     return
   }
-  if (previousFrame && now - previousFrame < 31) return
+  if (previousFrame && now - previousFrame < 31) return requestFrame()
   redraw = false
   if (motion) menuTime += Math.min(0.1, (now - (previousFrame || now)) * 0.001)
   previousFrame = now
@@ -1133,6 +1139,7 @@ function menuFrame(now: number) {
     $('underway').hidden = true
     $('home').classList.add('arrived', 'sailing')
   }
+  if (motion) requestFrame()
 }
 // Out to see the whole ship, and back to the very same spot.
 async function lookOutside() {
@@ -2325,6 +2332,7 @@ window.addEventListener('blur', () => {
   mouse.release()
 })
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !active) requestFrame()
   audio.samples?.pauseLoading(document.hidden || !audio.enabled)
   if (document.hidden) {
     stopMovement()
@@ -2400,8 +2408,8 @@ function loop(now: number) {
       timeButton()
       redraw = true
     }
-    if (!active) menuFrame(now)
-    else if (world) {
+    if (!active) return menuFrame(now)
+    if (world) {
       const preview = redraw && (active === 'film' ? !world.state.photo : dialog.open)
       world.present(now, preview)
       if (samplesAfterDraw && !world.fitting && !document.hidden) {
@@ -2625,9 +2633,6 @@ function loop(now: number) {
     back()
     screenError(err)
   }
-  // A static cover has no simulation to advance. Navigation, changes to the
-  // picture and the motion button wake this loop without starting a second one.
-  if (!active && !motion && (!world || !redraw) && $('home').classList.contains('sailing')) return
   requestFrame()
 }
 motionButton()
