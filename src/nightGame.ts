@@ -32,7 +32,9 @@ graphics.value = nightMode(readLocal('night.quality.v1'))
 graphics.onchange = () => saveLocal('night.quality.v1', graphics.value)
 const freeView = el('freeView') as HTMLInputElement
 const viewKey = 'night.freeView.v1'
+let watchUntil = 0
 function applyView() {
+  watchUntil = 0
   el('instruments').classList.toggle('freeView', freeView.checked)
   el('immersive').setAttribute('aria-pressed', String(freeView.checked))
 }
@@ -343,6 +345,7 @@ el('findSketch').onclick = findSketch
 el('sketchResume').onclick = () => void begin(false)
 function pause() {
   if (!running) return
+  watchUntil = 0
   watchingSince = undefined
   running = false
   cancelAnimationFrame(animation)
@@ -621,6 +624,12 @@ el('saveNight').onclick = () => {
     el('saveNight').textContent = 'Stand von ' + clock(game.minutes) + ' ersetzen'
   } else status.textContent = 'Speichern nicht möglich. Prüfe die Speichereinstellungen deines Browsers.'
 }
+function toggleWatch() {
+  if (!running || !freeView.checked) return
+  watchingSince = undefined
+  watchUntil = time < watchUntil ? 0 : time + 6
+}
+el('watchKey').onclick = toggleWatch
 function toggleLantern() {
   if (!running) return
   lantern = !lantern
@@ -742,6 +751,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (!running) return
+  if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleWatch()
   if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) freeView.click()
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) watchSignal()
   if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleLantern()
@@ -875,6 +885,23 @@ function hud() {
   const goal = game.target,
     p = game.player
   if (!game.canWatchSignal) watchingSince = undefined
+  if (watchingSince !== undefined) watchUntil = 0
+  const open = time < watchUntil
+  if (el('watch').hidden === open) {
+    el('watch').hidden = !open
+    el('watchKey').setAttribute('aria-expanded', String(open))
+  }
+  if (open) {
+    const minutes = 1420 + game.minutes
+    el('hourHand').setAttribute('transform', 'rotate(' + minutes / 2 + ')')
+    el('minuteHand').setAttribute('transform', 'rotate(' + minutes * 6 + ')')
+    const boat = game.aboard >= 0 ? game.aboard : game.boat
+    const remaining = Math.ceil(launches[boat] - game.minutes)
+    label(
+      'watchTime',
+      clock(game.minutes) + (remaining > 0 ? ' · Ablegen in ' + remaining + ' Min.' : ' · Bordzeit'),
+    )
+  }
   el('signal').hidden = !game.canWatchSignal || watchingSince !== undefined
   el('compass').hidden = watchingSince !== undefined
   const nearby = watchingSince === undefined && !!game.nearbySketch

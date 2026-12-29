@@ -23,6 +23,23 @@ try {
   await p.waitForSelector('#event', { state: 'hidden' })
   for (const id of ['clock', 'stats', 'compass', 'skip', 'assist']) assert.ok(await p.isHidden('#' + id), id)
   for (const id of ['stick', 'pause', 'lantern', 'immersive']) assert.ok(await p.isVisible('#' + id), id)
+  await p.tap('#watchKey')
+  await p.waitForSelector('#watch:visible')
+  assert.ok(await p.isVisible('#compass'))
+  assert.match(await p.innerText('#watchTime'), /23:4. · Ablegen in \d+ Min\./)
+  const hand = await p.getAttribute('#minuteHand', 'transform')
+  if (process.env.WATCH_FRAME) await p.screenshot({ path: process.env.WATCH_FRAME })
+  await p.waitForFunction(
+    (before) => document.querySelector('#minuteHand').getAttribute('transform') !== before,
+    hand,
+  )
+  await p.keyboard.press('t')
+  await p.waitForSelector('#watch', { state: 'hidden' })
+  assert.ok(await p.isHidden('#compass'))
+  await p.keyboard.press('t')
+  await p.waitForSelector('#watch:visible')
+  await p.waitForSelector('#watch', { state: 'hidden', timeout: 14000 })
+  assert.ok(await p.isHidden('#compass'))
   await p.keyboard.press('h')
   await p.waitForSelector('#compass:visible')
   await p.tap('#assist')

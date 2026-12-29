@@ -14,6 +14,12 @@
       <header>
         <div><small id="zone"></small><strong id="clock"></strong></div>
         <div id="stats"><span id="water"></span><span id="angle"></span><span id="power"></span></div>
+        <button id="watchKey" aria-label="Taschenuhr und Wegweiser" title="Taschenuhr (T)" aria-keyshortcuts="T" aria-expanded="false" aria-controls="watch">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <circle cx="12" cy="14" r="8" />
+            <path d="M9 2h6M12 2v4M12 9v5l4 2" />
+          </svg>
+        </button>
         <button id="immersive" aria-label="Freie Sicht" title="Freie Sicht (H)" aria-keyshortcuts="H" aria-pressed="false">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
             <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
@@ -48,6 +54,29 @@
       <div id="event" role="status"></div>
       <button id="findSketch" hidden aria-keyshortcuts="E">Skizze aufheben · E</button>
       <button id="signal" hidden aria-keyshortcuts="F">Notrakete ansehen · F</button>
+      <div id="watch" hidden>
+        <svg viewBox="-64 -77 128 141" aria-hidden="true">
+          <defs>
+            <linearGradient id="brass" x2="1" y2="1">
+              <stop stop-color="#935f2b" /><stop offset=".32" stop-color="#fff2ae" />
+              <stop offset=".65" stop-color="#946326" /><stop offset="1" stop-color="#ffdca2" />
+            </linearGradient>
+          </defs>
+          <circle cy="-68" r="7" fill="none" stroke="url(#brass)" stroke-width="3" />
+          <rect x="-6" y="-67" width="12" height="7" rx="2" fill="url(#brass)" />
+          <circle r="58" fill="#f9edcf" stroke="url(#brass)" stroke-width="8" />
+          <circle r="50" fill="none" stroke="#4b392c" stroke-width="4" pathLength="60" stroke-dasharray=".2 .8" />
+          <g text-anchor="middle" fill="#332119" font-family="Georgia,serif" font-size="13">
+            <text y="-34">XII</text><text y="4" x="39">III</text>
+            <text y="44">VI</text><text y="4" x="-39">IX</text>
+            <text y="-17" font-size="6" letter-spacing="1">TITANIC</text>
+          </g>
+          <path id="hourHand" d="M0 -30L3 -9L0 6L-3 -9Z" fill="#231f20" />
+          <path id="minuteHand" d="M0 -46L2 -8L0 9L-2 -8Z" fill="#19304b" />
+          <circle r="3" fill="url(#brass)" />
+        </svg>
+        <span id="watchTime"></span>
+      </div>
       <div id="compass">
         <span id="arrow">↑</span>
         <div><small id="distance"></small><b id="objective"></b></div>

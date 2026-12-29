@@ -698,7 +698,8 @@ footer {
 .freeView header > div,
 .freeView #stats,
 .freeView .track,
-.freeView #compass,
+.freeView #watch[hidden] ~ #compass,
+#instruments:not(.freeView) #watchKey,
 .freeView #skip,
 .freeView #assist:not([aria-pressed='true']) {
   display: none;
@@ -709,4 +710,41 @@ footer {
 }
 .freeView #stick:not(.ready):not(:active) {
   opacity: 0.38;
+}
+
+#watchKey {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 8px;
+  color: var(--gold);
+}
+#watch {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  filter: drop-shadow(0 4px 10px #0009);
+}
+#watch svg {
+  display: block;
+  width: clamp(72px, 25dvh, 178px);
+  margin: 0 auto 6px;
+}
+#watchTime {
+  display: block;
+  padding: 5px 10px;
+  border-radius: 5px;
+  background: var(--glass);
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 960px) and (orientation: portrait) {
+  #watch {
+    top: 54%;
+  }
 }
