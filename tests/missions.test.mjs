@@ -1,8 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MissionBook, missions, missionPanel } from '../src/missions.ts'
+import { missionIds } from '../src/returnMenu.ts'
 import { checkpoint } from '../src/preferences.ts'
 import { Navigator } from '../src/navigator.ts'
+
+test('return menu counts exactly the missions in the tour catalogue', () => {
+  assert.deepEqual(missionIds, missions.map((mission) => mission.id))
+})
 
 const reload = (book) => new MissionBook(JSON.parse(JSON.stringify(book.data())))
 

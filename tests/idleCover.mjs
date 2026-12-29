@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright-core'
 
-// Returning visitors load the tour module to restore their preferences.
+// Returning visitors can restore preferences before starting the tour.
 // Count requests from the page, excluding Playwright's isolated world.
 const phone = process.env.BROWSER === 'webkit'
 const browser = phone ? await webkit.launch() : await chromium.launch({ channel: 'msedge' })

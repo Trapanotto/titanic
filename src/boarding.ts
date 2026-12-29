@@ -10,7 +10,7 @@ import './missions.css'
 import './mailRound.css'
 import './telegram.css'
 import './touch.css'
-import { initIcons } from './icons.ts'
+import { icon, initIcons } from './icons.ts'
 import { entryGuide, mountEntryGuide } from './entryGuide.ts'
 
 // Let visitors explore the guide or open the independent night scene
@@ -112,8 +112,30 @@ const params = new URLSearchParams(location.search)
 const directEntry = ['reise', 'weg', 'raum', 'treppe', 'rundgang', 'blick', 'ziel', 'test'].some((key) =>
   params.has(key),
 )
-if (!staticCover || directEntry || hasTourData()) startTourCode()
-else home.classList.add('sailing')
+if (!staticCover || directEntry) startTourCode()
+else {
+  home.classList.add('sailing')
+  if (hasTourData()) {
+    void import('./returnMenu.ts')
+      .then(({ returnMenu }) => {
+        // A tap during this download hands control to the full tour.
+        if (started) return
+        const { label, count, sound } = returnMenu()
+        if (label !== undefined) {
+          const resume = document.getElementById('continue')!
+          resume.textContent = 'Fortsetzen · ' + label
+          resume.hidden = false
+        }
+        document.getElementById('mission-count')!.textContent = count
+        if (!sound) {
+          const button = home.querySelector<HTMLButtonElement>('[data-action="sound"]')!
+          button.title = button.ariaLabel = 'Ton einschalten'
+          button.innerHTML = icon('mute')
+        }
+      })
+      .catch(() => startTourCode())
+  }
+}
 
 function startTourCode() {
   if (started) return
