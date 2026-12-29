@@ -1176,3 +1176,8 @@ footer {
 #harbourPrint button:nth-of-type(2) { top: 68%; left: 54%; }
 #harbourPrint button:nth-of-type(3) { top: 29%; left: 88%; }
 #harbourNote { min-height: 4.5em; color: #f5dca7; }
+
+#trunkDials button:focus, #harbourPrint button:focus {
+  outline: 2px solid #fff4ca;
+  outline-offset: 2px;
+}

@@ -9,6 +9,34 @@ try {
   p.setDefaultTimeout(7000)
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
+  await p.addInitScript(() => {
+    window.pad = {
+      mapping: 'standard',
+      connected: true,
+      index: 0,
+      axes: [],
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false })),
+    }
+    window.polls = 0
+    Object.defineProperty(navigator, 'getGamepads', {
+      value: () => {
+        window.polls++
+        return [pad]
+      },
+    })
+  })
+  const press = async (i) => {
+    for (const state of [true, false]) {
+      const before = await p.evaluate(
+        ([i, state]) => {
+          pad.buttons[i].pressed = state
+          return polls
+        },
+        [i, state],
+      )
+      await p.waitForFunction((n) => polls > n, before)
+    }
+  }
   await p.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
   await p.uncheck('#sound')
   await p.tap('#start')
@@ -43,6 +71,25 @@ try {
   assert.ok(await p.isVisible('#trunkPicture'))
   assert.ok(await p.isHidden('#trunkPuzzle'))
   assert.equal(await p.locator('#harbourPrint svg').count(), 1)
+  await press(15)
+  await press(0)
+  assert.match(await p.innerText('#harbourNote'), /Schlepper/)
+  await p.reload()
+  await p.tap('#start')
+  await p.waitForSelector('#pause:visible')
+  await p.keyboard.down('d')
+  await p.waitForSelector('#inspectTrunk:visible')
+  await p.keyboard.up('d')
+  await press(1)
+  await p.waitForSelector('#trunkPuzzle:visible')
+  for (const button of [0, 0, 15, 0, 15, 0, 0, 0, 2]) await press(button)
+  await p.waitForSelector('#trunkPicture:visible')
+  await p.tap('#chapters summary')
+  await p.tap('#replay')
+  await p.waitForSelector('#inspectTrunk:visible')
+  await p.keyboard.press('e')
+  await p.waitForSelector('#trunkPuzzle:visible')
+  assert.equal(await p.locator('#trunkDials button[aria-label$="Rad"]').count(), 3)
   assert.deepEqual(errors, [])
   console.log('Trunk discovery, puzzle, touch and checkpoint OK')
 } finally {

@@ -350,6 +350,7 @@ const trunk = el('trunk') as HTMLDetailsElement
 const dialSymbols = ['☸', '≋', '⚓︎', '★']
 const dialNames = ['Rad', 'Wellen', 'Anker', 'Stern']
 const dials = [0, 0, 0]
+const dialButtons = el('trunkDials').querySelectorAll('button')
 const printButtons = el('harbourPrint').querySelectorAll('button')
 function inspectPrint(index: number) {
   printButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(index === i)))
@@ -373,21 +374,19 @@ function showTrunk() {
 }
 function resetDials() {
   dials.fill(0)
-  el('trunkDials')
-    .querySelectorAll('button')
-    .forEach((button, i) => {
-      function renderDial() {
-        const value = dials[i]
-        button.innerHTML = '<span aria-hidden="true">' + dialSymbols[value] + '</span>' + dialNames[value]
-        button.setAttribute('aria-label', 'Scheibe ' + (i + 1) + ' · ' + dialNames[value])
-      }
-      button.onclick = () => {
-        dials[i] = (dials[i] + 1) % dialNames.length
-        label('trunkHint', '')
-        renderDial()
-      }
+  dialButtons.forEach((button, i) => {
+    function renderDial() {
+      const value = dials[i]
+      button.innerHTML = '<span aria-hidden="true">' + dialSymbols[value] + '</span>' + dialNames[value]
+      button.setAttribute('aria-label', 'Scheibe ' + (i + 1) + ' · ' + dialNames[value])
+    }
+    button.onclick = () => {
+      dials[i] = (dials[i] + 1) % dialNames.length
+      label('trunkHint', '')
       renderDial()
-    })
+    }
+    renderDial()
+  })
 }
 resetDials()
 function inspectTrunk() {
@@ -396,7 +395,8 @@ function inspectTrunk() {
   pause()
   trunk.hidden = false
   trunk.open = true
-  trunk.querySelector('summary')!.focus({ preventScroll: true })
+  const first = game.trunkOpen ? printButtons[0] : dialButtons[0]
+  first.focus({ preventScroll: true })
   trunk.scrollIntoView({ block: 'start' })
 }
 el('inspectTrunk').onclick = inspectTrunk
@@ -1479,6 +1479,17 @@ function showPadPanel(panel: HTMLDetailsElement) {
   panel.querySelector('summary')!.focus({ preventScroll: true })
   panel.scrollIntoView({ block: 'start' })
 }
+function trunkPad() {
+  const buttons = game.trunkOpen ? printButtons : dialButtons
+  if (pad.hit(2) && !game.trunkOpen) return el('trunkCheck').click()
+  const delta = Number(pad.hit(15)) - Number(pad.hit(14))
+  if (!delta && !pad.hit(0)) return
+  const current = Array.from(buttons).findIndex((button) => button === document.activeElement)
+  const selected = buttons[current < 0 ? 0 : (current + delta + buttons.length) % buttons.length]
+  selected.focus({ preventScroll: true })
+  selected.scrollIntoView({ block: 'nearest' })
+  if (pad.hit(0)) selected.click()
+}
 function listenPausedPad() {
   cancelAnimationFrame(menuPadFrame)
   if (
@@ -1496,6 +1507,7 @@ function listenPausedPad() {
     if (pad.hit(9) || pad.hit(1)) return void begin(false)
     if (pad.hit(12)) showPadPanel(plan)
     else if (pad.hit(13)) showPadPanel(journal)
+    else if (trunk.open && !journal.open && !plan.open) trunkPad()
     else if (journal.open) {
       if (pad.hit(14)) voyagePrev.click()
       if (pad.hit(15)) voyageNext.click()
