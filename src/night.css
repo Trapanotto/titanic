@@ -569,3 +569,23 @@ footer {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+#forecast {
+  margin-top: 12px;
+  padding: 9px 10px;
+  background: #102b40;
+  border-radius: 8px;
+}
+#mapClock {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+#mapTime {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+}
+#mapHint {
+  color: #c7e6f9;
+  font-size: 13px;
+}

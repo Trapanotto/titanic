@@ -121,7 +121,13 @@
         </details>
         <details id="escapePlan" hidden>
           <summary>Fluchtplan · M</summary>
+          <div id="forecast">
+            <label for="mapTime">Zeitvorschau · <output id="mapClock" for="mapTime"></output></label>
+            <input type="range" id="mapTime" min="0" max="160" step="1" />
+            <div id="mapHint">Die Bordzeit bleibt stehen.</div>
+          </div>
           <div id="nightMap"></div>
+          <button id="mapNow" hidden>Zur aktuellen Zeit</button>
           <button id="mapGuide" class="gold" hidden>Weg folgen</button>
           <button id="mapResume">Zurück ins Spiel</button>
         </details>

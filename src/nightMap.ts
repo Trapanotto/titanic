@@ -1,10 +1,22 @@
 import { area, clock, closedAt, depth, launches, Night } from './night.ts'
 
+function copyNight(game: Night) {
+  return Object.assign(new Night(), game, { player: { ...game.player }, journal: [...game.journal] })
+}
+
+// Forecast from a stationary player's perspective. Never move the real
+// player when the gate closes, or modify the journal, boat or checkpoint.
+export function forecastNight(game: Night, minute: number) {
+  const copy = copyNight(game)
+  if (Number.isFinite(minute) && minute > game.minutes && game.aboard < 0) copy.advanceTo(minute)
+  return copy
+}
+
 // Trace the walk using the current waterline. Never advance the real clock,
 // execute an action or carry the guide through an impassable section.
 export function traceRoute(game: Night) {
   if (game.ended || game.aboard >= 0 || game.boat < 0) return
-  const copy = Object.assign(new Night(), game, { player: { ...game.player }, journal: [...game.journal] })
+  const copy = copyNight(game)
   const points = [{ ...copy.player }]
   let distance = 0
   for (let i = 0; i < 600 && !copy.target.action; i++) {
@@ -48,13 +60,15 @@ export function nightMap(game: Night, yaw: number) {
     route && route.points.length > 1
       ? `<polyline points="${route.points.map((p) => x(p.x).toFixed(1) + ',' + y(p.z).toFixed(1)).join(' ')}" fill="none" stroke="${canGuide ? '#ffca66' : '#f8967f'}" stroke-width="2.7" stroke-dasharray="5 3"/>`
       : ''
-  const instruction = !route
-    ? target.text
-    : canGuide
-      ? Math.ceil(route.distance) + ' m bis zur Aktion „' + destination.action + '“'
-      : route.goal.action || 'Weg derzeit blockiert'
+  const instruction =
+    game.ended ||
+    (!route
+      ? target.text
+      : canGuide
+        ? Math.ceil(route.distance) + ' m bis zur Aktion „' + destination.action + '“'
+        : route.goal.action || 'Weg derzeit blockiert')
   const targetMark =
-    game.boat >= 0 && aboard < 0
+    !game.ended && game.boat >= 0 && aboard < 0
       ? `<circle cx="${x(destination.x)}" cy="${y(destination.z)}" r="9" fill="none" stroke="#ffca66" stroke-width="3"/>`
       : ''
   const markup = `<svg viewBox="0 0 360 346" role="img" aria-label="Fluchtplan mit Blickrichtung. Standort ${here}. ${instruction}." xmlns="http://www.w3.org/2000/svg" text-anchor="middle" font-size="13" fill="#f5eddb">

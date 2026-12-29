@@ -2,7 +2,7 @@ import { NightQuality, nightMode } from './nightQuality.ts'
 import { NightCues, nightLevels, soundCaption } from './nightAudio.ts'
 import { postcard } from './nightPostcard.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
-import { nightMap } from './nightMap.ts'
+import { forecastNight, nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
 import { Night, area, clamp, clock, events, launches, strokeCount } from './night.ts'
 import { nightScene } from './nightScene.ts'
@@ -171,6 +171,27 @@ el('downloadJournal').onclick = () => {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
+const mapTime = el('mapTime') as HTMLInputElement
+function drawPlan() {
+  const preview = forecastNight(game, mapTime.valueAsNumber)
+  const future = preview.minutes > game.minutes
+  const chart = nightMap(preview, yaw)
+  el('nightMap').innerHTML = chart.markup
+  el('mapClock').textContent = clock(preview.minutes) + (future ? ' · Vorschau' : ' · jetzt')
+  el('mapHint').textContent = future
+    ? 'Wenn du hier wartest · ' + Math.round(preview.water * 100) + ' cm Wasser am Standort'
+    : 'Die Bordzeit bleibt stehen.'
+  el('mapNow').hidden = !future
+  el('mapGuide').hidden = future || !chart.canGuide
+}
+function resetPlan() {
+  el('forecast').hidden = game.aboard >= 0
+  mapTime.min = String(Math.floor(game.minutes))
+  mapTime.value = mapTime.min
+  drawPlan()
+}
+mapTime.oninput = drawPlan
+el('mapNow').onclick = resetPlan
 function pause() {
   if (!running) return
   watchingSince = undefined
@@ -187,11 +208,7 @@ function pause() {
   showLetter()
   plan.open = false
   plan.hidden = !!game.ended
-  if (!game.ended) {
-    const chart = nightMap(game, yaw)
-    el('nightMap').innerHTML = chart.markup
-    el('mapGuide').hidden = !chart.canGuide
-  }
+  if (!game.ended) resetPlan()
   el('overlay').hidden = false
   el('overlay').scrollTop = 0
   el('instruments').hidden = true
