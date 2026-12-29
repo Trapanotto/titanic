@@ -22,8 +22,17 @@ export const launches = [65, 145]
 // Illustrative signal times in the playable section, independent of film time.
 export const signalTimes = [65, 76, 88, 100, 112, 121, 130, 140]
 export const floor = (z: number) => deck * clamp((-3 - z) / 7)
-export const area = (z: number) =>
-  z > 7 ? 'Kabine · A-Deck' : z > -3 ? 'Gang · A-Deck' : z > -10 ? 'Aufgang' : 'Bootsdeck'
+export const inLibrary = (p: Point) => p.x < -1.65 && p.z > 1 && p.z < 7
+export const area = (z: number, x = 0) =>
+  inLibrary({ x, z })
+    ? 'Lesesalon · A 22'
+    : z > 7
+      ? 'Kabine · A-Deck'
+      : z > -3
+        ? 'Gang · A-Deck'
+        : z > -10
+          ? 'Aufgang'
+          : 'Bootsdeck'
 const frames = [
   // min, height of A deck at the origin, trim and list in degrees
   [0, 15.35, 0, 0],
@@ -65,7 +74,13 @@ export function clear(x: number, z: number, t: number) {
   if (z > 7.3)
     return width < 3.48 && !(x < -1.45 && z > 8.2 && z < 12.75) && !(x > 2.25 && z > 8.05 && z < 12.4)
   if (z > 6.7) return width < 0.96
-  if (z > -2.7) return width < 1.65
+  if (z > -2.7) {
+    if (x <= -1.65) {
+      if (x >= -2.4) return Math.abs(z - 4) < 0.49
+      return x > -6.94 && z > 1.94 && z < 6.5 && !(x < -3.32 && z > 5.12)
+    }
+    return width < 1.65
+  }
   if (z > -10.3) {
     if (width < 0.29 || width > 1.65) return false
     if (t >= closedAt && x > 0 && Math.abs(z + 4) < 0.4) return false
@@ -113,6 +128,7 @@ export const memories = {
   nora: 'Nora vor Kabine A 20 abgeholt',
   reunion: 'Nora am Sammelpunkt zu ihrem Bruder gebracht',
   bell: 'Die Nachbarn mit der Glocke gewarnt',
+  library: 'Den Lesesalon A 22 betreten',
   deck: 'Das Bootsdeck erreicht',
   rowed: 'Gemeinsam vom Schiff weggerudert',
   sos: 'Mit der Handlampe SOS zum unbekannten Dampfer gesendet',
@@ -268,6 +284,7 @@ export class Night {
       if (pass(p.x, z + dz / parts)) p.z += dz / parts
       if (this.escort === 'together') this.follow()
     }
+    if (inLibrary(p) && p.x < -2.4) this.remember('library')
     if (startedBelow && p.z <= -10.3) this.remember('deck')
   }
   // Both the live guide and the paused chart use these steering constraints.
@@ -276,6 +293,10 @@ export class Night {
       goal = this.target
     let dx = goal.x - p.x
     let dz = goal.z - p.z
+    if (inLibrary(p)) {
+      if (Math.abs(p.z - 4) > 0.32) return { dx: 0, dz: 4 - p.z }
+      return { dx: 1, dz: 4 - p.z }
+    }
     // Approach the jacket from the aisle if the bed is in the way.
     if (!this.jacket && p.z >= 12.75) dx = -1 - p.x
     if (this.letter === 'desk' && this.jacket && p.z >= 12.4 && p.x > 2.2) dx = 1.8 - p.x
@@ -308,6 +329,7 @@ export class Night {
           : 'Das Boot wird gefiert',
       )
     if (this.boat < 0) return goal(0, -16, 'Alle Boote abgelegt · Chronik ansehen')
+    if (inLibrary(this.player)) return goal(0, 4, 'Durch die Tür zurück in den Gang')
     const collect = this.escort === 'waiting' && this.jacket && this.letter !== 'desk'
     if (!this.jacket || this.letter === 'desk' || (collect && z <= -2.7)) {
       if (z <= -10.3) return goal(-1, -10, 'Zurück zum Aufgang')

@@ -5,7 +5,7 @@ import { rocketShell } from './rockets.ts'
 import { passengerModels } from './crowd.ts'
 import * as T from 'three'
 import { Craft, brass, cream, dark, half, light, materials, rng, sides } from './craft.ts'
-import { bed, desk, chandelier } from './furniture.ts'
+import { bed, desk, chandelier, chair, table } from './furniture.ts'
 import { enamel, shipBoat, jib, coil } from './yard.ts'
 import {
   clamp,
@@ -59,10 +59,18 @@ function build(ship: T.Group, glow: T.Material) {
   k.box('8/1/5', 0, 0.005, 2, 1.95, 0.01, 10)
   k.box(cream, 0, 3, 2, 4.1, 0.2, 10)
   for (const s of sides) {
-    k.box(wood, 2 * s, 1.5, 2, 0.13, 3, 10)
+    if (s > 0) k.box(wood, 2 * s, 1.5, 2, 0.13, 3, 10)
+    else {
+      k.box(wood, -2, 1.5, 0.125, 0.13, 3, 6.25)
+      k.box(wood, -2, 1.5, 5.875, 0.13, 3, 2.25)
+      k.box(wood, -2, 2.7, 4, 0.2, 0.6, 1.5)
+      k.box(enamel('A 22  •  READING ROOM'), -1.78, 2.52, 4, 1.76, 0.24, 0.04, half)
+      for (const j of sides) k.box(brass, -1.98, 1.2, 4 + j * 0.75, 0.24, 2.4, 0.06)
+    }
     k.box(brass, s * 0.94, 0.014, 2, 0.044, 0.01, 10)
     for (let i = 0; i < 5; i++) {
       const z = 2 * i - 2
+      if (s < 0 && i === 3) continue
       k.box('0', 1.91 * s, 1.22, z, 0.075, 2.4, 1.17)
       for (const y of [0.52, 1.53]) k.box('1', 1.85 * s, y, z, 0.07, y < 1 ? 0.7 : 1.09, 0.92)
       for (const j of sides) k.box(brass, s * 1.84, 1.1, z + j * 0.57, 0.032, 2.16, 0.035)
@@ -71,8 +79,47 @@ function build(ship: T.Group, glow: T.Material) {
       k.box('3', s * 1.92, 1.49, z + 0.81, 0.085, 2.89, 0.43)
     }
     k.box(cream, s * 1.9, 2.76, 2, 0.19, 0.23, 10)
-    k.box(wood, s * 1.86, 0.07, 2, 0.2, 0.14, 10)
+    if (s > 0) k.box(wood, s * 1.86, 0.07, 2, 0.2, 0.14, 10)
   }
+  // Fictional reading room off the port passage.
+  k.box('10/3/3', -4.68, -0.08, 4, 5.5, 0.16, 5.9)
+  k.box('8/2/3', -4.87, 0.009, 4, 3.72, 0.016, 3.5)
+  k.box(cream, -4.68, 3, 4, 5.5, 0.2, 5.9)
+  for (const z of [1.1, 6.88]) k.box('3/4/1', -4.68, 1.5, z, 5.5, 3, 0.13)
+  k.box('3/4/1', -7.36, 1.5, 4, 0.16, 3, 5.8)
+  for (const y of [0.11, 0.89, 2.73]) {
+    k.box(wood, -7.24, y, 4, 0.12, 0.1, 5.8)
+    k.box(wood, -4.68, y, 6.77, 5.4, 0.1, 0.1)
+  }
+  for (const z of [2.4, 4, 5.6]) {
+    k.ring(brass, -7.23, 1.68, z, 0.41, 0.047, 0, half)
+    k.tube(0x112b3f, -7.23, 1.68, z, 0.4, 0.05, 1, 32, 0, 0, half)
+    k.box(wood, -7.22, 1.48, z + 0.73, 0.13, 2.9, 0.09)
+  }
+  const colors = [0x96382b, 0x254a49, 0x21344a, 0xa4763e, 0x683331]
+  const randomBook = rng(22)
+  for (let i = 0; i < 4; i++) {
+    const x = -6.56 + i * 1.22
+    k.box(wood, x, 1.26, 1.27, 1.21, 2.52, 0.2)
+    for (const side of sides) k.box('0', x + side * 0.59, 1.27, 1.43, 0.06, 2.54, 0.48)
+    for (let j = 0; j < 6; j++) {
+      const y = 0.25 + j * 0.44
+      k.box('0', x, y, 1.45, 1.2, 0.055, 0.46)
+      if (j === 5) continue
+      for (let b = 0; b < 10; b++) {
+        const h = 0.22 + randomBook() * 0.16,
+          bx = x - 0.49 + b * 0.108
+        k.box(colors[Math.floor(randomBook() * 5)], bx, y + 0.026 + h / 2, 1.48, 0.101, h, 0.28)
+        k.box(brass, bx, y + 0.09, 1.625, 0.085, 0.013, 0.01)
+      }
+    }
+  }
+  chandelier(k, -4.8, 2.94, 4, 0.7)
+  chair(k, -5.95, 5.97, 2.45, undefined, true)
+  chair(k, -3.97, 5.97, -2.45, undefined, true)
+  table(k, -4.96, 5.96, 0.47, 0, 'library')
+  k.box(0x553224, -4.96, 0.63, 5.96, 0.42, 0.07, 0.29, 0.15)
+  k.box(0xf0ddac, -4.96, 0.673, 5.96, 0.39, 0.018, 0.27, 0.15)
   k.box(0x8d2018, 1.72, 1.33, 2, 0.15, 0.53, 0.42)
   k.ball(brass, 1.58, 1.38, 2, 0.13)
   k.box(enamel('BELL'), 1.62, 1.13, 2, 0.31, 0.08, 0.025, -half)
@@ -575,6 +622,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     })
     waves.setDetail(!photoZoom && quality.simpleSea)
     waves.t.value = t
+    lamps[1].position.x = clamp(-game.player.x - 1.5, 0, 3) * -1.55
     for (const lamp of lamps) lamp.intensity = voltage * 13
     glow.color.set(0xffdf9c).multiplyScalar(1.9 * voltage)
     light.color.setRGB(4 * voltage, 2.35 * voltage, voltage)

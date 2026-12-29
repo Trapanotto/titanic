@@ -18,7 +18,7 @@ export function postcard(source: HTMLCanvasElement, card: HTMLCanvasElement, gam
   ctx.font = 'bold ' + 19 * unit + 'px Georgia, serif'
   ctx.fillText('R. M. S.   T I T A N I C', w / 2, 28 * unit)
   const day = game.minutes < 20 ? '14.' : '15.'
-  const place = game.aboard >= 0 ? 'Rettungsboot' : area(game.player.z)
+  const place = game.aboard >= 0 ? 'Rettungsboot' : area(game.player.z, game.player.x)
   ctx.font = 13 * unit + 'px Georgia, serif'
   ctx.fillText(
     morning

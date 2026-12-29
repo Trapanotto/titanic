@@ -37,7 +37,7 @@ export class NightReplay {
     const restored = restoreNight(chapter.save)
     if (!restored) return
     const { game, lantern } = restored
-    const location = game.aboard >= 0 ? 'Rettungsboot' : area(game.player.z)
+    const location = game.aboard >= 0 ? 'Rettungsboot' : area(game.player.z, game.player.x)
     const sea = game.water > 0.005 ? Math.round(game.water * 100) + ' cm Wasser' : 'trocken'
     const status =
       game.aboard >= 0

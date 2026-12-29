@@ -23,7 +23,7 @@ test('Waiting preview predicts gate, launches and flood without changing the rea
 
 test('The waterline follows list, trim and the sloping staircase at both depth thresholds', () => {
   assert.deepEqual(floodedAreas(65), [])
-  assert.equal(floodedAreas(160, wadingLimit).length, 4)
+  assert.equal(floodedAreas(160, wadingLimit).length, 5)
   for (const minute of [130, 135, 140, 143, 145, 149, 151, 156]) {
     for (const threshold of [0, wadingLimit]) {
       for (const polygon of floodedAreas(minute, threshold)) {

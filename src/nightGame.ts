@@ -409,7 +409,7 @@ function pause() {
   const log = el('summary')
   const check = (done: boolean, label: string) => (done ? '✓ ' : '– ') + label
   log.innerHTML =
-    `<small>${clock(game.minutes)} · ${game.aboard >= 0 ? 'Rettungsboot' : area(game.player.z)}</small><p><b>${game.ended || 'Pause · ' + game.event.title}</b></p>
+    `<small>${clock(game.minutes)} · ${game.aboard >= 0 ? 'Rettungsboot' : area(game.player.z, game.player.x)}</small><p><b>${game.ended || 'Pause · ' + game.event.title}</b></p>
  <p>${check(game.jacket, 'Schwimmweste')} · ${check(game.bell, 'Nachbarn gewarnt')} · ${check(game.mustered, 'Sammelpunkt')} · ${check(game.aboard >= 0, 'Im Boot')}</p>` +
     (game.ended
       ? '<p>Hier endet deine fiktive Perspektive. Die Titanic sank am 15. April 1912 gegen 02:20 Uhr. Rund 1.500 Menschen verloren ihr Leben. Die Carpathia nahm Überlebende auf.</p>'
@@ -604,7 +604,7 @@ function offerNight(key: string, id: string, label: string) {
   if (!saved) return
   const load = el(id)
   load.hidden = false
-  const location = saved.game.aboard >= 0 ? 'Rettungsboot' : area(saved.game.player.z)
+  const location = saved.game.aboard >= 0 ? 'Rettungsboot' : area(saved.game.player.z, saved.game.player.x)
   load.textContent = label + ' · ' + clock(saved.game.minutes) + ' · ' + location
   load.onclick = () => {
     if (loading || running) return
@@ -1164,7 +1164,7 @@ function hud() {
   el('findSketch').hidden = !nearby
   label('clock', clock(game.minutes))
   stick.hidden = game.aboard >= 0
-  label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z))
+  label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z, p.x))
   label('angle', 'Trimm ' + ((game.scene.trim * 180) / Math.PI).toFixed(1) + '°')
   label('water', 'Wasser ' + Math.round(game.water * 100) + ' cm')
   label('power', 'Licht ' + Math.round(game.scene.voltage * 100) + ' %')

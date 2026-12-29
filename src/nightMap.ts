@@ -56,14 +56,15 @@ export function floodedAreas(minutes: number, threshold = 0) {
     [1.625, -10, -3],
     [1.625, -3, 7],
     [3.5, 7, 13.75],
+    [-1.625, 1.1, 6.85, -7.35],
   ]
   return sections
-    .map(([width, start, end]) => {
+    .map(([width, start, end, left = -width]) => {
       const corners = [
-        { x: -width, z: start },
+        { x: left, z: start },
         { x: width, z: start },
         { x: width, z: end },
-        { x: -width, z: end },
+        { x: left, z: end },
       ]
       const polygon: Point[] = []
       for (let i = 0; i < corners.length; i++) {
@@ -89,7 +90,7 @@ export function nightMap(game: Night, yaw: number) {
   const y = (metres: number) => 210 + 8 * metres
   const closed = game.minutes >= closedAt
   const { player, aboard, minutes, target } = game
-  const here = aboard >= 0 ? 'Rettungsboot' : area(player.z)
+  const here = aboard >= 0 ? 'Rettungsboot' : area(player.z, player.x)
   const where = aboard >= 0 ? { x: aboard === 0 ? -11 : 11, z: -16 } : player
   const boat = (i: number) => {
     const side = i === 0 ? 'Backbord' : 'Steuerbord'
@@ -143,6 +144,8 @@ export function nightMap(game: Night, yaw: number) {
  <text x="180" y="18" fill="#edce91">↑ BUG</text>
  <g stroke="#95acbb" fill="#1f3d54">
  <path d="M106 30h148v99h-61v137h15v54h-56v-54h15V129h-61Z"/>
+ <path d="M167 237v-18h-46v46h46v-18" />
+ <path d="M167 237v10" stroke="#1f3d54" stroke-width="3"/>
  <path d="M167 129h26v57h-26Z" fill="#3b4d5c"/>
  </g>
  <defs><pattern id="deepWater" width="6" height="6" patternUnits="userSpaceOnUse">
@@ -157,7 +160,8 @@ export function nightMap(game: Night, yaw: number) {
  <text x="80" y="158">Aufgang</text>
  <text x="275" y="158" fill="${closed ? '#ffab95' : '#b7dec7'}">${closed ? 'Rechts gesperrt' : 'Beide Seiten frei'}</text>
  ${closed ? '<path stroke="#ff886d" stroke-width="3" d="m181 136 11 11m0-11-11 11"/>' : ''}
- <text x="80" y="230">Gang · Glocke</text>
+ <text x="65" y="204">Gang · Glocke</text>
+ <text x="65" y="248">Lesesalon A 22</text>
  <text x="275" y="230" fill="#a5dbf5">${reading(2)}</text>
  <text x="80" y="296">Kabine · Weste</text>
  <text x="275" y="296" fill="#a5dbf5">${reading(11)}</text>
@@ -167,7 +171,7 @@ export function nightMap(game: Night, yaw: number) {
  <g transform="translate(${x(where.x)} ${y(where.z)}) rotate(${(-yaw * 180) / Math.PI})">
  <path d="M0-11 7 8 0 5-7 8Z" fill="#83f8f1" stroke="#062138" stroke-width="1.6"/></g>
  <text x="180" y="341" fill="#9bdedc">▲ Standort · ${here}</text></svg>
- ${nora ? '<div style="color:#ffabbc">● Nora · ' + area(nora.z) + '</div>' : ''}
+ ${nora ? '<div style="color:#ffabbc">● Nora · ' + area(nora.z, nora.x) + '</div>' : ''}
  ${legend}<p>${targetMark ? '◎ ' : ''}${instruction}</p>`
   return { markup, canGuide }
 }
