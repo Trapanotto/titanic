@@ -1,3 +1,4 @@
+import { rescueClock, rescueReport, rescueStart, rescueSteps } from './nightRescue.ts'
 import { telegramDesk } from './nightTelegram.ts'
 import { starCount } from './nightStars.ts'
 import { nightAlbum } from './nightAlbum.ts'
@@ -680,6 +681,7 @@ function pause() {
     (game.ended
       ? '<p>Hier endet deine fiktive Perspektive. Die Titanic sank am 15. April 1912 gegen 02:20 Uhr. Rund 1.500 Menschen verloren ihr Leben. Die Carpathia nahm Überlebende auf.</p>'
       : '<p id="pausedGoal">' + game.target.text + '</p>')
+  if (game.rescue) log.append(rescueReport(game))
   if (game.ended && game.rowing && game.aboard >= 0) {
     const result = document.createElement('p')
     result.id = 'rowingResult'
@@ -894,6 +896,12 @@ for (const id of sceneIds) {
   el('sceneList').append(button)
 }
 updateScenes()
+el('rescueStart').onclick = () => {
+  if (running || loading) return
+  applyNight(rescueStart(Number(pace.value)))
+  rememberChapter('Das letzte Boot')
+  void begin(false)
+}
 el('start').onclick = () => void begin(true)
 el('late').onclick = () => void begin(true, true)
 el('resume').onclick = el('mapResume').onclick = () => void begin(false)
@@ -1836,7 +1844,14 @@ function hud() {
   el('switchBoat').hidden = !game.canSwitchBoat || nearby
   if (!el('switchBoat').hidden)
     label('switchBoat', game.preferStarboard ? 'Zu Backbord · 00:45' : 'Zu Steuerbord · 02:05')
-  label('clock', clock(game.minutes))
+  el('clock').classList.toggle('countdown', game.rescue && game.aboard < 0)
+  if (game.rescue && game.aboard < 0) {
+    const steps = rescueSteps(game)
+    label(
+      'clock',
+      rescueClock(game) + ' bis Abfahrt · ' + steps.filter(([, done]) => done).length + '/' + steps.length,
+    )
+  } else label('clock', clock(game.minutes))
   stick.hidden = game.aboard >= 0
   label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z, p.x))
   label('angle', 'Trimm ' + ((game.scene.trim * 180) / Math.PI).toFixed(1) + '°')

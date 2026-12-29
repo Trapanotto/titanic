@@ -1293,3 +1293,18 @@ footer {
   touch-action: pan-y;
 }
 #wireStatus { color: var(--gold); }
+#rescueBrief, #rescueReport {
+  border: 1px solid #c39c60aa;
+  padding: 14px;
+  margin: 14px 0;
+  background: #231d18a1;
+  border-radius: 8px;
+}
+#rescueBrief strong, #rescueReport b { color: var(--gold); }
+#rescueReport .complete { color: #a4dfc7; }
+#rescueStart { width: 100%; }
+#clock.countdown { font: 600 18px/1.4 system-ui; font-variant-numeric: tabular-nums; }
+@media (max-width: 680px) {
+  header:has(#clock.countdown) #stats { display: none; }
+  #clock.countdown { font-size: 14px; }
+}

@@ -124,6 +124,7 @@ export const memories = {
   passage: 'Skizze gefunden · Der lange Gang',
   horizon: 'Skizze gefunden · Der Horizont',
   start: 'In der Kabine aufgewacht',
+  rescue: 'Aufbruch zum letzten Boot mit zwei Aufträgen',
   resumed: 'Logbuch ab diesem Spielstand geführt',
   jacket: 'Schwimmweste angelegt',
   letter: 'Claras Brief eingesteckt',
@@ -270,6 +271,9 @@ export class Night {
   get event() {
     return events.findLast((e) => e.at <= this.minutes)!
   }
+  get rescue() {
+    return this.journal.some((entry) => entry.key === 'rescue')
+  }
   get canSwitchBoat() {
     return (
       !this.ended &&
@@ -321,6 +325,8 @@ export class Night {
     const finished = this.strokes === strokeCount && this.strokeAge >= strokeSeconds
     if (finished) this.remember('rowed')
     if (this.aboard >= 0 && (this.minutes >= this.boatEnd || finished)) this.ended = 'Im Rettungsboot'
+    else if (this.aboard < 0 && this.minutes >= launches[1] && this.rescue)
+      this.ended = 'Das letzte Boot hat abgelegt'
     else if (this.minutes >= 160) this.ended = '02:20 · Ende der Überfahrt'
     else if (this.aboard < 0 && this.water >= 1.48) this.ended = 'Der Weg steht unter Wasser'
   }

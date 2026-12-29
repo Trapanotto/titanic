@@ -10,12 +10,20 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
   await page.uncheck('#sound')
-  await page.check('#escort')
+  const rescue = !!process.env.RESCUE
+  if (!rescue) await page.check('#escort')
   if (process.env.FOLLOW) await page.check('#followView')
   await page.selectOption('#pace', '30')
-  const combined = !!process.env.COMBINED
-  if (combined) await page.check('#letterMission')
-  await page.tap(combined ? '#start' : '#late')
+  const combined = rescue || !!process.env.COMBINED
+  if (rescue) {
+    await page.tap('#shortScenes summary')
+    await page.tap('#rescueStart')
+    await page.waitForSelector('#clock:text("bis Abfahrt")')
+    if (process.env.RESCUE_FRAME) await page.screenshot({ path: process.env.RESCUE_FRAME })
+  } else {
+    if (combined) await page.check('#letterMission')
+    await page.tap(combined ? '#start' : '#late')
+  }
   for (const action of [
     'Weste anlegen',
     ...(combined ? ['Brief mitnehmen'] : []),
@@ -54,6 +62,7 @@ try {
   assert.match(await page.innerText('#memories'), /Nora vor Kabine[\s\S]*Nora am Sammelpunkt/)
   assert.match(await page.innerText('#escortNote'), /Schal ihres Bruders/)
   if (combined) assert.match(await page.innerText('#memories'), /Brief dem Steward/)
+  if (rescue) assert.match(await page.innerText('#rescueReport'), /7 \/ 7/)
   assert.deepEqual(errors, [])
   console.log('Escorted Nora, restored on stairs, reunited on deck and reached lifeboat')
 } finally {
