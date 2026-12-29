@@ -1,3 +1,4 @@
+import { pictureZoom } from './pictureZoom.ts'
 import { pictureSounds } from './pictureSounds.ts'
 const stops = [
   [
@@ -55,9 +56,13 @@ const next = get('next')
 const storageKey = 'titanic.pictureWalk.v1'
 const view = get('view')
 const loadState = get('loadState')
+const zoomButton = get('zoom') as HTMLButtonElement
+const zoom = pictureZoom(view, get('slide'), zoomButton)
 let failed = false
 function loadImage(id: string, title: string) {
   const retry = failed && image.dataset.id === id
+  zoom.reset()
+  zoomButton.disabled = true
   failed = false
   image.dataset.id = id
   image.alt = title
@@ -67,6 +72,7 @@ function loadImage(id: string, title: string) {
   image.src = './rundgang/' + id + '.jpg' + (retry ? '?retry=' + Date.now() : '')
 }
 image.onload = () => {
+  zoomButton.disabled = false
   loadState.hidden = true
   view.setAttribute('aria-label', image.alt + ' · Detail im Bild finden')
 }
@@ -144,6 +150,7 @@ view.onclick = (event) => {
 }
 hint.onclick = () => {
   if (!ring.hidden) return solve()
+  zoom.reveal(stops[current][4], stops[current][5])
   ring.hidden = false
   hint.textContent = 'Auflösen'
 }
