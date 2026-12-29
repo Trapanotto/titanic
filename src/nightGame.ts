@@ -287,7 +287,11 @@ const milestones = [
 ]
 const mapStop = el('mapStop') as HTMLSelectElement
 stops.forEach((stop, i) => mapStop.add(new Option(stop.name, String(i))))
-mapStop.onchange = drawPlan
+mapStop.onchange = () => {
+  const boat = mapStop.value ? stops[Number(mapStop.value)]?.boat : undefined
+  if (boat !== undefined && !el('boatOptions').hidden) boatButtons[boat].click()
+  else drawPlan()
+}
 let mapPath: Night['player'][] | undefined
 const boatButtons = [el('choosePort'), el('chooseStarboard')]
 function compareBoats(future: boolean) {
@@ -1722,7 +1726,7 @@ function hud() {
   el('readBook').hidden = !game.atBook
   el('findSketch').hidden = !nearby
   el('inspectTrunk').hidden = nearby || !game.atTrunk
-  el('switchBoat').hidden = !game.canSwitchBoat || p.z > -10.3 || nearby
+  el('switchBoat').hidden = !game.canSwitchBoat || nearby
   if (!el('switchBoat').hidden)
     label('switchBoat', game.preferStarboard ? 'Zu Backbord · 00:45' : 'Zu Steuerbord · 02:05')
   label('clock', clock(game.minutes))

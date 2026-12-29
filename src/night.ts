@@ -274,6 +274,7 @@ export class Night {
       !this.ended &&
       this.aboard < 0 &&
       this.mustered &&
+      this.player.z <= -10.3 &&
       this.letter !== 'carried' &&
       this.minutes < launches[0]
     )

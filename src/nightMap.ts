@@ -51,7 +51,7 @@ export function traceRoute(game: Night) {
 // Only compare unobstructed dry-deck walks before the first boat leaves.
 // Use the same stopping radius as assisted walking, not the boat centre.
 export function boatOptions(game: Night, duration: number) {
-  if (!game.canSwitchBoat || game.player.z > -10.3) return []
+  if (!game.canSwitchBoat) return []
   return launches.map((launch, i) => {
     const copy = copyNight(game)
     copy.preferStarboard = i === 1
