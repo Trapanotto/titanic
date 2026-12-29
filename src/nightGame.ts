@@ -1,7 +1,7 @@
 import { nightSave, restoreNight } from './nightSave.ts'
 import { nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
-import { Night, area, clamp, clock, events, launches, memories } from './night.ts'
+import { Night, area, clamp, clock, events, launches } from './night.ts'
 import { nightScene } from './nightScene.ts'
 import { readLocal, saveLocal } from './preferences.ts'
 
@@ -113,6 +113,20 @@ closing.onchange = () => {
     : 'Automatisches Speichern nicht möglich.'
 }
 el('foldLetter').onclick = () => void begin(false)
+const journal = el('journal') as HTMLDetailsElement
+el('downloadJournal').onclick = () => {
+  const lines = [
+    'R.M.S. Titanic · Die letzte Nacht',
+    'Mein Logbuch · Fiktive Reise · Bordzeit',
+    '',
+    ...game.logbook.map(({ at, text }) => clock(at) + '  ' + text),
+  ]
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' }))
+  link.download = 'Titanic-Logbuch-' + clock(game.minutes).replace(':', '') + '.txt'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+}
 function pause() {
   if (!running) return
   watchingSince = undefined
@@ -153,15 +167,14 @@ function pause() {
   el('resume').hidden = !!game.ended
   el('options').hidden = el('controls').hidden = !!game.ended
   el('summary').hidden = false
-  const journal = el('journal') as HTMLDetailsElement
-  journal.hidden = !game.journal.length
+  journal.hidden = !game.logbook.length
   journal.open = !!game.ended
   el('memories').replaceChildren(
-    ...game.journal.map(({ at, key }) => {
+    ...game.logbook.map(({ at, text }) => {
       const row = document.createElement('li')
       const time = document.createElement('time')
       time.textContent = clock(at)
-      row.append(time, memories[key])
+      row.append(time, text)
       return row
     }),
   )
@@ -339,6 +352,7 @@ function watchSignal() {
   auto(false)
   keys.clear()
   resetStick()
+  if (watchingSince === undefined) game.remember('signal')
   watchingSince = watchingSince === undefined ? game.signalAge : undefined
 }
 el('signal').onclick = watchSignal
@@ -351,14 +365,15 @@ el('log').querySelector('ol')!.innerHTML = events
   .map((e) => `<li><b>${clock(e.at)}</b> ${e.title}</li>`)
   .join('')
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyM' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey) {
+  if ((e.code === 'KeyM' || e.code === 'KeyJ') && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey) {
+    const panel = e.code === 'KeyM' ? plan : journal
     if (running) pause()
-    if (plan.hidden) return
-    if (plan.open) void begin(false)
+    if (panel.hidden) return
+    if (panel.open && !game.ended) void begin(false)
     else {
-      plan.open = true
-      plan.querySelector('summary')!.focus({ preventScroll: true })
-      plan.scrollIntoView({ block: 'start' })
+      panel.open = true
+      panel.querySelector('summary')!.focus({ preventScroll: true })
+      panel.scrollIntoView({ block: 'start' })
     }
     return
   }

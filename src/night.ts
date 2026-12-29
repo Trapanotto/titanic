@@ -74,6 +74,8 @@ export const memories = {
   jacket: 'Schwimmweste angelegt',
   letter: 'Claras Brief eingesteckt',
   bell: 'Die Nachbarn mit der Glocke gewarnt',
+  deck: 'Das Bootsdeck erreicht',
+  signal: 'Eine weiße Notrakete beobachtet',
   muster: 'Die Gruppe am Sammelpunkt angemeldet',
   delivery: 'Den Brief dem Steward anvertraut',
   port: 'An Backbord ins Rettungsboot gestiegen',
@@ -104,6 +106,15 @@ export class Night {
   }
   remember(key: Memory['key']) {
     if (!this.journal.some((entry) => entry.key === key)) this.journal.push({ at: this.minutes, key })
+  }
+  get logbook() {
+    const rows = this.journal.map(({ at, key }) => ({ at, text: memories[key] }))
+    if (this.ended)
+      rows.push({
+        at: this.minutes,
+        text: this.ended === '02:20 · Ende der Überfahrt' ? 'Ende der Überfahrt' : this.ended,
+      })
+    return rows
   }
   get event() {
     return events.findLast((e) => e.at <= this.minutes)!
@@ -146,6 +157,7 @@ export class Night {
   move(dx: number, dz: number) {
     if (this.ended || this.aboard >= 0) return
     const p = this.player
+    const startedBelow = p.z > -10.3
     const parts = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.075))
     for (let i = 0; i < parts; i++) {
       const { x, z } = p
@@ -155,6 +167,7 @@ export class Night {
       if (pass(x + dx / parts, z)) p.x += dx / parts
       if (pass(p.x, z + dz / parts)) p.z += dz / parts
     }
+    if (startedBelow && p.z <= -10.3) this.remember('deck')
   }
   // Both the live guide and the paused chart use these steering constraints.
   guidance() {

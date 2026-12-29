@@ -4,7 +4,7 @@ import { area, clock, closedAt, depth, launches, Night } from './night.ts'
 // execute an action or carry the guide through an impassable section.
 export function traceRoute(game: Night) {
   if (game.ended || game.aboard >= 0 || game.boat < 0) return
-  const copy = Object.assign(new Night(), game, { player: { ...game.player } })
+  const copy = Object.assign(new Night(), game, { player: { ...game.player }, journal: [...game.journal] })
   const points = [{ ...copy.player }]
   let distance = 0
   for (let i = 0; i < 600 && !copy.target.action; i++) {

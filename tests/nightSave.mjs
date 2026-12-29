@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
@@ -74,6 +75,11 @@ try {
   await p.waitForSelector('#skip:text("Zum Ablegen")')
   await p.click('#skip')
   await p.waitForSelector('#skip:text("Zum Epilog")')
+  await p.keyboard.press('j')
+  await p.waitForSelector('#memories:visible')
+  assert.match(await p.innerText('#memories'), /Bootsdeck erreicht/)
+  await p.keyboard.press('j')
+  await p.waitForSelector('#pause:visible')
   await p.keyboard.press('Escape')
   await p.click('#saveNight')
   await p.reload()
@@ -86,6 +92,16 @@ try {
   await p.waitForSelector('#summary:visible')
   assert.match(await p.textContent('#summary'), /Im Rettungsboot/)
   assert.ok(await p.isHidden('#saveNight'))
+  const download = p.waitForEvent('download')
+  await p.click('#downloadJournal')
+  const file = await download
+  assert.match(file.suggestedFilename(), /^Titanic-Logbuch-\d{4}\.txt$/)
+  const text = await readFile(await file.path(), 'utf8')
+  assert.match(
+    text,
+    /01:50  Schwimmweste angelegt[\s\S]*Bootsdeck erreicht[\s\S]*Steuerbord[\s\S]*Im Rettungsboot/,
+  )
+  assert.equal(text.match(/Bootsdeck erreicht/g).length, 1)
   assert.deepEqual(errors, [])
   console.log('Touch, manual and automatic saves, blocked storage and boat resume OK')
 } finally {
