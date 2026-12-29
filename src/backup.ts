@@ -195,7 +195,17 @@ export function mountBackup(root: HTMLElement) {
       label.append(box, title)
       parts.append(label)
     }
-    add('tour', 'Rundgang, Missionen und Reisen', true)
+    const book = new MissionBook(local.missions)
+    const hasTour = !!(
+      local.view ||
+      local.pins.length ||
+      local.draft.length ||
+      local.journal.length ||
+      Object.keys(local.travels).length ||
+      book.open.size ||
+      book.finished.size
+    )
+    add('tour', 'Rundgang, Missionen und Reisen', parts.hidden || !hasTour)
     for (const key of ['night.v1', 'night.pause.v1'] as const) {
       const slot = data[key]
       if (!slot) continue
@@ -214,10 +224,11 @@ export function mountBackup(root: HTMLElement) {
       )
     }
     if (data['night.scenes.v1']) add('night.scenes.v1', 'Abgeschlossene Nachtszenen ergänzen', true)
-    apply.disabled = false
-    parts.onchange = () => {
+    const updateSelection = () => {
       apply.disabled = ![...choices.values()].some((box) => box.checked)
     }
+    parts.onchange = updateSelection
+    updateSelection()
   }
   let pending: Progress | undefined
   let revision = 0

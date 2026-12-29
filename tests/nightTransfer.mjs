@@ -49,7 +49,7 @@ try {
   await p.waitForSelector('#backup-parts:visible')
   const choice = (key) => p.locator('#backup-parts input[value="' + key + '"]')
   assert.ok(!(await choice('night.v1').isChecked()))
-  await choice('tour').uncheck()
+  assert.ok(!(await choice('tour').isChecked()))
   await choice('night.pause.v1').uncheck()
   await choice('night.scenes.v1').uncheck()
   assert.ok(await p.isDisabled('#backup-apply'))

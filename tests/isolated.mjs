@@ -79,6 +79,7 @@ const suites = [
   'lantern',
   'nightMap',
   'nightSave',
+  'nightTransfer',
   'nightLetter',
   'nightSignal',
   'boardingPass',
