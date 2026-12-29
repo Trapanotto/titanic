@@ -302,7 +302,12 @@ details.journey[open] > summary::before {
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: 6px;
 }
-#entryOptions button {
+#entryOptions label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  cursor: pointer;
   gap: 10px;
   text-align: left;
   justify-content: start;
@@ -313,7 +318,9 @@ details.journey[open] > summary::before {
   font-size: 15px;
 }
 #entryOptions svg { width: 22px; flex: none; color: var(--gold); }
-#entryOptions [aria-pressed=true] {
+#entryOptions input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#entryOptions label:has(:focus-visible) { outline: 2px solid var(--ivory); outline-offset: 1px; }
+#entryOptions label:has(:checked) {
   background: #433622;
   border-color: var(--gold);
   color: #ffe5b7;
@@ -338,15 +345,30 @@ details.journey[open] > summary::before {
   width: 100%;
   font-weight: bold;
 }
-@media(max-width: 490px) {
+@media (max-width: 490px) {
   #home .brand { display: none; }
   #home header .actions { width: 100%; gap: 4px; justify-content: space-between; }
   #home #entryHelp { padding-inline: 10px; }
-}
-@media (max-width: 490px) {
   dialog:has(#entryGuide) { padding: 18px; }
   #entryGuide h2 { font-size: 26px; margin: 16px 0 12px; }
   #entryPreview { margin-top: 10px; padding: 12px; }
   #entryPreview p { font-size: 15px; line-height: 1.4; margin-bottom: 10px; }
   #entryPreview small { font-size: 11px; letter-spacing: 1px; }
+}
+
+@media (min-width: 600px) {
+  dialog:has(#entryGuide) { width: min(760px, 95vw); }
+  #entryGuide { display: grid; grid-template-columns: 42% 1fr; column-gap: 16px; }
+  #entryGuide > small, #entryGuide h2 { grid-column: 1/-1; }
+  #entryOptions { grid-template-columns: 1fr; }
+  #entryPreview { margin: 0; align-self: start; }
+}
+@media (min-width: 600px) and (max-height: 500px) {
+  dialog:has(#entryGuide) { padding: 12px 16px; max-height: 97dvh; }
+  dialog:has(#entryGuide) .close { top: 5px; right: 10px; }
+  #entryGuide > small { display: none; }
+  #entryGuide h2 { font-size: 23px; margin: 5px 0 12px; }
+  #entryOptions label { font-size: 14px; padding: 5px; min-height: 44px; }
+  #entryPreview { padding: 12px; }
+  #entryPreview p { font-size: 14px; line-height: 1.4; margin-bottom: 10px; }
 }

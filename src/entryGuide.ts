@@ -54,15 +54,18 @@ const modes = [
 ]
 export function entryGuide() {
   return `<section id="entryGuide"><small>Erste Schritte</small><h2 id="modalTitle">Was möchtest du tun?</h2>
-    <div id="entryOptions" role="group" aria-label="Interesse">${modes.map(({ key, icon: glyph, wish }, i) => `<button data-interest="${key}" aria-controls="entryPreview" aria-pressed="${!i}">${icon(glyph)}${wish}</button>`).join('')}</div>
+    <div id="entryOptions" role="group" aria-label="Interesse">${modes.map(({ key, icon: glyph, wish }, i) => `<label data-interest="${key}"><input type="radio" name="entryWish" value="${key}" aria-controls="entryPreview" ${i === 0 ? 'checked' : ''}>${icon(glyph)}${wish}</label>`).join('')}</div>
     <div id="entryPreview" aria-live="polite"></div></section>`
 }
-export function selectEntry(key: string) {
+export function mountEntryGuide() {
+  const options = document.getElementById('entryOptions')!
+  options.onchange = () => selectEntry(options.querySelector<HTMLInputElement>('input:checked')!.value)
+  selectEntry('travel')
+  options.querySelector<HTMLInputElement>('input:checked')!.focus({ preventScroll: true })
+}
+function selectEntry(key: string) {
   const mode = modes.find((item) => item.key === key)
   if (!mode) return
-  for (const option of document.querySelectorAll<HTMLButtonElement>('#entryOptions button')) {
-    option.setAttribute('aria-pressed', String(option.dataset.interest === key))
-  }
   const action =
     key === 'night'
       ? `<a href="./nacht.html">${mode.start} →</a>`

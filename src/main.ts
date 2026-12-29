@@ -1,4 +1,4 @@
-import {entryGuide,selectEntry} from './entryGuide.ts'
+import { entryGuide, mountEntryGuide } from './entryGuide.ts'
 import { restoreTravels, TravelRoute, destinationFor } from './travel.ts'
 import { travelDesk, travelJournal, downloadCard } from './travelPanel.ts'
 import './travel.css'
@@ -1574,8 +1574,8 @@ function act(action: string) {
       else back()
       break
     case 'entry':
-      showPanel('entry',entryGuide())
-      selectEntry('travel')
+      showPanel('entry', entryGuide())
+      mountEntryGuide()
       dialog.scrollTop = 0
       break
     case 'travel':
@@ -2057,7 +2057,6 @@ document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button')
   if (!b) return
   if (b.closest('#radio-practice')) return
-  if (b.dataset.interest && panel === 'entry') return selectEntry(b.dataset.interest)
   if (b.dataset.trip && dialog.open && !loading) {
     if (b.dataset.trip === 'download' && b.closest('.journey')) {
       void downloadCard(b)
