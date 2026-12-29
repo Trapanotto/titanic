@@ -1,0 +1,36 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({
+  channel: process.env.BROWSER || 'msedge',
+  args: ['--ignore-gpu-blocklist'],
+})
+try {
+  const p = await browser.newPage({ hasTouch: true, viewport: { width: 360, height: 740 } })
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  await p.uncheck('#sound')
+  await p.tap('#late')
+  await p.tap('#use')
+  await p.tap('#pause')
+  await p.tap('#saveNight')
+  const manual = () => p.evaluate(() => localStorage.getItem('titanic.1912.night.v1'))
+  const saved = await manual()
+  assert.ok(saved)
+  await p.tap('#resume')
+  for (let i = 0; i < 4; i++) await p.tap('#skip')
+  await p.waitForSelector('#chapters[open]')
+  assert.match(await p.innerText('#summary'), /unter Wasser/)
+  await p.selectOption('#chapter', '1')
+  await p.tap('#replay')
+  await p.waitForSelector('#use:visible')
+  assert.equal(await p.textContent('#use'), 'Weste anlegen')
+  assert.equal(await p.textContent('#clock'), '01:50')
+  await p.tap('#pause')
+  assert.equal(await p.locator('#chapter option').count(), 2)
+  assert.equal(await manual(), saved)
+  assert.deepEqual(errors, [])
+  console.log('Replayed a flooded journey on touch and preserved the manual save')
+} finally {
+  await browser.close()
+}

@@ -1,3 +1,4 @@
+import { NightReplay } from './nightReplay.ts'
 import { nightControls, stickInput } from './nightControls.ts'
 import { NightQuality, nightMode } from './nightQuality.ts'
 import { NightCues, nightLevels, soundCaption } from './nightAudio.ts'
@@ -52,6 +53,10 @@ for (const [id, key] of [
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const keys = new Set<string>()
 let game = new Night()
+const replay = new NightReplay()
+function rememberChapter(title: string) {
+  replay.record(game, { yaw, pitch, lantern }, title)
+}
 let animation = 0
 let running = false,
   loading = false,
@@ -294,6 +299,11 @@ function pause() {
   el('photoOpen').hidden = el('resume').hidden = !!game.ended
   el('options').hidden = el('controls').hidden = !!game.ended
   el('summary').hidden = false
+  const labels = replay.labels
+  const chapters = el('chapters') as HTMLDetailsElement
+  chapters.hidden = !labels.length
+  chapters.open = !!game.ended && game.aboard < 0
+  el('chapter').replaceChildren(...labels.map((text, i) => new Option(text, String(i))).reverse())
   journal.hidden = !game.logbook.length
   journal.open = !!game.ended
   el('memories').replaceChildren(
@@ -371,6 +381,7 @@ async function begin(fresh: boolean, late = false) {
     el('lantern').setAttribute('aria-pressed', 'false')
     yaw = step = time = 0
     pitch = -0.13
+    rememberChapter('Beginn der Reise')
   }
   game.duration = Number(pace.value)
   loading = true
@@ -422,6 +433,7 @@ function interact() {
     escort = game.escort,
     warned = game.bell,
     aboard = game.aboard
+  if (aboard < 0 || !game.strokes) rememberChapter(game.target.action)
   game.act()
   auto(false)
   if (letter === 'desk' && game.letter === 'carried') {
@@ -456,6 +468,7 @@ function forward() {
       : ([25, 35, 65, 112, 130, 140, 145, 148, 153, 158, 160].find((v) => v > game.minutes + 0.05) ?? 160)
   const at =
     game.aboard >= 0 && jump <= game.minutes ? (game.rowing && !game.afloat ? jump + 3 : game.boatEnd) : jump
+  rememberChapter('Vor dem Sprung auf ' + clock(at))
   game.advanceTo(at)
   if (game.ended) pause()
 }
@@ -477,6 +490,23 @@ function storeNight(key: string) {
   saveLocal(key, snapshot)
   return JSON.stringify(readLocal(key)) === JSON.stringify(snapshot)
 }
+function applyNight(saved: NonNullable<ReturnType<typeof restoreNight>>) {
+  game = saved.game
+  yaw = saved.yaw
+  pitch = saved.pitch
+  lantern = saved.lantern
+  time = step = 0
+  sheet.open = false
+  el('lantern').setAttribute('aria-pressed', String(lantern))
+  pace.value = String(game.duration)
+}
+el('replay').onclick = () => {
+  if (running || loading) return
+  const saved = replay.replay(Number((el('chapter') as HTMLSelectElement).value))
+  if (!saved) return
+  applyNight(saved)
+  void begin(false)
+}
 function offerNight(key: string, id: string, label: string) {
   const saved = restoreNight(readLocal(key))
   if (!saved) return
@@ -486,12 +516,8 @@ function offerNight(key: string, id: string, label: string) {
   load.textContent = label + ' · ' + clock(saved.game.minutes) + ' · ' + location
   load.onclick = () => {
     if (loading || running) return
-    game = saved.game
-    yaw = saved.yaw
-    pitch = saved.pitch
-    lantern = saved.lantern
-    el('lantern').setAttribute('aria-pressed', String(lantern))
-    pace.value = String(game.duration)
+    applyNight(saved)
+    rememberChapter('Geladener Spielstand')
     void begin(false)
   }
 }

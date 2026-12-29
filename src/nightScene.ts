@@ -524,6 +524,11 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       target.z,
     )
     marker.scale.setScalar(1 + 0.1 * Math.sin(t * 3))
+    // A replay can return from rowing to a point before either launch.
+    if (!game.afloat || !game.rowing) {
+      lastStroke = 0
+      for (const { pivot } of sweeps) pivot.visible = false
+    }
     waves.drive.value = 0
     waves.strokePhase.value = 1
     for (const [i, { boat, ropes, s, origin, released }] of boats.entries()) {

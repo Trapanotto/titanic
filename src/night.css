@@ -645,3 +645,8 @@ footer {
   color: #122133;
   font: 700 23px Manrope, sans-serif;
 }
+#chapter {
+  width: 100%;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
