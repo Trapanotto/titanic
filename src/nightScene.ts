@@ -1,3 +1,4 @@
+import { FootWake } from './nightWake.ts'
 import { nightBreath } from './nightBreath.ts'
 import { nightPassenger } from './nightPassenger.ts'
 import { floorHit } from './nightWalk.ts'
@@ -233,6 +234,7 @@ function build(ship: T.Group, glow: T.Material) {
 }
 
 function ocean(scene: T.Scene) {
+  const wake = new FootWake()
   const uniforms = {
     t: { value: 0 },
     beam: { value: new T.Vector3() },
@@ -245,6 +247,8 @@ function ocean(scene: T.Scene) {
     drive: { value: 0 },
     blade: { value: [new T.Vector3(), new T.Vector3()] },
     strokePhase: { value: 1 },
+    footRings: { value: wake.rings },
+    wading: { value: false },
   }
   const sky = new T.Mesh(
     new T.SphereGeometry(265, 36, 20),
@@ -323,6 +327,8 @@ function ocean(scene: T.Scene) {
  uniform mat4 toBoat;
  uniform vec3 blade[2];
  uniform float strokePhase;
+ uniform vec4 footRings[4];
+ uniform bool wading;
  uniform float drive;
  uniform float power;
  uniform float dawn;
@@ -357,13 +363,31 @@ function ocean(scene: T.Scene) {
    }
    n=normalize(n);
  }
+ vec3 p=(toShip*vec4(wp,1.)).xyz;
+ if(wading && distance(cameraPosition,wp)<6.){
+   for(int i=0;i<4;i++){
+     vec4 stepWave=footRings[i];
+     float age=t-stepWave.z;
+     if(age>=0. && age<1.65 && stepWave.w>0.){
+       vec2 offset=p.xz-stepWave.xy;
+       float d=length(offset);
+       float front=d-(.09+age*1.12);
+       if(abs(front)<.4){
+         float fade=stepWave.w*smoothstep(0.,.09,age)*(1.-smoothstep(.25,1.65,age));
+         float wave=sin(front*32.+.22*f)*fade*(1.-smoothstep(.03,.39,abs(front)));
+         n.xz+=offset/max(.02,d)*wave*.32;
+         foam+=max(0.,wave)*.67;
+       }
+     }
+   }
+   n=normalize(n);
+ }
  float edge=pow(1.-clamp(dot(n,eye),0.,1.),3.);
  vec3 r=reflect(-eye,n);
  float streak=pow(max(0.,dot(r,normalize(vec3(.28,.43,-1.)))),42.);
  vec3 col=mix(vec3(.002,.01,.019),vec3(.017,.043,.076),edge)+vec3(.19,.36,.53)*streak;
  col+=vec3(.135,.24,.32)*foam;
  // Trace the reflection to the ship's side in its tilted local frame.
- vec3 p=(toShip*vec4(wp,1.)).xyz;
  vec3 ray=mat3(toShip)*r;
  if(power>0. && r.y>0. && abs(p.x)>9.71 && ray.x*p.x<-.001){
    float dist=(sign(p.x)*9.71-p.x)/ray.x;
@@ -417,6 +441,7 @@ function ocean(scene: T.Scene) {
   scene.add(starlight)
   return {
     ...uniforms,
+    wake,
     starlight,
     setDetail(simple: boolean) {
       if (!simple) fine ??= new T.PlaneGeometry(130, 130, 220, 220).rotateX(-half)
@@ -675,6 +700,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     })
     waves.setDetail(!photoZoom && quality.simpleSea)
     waves.t.value = t
+    if (!photoZoom) waves.wading.value = !subdued && waves.wake.update(game, t, walk, yaw)
     lamps[1].position.x =
       game.player.z > 1 && game.player.z < 7 ? clamp(-game.player.x - 1.5, 0, 3) * -1.55 : 0
     for (const lamp of lamps) lamp.intensity = voltage * 13
