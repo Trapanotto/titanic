@@ -17,6 +17,17 @@
     p {margin:8px 0}
     time {font-size:22px;font-variant-numeric:tabular-nums}
     button {font:inherit;min-height:46px;background:#18374a;color:inherit;border:1px solid #987b50;border-radius:8px;padding:8px;width:100%;margin:4px 0;cursor:pointer}
+    #boardTitle {display:flex;justify-content:space-between;align-items:center;gap:5px}
+    #drillOpen {width:auto;padding:4px 7px;font-size:14px;color:#93e0d6}
+    #drills {width:min(94%,420px);padding:12px;background:#0b2335;color:inherit;border:1px solid #bd9a63;border-radius:14px}
+    #drills::backdrop {background:#030d17e6}
+    #drills h2 {margin:0;font:24px Georgia;color:#efcb94}
+    #drills button span {display:block;color:#93e0d6;font-size:14px}
+    #drills p {font-size:14px}
+    @media(max-height:450px) {
+      #drills[open] {display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;width:min(94%,670px)}
+      #drills h2,#drills p {grid-column:1/-1;margin:0}
+    }
     #launchSearch {background:#93e0d6;color:#081926;font-weight:600}
     #search {width:min(94%,410px);background:#081e2d;color:inherit;border:1px solid #bd9a63;border-radius:14px;padding:12px}
     #search::backdrop {background:#030d17e6}
@@ -119,7 +130,7 @@
     <header><a href="./nacht.html">← Nachtmenü</a><time id="clock"></time></header>
     <div id="map"></div>
     <section>
-      <h1>Das letzte Boot</h1>
+      <div id="boardTitle"><h1>Das letzte Boot</h1><button id="drillOpen" aria-haspopup="dialog">Seeübungen</button></div>
       <div id="timeLeft"></div>
       <p id="story" role="status"></p>
       <button id="launchSearch" hidden>Weiter auf See · Lichter im Eis</button>
@@ -134,6 +145,14 @@
       <small>Fiktive Rettung auf einem vereinfachten Schiffsplan.</small>
     </section>
   </main>
+  <dialog id="drills" aria-labelledby="drillTitle">
+    <h2 id="drillTitle">Seeübungen</h2>
+    <p>Wähle eine Karte und rette drei Menschen. Dein Spiel in „Das letzte Boot“ bleibt unberührt.</p>
+    <button data-drill>Lichter im Eis<span></span></button>
+    <button data-drill>In der Strömung<span></span></button>
+    <button data-drill>Treibeis<span></span></button>
+    <button id="drillClose">Zurück zum Schiff</button>
+  </dialog>
   <dialog id="search" aria-labelledby="seaTitle">
     <div id="seaHeading"><h2 id="seaTitle">Lichter im Eis</h2><button id="seaFog" aria-pressed="false">Nebel</button><button id="seaListen" hidden>Lauschen</button></div>
     <p id="seaStats"></p>

@@ -71,6 +71,47 @@ export function seaSearch(open: HTMLButtonElement) {
   } catch {
     // The search works without storage.
   }
+  const drills = document.querySelector<HTMLDialogElement>('#drills')!
+  const options = Array.from(drills.querySelectorAll<HTMLButtonElement>('[data-drill]'))
+  const practice = ([false, true, 'tide'] as const).map((type, i) => {
+    let path: number[] = []
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey + '.drill' + i) ?? '[]')
+      if (Array.isArray(saved)) path = saved
+    } catch {
+      // Training also works in memory.
+    }
+    return seaRoute(path, type)
+  })
+  let campaign = route
+  let campaignFog = fog
+  let drill = -1
+  function labels() {
+    options.forEach((button, i) => {
+      const state = practice[i]
+      button.querySelector('span')!.textContent = state.arrived
+        ? state.rescued + ' / 3 gerettet · ' + state.path.length + ' Züge'
+        : !state.left
+          ? 'Erschöpft · Rückblick'
+          : (state.path.length ? 'Fortsetzen · ' : 'Start · ') +
+            state.left +
+            (state.left === 1 ? ' Zug' : ' Züge')
+    })
+  }
+  document.getElementById('drillOpen')!.onclick = () => {
+    labels()
+    drills.showModal()
+  }
+  document.getElementById('drillClose')!.onclick = () => drills.close()
+  options.forEach((button, i) => {
+    button.onclick = () => {
+      drill = i
+      route = practice[i]
+      fog = false
+      draw()
+      dialog.showModal()
+    }
+  })
   const coordinate = (i: number) => String.fromCharCode(65 + (i % columns)) + (1 + Math.floor(i / columns))
   hint.onclick = () => {
     signal.stop()
@@ -146,14 +187,26 @@ export function seaSearch(open: HTMLButtonElement) {
   }
   function draw(saved = false) {
     const { left, arrived, rescued, path } = route
-    try {
-      sessionStorage.setItem(
-        storageKey,
-        JSON.stringify(route.current ? { current: route.current, path } : path),
-      )
-      sessionStorage.setItem(storageKey + '.fog', fog ? 'on' : 'off')
-    } catch {
-      // Keep in-memory undo available.
+    if (drill >= 0) {
+      practice[drill] = route
+      labels()
+      try {
+        sessionStorage.setItem(storageKey + '.drill' + drill, JSON.stringify(path))
+      } catch {
+        // Keep the route in memory.
+      }
+    } else {
+      campaign = route
+      campaignFog = fog
+      try {
+        sessionStorage.setItem(
+          storageKey,
+          JSON.stringify(route.current ? { current: route.current, path } : path),
+        )
+        sessionStorage.setItem(storageKey + '.fog', fog ? 'on' : 'off')
+      } catch {
+        // Keep in-memory undo available.
+      }
     }
     signal.stop()
     pause()
@@ -175,6 +228,7 @@ export function seaSearch(open: HTMLButtonElement) {
         : route.current
           ? 'Dritte Suche · Treibeis'
           : 'Zweite Suche · In der Strömung'
+    if (drill >= 0) chart.textContent = 'Weitere Seeübungen'
     title.textContent = route.current === 'tide' ? 'Treibeis' : route.current ? 'Strömung' : 'Lichter im Eis'
     sea.classList.toggle('fog', fog)
     sea.style.setProperty('--boat-x', (((route.boat % columns) + 0.5) / columns) * 100 + '%')
@@ -384,6 +438,7 @@ export function seaSearch(open: HTMLButtonElement) {
     draw()
   }
   chart.onclick = () => {
+    if (drill >= 0) return dialog.close()
     route = seaRoute([], route.current === true ? 'tide' : !route.current)
     draw()
     fogButton.focus()
@@ -394,10 +449,15 @@ export function seaSearch(open: HTMLButtonElement) {
   }
   dialog.querySelector<HTMLButtonElement>('#seaClose')!.onclick = () => dialog.close()
   open.onclick = () => {
+    drill = -1
+    route = campaign
+    fog = campaignFog
     draw()
     dialog.showModal()
   }
   return () => {
+    drill = -1
+    fog = campaignFog
     route = seaRoute([])
     draw()
   }
