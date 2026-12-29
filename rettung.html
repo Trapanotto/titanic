@@ -24,6 +24,12 @@
     #drills h2 {margin:0;font:24px Georgia;color:#efcb94}
     #drills button span {display:block;color:#93e0d6;font-size:14px}
     #drills p {font-size:14px}
+    #drills strong {display:block;font-size:13px;font-weight:normal;color:#f0cb8f}
+    #drills .gold {border:2px solid #f0cb8f;background:#143d45}
+    @media(max-height:350px) {
+      #drills[open] {padding:6px;max-height:98dvh}
+      #drills button {margin:0;padding:4px}
+    }
     @media(max-height:450px) {
       #drills[open] {display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;width:min(94%,670px)}
       #drills h2,#drills p {grid-column:1/-1;margin:0}
@@ -148,9 +154,9 @@
   <dialog id="drills" aria-labelledby="drillTitle">
     <h2 id="drillTitle">Seeübungen</h2>
     <p>Wähle eine Karte und rette drei Menschen. Dein Spiel in „Das letzte Boot“ bleibt unberührt.</p>
-    <button data-drill>Lichter im Eis<span></span></button>
-    <button data-drill>In der Strömung<span></span></button>
-    <button data-drill>Treibeis<span></span></button>
+    <button data-drill>Lichter im Eis<span></span><strong></strong></button>
+    <button data-drill>In der Strömung<span></span><strong></strong></button>
+    <button data-drill>Treibeis<span></span><strong></strong></button>
     <button id="drillClose">Zurück zum Schiff</button>
   </dialog>
   <dialog id="search" aria-labelledby="seaTitle">

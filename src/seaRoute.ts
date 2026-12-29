@@ -33,6 +33,7 @@ const channels = new Map([
   [20, 1],
 ])
 export const strokes = 17
+export const goldTurns = [15, 11, 19] as const
 
 export function seaRoute(history: number[], current: Chart = false) {
   const { ice, ship, beacons, start, drift } = chartFor(current)

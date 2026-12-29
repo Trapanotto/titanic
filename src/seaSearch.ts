@@ -1,4 +1,4 @@
-import { cells, columns, seaBearing, seaHint, seaRoute } from './seaRoute.ts'
+import { cells, columns, goldTurns, seaBearing, seaHint, seaRoute } from './seaRoute.ts'
 
 import { seaSignal, signalCaption } from './seaSignal.ts'
 
@@ -73,22 +73,49 @@ export function seaSearch(open: HTMLButtonElement) {
   }
   const drills = document.querySelector<HTMLDialogElement>('#drills')!
   const options = Array.from(drills.querySelectorAll<HTMLButtonElement>('[data-drill]'))
+  const practiceFog = [false, false, false]
   const practice = ([false, true, 'tide'] as const).map((type, i) => {
     let path: number[] = []
     try {
       const saved = JSON.parse(sessionStorage.getItem(storageKey + '.drill' + i) ?? '[]')
       if (Array.isArray(saved)) path = saved
+      else if (Array.isArray(saved?.path)) {
+        path = saved.path
+        practiceFog[i] = saved.fog === true
+      }
     } catch {
       // Training also works in memory.
     }
     return seaRoute(path, type)
   })
+  const bestKey = storageKey + '.best.'
+  function readBest(index: number) {
+    try {
+      const path = JSON.parse(localStorage.getItem(bestKey + index) ?? 'null')
+      if (Array.isArray(path)) {
+        const result = seaRoute(path, practice[index].current)
+        if (result.arrived && result.rescued === 3) return result.path.length
+      }
+    } catch {
+      // Records are optional on private devices.
+    }
+    return Infinity
+  }
+  const records = practice.map((_, i) => readBest(i))
   let campaign = route
   let campaignFog = fog
   let drill = -1
   function labels() {
     options.forEach((button, i) => {
       const state = practice[i]
+      const record = records[i]
+      const gold = record === goldTurns[i]
+      button.classList.toggle('gold', gold)
+      button.querySelector('strong')!.textContent = gold
+        ? '★ Gold · ' + record + ' Züge'
+        : Number.isFinite(record)
+          ? 'Bestmarke ' + record + ' · Gold mit ' + goldTurns[i]
+          : 'Gold mit ' + goldTurns[i] + ' Zügen'
       button.querySelector('span')!.textContent = state.arrived
         ? state.rescued + ' / 3 gerettet · ' + state.path.length + ' Züge'
         : !state.left
@@ -107,7 +134,7 @@ export function seaSearch(open: HTMLButtonElement) {
     button.onclick = () => {
       drill = i
       route = practice[i]
-      fog = false
+      fog = practiceFog[i]
       draw()
       dialog.showModal()
     }
@@ -189,9 +216,21 @@ export function seaSearch(open: HTMLButtonElement) {
     const { left, arrived, rescued, path } = route
     if (drill >= 0) {
       practice[drill] = route
+      practiceFog[drill] = fog
+      if (arrived && rescued === 3) {
+        const best = Math.min(records[drill], readBest(drill))
+        records[drill] = Math.min(best, path.length)
+        if (path.length < best) {
+          try {
+            localStorage.setItem(bestKey + drill, JSON.stringify(path))
+          } catch {
+            // Keep the best result for this visit.
+          }
+        }
+      }
       labels()
       try {
-        sessionStorage.setItem(storageKey + '.drill' + drill, JSON.stringify(path))
+        sessionStorage.setItem(storageKey + '.drill' + drill, JSON.stringify({ path, fog }))
       } catch {
         // Keep the route in memory.
       }
@@ -271,6 +310,12 @@ export function seaSearch(open: HTMLButtonElement) {
               ? 'Alle sind im Boot. Lausche dem Nebelhorn des Schiffs.'
               : 'Im Nebel siehst du nur nahe Lichter. „Lauschen“ zeigt die Richtung zum nächsten Signal.'
             : 'Rette möglichst viele Menschen und erreiche das Schiff, bevor deine Kraft nachlässt.'
+    if (drill >= 0 && arrived && rescued === 3) {
+      dialog.querySelector('#seaStory')!.textContent =
+        path.length === goldTurns[drill]
+          ? 'Alle drei gerettet! ★ Gold mit ' + path.length + ' Zügen.'
+          : 'Alle drei gerettet! ' + path.length + ' Züge · Gold mit ' + goldTurns[drill] + '.'
+    }
     if (route.current === true && !arrived && left && !saved && rescued < 3) {
       dialog.querySelector('#seaStory')!.textContent =
         'Pfeile tragen dich ein Feld weiter, ohne Kraft zu kosten. Rette drei Menschen und erreiche das Schiff.'

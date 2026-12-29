@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { seaBearing, seaHint, seaRoute, strokes } from '../src/seaRoute.ts'
+import { goldTurns, seaBearing, seaHint, seaRoute, strokes } from '../src/seaRoute.ts'
 
 test('All three survivors can reach the ship and the landing ends play', () => {
   const path = [18, 12, 6, 0, 1, 2, 8, 14, 15, 21, 15, 16, 17, 11, 5]
@@ -91,4 +91,12 @@ test('Waiting advances the ice cycle only on the third chart', () => {
   assert.equal(waited.left, start.left - 1)
   assert.ok(waited.canRow(20))
   assert.equal(seaRoute(Array(24).fill(27), 'tide').canRow(27), false)
+})
+
+test('Gold requires the shortest full rescue on each practice chart', () => {
+  for (const [i, chart] of [false, true, 'tide'].entries()) {
+    const best = seaHint(seaRoute([], chart))
+    assert.equal(best.rescued, 3)
+    assert.equal(best.distance, goldTurns[i])
+  }
 })
