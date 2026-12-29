@@ -37,6 +37,23 @@ try {
   assert.match(await page.innerText('#helmFeedback'), /3 von 4/)
   await confirm()
   assert.equal(await page.innerText('#heading'), '000°')
+  const rose = await page.locator('#rose').boundingBox()
+  const x = rose.x + rose.width / 2,
+    y = rose.y + rose.height / 2,
+    r = rose.width * 0.4
+  await page.touchscreen.tap(x + r, y)
+  assert.equal(await page.innerText('#heading'), '090°')
+  await page.touchscreen.tap(x, y)
+  assert.equal(await page.innerText('#heading'), '090°')
+  await page.mouse.move(x - r, y)
+  await page.mouse.down()
+  assert.equal(await page.innerText('#heading'), '270°')
+  await page.mouse.move(x, y - r, { steps: 7 })
+  assert.equal(await page.innerText('#heading'), '000°')
+  await page.mouse.move(x + r * 0.7, y - r * 0.7, { steps: 5 })
+  await page.mouse.up()
+  assert.equal(await page.innerText('#heading'), '045°')
+  await confirm()
   await page.tap('#helmClose')
   assert.deepEqual(errors, [])
   console.log('Four bridge orders with touch, keyboard, north crossing and retry OK')

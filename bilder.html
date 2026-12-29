@@ -11,7 +11,14 @@
     main {width:min(96%,820px);margin:auto;padding:16px 8px}
     header,nav {display:flex;align-items:center;justify-content:space-between;gap:8px}
     header a {display:inline-flex;align-items:center;min-height:44px}
-    #rose {display:block;width:min(100%,245px,34dvh);margin:0 auto}
+    #rose {touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair;display:block;width:min(100%,245px,34dvh);margin:0 auto}
+    #rose.finished {cursor:default;touch-action:auto}
+    #helmOrder {min-height:3em}
+    @media(max-width:360px) {
+      #helm {font-size:14px;padding:10px}
+      #helm button {font-size:14px}
+      #helmTitle {font-size:21px}
+    }
     #helmControls {display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
     #helmControls button {padding:5px}
     #helmOrder {color:#ebcc93;margin:6px 0}
@@ -137,19 +144,23 @@
       <circle r="104" fill="#081722" stroke="#ba945e" stroke-width="5"/>
       <circle r="97" fill="none" stroke="#edd3a3"/>
       <g id="ticks" stroke="#ebcc93"></g>
-      <g font-size="16" font-family="Georgia" text-anchor="middle" fill="#f0dab2">
-        <text y="-64">N</text><text x="70" y="5">O</text><text y="76">S</text><text x="-70" y="5">W</text>
-      </g>
       <path id="bearing" d="M-7 -100 L0 -86 L7 -100 Z" fill="#73f5d9"/>
+      <g id="previousHeading" visibility="hidden">
+        <path d="M0 -77V-12" stroke="#e9c382" stroke-width="2" stroke-dasharray="4 4"/>
+        <circle cy="-80" r="4" fill="#e9c382"/>
+      </g>
       <g id="needle">
         <path d="M0 -85 L9 0 L0 48 L-9 0 Z" fill="#ebcc93"/>
         <path d="M0 -85 L9 0 L-9 0 Z" fill="#e75a45"/>
         <circle r="6" fill="#0c2735" stroke="#edcc93" stroke-width="2"/>
       </g>
+      <g font-size="16" font-family="Georgia" text-anchor="middle" fill="#f0dab2" stroke="#081722" stroke-width="3" paint-order="stroke">
+        <text y="-64">N</text><text x="70" y="5">O</text><text y="76">S</text><text x="-70" y="5">W</text>
+      </g>
     </svg>
     <h3>Kurs <output id="heading"></output></h3>
   </div>
-  <p id="helmOrder"></p>
+  <p id="helmOrder" aria-live="polite"></p>
   <div id="helmControls">
     <button data-turn="-45">−45°</button><button data-turn="-5">−5°</button>
     <button data-turn="5">+5°</button><button data-turn="45">+45°</button>

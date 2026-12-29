@@ -9,6 +9,7 @@ const degrees = (value: number) => String(value).padStart(3, '0') + '°'
 export function pictureHelm(open: HTMLElement) {
   const panel = document.querySelector<HTMLDialogElement>('#helm')!
   const get = (id: string) => panel.querySelector<HTMLElement>('#' + id)!
+  const rose = panel.querySelector<SVGSVGElement>('#rose')!
   const confirm = get('helmConfirm')
   const feedback = get('helmFeedback')
   const buttons = panel.querySelectorAll<HTMLButtonElement>('[data-turn]')
@@ -25,23 +26,64 @@ export function pictureHelm(open: HTMLElement) {
     get('helmTitle').textContent = complete
       ? 'Wache beendet'
       : 'Ruderwache · ' + (round + 1) + ' / ' + orders.length
-    get('heading').textContent = degrees(heading)
-    get('needle').setAttribute('transform', 'rotate(' + heading + ')')
+    rose.classList.toggle('finished', complete)
+    get('previousHeading').setAttribute('visibility', round >= 2 && !complete ? 'visible' : 'hidden')
+    if (round >= 2) get('previousHeading').setAttribute('transform', 'rotate(' + orders[round - 1][0] + ')')
+    showHeading()
     get('bearing').setAttribute('visibility', round < 2 ? 'visible' : 'hidden')
     if (round < 2) get('bearing').setAttribute('transform', 'rotate(' + orders[round][0] + ')')
     get('helmOrder').textContent = complete ? 'Alle vier Kurse erreicht.' : orders[round][1]
     for (const button of buttons) button.disabled = complete
     confirm.textContent = complete ? 'Noch mal' : 'Bestätigen'
-    feedback.textContent = complete
-      ? firstTry + ' von 4 Kursen auf Anhieb richtig.'
-      : round < 2
-        ? 'Minus dreht nach links, Plus nach rechts.'
-        : 'Letzter Kurs · ' + degrees(orders[round - 1][0])
+    guidance()
+  }
+  function showHeading() {
+    get('heading').textContent = degrees(heading)
+    get('needle').setAttribute('transform', 'rotate(' + heading + ')')
+  }
+  function guidance() {
+    feedback.textContent =
+      round === orders.length
+        ? firstTry + ' von 4 Kursen auf Anhieb richtig.'
+        : round < 2
+          ? 'Tippe oder ziehe am Kompassrand. Mit ±5° stellst du den Kurs fein ein.'
+          : 'Goldpunkt · letzter Kurs ' + degrees(orders[round - 1][0])
   }
   function turn(delta: number) {
     if (round >= orders.length) return
     heading = (heading + delta + 360) % 360
-    draw()
+    showHeading()
+    guidance()
+  }
+  let pointer: number | undefined
+  function aim(event: PointerEvent) {
+    if (event.pointerId !== pointer || round === orders.length) return
+    const rect = rose.getBoundingClientRect()
+    const x = event.clientX - rect.left - rect.width / 2
+    const y = event.clientY - rect.top - rect.height / 2
+    if (Math.hypot(x, y) < rect.width * 0.12) return
+    const value = (Math.round((Math.atan2(x, -y) * 36) / Math.PI) * 5 + 360) % 360
+    if (value === heading) return
+    heading = value
+    showHeading()
+  }
+  rose.onpointerdown = (event) => {
+    if (pointer !== undefined || event.button !== 0 || round === orders.length) return
+    pointer = event.pointerId
+    rose.setPointerCapture(pointer)
+    guidance()
+    aim(event)
+  }
+  rose.onpointermove = aim
+  rose.onpointerup = (event) => {
+    aim(event)
+    if (pointer === event.pointerId) pointer = undefined
+  }
+  rose.onpointercancel = rose.onlostpointercapture = (event) => {
+    if (pointer === event.pointerId) pointer = undefined
+  }
+  panel.onclose = () => {
+    pointer = undefined
   }
   for (const button of buttons) button.onclick = () => turn(Number(button.dataset.turn))
   confirm.onclick = () => {
