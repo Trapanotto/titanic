@@ -33,7 +33,22 @@
       #helmTitle {font-size:20px}
       #helm nav {grid-column:2;grid-row:auto}
     }
-    #helmOpen,#radioOpen {color:#ebcc93;margin-bottom:8px}
+    #places {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+    #places button {padding:5px}
+    #places button[aria-pressed=true],#checkTable {background:#ebcc93;color:#071622}
+    #tableCloth {grid-column:1/-1;text-align:center;background:#ede1c7;color:#604322;font:18px Georgia;padding:10px;border-radius:24px;border:4px double #a38454}
+    #clues {font-size:15px;padding-left:24px;margin:8px 0}
+    #clues .miss {color:#ffcf82;text-decoration:underline}
+    #diningStatus {min-height:3em;margin:6px 0}
+    #dining nav button {padding:6px;font-size:15px}
+    @media(max-height:510px) and (orientation:landscape){
+      #dining[open] {width:min(94%,780px);display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+      #places {grid-column:1;grid-row:1/4;align-self:center}
+      #dining nav {grid-column:1;grid-row:4}
+      #dining h2,#clues,#diningStatus {grid-column:2;margin:4px 0}
+      #diningStatus {grid-row:3/5}
+    }
+    #diningOpen,#helmOpen,#radioOpen {color:#ebcc93;margin-bottom:8px}
     #tape {display:block;background:#eed8ad;color:#132739;text-align:center;font:bold 28px monospace;padding:8px;border-radius:4px}
     #radioModes {display:flex;gap:6px;margin-bottom:8px}
     #radioModes button {flex:1;font-size:15px;padding:6px}
@@ -113,6 +128,7 @@
     <button id="zoom" title="Bild verschieben und mit zwei Fingern oder + und − zoomen" aria-pressed="false" aria-controls="view" disabled>Lupe 2,5×</button>
     <small id="deck"></small><h1></h1>
     <p id="message"></p>
+    <button id="diningOpen" aria-haspopup="dialog" hidden>Tisch 7 · Plätze tauschen</button>
     <button id="helmOpen" aria-haspopup="dialog" hidden>Ruderwache · Kurs halten</button>
     <button id="radioOpen" aria-haspopup="dialog" hidden>Funkdienst · Morsezeichen lesen</button>
   </section>
@@ -167,6 +183,17 @@
   </div>
   <p id="helmFeedback" role="status"></p>
   <nav><button id="helmClose">Schließen</button><button id="helmConfirm">Bestätigen</button></nav>
+</dialog>
+<dialog id="dining" aria-labelledby="diningTitle">
+  <h2 id="diningTitle">Tisch 7 · Die Abendgesellschaft</h2>
+  <ol id="clues"></ol>
+  <div id="places" role="group" aria-label="Sechs Platzkarten">
+    <button></button><button></button><button></button>
+    <div id="tableCloth">✧　Tisch 7　✧</div>
+    <button></button><button></button><button></button>
+  </div>
+  <p id="diningStatus" role="status"></p>
+  <nav><button id="diningClose">Schließen</button><button id="tableUndo">Zurück</button><button id="checkTable">Prüfen</button></nav>
 </dialog>
 <script type="module" src="./src/pictureWalk.ts"></script>
 </body>

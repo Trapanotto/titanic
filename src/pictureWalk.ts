@@ -1,3 +1,4 @@
+import { pictureDining } from './pictureDining.ts'
 import { pictureHelm } from './pictureHelm.ts'
 import { pictureRadio } from './pictureRadio.ts'
 import { pictureZoom } from './pictureZoom.ts'
@@ -119,6 +120,7 @@ function show() {
     // Keep playing in memory.
   }
   const [id, deck, title, clue, x, y, story] = stops[current]
+  get('diningOpen').hidden = id !== 'dining'
   get('helmOpen').hidden = id !== 'bridge'
   get('radioOpen').hidden = id !== 'wireless'
   const solved = found.has(current)
@@ -180,3 +182,4 @@ show()
 pictureSounds(get('quiz') as HTMLButtonElement)
 pictureRadio(get('radioOpen'))
 pictureHelm(get('helmOpen'))
+pictureDining(get('diningOpen'))
