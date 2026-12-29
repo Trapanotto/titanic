@@ -1,4 +1,5 @@
-import { markWalk, recoveryMode } from './mobileRecovery.ts'
+import { recovering } from './earlyTour.ts'
+import { markWalk } from './mobileRecovery.ts'
 import { limitedHardware } from './renderLimits.ts'
 import { entryGuide, mountEntryGuide } from './entryGuide.ts'
 import { restoreTravels, TravelRoute, destinationFor } from './travel.ts'
@@ -91,7 +92,6 @@ let wet = false
 // walk holds for two weeks, or until someone picks a quality.
 const verdict = Number(readLocal('weak')) || 0
 let weak = Date.now() - verdict < 12096e5 && verdict <= Date.now()
-const recovering = onPhone() && recoveryMode()
 let watchingStart = false
 let samplesAfterDraw = false
 const rich = () => !recovering && controls.high && !(controls.adaptive && weak)

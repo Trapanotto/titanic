@@ -32,6 +32,10 @@ async function measure(outDir, baseline) {
       uploadThroughput: 200000,
     })
     await page.addInitScript(() => {
+      document.addEventListener('click', () => (window.tapped = performance.now()), {
+        capture: true,
+        once: true,
+      })
       // Record the first actual onscreen draw in the walk, excluding shader warmup.
       const gl = WebGL2RenderingContext.prototype
       for (const key of ['drawArrays', 'drawElements', 'drawElementsInstanced', 'drawArraysInstanced']) {
@@ -43,7 +47,7 @@ async function measure(outDir, baseline) {
             !document.getElementById('hud').hidden &&
             !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)
           ) {
-            window.walkDrawn = true
+            window.walkDrawn ??= performance.now()
             gl[key] = draw
           }
           return result
@@ -70,11 +74,27 @@ async function measure(outDir, baseline) {
         document.getElementById('busy').hidden,
     )
     const walk = await stats()
-    console.log(outDir, { menu, walk })
+    const timing = await page.evaluate(() => {
+      const files = performance.getEntriesByType('resource')
+      const textures = files.filter((r) => r.name.includes('/mobile/') && r.name.endsWith('.webp'))
+      const main = files.find((r) => r.name.includes('/main-'))
+      return {
+        firstTexture: Math.round(Math.min(...textures.map((r) => r.startTime)) - window.tapped),
+        mainToTexture: Math.round(Math.min(...textures.map((r) => r.startTime)) - main.responseEnd),
+        lastTexture: Math.round(Math.max(...textures.map((r) => r.responseEnd)) - window.tapped),
+        firstDraw: Math.round(window.walkDrawn - window.tapped),
+        textures: textures.length,
+        unique: new Set(textures.map((r) => r.name)).size,
+      }
+    })
+    console.log(outDir, { menu, walk, timing })
     assert.deepEqual(errors, [])
     assert.match(await page.innerText('#location'), /Freitreppe/)
     if (!baseline) {
       assert.equal(walk.faces, 0)
+      assert.equal(timing.textures, 9)
+      assert.equal(timing.unique, timing.textures)
+      assert.ok(timing.firstTexture >= 0 && timing.lastTexture <= timing.firstDraw + 1)
       await page.waitForFunction(() =>
         performance.getEntriesByType('resource').some((r) => r.name.includes('/audio/')),
       )

@@ -18,7 +18,6 @@ import { entryGuide, mountEntryGuide } from './entryGuide.ts'
 const home = document.getElementById('home')!
 const busy = document.getElementById('busy')!
 const dialog = document.querySelector('dialog')!
-let pending: string | undefined
 let started = false
 function choose(event: MouseEvent) {
   const button = (event.target as Element).closest<HTMLButtonElement>('button[data-action]')
@@ -30,7 +29,7 @@ function choose(event: MouseEvent) {
     mountEntryGuide()
   } else if (action === 'close') dialog.close()
   else {
-    pending = action
+    home.dataset.pendingAction = action
     dialog.close()
     busy.hidden = false
     document.getElementById('loadingStage')!.textContent = 'Auswahl wird geöffnet …'
@@ -122,6 +121,8 @@ function startTourCode() {
   import('./main.ts')
     .then(({ act }) => {
       document.removeEventListener('click', choose)
+      const pending = home.dataset.pendingAction
+      delete home.dataset.pendingAction
       if (pending) {
         document.getElementById('percent')!.hidden = false
         document.getElementById('progress')!.setAttribute('value', '0')
