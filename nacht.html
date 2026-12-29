@@ -348,10 +348,13 @@
           <button id="mapResume">Zurück ins Spiel</button>
           <details id="routeTrial" hidden>
             <summary>Weg bis ins Boot simulieren</summary>
+            <label for="routeDelay">Zeit pro Aktion · <output id="routeDelayValue">1 s</output></label>
+            <input id="routeDelay" type="range" min="1" max="10" value="1" />
             <p id="routeResult" role="status"></p>
             <select id="routeLeg" aria-label="Etappe der Simulation"></select>
+            <div id="routeSplit"></div>
             <div id="routeChart"></div>
-            <p>Schätzung mit „Weg folgen“ und einer Sekunde pro Aktion. Deine Position und die Bordzeit bleiben unverändert.</p>
+            <p>Schätzung mit „Weg folgen“ ohne Pausen und Umwege. Deine Position und die Bordzeit bleiben unverändert.</p>
           </details>
         </details>
         <div id="options">

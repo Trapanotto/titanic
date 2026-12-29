@@ -335,17 +335,43 @@ boatButtons.forEach(
 )
 const routeTrial = el('routeTrial') as HTMLDetailsElement
 const routeLeg = el('routeLeg') as HTMLSelectElement
+const routeDelay = el('routeDelay') as HTMLInputElement
+routeDelay.oninput = drawTrial
 function drawTrial() {
   if (!routeTrial.open || routeTrial.hidden) return
-  const { legs, boat, seconds, reason } = rehearseRoute(game, Number(pace.value))
+  label('routeDelayValue', routeDelay.value + ' s')
+  const previousLeg = routeLeg.selectedIndex
+  const { legs, boat, seconds, reason, spare } = rehearseRoute(
+    game,
+    Number(pace.value),
+    routeDelay.valueAsNumber,
+  )
   const result =
     boat >= 0 ? 'Einstieg an ' + (boat === 0 ? 'Backbord' : 'Steuerbord') : reason || 'Keine Route gefunden'
-  label('routeResult', result + ' · ca. ' + Math.round(seconds) + ' s Spielzeit')
+  const reserve =
+    spare >= 60 ? Math.floor(spare / 60) + ' min ' + Math.floor(spare % 60) + ' s' : Math.floor(spare) + ' s'
+  label(
+    'routeResult',
+    result +
+      ' · ca. ' +
+      Math.round(seconds) +
+      ' s Spielzeit' +
+      (boat >= 0 ? ' · ' + reserve + ' Reserve' : ''),
+  )
+  el('routeResult').classList.toggle('tight', boat < 0 || spare < 3)
   routeLeg.replaceChildren(
     ...legs.map((leg, i) => new Option(i + 1 + '. ' + clock(leg.at) + ' · ' + leg.action, String(i))),
   )
+  if (previousLeg >= 0) routeLeg.selectedIndex = Math.min(previousLeg, legs.length - 1)
   function showLeg() {
     const leg = legs[routeLeg.selectedIndex]
+    const elapsed = legs[routeLeg.selectedIndex - 1]?.seconds ?? 0
+    label(
+      'routeSplit',
+      leg
+        ? 'Etappe · ' + Math.round(leg.seconds - elapsed) + ' s · Gesamt ' + Math.round(leg.seconds) + ' s'
+        : '',
+    )
     el('routeChart').innerHTML = leg
       ? nightMap(leg.start, yaw, { name: leg.action, path: leg.path }).markup
       : ''
@@ -384,6 +410,7 @@ function drawPlan() {
 }
 function resetPlan() {
   routeTrial.open = false
+  routeLeg.replaceChildren()
   mapStop.value = ''
   el('forecast').hidden = game.aboard >= 0
   const custom = new Option('Eigene Vorschau', '')

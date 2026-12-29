@@ -1351,3 +1351,7 @@ footer {
 #routeTrial summary, #routeResult { color: var(--gold); }
 #routeLeg { width: 100%; }
 #routeChart svg { width: 100%; max-width: 390px; display: block; margin: 8px auto; }
+#routeTrial label, #routeDelay { display: block; width: 100%; margin-top: 10px; }
+#routeDelay { accent-color: var(--gold); height: 32px; margin-inline: 0; }
+#routeSplit { margin-top: 8px; font-variant-numeric: tabular-nums; }
+#routeResult.tight { color: #ffb085; }
