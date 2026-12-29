@@ -71,6 +71,10 @@ Aktiviere **3D · Rot/Cyan** im Fotomodus. Setze eine Rot-Cyan-Brille mit dem ro
 
 Über **Früheren Abschnitt spielen** kannst du in der Pause oder nach dem Ende zu einer Aktion oder einem Zeitsprung zurückkehren. Prüfe in der Vorschau Ort, Ausrüstung und Bootsabfahrt. **Ab hier spielen** verwirft die späteren Schritte dieser Runde. Dein manueller Spielstand bleibt erhalten. Die Abschnittsliste gilt für den geöffneten Durchlauf und beginnt nach dem Neuladen mit dem geladenen Stand. Probiere zum Beispiel vor **Brief übergeben** einen anderen Nachsatz aus.
 
+Kommt die Figur bei **Weg folgen** nicht voran, sucht die Wegführung eine Ausweichroute. Findet sie keinen begehbaren Weg, hält die Bordzeit an. Öffne den Fluchtplan, wähle einen früheren Abschnitt oder gehe selbst weiter.
+
+Unter **Früheren Abschnitt spielen** prüft **Letzte Chance aufs Boot suchen** die gespeicherten Abschnitte vom jüngsten zum ältesten. Die Simulation rechnet mit einer Sekunde pro Aktion und dem Spieltempo des jeweiligen Abschnitts. Sie zeigt dir den ersten passenden Einstiegspunkt mit Boot und geschätzter Zeitreserve. Erst **Ab hier spielen** setzt die Runde zurück.
+
 Mit **J** oder über **Pause → Mein Logbuch** siehst du deine Erlebnisse in Bordzeit. Ein weiteres **J** setzt die Reise fort. Am Ende öffnet sich das Logbuch automatisch. Über **Logbuch als Text speichern** lädst du die Einträge als Textdatei herunter. Bei älteren Spielständen beginnt das Logbuch mit dem Laden des Stands.
 
 Die **Zeitleiste im Logbuch** ordnet deine Erlebnisse zwischen den Ereignissen an Bord ein. Mit den Pfeilen und dem Schieberegler blätterst du durch die bisherige Nacht. **Abspielen** wechselt alle drei Sekunden zum nächsten Eintrag. Am letzten Eintrag beginnt die Wiedergabe wieder bei der Kollision, wenn du erneut auf **Abspielen** drückst. Das Schiffsprofil zeigt schematisch die Neigung, die Beleuchtung und die beiden spielbaren Boote. Deine Position und die Spielzeit bleiben beim Blättern unverändert.

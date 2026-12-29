@@ -13,7 +13,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   const game = new Night(160)
-  game.player = { x: -1, z: -2.69 }
+  game.player = { x: -4.9, z: 4.65 }
   game.jacket = game.bell = true
   game.advanceTo(143)
   const save = nightSave(game, { yaw: 0, pitch: 0, lantern: true })
@@ -25,7 +25,10 @@ try {
   await page.uncheck('#sound')
   await page.tap('#loadNight')
   await page.tap('#assist')
-  await page.waitForSelector('#routeBlocked:visible')
+  await page.waitForSelector('#routeBlocked:visible', { timeout: 38000 })
+  const blocked = await page.evaluate(() => JSON.parse(localStorage.getItem('titanic.1912.night.pause.v1')))
+  assert.ok(blocked.z < -1.5 && blocked.x < 0)
+  if (process.env.BLOCKED_FRAME) await page.screenshot({ path: process.env.BLOCKED_FRAME })
   assert.match(await page.innerText('#routeReason'), /tiefes Wasser/)
   assert.equal(await page.getAttribute('#assist', 'aria-pressed'), 'false')
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('titanic.1912.night.v1'))), save)

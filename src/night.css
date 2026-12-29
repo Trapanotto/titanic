@@ -1386,3 +1386,12 @@ footer {
   #nextSky { left: 3%; max-width: 29%; bottom: 26%; }
   #lens:has(#starMode[aria-pressed="true"]) #sighting { right: 3%; max-width: 29%; top: 32%; }
 }
+#routeBlocked {
+  display: grid;
+  gap: 8px;
+  margin-block: 14px;
+  padding-block: 14px;
+  border-block: var(--line);
+}
+#routeBlocked strong { color: var(--gold); }
+#routeBlocked p { margin: 0 0 4px; }
