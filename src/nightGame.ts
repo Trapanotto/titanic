@@ -1450,9 +1450,9 @@ function reconnectPad() {
 window.addEventListener('gamepadconnected', reconnectPad)
 window.addEventListener('focus', reconnectPad)
 function controller() {
-  const used = pad.used
+  const active = pad.used ? pad.activeIndex : -1
   pad.poll()
-  if (used && !pad.connected) return pause()
+  if (active >= 0 && pad.activeIndex !== active) return pause()
   if (pad.hit(12) || pad.hit(13)) {
     pause()
     showPadPanel(pad.hit(12) ? plan : journal)

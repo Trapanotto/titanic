@@ -83,8 +83,31 @@ try {
   await p.evaluate(() => (controller.buttons[9].pressed = false))
   await press(1)
   await p.waitForSelector('#pause:visible')
+  await p.reload()
+  await p.uncheck('#sound')
+  await p.click('#shortScenes summary')
+  await p.click('#scene-deck')
+  await p.waitForFunction(() => samples > 2)
+  await press(5)
+  await p.waitForSelector('#lens:visible')
+  await press(2)
+  assert.equal(await p.innerText('#magnify'), '6×')
+  await press(0)
+  await p.waitForSelector('#morseStart:visible')
+  await press(3)
+  await p.waitForSelector('#morse:visible')
+  for (const key of [0, 0, 0, 2, 2, 2, 0, 0, 0]) {
+    await press(key)
+    const released = await p.evaluate(() => samples)
+    await p.waitForFunction((n) => samples > n, released)
+  }
+  await p.waitForSelector('#sighting:text("SOS gesendet")', { timeout: 15000 })
+  await press(1)
+  assert.ok(await p.isHidden('#lens'))
   assert.deepEqual(errors, [])
-  console.log('Simulated standard gamepad movement, view, actions, guide override and pause OK')
+  console.log(
+    'Simulated standard gamepad movement, view, actions, pause, D-pad, reconnect, binoculars and SOS OK',
+  )
 } finally {
   await browser.close()
 }

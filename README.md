@@ -26,6 +26,23 @@ Mit **C** oder **Kamera hinter der Spielfigur** wechselst du beim Gehen die Pers
 
 Mit **H** oder dem Augensymbol schaltest du **Freie Sicht** ein und aus. In diesem Modus bleiben Aktionen und die Handlampe erreichbar. **T** oder das Uhrsymbol zeigt für sechs Sekunden die Taschenuhr, die verbleibenden Bordminuten bis zum Ablegen und den Wegweiser. Die Zeit läuft dabei weiter. Ein zweiter Druck schließt die Uhr sofort. Der Browser merkt sich deine Wahl für „Freie Sicht“.
 
+**Gamepad** · Starte die Szene per Maus oder Touch und drücke eine Taste am verbundenen Controller, damit der Browser ihn erkennt. Unterstützt werden Controller mit Standardbelegung. Die Tastenbezeichnungen folgen dem Xbox-Layout.
+
+| Im Spiel | Steuerung |
+| --- | --- |
+| Gehen und umsehen | Linker und rechter Stick |
+| Handeln oder rudern | A |
+| Gästebuch oder Skizze untersuchen | B |
+| Lampe oder Wegführung umschalten | X oder Y |
+| Ansicht wechseln oder Fernglas öffnen | LB oder RB |
+| Im Fernglas | A richtet aus, X zoomt, Y öffnet nach der Sichtung die Morsetaste, B geht zurück |
+| SOS senden | A für kurz, X für lang, B zum Abbrechen |
+| Fluchtplan oder Logbuch öffnen | Steuerkreuz oben oder unten |
+| In der Pause | Links und rechts blättern durch die Wasservorschau oder die Einträge. A startet und stoppt die Logbuchwiedergabe. |
+| Pausieren und fortsetzen | Start |
+
+Beim Trennen des benutzten Controllers pausiert das Spiel. Nach dem Verbinden kannst du mit Start fortfahren. Für weitere Menüs stehen Maus, Touch und Tastatur zur Verfügung.
+
 Öffne **Steuerung und Blicktempo** vor dem Start oder in der Pause. Du kannst den Steuerkreis rechts platzieren, ihn vergrößern und das Blicktempo von 50 bis 200 Prozent einstellen. Wähle **Mit einem Daumen gehen und drehen**, um dich durch seitliches Ziehen am Kreis zu drehen. Aktiviere **Goldene Kreismitte zum Handeln antippen**, um eine verfügbare Aktion direkt am Steuerkreis auszuführen. Ziehen oder längeres Halten löst keine Aktion aus. **Steuerung zurücksetzen** stellt die ursprüngliche Bedienung wieder her.
 
 Unter **Bildqualität** passt **Automatisch** die Auflösung an, wenn das Spiel länger ruckelt. Bei stabiler Bildrate steigt sie wieder. **Akkusparen** begrenzt die Ausgabe auf 30 Bilder pro Sekunde und vereinfacht die Wasseroberfläche. **Hohe Schärfe** hält die höchste im Spiel vorgesehene Auflösung. Der Fotomodus nutzt diese Stufe bei jeder Einstellung. Nach mindestens einer Sekunde Spielzeit zeigt die Pause die zuletzt gemessene Bildrate und Auflösung.

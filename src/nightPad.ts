@@ -9,6 +9,9 @@ export class NightPad {
   private pressed = 0
   private blocked = false
   used = false
+  get activeIndex() {
+    return this.index
+  }
   get connected() {
     return this.index >= 0
   }
@@ -32,7 +35,11 @@ export class NightPad {
     }
   }
   sample(pads: (Gamepad | null)[]) {
-    const pad = pads.find((p) => p?.connected && p.mapping === 'standard')
+    const current = pads[this.index]
+    const pad =
+      current?.connected && current.mapping === 'standard'
+        ? current
+        : pads.find((p) => p?.connected && p.mapping === 'standard')
     if (!pad) {
       this.reset()
       return
