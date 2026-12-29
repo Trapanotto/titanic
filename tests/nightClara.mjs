@@ -34,6 +34,9 @@ try {
   assert.ok(first !== (await snapshot()))
   await page.tap('#claraUndo')
   assert.ok(first === (await snapshot()))
+  await page.tap('#claraRedo')
+  assert.ok(first !== (await snapshot()))
+  await page.tap('#claraUndo')
   const box = await paper.boundingBox()
   await page.mouse.move(box.x + 45, box.y + 60)
   await page.mouse.down()
@@ -44,6 +47,23 @@ try {
   ])
     await page.mouse.move(box.x + x, box.y + y, { steps: 10 })
   await page.mouse.up()
+  assert.ok(await page.isDisabled('#claraRedo'))
+  await page.tap('#claraUndo')
+  for (const [name, color] of [
+    ['Sonne', 'Ocker'],
+    ['Möwe', 'Graphit'],
+    ['Segelboot', 'Ziegelrot'],
+  ]) {
+    await page.tap('#claraPens button[aria-label="' + color + '"]')
+    await page.selectOption('#claraTools select', name)
+    if (name === 'Möwe') await paper.tap({ position: { x: 72, y: 44 } })
+    else await page.tap('#claraPlace')
+  }
+  const finished = await snapshot()
+  await page.tap('#claraUndo')
+  assert.ok(finished !== (await snapshot()))
+  await page.tap('#claraRedo')
+  assert.ok(finished === (await snapshot()))
   await page.tap('#claraKeep')
   await page.waitForSelector('#claraDrawing [role=status]:text("gespeichert")')
   if (process.env.CLARA_FRAME)

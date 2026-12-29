@@ -1373,4 +1373,6 @@ footer {
 }
 #claraPens button[aria-pressed="true"] { border-color: var(--gold); }
 #claraDrawing button:disabled { opacity: .55; }
-#claraDrawing > button { padding-inline: 10px; }
+#claraTools { display: flex; margin-top: 8px; gap: 6px; }
+#claraTools select { flex: 1; min-width: 0; }
+#claraDrawing > button { margin-bottom: 5px; font-size: 13px; padding-inline: 6px; }

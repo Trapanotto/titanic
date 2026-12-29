@@ -1,5 +1,21 @@
 type Point = { x: number; y: number }
-type Stroke = { color: string; points: Point[] }
+type Stroke = { color: string; points: Point[]; stamp?: number }
+
+const motifs = [
+  { name: 'Möwe', x: 105, y: 55, path: 'M-28 -6 Q-13 -12 0 4 Q9 -14 28 -9 Q12 -7 2 9 L-2 9 Q-11 -4 -28 -6Z' },
+  {
+    name: 'Segelboot',
+    x: 233,
+    y: 114,
+    path: 'M-31 0 Q-2 3 31 0 L20 10 L-20 10Z M-2 -1 V-49 M-6 -43 L-24 -5 L-6 -5 Z M3 -37 Q19 -26 24 -6 H3 Z M-2 -49 l15 4 -15 4 M-34 15 q10 -4 16 0 t16 0 t16 0 t16 0',
+  },
+  {
+    name: 'Sonne',
+    x: 266,
+    y: 43,
+    path: 'M-13 0 a13 13 0 1 0 26 0 a13 13 0 1 0 -26 0 M0 -19 v-8 M0 19 v8 M19 0 h8 M-19 0 h-8 M14 14 l5 5 M-14 14 l-5 5 M14 -14 l5 -5 M-14 -14 l-5 -5',
+  },
+]
 
 export function claraDrawing(store: (image: HTMLCanvasElement, title: string) => Promise<void>) {
   const panel = document.createElement('details')
@@ -7,8 +23,13 @@ export function claraDrawing(store: (image: HTMLCanvasElement, title: string) =>
   panel.innerHTML = `<summary>Mit Clara das Meer fertig zeichnen</summary>
   <p>Emilie hat drei blaue Linien hinterlassen. Wähle einen Stift und zeichne mit dem Finger oder der Maus weiter.</p>
   <div id="claraPens" role="group" aria-label="Buntstifte"></div>
+  <div id="claraTools">
+    <select aria-label="Zeichenwerkzeug"><option>Freihand</option></select>
+    <button id="claraPlace" hidden>Einsetzen</button>
+  </div>
   <canvas width="1080" height="648" aria-label="Emilies Meer zum Weiterzeichnen"></canvas>
   <button id="claraUndo" disabled>Rückgängig</button>
+  <button id="claraRedo" disabled>Wiederholen</button>
   <button id="claraKeep" disabled>Ins Album</button>
   <p role="status"></p>`
   const paper = panel.querySelector('canvas')!
@@ -17,6 +38,17 @@ export function claraDrawing(store: (image: HTMLCanvasElement, title: string) =>
   const keep = panel.querySelector<HTMLButtonElement>('#claraKeep')!
   const status = panel.querySelector('[role=status]')!
   const strokes: Stroke[] = []
+  const future: Stroke[] = []
+  const redo = panel.querySelector<HTMLButtonElement>('#claraRedo')!
+  const tool = panel.querySelector('select')!
+  const place = panel.querySelector<HTMLButtonElement>('#claraPlace')!
+  for (const motif of motifs) tool.add(new Option(motif.name))
+  tool.onchange = () => {
+    place.hidden = tool.selectedIndex === 0
+    status.textContent = place.hidden
+      ? ''
+      : 'Tippe ins Bild oder wähle „Einsetzen“ für einen passenden Platz.'
+  }
   const ctx = paper.getContext('2d')!
   let selected = '#325b88'
   for (const [name, color] of Object.entries({
@@ -78,6 +110,15 @@ export function claraDrawing(store: (image: HTMLCanvasElement, title: string) =>
     }
     ctx.restore()
     for (const stroke of strokes) {
+      if (stroke.stamp !== undefined) {
+        ctx.save()
+        ctx.translate(stroke.points[0].x, stroke.points[0].y)
+        ctx.strokeStyle = stroke.color
+        ctx.lineWidth = 1.9
+        ctx.stroke(new Path2D(motifs[stroke.stamp].path))
+        ctx.restore()
+        continue
+      }
       stroke.points.forEach((p, i) => segment(stroke.points[i - 1] ?? p, p, stroke.color))
     }
   }
@@ -85,8 +126,19 @@ export function claraDrawing(store: (image: HTMLCanvasElement, title: string) =>
   let version = 0
   function changed() {
     version++
+    redo.disabled = !future.length
     undo.disabled = keep.disabled = !strokes.length
     status.textContent = ''
+  }
+  function stamp(point: Point) {
+    future.length = 0
+    strokes.push({ color: selected, points: [point], stamp: tool.selectedIndex - 1 })
+    paint()
+    changed()
+  }
+  place.onclick = () => {
+    const motif = motifs[tool.selectedIndex - 1]
+    if (motif && pointer === undefined) stamp({ x: motif.x, y: motif.y })
   }
   function add(e: PointerEvent) {
     const bounds = paper.getBoundingClientRect()
@@ -94,6 +146,7 @@ export function claraDrawing(store: (image: HTMLCanvasElement, title: string) =>
       x: ((e.clientX - bounds.left) * 360) / bounds.width,
       y: ((e.clientY - bounds.top) * 216) / bounds.height,
     }
+    if (tool.selectedIndex > 0 && pointer === undefined) return stamp(point)
     const stroke = strokes.at(-1)!
     const last = stroke.points.at(-1)
     if (last && Math.hypot(last.x - point.x, last.y - point.y) < 0.5) return
@@ -102,6 +155,8 @@ export function claraDrawing(store: (image: HTMLCanvasElement, title: string) =>
   }
   paper.onpointerdown = (e) => {
     if (pointer !== undefined || e.button !== 0) return
+    if (tool.selectedIndex > 0) return add(e)
+    future.length = 0
     pointer = e.pointerId
     paper.setPointerCapture(pointer)
     strokes.push({ color: selected, points: [] })
@@ -116,7 +171,13 @@ export function claraDrawing(store: (image: HTMLCanvasElement, title: string) =>
   }
   undo.onclick = () => {
     if (pointer !== undefined) return
-    strokes.pop()
+    future.push(strokes.pop()!)
+    paint()
+    changed()
+  }
+  redo.onclick = () => {
+    if (pointer !== undefined || !future.length) return
+    strokes.push(future.pop()!)
     paint()
     changed()
   }
