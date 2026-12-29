@@ -10,6 +10,12 @@
   </head>
   <body>
     <canvas id="ocean" aria-label="Die letzte Nacht · begehbarer Schiffsabschnitt"></canvas>
+    <section id="mirrorBar" hidden aria-label="Signalspiegel">
+      <button id="mirrorOpen" aria-pressed="false">Signalspiegel</button>
+      <button id="mirrorAim" hidden>Ausrichten</button>
+      <span id="mirrorHint" role="status"></span>
+    </section>
+    <div id="mirrorRing" hidden aria-hidden="true"></div>
     <section id="dawnBar" hidden aria-label="Fiktiver Epilog">
       <small>15. April · Im Rettungsboot</small>
       <label>Morgengrauen <input id="daybreak" type="range" min="0" max="100" step="0.1" value="45" /></label>

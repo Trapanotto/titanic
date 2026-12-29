@@ -552,6 +552,12 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   ship.add(marker)
   const steamer = distantSteamer()
   scene.add(steamer)
+  const reply = new T.Mesh(
+    new T.SphereGeometry(0.21, 12, 8),
+    new T.MeshBasicMaterial({ color: 0xfff4bc, fog: false }),
+  )
+  reply.position.set(-3.6, 1.93, 0.85)
+  steamer.add(reply)
   const bearing = new T.Vector3()
   const ray = new T.Raycaster()
   const up = new T.Vector3(0, 1, 0)
@@ -590,7 +596,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     lantern: boolean,
     watchingSince?: number,
     photoZoom?: number,
-    optics?: { zoom: number; aim: boolean; aligned: boolean; check: boolean },
+    optics?: { zoom: number; aim: boolean; aligned: boolean; check: boolean; answered?: boolean },
     dawn = -1,
     destination?: { x: number; z: number },
     follow = false,
@@ -612,6 +618,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       camera.updateProjectionMatrix()
     }
     const morning = dawn >= 0
+    reply.visible = morning && !!optics?.answered
     waves.dawn.value = dawn
     waves.starlight.visible = ship.visible = !morning
     steamer.scale.setScalar(morning ? 2.1 : 1)
@@ -826,13 +833,14 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     steamer.position.y = 0.05 * Math.sin(t * 0.6)
     if (optics) {
       bearing.copy(steamer.position).sub(camera.position)
-      bearing.y += 1.5
+      if (morning) reply.getWorldPosition(bearing).sub(camera.position)
+      else bearing.y += 1.5
       if (optics.aim) {
         yaw = Math.atan2(-bearing.x, -bearing.z)
         pitch = Math.atan2(bearing.y, Math.hypot(bearing.x, bearing.z))
       }
       const forward = sight.set(0, 0, -1).applyEuler(camera.rotation.set(pitch, yaw, 0, 'YXZ'))
-      optics.aligned = forward.angleTo(bearing) < 0.022
+      optics.aligned = forward.angleTo(bearing) < (morning ? 0.055 : 0.022)
       if (optics.check && optics.aligned) {
         ray.set(camera.position, bearing.normalize())
         optics.aligned = !ray

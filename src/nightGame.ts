@@ -969,6 +969,40 @@ const daybreak = el('daybreak') as HTMLInputElement
 let morning:
   | { yaw: number; pitch: number; start: number; previous: number; playback: boolean; progress: number }
   | undefined
+const mirror = { zoom: 1, aim: false, aligned: false, check: false, active: false, held: 0, answered: false }
+function setMirror(active: boolean) {
+  mirror.active = active
+  mirror.aim = mirror.aligned = false
+  mirror.held = 0
+  el('mirrorOpen').setAttribute('aria-pressed', String(active))
+  label('mirrorOpen', active ? 'Spiegel senken' : 'Signalspiegel')
+  el('mirrorAim').hidden = el('mirrorRing').hidden = !active
+  label('mirrorHint', '')
+}
+function updateMirror(dt: number) {
+  if (!mirror.active) return
+  const daylight = daybreak.valueAsNumber >= 25
+  mirror.held = daylight && mirror.aligned ? Math.min(1, mirror.held + dt / 1.5) : 0
+  el('mirrorRing').style.setProperty('--arc', mirror.held * 360 + 'deg')
+  label(
+    'mirrorHint',
+    !daylight
+      ? 'Schiebe das Morgengrauen auf mindestens 25 %.'
+      : mirror.aligned
+        ? 'Ruhig halten …'
+        : 'Ziehe den Dampfer in den Ring oder wähle „Ausrichten“.',
+  )
+  if (mirror.held >= 1) {
+    mirror.answered = true
+    setMirror(false)
+    el('mirrorOpen').hidden = true
+    label('mirrorHint', 'Ein Licht auf der Brücke antwortet. Sie haben uns gesehen!')
+  }
+}
+el('mirrorOpen').onclick = () => setMirror(!mirror.active)
+el('mirrorAim').onclick = () => {
+  mirror.aim = true
+}
 function morningFrame(now: number) {
   if (!morning || !draw) return
   if (quality.present(now)) {
@@ -990,12 +1024,13 @@ function morningFrame(now: number) {
     }
     spatial.update(game, morning.yaw, true)
     renderMorning(now)
+    updateMirror(dt)
   }
   animation = requestAnimationFrame(morningFrame)
 }
 function renderMorning(now: number, capture = false) {
   if (!morning || !draw) return
-  draw(
+  const view = draw(
     game,
     morning.yaw,
     morning.pitch,
@@ -1004,9 +1039,14 @@ function renderMorning(now: number, capture = false) {
     false,
     undefined,
     capture ? 1 : undefined,
-    undefined,
+    mirror.active || mirror.answered ? mirror : undefined,
     daybreak.valueAsNumber / 100,
   )
+  if (mirror.aim) {
+    morning.yaw = view.y
+    morning.pitch = view.x
+    mirror.aim = false
+  }
 }
 function setPlayback(playback: boolean) {
   if (!morning) return
@@ -1034,6 +1074,8 @@ function closeMorning() {
   cancelAnimationFrame(animation)
   keys.clear()
   look = -1
+  el('mirrorBar').hidden = true
+  setMirror(false)
   el('dawnBar').hidden = true
   el('overlay').hidden = false
   el('dawnOpen').focus({ preventScroll: true })
@@ -1054,6 +1096,9 @@ el('dawnOpen').onclick = () => {
   }
   quality.resume(nightMode(graphics.value))
   el('overlay').hidden = true
+  mirror.answered = false
+  setMirror(false)
+  el('mirrorBar').hidden = el('mirrorOpen').hidden = false
   el('dawnBar').hidden = false
   el('dawnBack').focus({ preventScroll: true })
   animation = requestAnimationFrame(morningFrame)
