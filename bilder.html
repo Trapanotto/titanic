@@ -11,7 +11,22 @@
     main {width:min(96%,820px);margin:auto;padding:16px 8px}
     header,nav {display:flex;align-items:center;justify-content:space-between;gap:8px}
     header a {display:inline-flex;align-items:center;min-height:44px}
-    #radioOpen {color:#ebcc93;margin-bottom:8px}
+    #rose {display:block;width:min(100%,245px,34dvh);margin:0 auto}
+    #helmControls {display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+    #helmControls button {padding:5px}
+    #helmOrder {color:#ebcc93;margin:6px 0}
+    #helmFeedback {min-height:3em;margin:5px 0}
+    #helmConfirm {background:#ebcc93;color:#071622}
+    #helmTitle {margin:0}
+    #helm h3 {font:normal 20px Georgia;margin:4px 0;text-align:center}
+    @media(max-height:540px) and (orientation:landscape){
+      #helm[open] {display:grid;width:min(94%,760px);grid-template-columns:2fr 3fr;gap:0 14px;padding:8px;font-size:14px}
+      #helmInstrument {grid-column:1;grid-row:1/6;align-self:center}
+      #rose {width:min(100%,67dvh)}
+      #helmTitle {font-size:20px}
+      #helm nav {grid-column:2;grid-row:auto}
+    }
+    #helmOpen,#radioOpen {color:#ebcc93;margin-bottom:8px}
     #tape {display:block;background:#eed8ad;color:#132739;text-align:center;font:bold 28px monospace;padding:8px;border-radius:4px}
     #radioModes {display:flex;gap:6px;margin-bottom:8px}
     #radioModes button {flex:1;font-size:15px;padding:6px}
@@ -91,6 +106,7 @@
     <button id="zoom" title="Bild verschieben und mit zwei Fingern oder + und − zoomen" aria-pressed="false" aria-controls="view" disabled>Lupe 2,5×</button>
     <small id="deck"></small><h1></h1>
     <p id="message"></p>
+    <button id="helmOpen" aria-haspopup="dialog" hidden>Ruderwache · Kurs halten</button>
     <button id="radioOpen" aria-haspopup="dialog" hidden>Funkdienst · Morsezeichen lesen</button>
   </section>
   <nav><button id="back">Zurück</button><button id="hint">Tipp</button><button id="next">Weiter →</button></nav>
@@ -113,6 +129,33 @@
   <p id="radioStatus" role="status"></p>
   <div id="radioKeys"></div>
   <form method="dialog"><nav><button>Schließen</button><button type="button" id="repeatSignal">Anhören</button><button type="button" id="nextSignal" hidden>Weiter</button></nav></form>
+</dialog>
+<dialog id="helm" aria-labelledby="helmTitle">
+  <h2 id="helmTitle"></h2>
+  <div id="helmInstrument">
+    <svg id="rose" viewBox="-110 -110 220 220" aria-hidden="true">
+      <circle r="104" fill="#081722" stroke="#ba945e" stroke-width="5"/>
+      <circle r="97" fill="none" stroke="#edd3a3"/>
+      <g id="ticks" stroke="#ebcc93"></g>
+      <g font-size="16" font-family="Georgia" text-anchor="middle" fill="#f0dab2">
+        <text y="-64">N</text><text x="70" y="5">O</text><text y="76">S</text><text x="-70" y="5">W</text>
+      </g>
+      <path id="bearing" d="M-7 -100 L0 -86 L7 -100 Z" fill="#73f5d9"/>
+      <g id="needle">
+        <path d="M0 -85 L9 0 L0 48 L-9 0 Z" fill="#ebcc93"/>
+        <path d="M0 -85 L9 0 L-9 0 Z" fill="#e75a45"/>
+        <circle r="6" fill="#0c2735" stroke="#edcc93" stroke-width="2"/>
+      </g>
+    </svg>
+    <h3>Kurs <output id="heading"></output></h3>
+  </div>
+  <p id="helmOrder"></p>
+  <div id="helmControls">
+    <button data-turn="-45">−45°</button><button data-turn="-5">−5°</button>
+    <button data-turn="5">+5°</button><button data-turn="45">+45°</button>
+  </div>
+  <p id="helmFeedback" role="status"></p>
+  <nav><button id="helmClose">Schließen</button><button id="helmConfirm">Bestätigen</button></nav>
 </dialog>
 <script type="module" src="./src/pictureWalk.ts"></script>
 </body>

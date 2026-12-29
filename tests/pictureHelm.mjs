@@ -1,0 +1,45 @@
+import { webkit, chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const browser =
+  process.env.BROWSER === 'msedge' ? await chromium.launch({ channel: 'msedge' }) : await webkit.launch()
+try {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 393, height: 852 },
+  })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.setDefaultTimeout(4000)
+  await page.goto(new URL('bilder.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  assert.ok(await page.isHidden('#helmOpen'))
+  await page.tap('#stops button:nth-child(4)')
+  await page.tap('#helmOpen')
+  const turn = (n) => page.tap('[data-turn="' + n + '"]')
+  const confirm = () => page.tap('#helmConfirm')
+  await confirm()
+  assert.match(await page.innerText('#helmFeedback'), /45° nach Steuerbord/)
+  await turn(45)
+  await confirm()
+  await page.keyboard.press('Shift+ArrowLeft')
+  await turn(-5)
+  await turn(-5)
+  assert.equal(await page.innerText('#heading'), '350°')
+  await confirm()
+  await page.setViewportSize({ width: 852, height: 393 })
+  assert.ok(await page.isHidden('#bearing'))
+  await turn(45)
+  for (let i = 0; i < 3; i++) await turn(-5)
+  await confirm()
+  await turn(-45)
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft')
+  await confirm()
+  assert.match(await page.innerText('#helmFeedback'), /3 von 4/)
+  await confirm()
+  assert.equal(await page.innerText('#heading'), '000°')
+  await page.tap('#helmClose')
+  assert.deepEqual(errors, [])
+  console.log('Four bridge orders with touch, keyboard, north crossing and retry OK')
+} finally {
+  await browser.close()
+}

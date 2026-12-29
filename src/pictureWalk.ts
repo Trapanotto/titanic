@@ -1,3 +1,4 @@
+import { pictureHelm } from './pictureHelm.ts'
 import { pictureRadio } from './pictureRadio.ts'
 import { pictureZoom } from './pictureZoom.ts'
 import { pictureSounds } from './pictureSounds.ts'
@@ -118,6 +119,7 @@ function show() {
     // Keep playing in memory.
   }
   const [id, deck, title, clue, x, y, story] = stops[current]
+  get('helmOpen').hidden = id !== 'bridge'
   get('radioOpen').hidden = id !== 'wireless'
   const solved = found.has(current)
   if (image.dataset.id !== id) loadImage(id, title)
@@ -177,3 +179,4 @@ next.onclick = () => {
 show()
 pictureSounds(get('quiz') as HTMLButtonElement)
 pictureRadio(get('radioOpen'))
+pictureHelm(get('helmOpen'))
