@@ -9,6 +9,7 @@ import {
   type Point,
   pose,
   wadingLimit,
+  walkingSpeed,
 } from './night.ts'
 
 function copyNight(game: Night) {
@@ -45,6 +46,20 @@ export function traceRoute(game: Night) {
     points.push({ ...copy.player })
   }
   return { points, distance, goal: copy.target }
+}
+
+// Only compare unobstructed dry-deck walks before the first boat leaves.
+// Use the same stopping radius as assisted walking, not the boat centre.
+export function boatOptions(game: Night, duration: number) {
+  if (!game.canSwitchBoat || game.player.z > -10.3) return []
+  return launches.map((launch, i) => {
+    const copy = copyNight(game)
+    copy.preferStarboard = i === 1
+    const route = traceRoute(copy)
+    const seconds = ((launch - game.minutes) * duration * 60) / 160
+    const walk = route?.goal.action === 'Ins Boot steigen' ? route.distance / walkingSpeed : Infinity
+    return { side: i === 0 ? 'Backbord' : 'Steuerbord', launch, seconds, walk, selected: i === game.boat }
+  })
 }
 
 // Each flat deck and the sloping stair meet the water plane along a line.
@@ -96,7 +111,7 @@ export function nightMap(game: Night, yaw: number, custom?: { name: string; path
     const side = i === 0 ? 'Backbord' : 'Steuerbord'
     const status = minutes >= launches[i] ? 'abgelegt' : clock(launches[i])
     const cx = x(i === 0 ? -11 : 11)
-    return `<g fill="${i === game.boat || i === aboard ? '#f2cc8b' : '#b2bcc4'}">
+    return `<g fill="${i === (aboard >= 0 ? aboard : game.boat) ? '#f2cc8b' : '#b2bcc4'}">
    <path d="M${cx} 51q-16 31 0 62q16-31 0-62Z" fill="${minutes >= launches[i] ? 'none' : 'currentColor'}" stroke="currentColor"/>
    <text x="${i === 0 ? 43 : 317}" y="76">${side}<tspan x="${i === 0 ? 43 : 317}" dy="18">${status}</tspan></text></g>`
   }

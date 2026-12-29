@@ -14,6 +14,7 @@ export function clock(min: number) {
   const m = (1420 + Math.floor(min)) % 1440
   return [Math.floor(m / 60), m % 60].map((n) => String(n).padStart(2, '0')).join(':')
 }
+export const walkingSpeed = 2.65
 export const deck = 3.1
 export const trailLength = 14
 export const strokeCount = 6

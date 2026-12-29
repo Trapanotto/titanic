@@ -12,10 +12,11 @@ import { NightQuality, nightMode } from './nightQuality.ts'
 import { NightCues, nightLevels, soundCaption } from './nightAudio.ts'
 import { postcard } from './nightPostcard.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
-import { forecastNight, nightMap } from './nightMap.ts'
+import { boatOptions, forecastNight, nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
 import {
   Night,
+  walkingSpeed,
   area,
   clamp,
   clock,
@@ -288,9 +289,47 @@ const mapStop = el('mapStop') as HTMLSelectElement
 stops.forEach((stop, i) => mapStop.add(new Option(stop.name, String(i))))
 mapStop.onchange = drawPlan
 let mapPath: Night['player'][] | undefined
+const boatButtons = [el('choosePort'), el('chooseStarboard')]
+function compareBoats(future: boolean) {
+  const options = future ? [] : boatOptions(game, Number(pace.value))
+  el('boatOptions').hidden = !options.length
+  for (const [i, option] of options.entries()) {
+    const button = boatButtons[i]
+    button.setAttribute('aria-pressed', String(option.selected))
+    const heading = document.createElement('strong')
+    heading.textContent = (option.selected ? '✓ ' : '') + option.side
+    const distance = !Number.isFinite(option.walk)
+      ? 'Weg blockiert'
+      : option.walk === 0
+        ? 'Am Boot'
+        : 'ca. ' + Math.ceil(option.walk) + ' s Fußweg'
+    button.replaceChildren(heading, clock(option.launch), document.createElement('br'), distance)
+    if (option.selected) {
+      const remaining = Math.floor(option.seconds)
+      const timeLeft = Math.floor(remaining / 60) + ' min ' + (remaining % 60) + ' s'
+      const warning = option.seconds <= option.walk + 1 ? ' · Zeit zum Einsteigen knapp' : ''
+      label('boatTiming', 'Bis zur Abfahrt bei diesem Tempo · ' + timeLeft + warning)
+    }
+  }
+}
+boatButtons.forEach(
+  (button, i) =>
+    (button.onclick = () => {
+      if (running || loading || !game.canSwitchBoat || el('boatOptions').hidden) return
+      if (i !== game.boat) game.switchBoat()
+      mapStop.value = ''
+      drawPlan()
+      label('pausedGoal', game.target.text)
+      if (!storeNight(pauseKey)) label('saveStatus', 'Automatisches Speichern nicht möglich.')
+    }),
+)
+pace.addEventListener('change', () => {
+  if (!plan.hidden && game.canSwitchBoat) drawPlan()
+})
 function drawPlan() {
   const preview = forecastNight(game, mapTime.valueAsNumber)
   const future = preview.minutes > game.minutes
+  compareBoats(future)
   mapStop.hidden = future || game.aboard >= 0 || game.boat < 0
   const stop = mapStop.hidden || !mapStop.value ? undefined : stops[Number(mapStop.value)]
   mapPath = stop ? walkRoute(game.player, stop, game.minutes) : undefined
@@ -631,7 +670,7 @@ function pause() {
  <p>${check(game.jacket, 'Schwimmweste')} · ${check(game.bell, 'Nachbarn gewarnt')} · ${check(game.mustered, 'Sammelpunkt')} · ${check(game.aboard >= 0, 'Im Boot')}</p>` +
     (game.ended
       ? '<p>Hier endet deine fiktive Perspektive. Die Titanic sank am 15. April 1912 gegen 02:20 Uhr. Rund 1.500 Menschen verloren ihr Leben. Die Carpathia nahm Überlebende auf.</p>'
-      : '<p>' + game.target.text + '</p>')
+      : '<p id="pausedGoal">' + game.target.text + '</p>')
   if (game.ended && game.rowing && game.aboard >= 0) {
     const result = document.createElement('p')
     result.id = 'rowingResult'
@@ -1599,7 +1638,7 @@ function walk(dt: number) {
   if (game.aboard >= 0) return
   const p = game.player,
     goal = game.target
-  const speed = (2.65 * dt) / (1 + 2.8 * game.water)
+  const speed = (walkingSpeed * dt) / (1 + 2.8 * game.water)
   const forward = key('KeyW') + key('ArrowUp') - key('KeyS') - key('ArrowDown') + yStick + pad.move.y
   if (controls.turn) yaw -= xStick * dt * 2.1 * controls.speed
   const right = key('KeyD') - key('KeyA') + (controls.turn ? 0 : xStick) + pad.move.x

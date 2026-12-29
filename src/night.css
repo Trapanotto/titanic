@@ -1188,3 +1188,20 @@ footer {
     top: 216px;
   }
 }
+
+#boatOptions > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#boatOptions button {
+  font: 500 13px/1.5 Manrope, sans-serif;
+  padding: 8px 3px;
+}
+#boatOptions strong { display: block; }
+#boatOptions button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: #302b25;
+}
+#boatTiming { font-size: 13px; margin: 6px 0; }
