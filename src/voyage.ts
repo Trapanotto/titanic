@@ -196,7 +196,7 @@ export async function init(
   onTitle?: () => void,
   // Set as soon as the visitor asks for the film. It shows no rooms, so it does
   // not wait for them. They follow when somebody wants to walk.
-  haste: { film: boolean; recovering?: boolean } = { film: false },
+  haste: { film: boolean; recovering?: boolean; lazyRooms?: boolean } = { film: false },
 ) {
   const mb = (bytes: number) => (bytes / 1e6).toFixed(1).replace('.', ',')
   watchDownload((share, bytes, total) =>
@@ -212,11 +212,14 @@ export async function init(
   // The compact cast already has textured portraits. Skip the optional
   // sculpted heads entirely on the mobile low preset.
   const fast = compact && !high
-  if (!fast || haste.film) void freezeAhead()
+  // Keep desktop textures and quality settings on modest laptops, but build
+  // unseen rooms and the exterior only when visitors approach them.
+  const lazyRooms = fast || haste.lazyRooms
+  if (!lazyRooms || haste.film) void freezeAhead()
   const faces = fast ? undefined : likenesses(!high || compact, required)
   const [[small]] = await Promise.all([required, faces]).finally(() => watchDownload(undefined))
   // The rest is not in the title picture and must not hold it up.
-  const landing = fast ? [] : landingPictures()
+  const landing = lazyRooms ? [] : landingPictures()
   let fullSky: ImageBitmap | undefined
   let skyRequested = false
   report?.(41, 'Licht und Atlantik')
@@ -301,7 +304,7 @@ export async function init(
   const refreshDeckShadow = deckShadow(sun)
   const budget = new FrameBudget()
   scene.add(sun, sun.target, fill)
-  report?.(45, fast && !onTitle && !haste.film ? 'Innenbeleuchtung' : 'Schiff und Decks')
+  report?.(45, lazyRooms && !onTitle && !haste.film ? 'Innenbeleuchtung' : 'Schiff und Decks')
   if (report) await new Promise(requestAnimationFrame)
   const waves = splash(scene),
     water = atmosphere(scene, panorama),
@@ -318,7 +321,7 @@ export async function init(
     }
     return exterior
   }
-  if (!fast || onTitle || haste.film) {
+  if (!lazyRooms || onTitle || haste.film) {
     ensureExterior()
     report?.(50, 'Passagiere und Besatzung')
     if (report) await new Promise(requestAnimationFrame)
@@ -436,7 +439,7 @@ export async function init(
     if (!inside || d === 0 || d === 1) ensureExterior()
     const network = d < 0 ? undefined : passage(fresh, d, off, opened, taps, extra)
     const nextSalons = connected(id)
-      ? buildSalons(fresh, updates, fast)
+      ? buildSalons(fresh, updates, lazyRooms)
       : openings[id]
         ? aSuite(fresh, updates, id)
         : undefined
@@ -1285,7 +1288,7 @@ export async function init(
     if (!other || (other.id !== link.to && !other.salons?.rooms[link.to] && !other.network)) return
     const { root } = other
     if (
-      !fast &&
+      !lazyRooms &&
       !state.night &&
       (root === halls.root || root === bridge.root || (root === publicRooms.root && link.to === 'stairs'))
     )
@@ -1887,7 +1890,7 @@ export async function init(
       if (furnished) return true
       try {
         if (state.id && state.id !== 'orbit') start('orbit')
-        if (fast) {
+        if (lazyRooms) {
           // The normal fitting queue compiles the selected room on entry.
           // Never rehearse every doorway, mirror and deck before the first step.
           report?.(72, 'Holz und Verzierungen')

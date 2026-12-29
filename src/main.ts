@@ -1003,7 +1003,7 @@ function progress(value: number, stage: string, detail = '') {
 }
 let starting: ReturnType<typeof init> | undefined
 // The film does without the rooms, see voyage.ts.
-const haste = { film: false, recovering }
+const haste = { film: false, recovering, lazyRooms: limitedHardware() }
 // Ship and sea are drawn: show them with the menu, and let a slim bar count
 // the rooms. Whoever has already chosen a tour keeps the full screen.
 function titleReady() {
@@ -1027,7 +1027,7 @@ async function loadShip() {
   if (!starting) {
     progress(2, 'Bilder und Himmel')
     const mobile = onPhone()
-    const title = mobile && loading ? undefined : titleReady
+    const title = (mobile || haste.lazyRooms) && loading ? undefined : titleReady
     starting = import('./voyage.ts').then(({ init }) =>
       init(canvas, () => back(true), progress, initialQuality, title, haste),
     )
@@ -1165,7 +1165,7 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
     watchingStart = true
     markWalk(true)
   }
-  audio.wake(!world && onPhone())
+  audio.wake(!world && (onPhone() || haste.lazyRooms))
   const first = !hasEntered,
     film = id === 'film'
   haste.film = film

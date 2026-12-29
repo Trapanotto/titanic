@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({ channel: 'msedge' })
 try {
-  for (const phone of [false, true]) {
+  for (const phone of process.argv.includes('--laptop') ? [false] : [false, true]) {
     const p = await browser.newPage({
       isMobile: phone,
       hasTouch: phone,
@@ -12,9 +12,38 @@ try {
       Object.defineProperty(navigator, 'hardwareConcurrency', { value: 4 })
       Object.defineProperty(navigator, 'deviceMemory', { value: 4 })
     })
+    const errors = []
+    p.on('pageerror', (e) => errors.push(e.message))
     const urls = []
     p.on('request', (r) => urls.push(r.url()))
-    p.setDefaultTimeout(30000)
+    p.setDefaultTimeout(90000)
+    if (process.argv.includes('--throttle')) {
+      const client = await p.context().newCDPSession(p)
+      await client.send('Network.enable')
+      await client.send('Network.emulateNetworkConditions', {
+        offline: false,
+        latency: 80,
+        downloadThroughput: 625000,
+        uploadThroughput: 200000,
+      })
+    }
+    await p.addInitScript(() => {
+      for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+        const gl = WebGL2RenderingContext.prototype,
+          original = gl[name]
+        gl[name] = function (...args) {
+          const ret = original.apply(this, args)
+          if (
+            !window.firstOnscreen &&
+            this.canvas.id === 'world' &&
+            !document.querySelector('#hud').hidden &&
+            !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)
+          )
+            window.firstOnscreen = performance.now()
+          return ret
+        }
+      }
+    })
     await p.goto((process.env.URL || 'http://127.0.0.1:4188/') + (phone ? '?sparmodus=1' : ''))
     await p.waitForSelector('#home.preparing')
     await p.waitForLoadState('networkidle')
@@ -31,10 +60,32 @@ try {
       await p.waitForSelector('dialog[open]')
       await p.keyboard.press('Escape')
       await p.waitForSelector('dialog[open]', { state: 'hidden' })
+      await p.evaluate(() => {
+        window.walkStart = performance.now()
+      })
       await p.click('#home [data-action=tour]')
       await p.waitForSelector('#hud:visible')
       await p.waitForSelector('#fitting.show', { state: 'hidden' })
+      await p.waitForFunction(() => window.firstOnscreen && document.querySelector('#busy').hidden)
+      console.log(
+        'walk',
+        await p.evaluate(() => ({
+          ms: Math.round(window.firstOnscreen - window.walkStart),
+          resources: performance.getEntriesByType('resource').reduce((n, r) => n + r.encodedBodySize, 0),
+          heads: performance.getEntriesByType('resource').filter((r) => r.name.includes('/heads/')).length,
+        })),
+      )
       assert.match(await p.innerText('#location'), /Freitreppe/)
+      if (!phone) {
+        await p.keyboard.press('f')
+        await p.waitForSelector('#hud.outside')
+        await p.waitForSelector('#fitting.show', { state: 'hidden' })
+        await p.keyboard.press('f')
+        await p.waitForSelector('#hud.outside', { state: 'hidden' })
+        await p.waitForSelector('#fitting.show', { state: 'hidden' })
+        assert.match(await p.innerText('#location'), /Freitreppe/)
+      }
+      assert.deepEqual(errors, [])
     }
     await p.close()
   }
