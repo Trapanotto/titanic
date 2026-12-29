@@ -17,7 +17,7 @@ import { NightQuality, nightMode } from './nightQuality.ts'
 import { NightCues, nightLevels, soundCaption } from './nightAudio.ts'
 import { postcard, postcardInsets } from './nightPostcard.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
-import { boatOptions, forecastNight, nightMap } from './nightMap.ts'
+import { boatOptions, forecastNight, nightMap, rehearseRoute } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
 import {
   Night,
@@ -333,13 +333,36 @@ boatButtons.forEach(
       if (!storeNight(pauseKey)) label('saveStatus', 'Automatisches Speichern nicht möglich.')
     }),
 )
+const routeTrial = el('routeTrial') as HTMLDetailsElement
+const routeLeg = el('routeLeg') as HTMLSelectElement
+function drawTrial() {
+  if (!routeTrial.open || routeTrial.hidden) return
+  const { legs, boat, seconds, reason } = rehearseRoute(game, Number(pace.value))
+  const result =
+    boat >= 0 ? 'Einstieg an ' + (boat === 0 ? 'Backbord' : 'Steuerbord') : reason || 'Keine Route gefunden'
+  label('routeResult', result + ' · ca. ' + Math.round(seconds) + ' s Spielzeit')
+  routeLeg.replaceChildren(
+    ...legs.map((leg, i) => new Option(i + 1 + '. ' + clock(leg.at) + ' · ' + leg.action, String(i))),
+  )
+  function showLeg() {
+    const leg = legs[routeLeg.selectedIndex]
+    el('routeChart').innerHTML = leg
+      ? nightMap(leg.start, yaw, { name: leg.action, path: leg.path }).markup
+      : ''
+  }
+  routeLeg.onchange = showLeg
+  showLeg()
+}
+routeTrial.ontoggle = drawTrial
 pace.addEventListener('change', () => {
-  if (!plan.hidden && game.canSwitchBoat) drawPlan()
+  if (!plan.hidden && (game.canSwitchBoat || routeTrial.open)) drawPlan()
 })
 function drawPlan() {
   const preview = forecastNight(game, mapTime.valueAsNumber)
   const future = preview.minutes > game.minutes
   compareBoats(future)
+  routeTrial.hidden = future || game.aboard >= 0 || game.boat < 0
+  drawTrial()
   mapStop.hidden = future || game.aboard >= 0 || game.boat < 0
   const stop = mapStop.hidden || !mapStop.value ? undefined : stops[Number(mapStop.value)]
   mapPath = stop ? walkRoute(game.player, stop, game.minutes) : undefined
@@ -360,6 +383,7 @@ function drawPlan() {
   el('mapGuide').hidden = future || !chart.canGuide
 }
 function resetPlan() {
+  routeTrial.open = false
   mapStop.value = ''
   el('forecast').hidden = game.aboard >= 0
   const custom = new Option('Eigene Vorschau', '')

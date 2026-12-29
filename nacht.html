@@ -346,6 +346,13 @@
           <button id="mapNow" hidden>Zur aktuellen Zeit</button>
           <button id="mapGuide" class="gold" hidden>Weg folgen</button>
           <button id="mapResume">Zurück ins Spiel</button>
+          <details id="routeTrial" hidden>
+            <summary>Weg bis ins Boot simulieren</summary>
+            <p id="routeResult" role="status"></p>
+            <select id="routeLeg" aria-label="Etappe der Simulation"></select>
+            <div id="routeChart"></div>
+            <p>Schätzung mit „Weg folgen“ und einer Sekunde pro Aktion. Deine Position und die Bordzeit bleiben unverändert.</p>
+          </details>
         </details>
         <div id="options">
           <label for="pace">Dauer der gesamten Nacht</label>

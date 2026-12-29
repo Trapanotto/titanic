@@ -202,3 +202,44 @@ export function nightMap(game: Night, yaw: number, custom?: { name: string; path
  ${legend}<p>${targetMark ? '◎ ' : ''}${instruction}</p>`
   return { markup, canGuide }
 }
+
+// Follow the same steering, flooding and departure rules as assisted walking.
+// One second per interaction approximates reaction time, excluding pauses.
+export function rehearseRoute(game: Night, duration: number) {
+  const copy = copyNight(game)
+  copy.duration = duration
+  const legs: { start: Night; path: Point[]; action: string; at: number; seconds: number }[] = []
+  let seconds = 0
+  let reason = ''
+  for (let leg = 0; leg < 10 && copy.aboard < 0 && !copy.ended && copy.boat >= 0; leg++) {
+    const start = copyNight(copy)
+    const path: Point[] = []
+    const tick = 0.1
+    for (let i = 0; i < 1200 && !copy.target.action && !copy.ended && copy.boat >= 0; i++) {
+      copy.advance(tick)
+      seconds += tick
+      if (copy.ended || copy.boat < 0) break
+      const { dx, dz } = copy.guidance()
+      const scale = (walkingSpeed * tick) / ((1 + 2.8 * copy.water) * Math.max(1, Math.hypot(dx, dz)))
+      const { x, z } = copy.player
+      copy.move(dx * scale, dz * scale)
+      if (Math.hypot(copy.player.x - x, copy.player.z - z) < 0.0001) break
+      path.push({ ...copy.player })
+    }
+    const action = copy.target.action
+    if (action && !copy.ended) {
+      copy.advance(1)
+      seconds++
+    }
+    if (copy.ended || copy.boat < 0 || !action || action !== copy.target.action) {
+      reason =
+        copy.ended ||
+        (copy.boat < 0 ? 'Das letzte Boot hat abgelegt' : action ? 'Ziel hat sich geändert' : 'Weg blockiert')
+      legs.push({ start, path, action: reason, at: copy.minutes, seconds })
+      break
+    }
+    legs.push({ start, path, action, at: copy.minutes, seconds })
+    copy.act()
+  }
+  return { legs, boat: copy.aboard, seconds, reason }
+}
