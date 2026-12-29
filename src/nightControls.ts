@@ -2,6 +2,7 @@ export function nightControls(raw: unknown) {
   const stored = raw as Record<string, unknown> | null
   const speed = stored?.speed
   return {
+    walk: stored?.walk === true,
     right: stored?.right === true,
     turn: stored?.turn === true,
     large: stored?.large === true,

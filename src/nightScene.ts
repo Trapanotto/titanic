@@ -1,3 +1,4 @@
+import { floorHit } from './nightWalk.ts'
 import { distantSteamer } from './nightSteamer.ts'
 import { nightRatio, type NightQuality } from './nightQuality.ts'
 import { climb, signalDuration } from './signalTiming.ts'
@@ -550,7 +551,17 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   let ratio = 0,
     width = 0,
     heightPx = 0
-  return (
+  const footstep = new T.Mesh(
+    new T.RingGeometry(0.17, 0.21, 32).rotateX(-half),
+    new T.MeshBasicMaterial({ color: 0x81ffee, side: T.DoubleSide }),
+  )
+  ship.add(footstep)
+  function pickFloor(x: number, y: number) {
+    ray.setFromCamera(new T.Vector2((2 * x) / width - 1, 1 - (2 * y) / heightPx), camera)
+    const local = ray.ray.clone().applyMatrix4(waves.toShip.value)
+    return floorHit(local.origin, local.direction)
+  }
+  const render = (
     game: Night,
     yaw: number,
     pitch: number,
@@ -561,6 +572,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     photoZoom?: number,
     optics?: { zoom: number; aim: boolean; aligned: boolean; check: boolean },
     dawn = -1,
+    destination?: { x: number; z: number },
   ) => {
     const opticalZoom = optics?.zoom ?? 1
     const scale = nightRatio(devicePixelRatio, photoZoom ? 'sharp' : quality.mode, quality.level)
@@ -632,6 +644,13 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     letter.visible = game.letter === 'desk'
     jacket.visible = !game.jacket
     barrier.visible = game.minutes >= closedAt
+    footstep.visible = !!destination
+    if (destination)
+      footstep.position.set(
+        destination.x,
+        Math.max(floor(destination.z) + 0.06, 0.075 - height - destination.z * trim - destination.x * roll),
+        destination.z,
+      )
     const target = game.target
     marker.visible = !photoZoom && game.aboard < 0 && game.boat >= 0
     marker.position.set(
@@ -770,4 +789,5 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     renderer.render(scene, camera)
     return camera.rotation
   }
+  return Object.assign(render, { pickFloor })
 }

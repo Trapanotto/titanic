@@ -1,3 +1,4 @@
+import { walkableLine } from './nightWalk.ts'
 import { LampSignal, distress } from './nightMorse.ts'
 import { sketchArt } from './nightSketch.ts'
 import { NightReplay } from './nightReplay.ts'
@@ -144,7 +145,7 @@ function mix(dt: number) {
 }
 const controlKey = 'night.controls.v1'
 const controls = nightControls(readLocal(controlKey))
-const switches = ['right', 'large', 'turn', 'tap'] as const
+const switches = ['walk', 'right', 'large', 'turn', 'tap'] as const
 for (const key of switches) {
   const input = el(key + 'Stick') as HTMLInputElement
   input.checked = controls[key]
@@ -182,7 +183,11 @@ let xStick = 0,
   look = -1,
   lastX = 0,
   lastY = 0
-function auto(on: boolean) {
+let destination: Night['player'] | undefined
+let floorTap: { x: number; y: number; start: number } | undefined
+function auto(on: boolean, point?: Night['player']) {
+  floorTap = undefined
+  destination = point
   if (on) watchingSince = undefined
   assist = on
   el('assist').setAttribute('aria-pressed', String(on))
@@ -1115,6 +1120,17 @@ window.addEventListener('resize', () => {
 })
 canvas.onpointerdown = (e) => {
   if (look !== -1) return
+  if (
+    controls.walk &&
+    running &&
+    !optics &&
+    watchingSince === undefined &&
+    thumb === -1 &&
+    game.aboard < 0 &&
+    game.boat >= 0 &&
+    e.button === 0
+  )
+    floorTap = { x: e.clientX, y: e.clientY, start: e.timeStamp }
   watchingSince = undefined
   tap = undefined
   look = e.pointerId
@@ -1124,6 +1140,10 @@ canvas.onpointerdown = (e) => {
 }
 canvas.onpointermove = (e) => {
   if (e.pointerId !== look || message) return
+  if (floorTap) {
+    if (Math.hypot(e.clientX - floorTap.x, e.clientY - floorTap.y) <= 8) return
+    floorTap = undefined
+  }
   const dx = (e.clientX - lastX) * 0.005 * controls.speed
   const dy = (e.clientY - lastY) * 0.004 * controls.speed
   if (morning) {
@@ -1143,7 +1163,21 @@ canvas.onpointermove = (e) => {
   lastX = e.clientX
   lastY = e.clientY
 }
+canvas.onpointerup = (e) => {
+  if (e.pointerId !== look || !floorTap || !draw || !running) return
+  const { x, y, start } = floorTap
+  floorTap = undefined
+  if (e.timeStamp - start > 420 || Math.hypot(e.clientX - x, e.clientY - y) > 8) return
+  const point = draw.pickFloor(x, y)
+  if (point && walkableLine(game.player, point, game.minutes)) auto(true, point)
+  else {
+    auto(false)
+    caption = 'Kein freier Weg · Näher auf den Boden tippen'
+    captionUntil = time + 2
+  }
+}
 canvas.onlostpointercapture = () => {
+  floorTap = undefined
   look = -1
 }
 const key = (name: string) => Number(keys.has(name))
@@ -1165,7 +1199,18 @@ function walk(dt: number) {
   const right = key('KeyD') - key('KeyA') + (controls.turn ? 0 : xStick)
   let dx = right * Math.cos(yaw) - forward * Math.sin(yaw),
     dz = -forward * Math.cos(yaw) - right * Math.sin(yaw)
-  if (assist) {
+  if (destination) {
+    dx = destination.x - p.x
+    dz = destination.z - p.z
+    const length = Math.hypot(dx, dz)
+    if (length < 0.09 || game.boat < 0 || !walkableLine(p, destination, game.minutes)) {
+      auto(false)
+      return
+    }
+    const stride = Math.max(length, speed)
+    dx /= stride
+    dz /= stride
+  } else if (assist) {
     if (goal.action || game.boat < 0) {
       auto(false)
       return
@@ -1303,6 +1348,8 @@ function frame(now: number) {
     watchingSince,
     undefined,
     optics,
+    -1,
+    destination,
   )
   if (optics) {
     if (optics.aim) {
