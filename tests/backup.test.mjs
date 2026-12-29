@@ -1,3 +1,5 @@
+import { startScene } from '../src/nightStarts.ts'
+import { nightSave, restoreNight } from '../src/nightSave.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { currentProgress, encodeProgress, decodeProgress, replaceProgress } from '../src/backup.ts'
@@ -77,4 +79,59 @@ test('Phase 1 files keep all stamps and start the new assignments empty', () => 
   assert.equal(loaded.missions.uhr.done, false)
   delete old.data.missions.wache
   assert.throws(() => decodeProgress(JSON.stringify(old)))
+})
+
+function nightSlot(id) {
+  const { game, ...view } = startScene(id, 30)
+  return nightSave(game, view)
+}
+
+test('Night saves, paused boat and scene badges survive device transfer', () => {
+  const data = fixture()
+  data['night.v1'] = nightSlot('library')
+  data['night.pause.v1'] = nightSlot('boat')
+  data['night.scenes.v1'] = ['library', 'boat']
+  const text = encodeProgress(data)
+  assert.equal(JSON.parse(text).version, 3)
+  const loaded = decodeProgress(text)
+  assert.deepEqual(loaded['night.v1'], data['night.v1'])
+  assert.equal(restoreNight(loaded['night.pause.v1']).game.aboard, 0)
+  assert.deepEqual(loaded['night.scenes.v1'], ['library', 'boat'])
+  for (const mutate of [
+    (v) => (v.version = 2),
+    (v) => (v.data['night.v1'].x = 200),
+    (v) => v.data['night.pause.v1'].journal.push({ key: 'bad', at: 0 }),
+    (v) => v.data['night.scenes.v1'].push('bogus'),
+  ]) {
+    const raw = JSON.parse(text)
+    mutate(raw)
+    assert.throws(() => decodeProgress(JSON.stringify(raw)))
+  }
+})
+
+test('Older files and missing slots keep local night progress, failed imports roll back', () => {
+  const original = new Map([
+    ['titanic.1912.night.v1', 'manual'],
+    ['titanic.1912.night.pause.v1', 'pause'],
+  ])
+  const store = new Map(original)
+  const port = {
+    getItem: (k) => store.get(k) ?? null,
+    removeItem: (k) => store.delete(k),
+    setItem: (k, v) => {
+      if (k.endsWith('night.scenes.v1')) throw Error('full')
+      store.set(k, v)
+    },
+  }
+  const data = fixture()
+  data['night.v1'] = nightSlot('deck')
+  data['night.scenes.v1'] = ['deck']
+  assert.throws(() => replaceProgress(port, data), /full/)
+  assert.deepEqual(store, original)
+  replaceProgress(port, decodeProgress(encodeProgress(fixture())))
+  assert.equal(store.get('titanic.1912.night.v1'), 'manual')
+  delete data['night.scenes.v1']
+  replaceProgress(port, decodeProgress(encodeProgress(data)))
+  assert.equal(store.get('titanic.1912.night.pause.v1'), 'pause')
+  assert.equal(JSON.parse(store.get('titanic.1912.night.v1')).minutes, 58)
 })

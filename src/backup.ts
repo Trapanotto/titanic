@@ -1,3 +1,6 @@
+import { clock } from './night.ts'
+import { nightSave, restoreNight } from './nightSave.ts'
+import { sceneIds } from './nightStarts.ts'
 import { restoreTravels } from './travel.ts'
 import { restorePlan, destinationId } from './directory.ts'
 import { pinData, restorePins } from './floorChart.ts'
@@ -9,7 +12,28 @@ import { rememberTour, restoreTour } from './tourMemory.ts'
 const format = 'titanic.1912'
 const limit = 2 * 1024 * 1024
 const keys = ['view', 'missions', 'draft', 'journal', 'pins', 'travels'] as const
-type Fields = Record<(typeof keys)[number], unknown>
+const nightKeys = ['night.v1', 'night.pause.v1', 'night.scenes.v1'] as const
+type Fields = Record<(typeof keys)[number], unknown> & Partial<Record<(typeof nightKeys)[number], unknown>>
+
+function cleanNight(data: Fields) {
+  const result: {
+    'night.v1'?: ReturnType<typeof nightSave>
+    'night.pause.v1'?: ReturnType<typeof nightSave>
+    'night.scenes.v1'?: typeof sceneIds
+  } = {}
+  for (const key of ['night.v1', 'night.pause.v1'] as const) {
+    const restored = restoreNight(data[key])
+    if (!restored) continue
+    const { game, yaw, pitch, lantern } = restored
+    result[key] = nightSave(game, { yaw, pitch, lantern })
+  }
+  const scenes = data['night.scenes.v1']
+  if (Array.isArray(scenes)) {
+    const completed = sceneIds.filter((id) => scenes.includes(id))
+    if (completed.length) result['night.scenes.v1'] = completed
+  }
+  return result
+}
 
 // Only transfer progress. The other device keeps its own performance and
 // accessibility settings. Rebuild catalogue references rather than trusting labels.
@@ -21,6 +45,7 @@ function clean(data: Fields) {
   const missions = new MissionBook(data.missions)
   if (!data.missions && position) missions.save(tour, position)
   return {
+    ...cleanNight(data),
     travels,
     view: position ? { ...position, tour: rememberTour(tour, pins) } : null,
     missions: missions.data(),
@@ -32,6 +57,7 @@ function clean(data: Fields) {
 type Progress = ReturnType<typeof clean>
 export function currentProgress() {
   return clean({
+    ...Object.fromEntries(nightKeys.map((key) => [key, readLocal(key)])),
     travels: readLocal('travels'),
     view: readLocal('view'),
     missions: readLocal('missions'),
@@ -41,7 +67,8 @@ export function currentProgress() {
   })
 }
 export function encodeProgress(data: Progress) {
-  const text = JSON.stringify({ format, version: 2, data })
+  const version = nightKeys.some((key) => data[key] !== undefined) ? 3 : 2
+  const text = JSON.stringify({ format, version, data })
   if (new Blob([text]).size > limit) throw Error('Die Sicherung ist größer als 2 MB.')
   return text
 }
@@ -49,8 +76,9 @@ export function encodeProgress(data: Progress) {
 export function decodeProgress(text: string) {
   if (text.length > limit) throw Error()
   const raw = JSON.parse(text)
-  if (raw?.format !== format || ![1, 2].includes(raw.version) || !raw.data || typeof raw.data !== 'object')
+  if (raw?.format !== format || ![1, 2, 3].includes(raw.version) || !raw.data || typeof raw.data !== 'object')
     throw Error()
+  if ((raw.version === 3) !== nightKeys.some((key) => Object.hasOwn(raw.data, key))) throw Error()
   if (raw.version === 1) {
     if (Object.hasOwn(raw.data, 'travels')) throw Error()
     raw.data.travels = {}
@@ -89,7 +117,9 @@ export function replaceProgress(
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
   data: Progress,
 ) {
-  const writes = keys.map((k) => ({
+  // Missing night slots, including those absent from legacy exports, stay untouched.
+  const included = [...keys, ...nightKeys.filter((key) => data[key] !== undefined)]
+  const writes = included.map((k) => ({
     key: storagePrefix + k,
     before: storage.getItem(storagePrefix + k),
     after: JSON.stringify(data[k]),
@@ -111,7 +141,7 @@ export function replaceProgress(
 
 export const backupPanel = `<small>R.M.S. Titanic</small><h2 id="modalTitle">Spielstand</h2>
 <section id="backup">
-<p>Dein Fortschritt liegt in diesem Browser. Zum Gerätewechsel speicherst du ihn als Datei und öffnest sie auf dem anderen Gerät.</p>
+<p>Die Datei enthält Rundgang, Reisen und vorhandene Spielstände und Szenen aus „Die letzte Nacht“. Fotos bleiben im Browser. Lade sie im Fotoalbum einzeln als PNG herunter.</p>
 <strong>Auf diesem Gerät</strong><p id="backup-now"></p>
 <button id="backup-save">Spielstand herunterladen</button>
 <button id="backup-open">JSON-Datei auswählen</button>
@@ -119,7 +149,7 @@ export const backupPanel = `<small>R.M.S. Titanic</small><h2 id="modalTitle">Spi
 <div role="status" id="backup-info"></div>
 <div id="backup-check" hidden>
 <strong>Aus der Datei</strong><p id="backup-next"></p>
-<p>Der Import ersetzt den lokalen Fortschritt und lädt das Spiel neu. Sichere vorher deinen bisherigen Spielstand. Grafik, Ton und Bedienung bleiben unverändert.</p>
+<p>Der Import ersetzt den Rundgang, die Reisen und nur die aufgeführten Nachtstände. Danach lädt das Spiel neu. Sichere vorher deinen bisherigen Spielstand. Grafik, Ton und Bedienung bleiben unverändert.</p>
 <button id="backup-apply">Spielstand ersetzen</button>
 <button id="backup-cancel">Abbrechen</button>
 </div></section>`
@@ -134,6 +164,9 @@ function summary(data: Progress) {
     data.journal.length + ' Erlebnisse',
     data.pins.length + ' Markierungen',
     data.draft.length + ' geplante Ziele',
+    ...(data['night.v1'] ? ['Nacht manuell ' + clock(data['night.v1'].minutes)] : []),
+    ...(data['night.pause.v1'] ? ['Letzte Pause ' + clock(data['night.pause.v1'].minutes)] : []),
+    ...(data['night.scenes.v1'] ? [data['night.scenes.v1'].length + ' Nachtszenen'] : []),
   ].join(' · ')
 }
 
