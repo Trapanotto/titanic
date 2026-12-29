@@ -1,3 +1,4 @@
+import { picturePass } from './picturePass.ts'
 import { pictureBoat } from './pictureBoat.ts'
 import { pictureClock } from './pictureClock.ts'
 import { pictureDining } from './pictureDining.ts'
@@ -183,9 +184,13 @@ next.onclick = () => {
   show()
 }
 show()
+const stamp = picturePass((index) => {
+  current = index
+  show()
+})
 pictureSounds(get('quiz') as HTMLButtonElement)
-pictureRadio(get('radioOpen'))
-pictureHelm(get('helmOpen'))
-pictureDining(get('diningOpen'))
-pictureClock(get('clockOpen'))
-pictureBoat(get('boatOpen'))
+pictureRadio(get('radioOpen'), () => stamp('radio'))
+pictureHelm(get('helmOpen'), () => stamp('helm'))
+pictureDining(get('diningOpen'), () => stamp('dining'))
+pictureClock(get('clockOpen'), () => stamp('clock'))
+pictureBoat(get('boatOpen'), () => stamp('boat'))

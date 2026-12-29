@@ -11,6 +11,25 @@
     main {width:min(96%,820px);margin:auto;padding:16px 8px}
     header,nav {display:flex;align-items:center;justify-content:space-between;gap:8px}
     header a {display:inline-flex;align-items:center;min-height:44px}
+    #passOpen {padding:2px 8px;font-size:13px;line-height:1.35}
+    #passLabel {color:#ebcc93;display:block;font-weight:600}
+    #pass {background:#f5e7ca;color:#193448;border:5px double #95754a}
+    #pass h2 {text-align:center;margin:0;letter-spacing:.05em}
+    #passStatus {text-align:center;font-size:15px;margin:6px 0}
+    #passList {display:grid;margin-bottom:10px}
+    #passList button {display:flex;align-items:center;gap:12px;background:transparent;border:0;border-bottom:1px dashed #977547;border-radius:0;text-align:left;font-size:14px;padding:6px}
+    #passList strong {font:20px Georgia}
+    #passList button span:last-child {margin-left:auto;font-size:24px}
+    .seal {display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px dashed #86633f}
+    .earned .seal {border:4px double #126256;font-size:23px;font-weight:bold;color:#126256;transform:rotate(-12deg)}
+    #passClose {width:100%;color:#f5e7ca}
+    .stamped::after {content:' ✓';color:#91e6df}
+    @media(max-height:510px) and (orientation:landscape){
+      #passList {grid-template-columns:1fr 1fr;gap:0 12px}
+      #passList button {padding:3px;gap:5px;font-size:13px}
+      #passList strong {font-size:17px}
+      #pass[open] {width:min(95%,680px);padding:6px}
+    }
     #rose {touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair;display:block;width:min(100%,245px,34dvh);margin:0 auto}
     #rose.finished {cursor:default;touch-action:auto}
     #helmOrder {min-height:3em}
@@ -159,7 +178,7 @@
 </head>
 <body>
 <main>
-  <header><a href="./">← Hauptmenü</a><button id="quiz" aria-haspopup="dialog">Hörquiz</button><span id="score"></span></header>
+  <header><a href="./">← Hauptmenü</a><button id="quiz" aria-haspopup="dialog">Hörquiz</button><button id="passOpen" aria-haspopup="dialog"><span id="passLabel">Bordpass</span><span id="score"></span></button></header>
   <button id="view" aria-label="Detail im Bild finden"><span id="loadState" role="status">Bild wird geladen …</span><span id="slide"><img id="scene" alt="" draggable="false"><span id="ring" hidden></span></span></button>
   <div id="stops" role="group" aria-label="Station auswählen"></div>
   <section aria-live="polite">
@@ -269,6 +288,12 @@
   <div id="falls"><button id="bow"></button><button id="stern"></button></div>
   <p id="fallStatus" role="status"></p>
   <nav><button id="fallClose">Schließen</button><button id="fallUndo">Zurück</button><button id="fallTip">Tipp</button><button id="fallNext" hidden>Weiter</button></nav>
+</dialog>
+<dialog id="pass" aria-labelledby="passTitle">
+  <h2 id="passTitle">Bordpass · Titanic</h2>
+  <p id="passStatus"></p>
+  <div id="passList"></div>
+  <button id="passClose">Schließen</button>
 </dialog>
 <script type="module" src="./src/pictureWalk.ts"></script>
 </body>

@@ -1,5 +1,5 @@
 import { descents, lowering, type End } from './davits.ts'
-export function pictureBoat(open: HTMLElement) {
+export function pictureBoat(open: HTMLElement, completeWatch: () => void) {
   const panel = document.querySelector<HTMLDialogElement>('#davits')!
   const get = (id: string) => panel.querySelector<HTMLElement>('#' + id)!
   const button = (id: string) => panel.querySelector<HTMLButtonElement>('#' + id)!
@@ -60,6 +60,7 @@ export function pictureBoat(open: HTMLElement) {
     } catch {
       // Continue without persistence.
     }
+    if (landed && level === descents.length - 1) completeWatch()
     get('fallTitle').textContent = 'Bootswache · ' + (level + 1) + ' / ' + descents.length
     const y = (end: End) => 40 + (120 * depth[end]) / total
     for (const end of ends) {

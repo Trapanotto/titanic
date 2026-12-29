@@ -18,7 +18,7 @@ const printed = (code: string) => code.replaceAll('.', '•').replaceAll('-', '�
 
 const spoken = (code: string) => [...code].map((m) => (m === '.' ? 'kurz' : 'lang')).join(' ')
 
-export function pictureRadio(open: HTMLElement) {
+export function pictureRadio(open: HTMLElement, completeWatch: () => void) {
   const panel = document.querySelector<HTMLDialogElement>('#radio')!
   const keys = panel.querySelector<HTMLElement>('#radioKeys')!
   const tape = panel.querySelector<HTMLElement>('#tape')!
@@ -82,6 +82,7 @@ export function pictureRadio(open: HTMLElement) {
     const [word, result] = messages[round]
     const complete = decoded === word
     panel.querySelector('h2')!.textContent = 'Funkdienst · ' + (round + 1) + ' / 3'
+    if (complete && round === messages.length - 1) completeWatch()
     ear.setAttribute('aria-pressed', String(listening))
     quiet.setAttribute('aria-pressed', String(muted))
     ear.disabled = complete

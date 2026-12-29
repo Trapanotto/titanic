@@ -6,7 +6,7 @@ const orders = [
 ] as const
 const degrees = (value: number) => String(value).padStart(3, '0') + '°'
 
-export function pictureHelm(open: HTMLElement) {
+export function pictureHelm(open: HTMLElement, completeWatch: () => void) {
   const panel = document.querySelector<HTMLDialogElement>('#helm')!
   const get = (id: string) => panel.querySelector<HTMLElement>('#' + id)!
   const rose = panel.querySelector<SVGSVGElement>('#rose')!
@@ -55,6 +55,7 @@ export function pictureHelm(open: HTMLElement) {
   ).join('')
   function draw() {
     const complete = round === orders.length
+    if (complete) completeWatch()
     get('helmTitle').textContent = complete
       ? 'Wache beendet'
       : 'Ruderwache · ' + (round + 1) + ' / ' + orders.length

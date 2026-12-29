@@ -1,6 +1,6 @@
 import { guests, clues, dessertClues, conflicts } from './diningPlan.ts'
 
-export function pictureDining(open: HTMLElement) {
+export function pictureDining(open: HTMLElement, completeWatch: () => void) {
   const panel = document.querySelector<HTMLDialogElement>('#dining')!
   const get = (id: string) => panel.querySelector<HTMLElement>('#' + id)!
   const check = panel.querySelector<HTMLButtonElement>('#checkTable')!
@@ -73,6 +73,7 @@ export function pictureDining(open: HTMLElement) {
       button.disabled = solved
     })
     if (changed) list.forEach((li) => li.classList.remove('miss'))
+    if (solved && dessert) completeWatch()
     check.textContent = solved ? (dessert ? 'Noch mal' : 'Dessert') : 'Prüfen'
     undo.disabled = solved || !history.length
     status.textContent = solved

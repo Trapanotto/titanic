@@ -1,5 +1,5 @@
 import { presets, remaining, wind, type Dials } from './clockwork.ts'
-export function pictureClock(open: HTMLElement) {
+export function pictureClock(open: HTMLElement, completeWatch: () => void) {
   const panel = document.querySelector<HTMLDialogElement>('#clockwork')!
   const get = (id: string) => panel.querySelector<HTMLElement>('#' + id)!
   const keyButtons = Array.from(panel.querySelectorAll<HTMLButtonElement>('#windKeys button'))
@@ -57,6 +57,7 @@ export function pictureClock(open: HTMLElement) {
     get('clockFaces').classList.toggle('turning', !!direction)
     if (!direction) angles = [...state]
     const solved = state.every((v) => v === 0)
+    if (solved && level === presets.length - 1) completeWatch()
     get('windTitle').textContent = 'Uhrwerk · ' + (level + 1) + ' / ' + presets.length
     dials.forEach((dial, i) => {
       if (((angles[i] % 4) + 4) % 4 !== state[i]) angles[i] += direction
