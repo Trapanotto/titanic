@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { Night } from '../src/night.ts'
@@ -34,6 +35,18 @@ try {
   await p.focus('#daybreak')
   await p.keyboard.press('End')
   assert.equal(await p.inputValue('#daybreak'), '100')
+  await p.tap('#dawnPlay')
+  await p.waitForFunction(() => document.querySelector('#daybreak').valueAsNumber < 10)
+  await p.setViewportSize({ width: 320, height: 640 })
+  const download = p.waitForEvent('download')
+  await p.tap('#dawnCard')
+  const image = await download
+  assert.equal(image.suggestedFilename(), 'Titanic-Morgengrauen.png')
+  const png = await readFile(await image.path())
+  assert.equal(png.readUInt32BE(16), 320)
+  assert.equal(png.readUInt32BE(20), 640)
+  assert.ok(png.length > 15000)
+  assert.equal(await p.getAttribute('#dawnPlay', 'aria-pressed'), 'false')
   await p.tap('#dawnBack')
   await p.waitForSelector('#summary:visible')
   assert.deepEqual(errors, [])

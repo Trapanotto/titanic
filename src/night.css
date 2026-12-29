@@ -929,3 +929,32 @@ footer {
   accent-color: var(--gold);
   width: min(36vw, 180px);
 }
+.dawnActions {
+  display: flex;
+  gap: 6px;
+}
+#dawnStatus:empty {
+  display: none;
+}
+#dawnStatus {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  padding: 5px 12px;
+  background: var(--glass);
+  font-size: 13px;
+  border-radius: 6px;
+}
+@media (max-width: 960px), (max-height: 520px) {
+  #dawnBar {
+    padding: 8px;
+    gap: 6px 12px;
+  }
+  .dawnActions button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  #dawnBar small {
+    width: 100%;
+    text-align: center;
+  }
+}

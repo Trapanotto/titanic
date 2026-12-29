@@ -2,7 +2,7 @@ import { area, clock, type Night } from './night.ts'
 
 // Compose the preview and download on the same surface. No extra render
 // target is allocated during normal play.
-export function postcard(source: HTMLCanvasElement, card: HTMLCanvasElement, game: Night) {
+export function postcard(source: HTMLCanvasElement, card: HTMLCanvasElement, game: Night, morning = false) {
   const { width: w, height: h } = source
   if (card.width !== w) card.width = w
   if (card.height !== h) card.height = h
@@ -21,7 +21,9 @@ export function postcard(source: HTMLCanvasElement, card: HTMLCanvasElement, gam
   const place = game.aboard >= 0 ? 'Rettungsboot' : area(game.player.z)
   ctx.font = 13 * unit + 'px Georgia, serif'
   ctx.fillText(
-    place + '   •   ' + day + ' April 1912   •   ' + clock(game.minutes) + ' Uhr',
+    morning
+      ? 'Im Rettungsboot   •   15. April 1912   •   Morgengrauen'
+      : place + '   •   ' + day + ' April 1912   •   ' + clock(game.minutes) + ' Uhr',
     w / 2,
     48 * unit,
     w - 4 * edge,
@@ -33,7 +35,7 @@ export function postcard(source: HTMLCanvasElement, card: HTMLCanvasElement, gam
   ctx.strokeRect(edge - 2 * unit, band - 2 * unit, width + 4 * unit, height + 4 * unit)
   // Centre crop to keep the original projection and proportions.
   const scale = Math.max(width / w, height / h)
-  ctx.filter = 'grayscale(1) sepia(0.65) brightness(1.2)'
+  ctx.filter = morning ? 'none' : 'grayscale(1) sepia(0.65) brightness(1.2)'
   ctx.drawImage(
     source,
     (w - width / scale) / 2,

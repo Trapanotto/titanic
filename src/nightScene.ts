@@ -202,7 +202,19 @@ function ocean(scene: T.Scene) {
       fragmentShader: `
       varying vec3 direction;
       uniform float dawn;
- uniform float flareLight;
+      uniform float t;
+      uniform float flareLight;
+      float cloudHash(vec2 p){
+        vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+        q+=dot(q,q.yzx+33.33);
+        return fract((q.x+q.y)*q.z);
+      }
+      float cloudNoise(vec2 p){
+        vec2 i=floor(p), f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(cloudHash(i),cloudHash(i+vec2(1.,0.)),f.x),
+                   mix(cloudHash(i+vec2(0.,1.)),cloudHash(i+1.),f.x),f.y);
+      }
       uniform vec3 flareOrigin;
       void main(){
         vec3 d=normalize(direction);
@@ -220,6 +232,10 @@ function ocean(scene: T.Scene) {
           sky=mix(zenith,rim,exp(-max(0.,d.y)*5.));
           sky+=vec3(1.,.49,.18)*pow(glow,32.)*(.25+dawn);
           sky+=vec3(2.,1.9,1.3)*(1.-smoothstep(.018,.021,length(d-sun)));
+          vec2 uv=d.xz/(.08+max(d.y,0.))*vec2(1.6,3.8)+vec2(.012*t+dawn,0.);
+          float cloud=.55*cloudNoise(uv)+.29*cloudNoise(uv*2.2)+.16*cloudNoise(uv*5.1);
+          vec3 tint=mix(zenith*.75,rim*1.3,pow(glow,6.));
+          sky=mix(sky,tint,smoothstep(.44,.8,cloud)*smoothstep(.012,.17,d.y)*.65);
         }
         gl_FragColor=vec4(sky,1.);
         #include <colorspace_fragment>

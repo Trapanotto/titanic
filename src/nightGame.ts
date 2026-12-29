@@ -809,23 +809,27 @@ window.addEventListener('resize', () => {
 el('photoSave').onclick = () => {
   // Capture in the same task as rendering, without preserving the WebGL buffer during play.
   renderPhoto()
+  downloadImage(photoCard.checked ? card : canvas, clock(game.minutes).replace(':', ''), 'photoStatus')
+}
+function downloadImage(output: HTMLCanvasElement, name: string, status: string) {
   const link = document.createElement('a')
-  link.download = 'Titanic-' + clock(game.minutes).replace(':', '') + '.png'
-  const output = photoCard.checked ? card : canvas
+  link.download = 'Titanic-' + name + '.png'
   const dimensions = output.width + ' × ' + output.height
   output.toBlob((blob) => {
     if (!blob) {
-      el('photoStatus').textContent = 'Foto konnte nicht erstellt werden.'
+      el(status).textContent = 'Foto konnte nicht erstellt werden.'
       return
     }
     link.href = URL.createObjectURL(blob)
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-    el('photoStatus').textContent = 'Foto erstellt · ' + dimensions
+    el(status).textContent = 'Foto erstellt · ' + dimensions
   })
 }
 const daybreak = el('daybreak') as HTMLInputElement
-let morning: { yaw: number; pitch: number; start: number; previous: number } | undefined
+let morning:
+  | { yaw: number; pitch: number; start: number; previous: number; playback: boolean; progress: number }
+  | undefined
 function morningFrame(now: number) {
   if (!morning || !draw) return
   if (quality.present(now)) {
@@ -833,24 +837,59 @@ function morningFrame(now: number) {
     morning.previous = now
     morning.yaw += (key('ArrowLeft') - key('ArrowRight')) * dt
     morning.pitch = clamp(morning.pitch + (key('ArrowUp') - key('ArrowDown')) * dt, -1.35, 1.35)
-    draw(
-      game,
-      morning.yaw,
-      morning.pitch,
-      (now - morning.start) / 1000,
-      0,
-      false,
-      undefined,
-      undefined,
-      undefined,
-      daybreak.valueAsNumber / 100,
-    )
+    if (morning.playback) {
+      morning.progress = Math.min(100, morning.progress + dt * 3)
+      daybreak.valueAsNumber = morning.progress
+      if (morning.progress >= 100) setPlayback(false)
+    }
+    const sun = daybreak.valueAsNumber / 100
+    if (sound.checked && preferences.ambience) {
+      const levels = [0, 0.16 * (1 - sun), 0.28 + 0.04 * Math.sin((now - morning.start) / 2600), 0.12 * sun]
+      ambience.forEach((audio, i) => {
+        audio.volume += (levels[i] * preferences.ambience - audio.volume) * (1 - Math.exp(-2 * dt))
+      })
+    }
+    renderMorning(now)
   }
   animation = requestAnimationFrame(morningFrame)
+}
+function renderMorning(now: number) {
+  if (!morning || !draw) return
+  draw(
+    game,
+    morning.yaw,
+    morning.pitch,
+    (now - morning.start) / 1000,
+    0,
+    false,
+    undefined,
+    undefined,
+    undefined,
+    daybreak.valueAsNumber / 100,
+  )
+}
+function setPlayback(playback: boolean) {
+  if (!morning) return
+  morning.playback = playback
+  morning.progress = daybreak.valueAsNumber
+  if (playback && morning.progress >= 100) morning.progress = 0
+  el('dawnPlay').setAttribute('aria-pressed', String(playback))
+  label('dawnPlay', playback ? 'Anhalten' : 'Abspielen')
+}
+daybreak.oninput = () => setPlayback(false)
+el('dawnPlay').onclick = () => setPlayback(!morning?.playback)
+el('dawnCard').onclick = () => {
+  if (!morning) return
+  setPlayback(false)
+  renderMorning(performance.now())
+  postcard(canvas, card, game, true)
+  downloadImage(card, 'Morgengrauen', 'dawnStatus')
 }
 function closeMorning() {
   if (!morning) return
   morning = undefined
+  for (const a of ambience) a.pause()
+  card.width = card.height = 0
   cancelAnimationFrame(animation)
   keys.clear()
   look = -1
@@ -861,7 +900,16 @@ function closeMorning() {
 el('dawnOpen').onclick = () => {
   if (!game.ended || game.aboard < 0 || morning || !draw) return
   const now = performance.now()
-  morning = { yaw: 0, pitch: -0.085, start: now, previous: now }
+  morning = { yaw: 0, pitch: -0.085, start: now, previous: now, playback: false, progress: 0 }
+  setPlayback(false)
+  label('dawnStatus', '')
+  if (sound.checked && preferences.ambience) {
+    prepareAudio()
+    for (const a of ambience.slice(1)) {
+      a.volume = 0
+      void a.play().catch(() => {})
+    }
+  }
   quality.resume(nightMode(graphics.value))
   el('overlay').hidden = true
   el('dawnBar').hidden = false

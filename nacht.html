@@ -12,8 +12,13 @@
     <canvas id="ocean" aria-label="Die letzte Nacht · begehbarer Schiffsabschnitt"></canvas>
     <section id="dawnBar" hidden aria-label="Fiktiver Epilog">
       <small>15. April · Im Rettungsboot</small>
-      <label>Morgengrauen <input id="daybreak" type="range" min="0" max="100" value="45" /></label>
-      <button id="dawnBack">Zurück zur Chronik</button>
+      <label>Morgengrauen <input id="daybreak" type="range" min="0" max="100" step="0.1" value="45" /></label>
+      <div class="dawnActions">
+        <button id="dawnPlay" aria-pressed="false">Abspielen</button>
+        <button id="dawnCard">Postkarte</button>
+        <button id="dawnBack">Zurück</button>
+      </div>
+      <span id="dawnStatus" role="status"></span>
     </section>
     <section id="instruments" hidden>
       <button id="glasses" hidden aria-label="Fernglas" title="Fernglas (B)" aria-keyshortcuts="B" aria-pressed="false">
