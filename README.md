@@ -24,6 +24,8 @@ Drücke **P** oder öffne **Pause → Fotomodus**. Die Bordzeit hält an und die
 
 Mit **J** oder über **Pause → Mein Logbuch** siehst du deine Erlebnisse in Bordzeit. Ein weiteres **J** setzt die Reise fort. Am Ende öffnet sich das Logbuch automatisch. Über **Logbuch als Text speichern** lädst du die Einträge als Textdatei herunter. Bei älteren Spielständen beginnt das Logbuch mit dem Laden des Stands.
 
+Wähle **Nora aus A 20 begleiten** für eine fiktive Begegnung. Läute die Glocke im Gang und sprich Nora an der gegenüberliegenden Kabinentür an. Sie folgt dir die Treppe hinauf. Auf dem Fluchtplan zeigt ein rosa Punkt ihren Standort. Bring sie am Sammelpunkt zu ihrem Bruder mit dem roten Schal. Dabei meldest du auch die Gruppe an. Der Auftrag lässt sich mit dem Brief für Clara kombinieren.
+
 Für den optionalen Auftrag **Ein Brief für meine Schwester** setzt du vor dem Start das Häkchen. Nimm nach der Weste den Brief vom Schreibtisch. Beim Lesen ruht die Bordzeit. Du kannst einen Nachsatz über das Klavier oder den Garten wählen oder den Text unverändert lassen. Übergib den Brief nach der Anmeldung am Sammelpunkt dem Steward an Backbord. Der fiktive Epilog erzählt, wie Clara auf den Brief reagiert.
 
 Mit **M** oder über **Pause → Fluchtplan** hältst du die Bordzeit an. Der Pfeil markiert deinen Standort und deine Blickrichtung. Die gestrichelte Linie zeigt den Weg zur nächsten Aktion. Mit **Weg folgen** im Plan gehst du direkt dorthin. Der Plan berücksichtigt den aktuellen Wasserstand und die Treppensperre. Sobald du weitergehst, läuft die Zeit wieder und der Weg kann sich ändern.

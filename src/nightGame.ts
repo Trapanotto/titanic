@@ -24,6 +24,7 @@ const captions = el('captions') as HTMLInputElement
 captions.checked = savedMix?.captions === true
 let caption = ''
 let captionUntil = 0
+let dialogueUntil = 0
 function saveMix() {
   saveLocal(mixKey, {
     sound: sound.checked,
@@ -76,7 +77,7 @@ function prepareAudio() {
 }
 function play(name: string, gain = 0.38, level = preferences.effects) {
   if (!running) return
-  if (captions.checked) {
+  if (captions.checked && time >= dialogueUntil) {
     const text = soundCaption(name, game)
     if (text && (!name.startsWith('wave') || time >= captionUntil)) {
       caption = text
@@ -338,7 +339,7 @@ async function begin(fresh: boolean, late = false) {
   }
   game.duration = Number(pace.value)
   loading = true
-  captionUntil = 0
+  captionUntil = dialogueUntil = 0
   cues = new NightCues(game, time)
   if (sound.checked && preferences.ambience) {
     prepareAudio()
@@ -400,7 +401,7 @@ function interact() {
       game.escort === 'together'
         ? 'Nora „Mein Bruder trägt einen roten Schal.“'
         : 'Nora „Da bist du ja! Danke für die Hilfe.“'
-    captionUntil = time + 4
+    captionUntil = dialogueUntil = time + 4
   } else if (aboard >= 0) play('dip', 0.55)
   else if (game.letter !== letter) play('paper', 0.45)
   else if (game.bell !== warned) play('bell', 0.48)

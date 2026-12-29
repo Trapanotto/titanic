@@ -313,7 +313,8 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   brother.position.set(0.55, deck, -17)
   ship.add(nora, brother)
   function escort(game: Night, walk: number) {
-    if (game.escort === 'off') {
+    const point = game.nora
+    if (!point) {
       nora.visible = brother.visible = false
       return
     }
@@ -322,15 +323,11 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     const met = game.escort === 'reunited'
     brother.visible = Math.hypot(x - 0.55, z + 17) > 0.55
     brother.rotation.y = met ? -half : Math.atan2(x - 0.55, z + 17)
-    if (together) {
-      const point = game.trail[0] ?? game.player
-      nora.position.set(point.x, floor(point.z) + 0.026 * Math.abs(Math.sin(walk)), point.z)
-    } else if (met) nora.position.set(-0.32, deck, -17)
-    else nora.position.set(-1.42, 0, 2)
+    const stride = together ? 0.026 * Math.abs(Math.sin(walk)) : 0
+    nora.position.set(point.x, floor(point.z) + stride, point.z)
     nora.rotation.y = met ? half : Math.atan2(x - nora.position.x, z - nora.position.z)
     nora.visible = Math.hypot(x - nora.position.x, z - nora.position.z) > 0.55
   }
-  nora.position.set(-1.42, 0, 2)
   const neighbours = sides.map((side, i) => {
     const steward = new T.Mesh(models[1], cloth)
     steward.position.set(side * 8, deck, -17.8)

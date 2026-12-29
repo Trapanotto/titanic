@@ -12,12 +12,16 @@ try {
   await page.uncheck('#sound')
   await page.check('#escort')
   await page.selectOption('#pace', '30')
-  await page.tap('#late')
+  const combined = !!process.env.COMBINED
+  if (combined) await page.check('#letterMission')
+  await page.tap(combined ? '#start' : '#late')
   for (const action of [
     'Weste anlegen',
+    ...(combined ? ['Brief mitnehmen'] : []),
     'Glocke läuten',
     'Nora begleiten',
     'Nora zum Bruder bringen',
+    ...(combined ? ['Brief übergeben'] : []),
     'Ins Boot steigen',
   ]) {
     if (action !== 'Weste anlegen') await page.tap('#assist')
@@ -25,12 +29,18 @@ try {
     if (action === 'Nora zum Bruder bringen' && process.env.ESCORT_FRAME)
       await page.screenshot({ path: process.env.ESCORT_FRAME })
     await page.tap('#use')
+    if (action === 'Brief mitnehmen') {
+      await page.tap('#foldLetter')
+      await page.waitForSelector('#pause:visible')
+    }
     if (action === 'Nora begleiten') {
       await page.waitForSelector('#event:text("roten Schal")')
       await page.tap('#assist')
       await page.waitForSelector('#zone:text("Aufgang")')
       await page.tap('#pause')
       assert.match(await page.innerText('#escortNote'), /folgt dir/)
+      await page.tap('#escapePlan summary')
+      assert.match(await page.innerText('#nightMap'), /Nora ·/)
       await page.reload()
       await page.uncheck('#sound')
       await page.tap('#loadPause')
@@ -42,6 +52,7 @@ try {
   await page.waitForSelector('#escortNote:visible')
   assert.match(await page.innerText('#memories'), /Nora vor Kabine[\s\S]*Nora am Sammelpunkt/)
   assert.match(await page.innerText('#escortNote'), /Schal ihres Bruders/)
+  if (combined) assert.match(await page.innerText('#memories'), /Brief dem Steward/)
   assert.deepEqual(errors, [])
   console.log('Escorted Nora, restored on stairs, reunited on deck and reached lifeboat')
 } finally {

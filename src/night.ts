@@ -111,6 +111,16 @@ export class Night {
   rowing = false
   strokes = 0
   strokeAge = strokeSeconds
+  get nora(): Point | undefined {
+    switch (this.escort) {
+      case 'waiting':
+        return { x: -1.42, z: 2 }
+      case 'together':
+        return this.trail[0] ?? this.player
+      case 'reunited':
+        return { x: -0.32, z: -17 }
+    }
+  }
   get afloat() {
     return this.aboard >= 0 && this.minutes >= launches[this.aboard] + 3
   }

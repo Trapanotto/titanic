@@ -135,6 +135,10 @@ export function nightMap(game: Night, yaw: number) {
     !game.ended && game.boat >= 0 && aboard < 0
       ? `<circle cx="${x(destination.x)}" cy="${y(destination.z)}" r="9" fill="none" stroke="#ffca66" stroke-width="3"/>`
       : ''
+  const nora = game.nora
+  const companion = nora
+    ? `<circle cx="${x(nora.x)}" cy="${y(nora.z)}" r="4.5" fill="#ffabbc" stroke="#371020"><title>Nora</title></circle>`
+    : ''
   const markup = `<svg viewBox="0 0 360 346" role="img" aria-label="Fluchtplan mit Blickrichtung. Standort ${here}. ${instruction}." xmlns="http://www.w3.org/2000/svg" text-anchor="middle" font-size="13" fill="#f5eddb">
  <text x="180" y="18" fill="#edce91">↑ BUG</text>
  <g stroke="#95acbb" fill="#1f3d54">
@@ -159,9 +163,11 @@ export function nightMap(game: Night, yaw: number) {
  <text x="275" y="296" fill="#a5dbf5">${reading(11)}</text>
  ${line}
  ${targetMark}
+ ${companion}
  <g transform="translate(${x(where.x)} ${y(where.z)}) rotate(${(-yaw * 180) / Math.PI})">
  <path d="M0-11 7 8 0 5-7 8Z" fill="#83f8f1" stroke="#062138" stroke-width="1.6"/></g>
  <text x="180" y="341" fill="#9bdedc">▲ Standort · ${here}</text></svg>
+ ${nora ? '<div style="color:#ffabbc">● Nora · ' + area(nora.z) + '</div>' : ''}
  ${legend}<p>${targetMark ? '◎ ' : ''}${instruction}</p>`
   return { markup, canGuide }
 }
