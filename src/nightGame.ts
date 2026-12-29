@@ -969,7 +969,7 @@ const daybreak = el('daybreak') as HTMLInputElement
 let morning:
   | { yaw: number; pitch: number; start: number; previous: number; playback: boolean; progress: number }
   | undefined
-const mirror = { zoom: 1, aim: false, aligned: false, check: false, active: false, held: 0, answered: false }
+const mirror = { zoom: 1, aim: false, aligned: false, check: false, active: false, held: 0, replyAge: -1 }
 function setMirror(active: boolean) {
   mirror.active = active
   mirror.aim = mirror.aligned = false
@@ -980,6 +980,15 @@ function setMirror(active: boolean) {
   label('mirrorHint', '')
 }
 function updateMirror(dt: number) {
+  if (mirror.replyAge >= 0) {
+    mirror.replyAge += dt
+    if (mirror.replyAge >= 0.35)
+      label(
+        'mirrorHint',
+        mirror.replyAge >= 5.5 ? '' : 'Ein Licht auf der Brücke antwortet. Sie haben uns gesehen!',
+      )
+    return
+  }
   if (!mirror.active) return
   const daylight = daybreak.valueAsNumber >= 25
   mirror.held = daylight && mirror.aligned ? Math.min(1, mirror.held + dt / 1.5) : 0
@@ -993,10 +1002,10 @@ function updateMirror(dt: number) {
         : 'Ziehe den Dampfer in den Ring oder wähle „Ausrichten“.',
   )
   if (mirror.held >= 1) {
-    mirror.answered = true
+    mirror.replyAge = 0
     setMirror(false)
     el('mirrorOpen').hidden = true
-    label('mirrorHint', 'Ein Licht auf der Brücke antwortet. Sie haben uns gesehen!')
+    label('mirrorHint', 'Signal gesendet …')
   }
 }
 el('mirrorOpen').onclick = () => setMirror(!mirror.active)
@@ -1039,7 +1048,7 @@ function renderMorning(now: number, capture = false) {
     false,
     undefined,
     capture ? 1 : undefined,
-    mirror.active || mirror.answered ? mirror : undefined,
+    mirror.active || mirror.replyAge >= 0 ? mirror : undefined,
     daybreak.valueAsNumber / 100,
   )
   if (mirror.aim) {
@@ -1096,7 +1105,7 @@ el('dawnOpen').onclick = () => {
   }
   quality.resume(nightMode(graphics.value))
   el('overlay').hidden = true
-  mirror.answered = false
+  mirror.replyAge = -1
   setMirror(false)
   el('mirrorBar').hidden = el('mirrorOpen').hidden = false
   el('dawnBar').hidden = false

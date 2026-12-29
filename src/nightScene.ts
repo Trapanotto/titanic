@@ -1,7 +1,8 @@
 import { nightBreath } from './nightBreath.ts'
 import { nightPassenger } from './nightPassenger.ts'
 import { floorHit } from './nightWalk.ts'
-import { distantSteamer } from './nightSteamer.ts'
+import { bridgeReply } from './nightMirror.ts'
+import { bridgeLight, distantSteamer } from './nightSteamer.ts'
 import { nightRatio, type NightQuality } from './nightQuality.ts'
 import { climb, signalDuration } from './signalTiming.ts'
 import { rocketShell } from './rockets.ts'
@@ -552,11 +553,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   ship.add(marker)
   const steamer = distantSteamer()
   scene.add(steamer)
-  const reply = new T.Mesh(
-    new T.SphereGeometry(0.21, 12, 8),
-    new T.MeshBasicMaterial({ color: 0xfff4bc, fog: false }),
-  )
-  reply.position.set(-3.6, 1.93, 0.85)
+  const { lamp: reply, halo } = bridgeLight()
   steamer.add(reply)
   const bearing = new T.Vector3()
   const ray = new T.Raycaster()
@@ -596,7 +593,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     lantern: boolean,
     watchingSince?: number,
     photoZoom?: number,
-    optics?: { zoom: number; aim: boolean; aligned: boolean; check: boolean; answered?: boolean },
+    optics?: { zoom: number; aim: boolean; aligned: boolean; check: boolean; replyAge?: number },
     dawn = -1,
     destination?: { x: number; z: number },
     follow = false,
@@ -618,13 +615,21 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       camera.updateProjectionMatrix()
     }
     const morning = dawn >= 0
-    reply.visible = morning && !!optics?.answered
+    const replyAge = optics?.replyAge ?? -1
+    reply.visible = morning && replyAge >= 0
     waves.dawn.value = dawn
     waves.starlight.visible = ship.visible = !morning
     steamer.scale.setScalar(morning ? 2.1 : 1)
     steamer.rotation.y = morning ? -0.22 : 0.66
     steamer.position.z = morning ? -110 + 48 * dawn : -200
     steamer.position.x = morning ? -19 + 10 * dawn : -145 + game.minutes * 0.09
+    if (reply.visible) {
+      const { light, approach } = bridgeReply(replyAge, subdued)
+      halo.scale.setScalar(2.1 + light * 3.8)
+      halo.material.opacity = light
+      steamer.position.z += (-40 - steamer.position.z) * approach
+      steamer.position.x += (-3 - steamer.position.x) * approach
+    }
     moon.color.set(morning ? 0xffcf9c : 0xabcfff)
     const { height, trim, roll, voltage } = game.scene
     ship.rotation.set(-trim, 0, roll, 'ZXY')
@@ -831,7 +836,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       pitch += blend * (tilt - pitch)
     }
     steamer.position.y = 0.05 * Math.sin(t * 0.6)
-    if (optics) {
+    if (optics && !reply.visible) {
       bearing.copy(steamer.position).sub(camera.position)
       if (morning) reply.getWorldPosition(bearing).sub(camera.position)
       else bearing.y += 1.5

@@ -37,3 +37,34 @@ export function distantSteamer() {
   mesh.rotation.y = 0.66
   return mesh
 }
+
+// A soft light attached to the bridge, also visible on a saved postcard.
+export function bridgeLight() {
+  const lamp = new T.Mesh(
+    new T.SphereGeometry(0.21, 12, 8),
+    new T.MeshBasicMaterial({ color: 0xfff4bc, fog: false }),
+  )
+  lamp.position.set(-3.6, 1.93, 0.85)
+  const image = document.createElement('canvas')
+  image.width = image.height = 128
+  const ctx = image.getContext('2d')!
+  const glow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+  glow.addColorStop(0, '#fffef1')
+  glow.addColorStop(0.1, '#fff5c8ef')
+  glow.addColorStop(0.29, '#ffdc85a0')
+  glow.addColorStop(0.56, '#ffb44532')
+  glow.addColorStop(1, '#ffac3300')
+  ctx.fillStyle = glow
+  ctx.fillRect(0, 0, 128, 128)
+  const halo = new T.Sprite(
+    new T.SpriteMaterial({
+      map: new T.CanvasTexture(image),
+      fog: false,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+  )
+  halo.position.z = 0.25
+  lamp.add(halo)
+  return { lamp, halo }
+}
