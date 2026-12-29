@@ -111,20 +111,25 @@ export function nightAlbum() {
       link.download = 'Titanic-Fotoalbum.zip'
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-      archiveStatus.textContent = 'Download gestartet · ' + selection.length + ' PNG mit Bildverzeichnis'
+      archiveStatus.textContent = 'ZIP entpacken und Fotoalbum.html öffnen · ' + selection.length + ' PNG'
     } catch (error) {
+      if (job !== controller) return
       archiveStatus.textContent = controller.signal.aborted
         ? 'ZIP abgebrochen.'
         : error instanceof RangeError
           ? 'Album zu groß. Speichere Bilder einzeln.'
           : 'ZIP fehlgeschlagen. Öffne das Album erneut.'
     } finally {
-      job = undefined
-      zip.textContent = 'Alle Bilder als ZIP speichern'
+      if (job === controller) {
+        job = undefined
+        zip.textContent = 'Alle Bilder als ZIP speichern'
+      }
     }
   }
   function clear() {
     job?.abort()
+    job = undefined
+    zip.textContent = 'Alle Bilder als ZIP speichern'
     archiveStatus.textContent = ''
     revision++
     if (!album.open && large.open) large.close()

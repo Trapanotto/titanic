@@ -1,7 +1,10 @@
 import { unzipSync } from 'three/addons/libs/fflate.module.js'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 const browser = await chromium.launch({
   channel: process.env.BROWSER || 'msedge',
   args: ['--ignore-gpu-blocklist', '--mute-audio'],
@@ -57,6 +60,24 @@ try {
   assert.equal(Object.keys(archive).filter((name) => name.endsWith('.png')).length, 2)
   assert.ok(bytes.equals(archive['Titanic-Album-1.png']))
   assert.match(new TextDecoder().decode(archive['Bildverzeichnis.txt']), /Titanic-Album-2.png.*Postkarte/)
+  const folder = await mkdtemp(join(tmpdir(), 'titanic-album-'))
+  const gallery = await browser.newPage({ viewport: { width: 390, height: 780 } })
+  try {
+    for (const name of ['Fotoalbum.html', 'Titanic-Album-1.png', 'Titanic-Album-2.png'])
+      await writeFile(join(folder, name), archive[name])
+    await gallery.context().setOffline(true)
+    await gallery.goto(pathToFileURL(join(folder, 'Fotoalbum.html')).href)
+    assert.equal(await gallery.locator('figure').count(), 2)
+    await gallery.waitForFunction(() => [...document.images].every((img) => img.naturalWidth === 360), null, {
+      timeout: 6000,
+    })
+    if (process.env.GALLERY_FRAME) await gallery.screenshot({ path: process.env.GALLERY_FRAME })
+    await gallery.locator('figure a').first().click()
+    assert.ok(gallery.url().endsWith('Titanic-Album-2.png'))
+  } finally {
+    await gallery.close()
+    await rm(folder, { recursive: true, force: true })
+  }
   p.once('dialog', (d) => d.dismiss())
   await p.tap('#albumDelete')
   assert.match(await p.innerText('#albumStatus'), /2 \/ 2/)
