@@ -7,6 +7,7 @@ try {
     hasTouch: true,
     viewport: { width: 393, height: 852 },
   })
+  page.setDefaultTimeout(6000)
   const files = []
   page.on('request', (r) => files.push(r.url()))
   await page.goto(process.env.URL || 'http://127.0.0.1:4188/')
@@ -22,6 +23,12 @@ try {
     [82, 65],
   ]
   for (const [i, [x, y]] of points.entries()) {
+    if (i === 2) {
+      await page.reload()
+      assert.equal(await page.innerText('h1'), 'Funkraum')
+      assert.match(await page.innerText('#score'), /^2/)
+      await page.setViewportSize({ width: 852, height: 393 })
+    }
     await page.locator('#scene').evaluate((img) => img.decode())
     const r = await page.locator('#scene').boundingBox()
     await page.touchscreen.tap(r.x + (r.width * x) / 100, r.y + (r.height * y) / 100)
@@ -30,7 +37,21 @@ try {
   }
   assert.match(await page.innerText('#score'), /^0/)
   assert.ok(!files.some((url) => /assets\/(main|voyage|rockets)-/.test(url)))
-  console.log('Mobile picture walk, five clues and reset OK')
+  await page.tap('header a')
+  await page.waitForSelector('#home.preparing')
+  await page.evaluate(() => sessionStorage.setItem('titanic.1912.startingWalk', String(Date.now())))
+  await page.reload()
+  await page.route('**/rundgang/stairs.jpg', (route) => route.abort(), { times: 1 })
+  await page.tap('#pictureWalk')
+  await page.waitForSelector('#loadState:text("Bild fehlt")')
+  await page.tap('#view')
+  await page.waitForSelector('#loadState[hidden]', { state: 'attached' })
+  assert.match(await page.innerText('#score'), /^0/)
+  await page.tap('#hint')
+  await page.waitForSelector('#ring:visible')
+  await page.tap('#hint')
+  assert.match(await page.innerText('#score'), /^1/)
+  console.log('Mobile picture walk, five clues, resume, recovery link and image retry OK')
 } finally {
   await browser.close()
 }

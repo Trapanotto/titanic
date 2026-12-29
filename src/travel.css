@@ -372,3 +372,27 @@ details.journey[open] > summary::before {
   #entryPreview { padding: 12px; }
   #entryPreview p { font-size: 14px; line-height: 1.4; margin-bottom: 10px; }
 }
+
+#pictureWalk {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 5px;
+  color: var(--gold);
+  background: #071623e8;
+  text-transform: none;
+  font-size: 14px;
+  letter-spacing: normal;
+  text-underline-offset: 4px;
+}
+#entryPreview button + a {
+  margin-top: 8px;
+  background: transparent;
+  color: var(--gold);
+  border: 1px solid currentColor;
+}
+@media (max-height: 700px) and (orientation: portrait), (max-height: 540px) and (orientation: landscape) {
+  #home .route:has(#pictureWalk) { display: flex; }
+  #home .title:has(#pictureWalk) h1 { display: none; }
+}

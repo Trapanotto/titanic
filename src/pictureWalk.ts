@@ -51,16 +51,49 @@ const ring = get('ring')
 const back = get('back') as HTMLButtonElement
 const hint = get('hint') as HTMLButtonElement
 const next = get('next')
+const storageKey = 'titanic.pictureWalk.v1'
+const view = get('view')
+const loadState = get('loadState')
+let failed = false
+function loadImage(id: string, title: string) {
+  const retry = failed && image.dataset.id === id
+  failed = false
+  image.dataset.id = id
+  image.alt = title
+  loadState.hidden = false
+  loadState.textContent = 'Bild wird geladen …'
+  view.setAttribute('aria-label', title + ' · Bild wird geladen')
+  image.src = './rundgang/' + id + '.jpg' + (retry ? '?retry=' + Date.now() : '')
+}
+image.onload = () => {
+  loadState.hidden = true
+  view.setAttribute('aria-label', image.alt + ' · Detail im Bild finden')
+}
+image.onerror = () => {
+  failed = true
+  loadState.textContent = 'Bild fehlt · Zum erneuten Laden tippen'
+  view.setAttribute('aria-label', loadState.textContent)
+}
 let current = 0
 const found = new Set<number>()
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+  if (Array.isArray(saved?.found)) {
+    for (const i of saved.found) if (Number.isInteger(i) && stops[i]) found.add(i)
+    if (Number.isInteger(saved.current) && stops[saved.current]) current = saved.current
+  }
+} catch {
+  // Private browsing or damaged data must not block the first picture.
+}
 function show() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({ current, found: [...found] }))
+  } catch {
+    // Keep playing in memory.
+  }
   const [id, deck, title, clue, x, y, story] = stops[current]
   const solved = found.has(current)
-  if (image.dataset.id !== id) {
-    image.dataset.id = id
-    image.src = './rundgang/' + id + '.jpg'
-    image.alt = title
-  }
+  if (image.dataset.id !== id) loadImage(id, title)
   ring.style.left = x + '%'
   ring.style.top = y + '%'
   ring.hidden = !solved
@@ -77,7 +110,9 @@ function solve() {
   found.add(current)
   show()
 }
-get('view').onclick = (event) => {
+view.onclick = (event) => {
+  if (failed) return loadImage(stops[current][0], stops[current][2])
+  if (!loadState.hidden) return
   if (found.has(current)) return
   const rect = image.getBoundingClientRect()
   const [, , , clue, x, y] = stops[current]

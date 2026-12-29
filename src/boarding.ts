@@ -40,7 +40,11 @@ function choose(event: MouseEvent) {
 }
 const mobile = matchMedia('(hover: none) and (pointer: coarse)').matches
 if (mobile) {
-  if (recoveryMode()) home.querySelector('[data-action="tour"]')!.textContent = 'Rundgang · Sparmodus'
+  if (recoveryMode()) {
+    home.querySelector('[data-action="tour"]')!.textContent = 'Rundgang · Sparmodus'
+    home.querySelector('.route')!.innerHTML =
+      '<a id="pictureWalk" href="./bilder.html">Bilderrundgang ohne 3D →</a>'
+  }
   const motion = home.querySelector<HTMLButtonElement>('[data-action="motion"]')!
   motion.dataset.icon = 'play'
   motion.setAttribute('aria-label', 'Animation abspielen')
