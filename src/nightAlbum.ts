@@ -105,20 +105,31 @@ export function nightAlbum() {
     sheet.removeAttribute('href')
     count.textContent = picked.size + ' / 3'
   }
-  pick.onclick = async () => {
+  const compact = el('compactSheet') as HTMLInputElement
+  let pending = Promise.resolve()
+  compact.onchange = refreshSheet
+  pick.onclick = () => {
     if (!currentPhoto) return
     const key = keys[index]
     if (picked.has(key)) picked.delete(key)
     else picked.set(key, currentPhoto)
     updatePicker()
+    refreshSheet()
+  }
+  function refreshSheet() {
     clearSheet()
     if (!picked.size) return
     const token = generation
+    // Rapid selection changes must not decode several large photos at once.
+    pending = pending.then(() => renderSheet(token))
+  }
+  async function renderSheet(token: number) {
+    if (token !== generation) return
     try {
       const { souvenir } = await import('./nightTriptych.ts')
       if (token !== generation) return
-      const blob = await souvenir([...picked.values()])
-      if (token !== generation) return
+      const blob = await souvenir([...picked.values()], compact.checked, () => token !== generation)
+      if (!blob || token !== generation) return
       preview.src = sheet.href = URL.createObjectURL(blob)
       preview.hidden = sheet.hidden = false
     } catch {
