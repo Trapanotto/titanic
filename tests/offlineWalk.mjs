@@ -63,6 +63,20 @@ try {
   const board = page.frameLocator('#offlineBoard iframe')
   await board.locator('#map svg').first().waitFor()
   assert.equal(await board.locator('a[href]').count(), 0)
+  await board.locator('#drillOpen').tap()
+  const drills = board.locator('[data-drill]')
+  for (const [i, moves] of [15, 11, 19].entries()) {
+    await drills.nth(i).tap()
+    for (let turn = 0; turn < moves; turn++) {
+      await board.locator('#seaHint').tap()
+      await board.locator('#sea .hint').tap()
+    }
+    assert.ok((await board.locator('#seaStory').innerText()).includes('Gold mit ' + moves))
+    await board.locator('#seaChart').tap()
+  }
+  assert.equal(await board.locator('[data-drill].gold').count(), 3)
+  await board.locator('#drillClose').tap()
+  assert.equal(await board.locator('#clock').innerText(), '01:50:00')
   await board.locator('#rush').tap()
   const time = await board.locator('#clock').innerText()
   await board.locator('#backToPictures').tap()
@@ -150,7 +164,7 @@ try {
   assert.deepEqual(errors, [])
   assert.deepEqual(network, [])
   console.log(
-    'Downloaded standalone HTML, five pictures, five minigames and five sound clips without network OK',
+    'Downloaded standalone HTML, three gold drills, campaign replays, five pictures, five minigames and five sound clips without network OK',
   )
 } finally {
   await browser.close()
