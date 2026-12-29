@@ -62,6 +62,7 @@ try {
   await page.tap('#offlineRescue')
   const board = page.frameLocator('#offlineBoard iframe')
   await board.locator('#map svg').first().waitFor()
+  assert.equal(await board.locator('a[href]').count(),0)
   await board.locator('#rush').tap()
   const time = await board.locator('#clock').innerText()
   await board.locator('#backToPictures').tap()

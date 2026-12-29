@@ -35,6 +35,7 @@ async function standaloneScript(entry) {
 const boardEntry = '<script type="module" src="./src/rescueBoard.ts"></script>'
 const boardCode = await standaloneScript('src/rescueBoard.ts')
 const board = (await readFile('rettung.html', 'utf8'))
+  .replace(/<a id="offlineGame"[^>]*>[^<]*<\/a>/, '')
   .replace('<link rel="icon" href="./star.svg">', '')
   .replace(
     '<a href="./nacht.html">← Nachtmenü</a>',
@@ -49,7 +50,7 @@ const board = (await readFile('rettung.html', 'utf8'))
     () =>
       `<script>document.getElementById('backToPictures').onclick=()=>parent.postMessage('closeRescue','*')</script><script>${boardCode}</script>`,
   )
-if (board.includes('./nacht.html') || !board.includes(boardCode))
+if (board.includes('./Titanic-Offline.html') || board.includes('./nacht.html') || !board.includes(boardCode))
   throw new Error('Unexpected rescue board markup')
 const source = await readFile('bilder.html', 'utf8')
 const entry = '<script type="module" src="./src/pictureWalk.ts"></script>'
@@ -72,6 +73,10 @@ const switcher = `
   }
 </script>`
 const html = source
+  .replace(
+    '<title>Fünf Spuren · R.M.S. Titanic</title>',
+    '<title>Titanic offline · Bilderrundgang und Rettung</title>',
+  )
   .replace('./star.svg', await dataURL('star.svg', 'image/svg+xml'))
   .replace(
     '<a href="./">← Hauptmenü</a>',

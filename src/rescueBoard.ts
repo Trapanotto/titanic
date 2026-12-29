@@ -5,6 +5,8 @@ import { boardKey, boardTurns } from './rescueTurns.ts'
 
 const get = (id: string) => document.getElementById(id)!
 const button = (id: string) => get(id) as HTMLButtonElement
+const offlineGame = document.getElementById('offlineGame')
+if (offlineGame && import.meta.env.PROD) offlineGame.hidden = false
 let board = boardTurns()
 function precise(at: number) {
   const seconds = Math.floor(at * 60 + 1e-7)
