@@ -8,7 +8,10 @@ try {
   p.setDefaultTimeout(5000)
   const errors = []
   p.on('pageerror', (error) => errors.push(error.message))
-  await p.goto(new URL('bilder.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  if (process.argv.includes('--offline')) {
+    await p.context().setOffline(true)
+    await p.goto(new URL('../dist/Titanic-Offline.html', import.meta.url).href)
+  } else await p.goto(new URL('bilder.html', process.env.URL || 'http://127.0.0.1:4188/').href)
   assert.match(await p.innerText('#passLabel'), /0\/5/)
   for (const [index, id] of ['clockwork', 'dining', 'radio', 'helm', 'davits'].entries()) {
     await p.tap('#passOpen')

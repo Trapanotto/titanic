@@ -91,7 +91,8 @@ try {
   await freshPhone.waitForSelector('#late:visible')
   assert.ok(!requested.some((path) => /\/assets\/(main|voyage)-/.test(path)))
   const menuBytes = await freshPhone.evaluate(() =>
-    performance.getEntriesByType('resource')
+    performance
+      .getEntriesByType('resource')
       .filter((entry) => new URL(entry.name).pathname.endsWith('.js'))
       .reduce((total, entry) => total + entry.decodedBodySize, 0),
   )
@@ -102,12 +103,28 @@ try {
   const pictureBytes = await freshPhone.evaluate(() =>
     performance.getEntriesByType('resource').reduce((total, entry) => total + entry.encodedBodySize, 0),
   )
-  assert.ok(pictureBytes > 0 && pictureBytes < 230000, 'Picture walk resource budget exceeded: ' + pictureBytes)
+  assert.ok(
+    pictureBytes > 0 && pictureBytes < 230000,
+    'Picture walk resource budget exceeded: ' + pictureBytes,
+  )
   assert.equal(requested.filter((path) => path.includes('/rundgang/')).length, 1)
   await freshPhone.tap('#stops button:last-child')
   await freshPhone.waitForSelector('#loadState[hidden]', { state: 'attached' })
   assert.equal(await freshPhone.innerText('h1'), 'An der Reling')
   console.log('Picture walk loads one image on entry:', pictureBytes, 'resource bytes')
+  await freshPhone.tap('#passOpen')
+  assert.ok(!requested.some((path) => path.endsWith('/Titanic-Offline.html')))
+  const offlineURL = await freshPhone.locator('#offlineWalk').evaluate((a) => a.href)
+  assert.equal(offlineURL, new URL('Titanic-Offline.html', url).href)
+  const offlineDownload = freshPhone.waitForEvent('download')
+  await freshPhone.tap('#offlineWalk')
+  const file = await offlineDownload
+  assert.equal(file.suggestedFilename(), 'Titanic-Offline.html')
+  const standalone = await readFile(await file.path(), 'utf8')
+  assert.ok(standalone.includes('id="localMedia"') && !standalone.includes('type="module"'))
+  assert.equal(standalone.match(/data:image\/jpeg;base64,/g)?.length, 5)
+  assert.equal(standalone.match(/data:audio\/mpeg;base64,/g)?.length, 5)
+  console.log('Standalone download at GitHub Pages subpath OK')
   await freshPhone.close()
   console.log('Direct mobile night entry skips both tour modules')
   // A cold connection can leave the big tour module outstanding. The guide

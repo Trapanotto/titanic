@@ -16,6 +16,8 @@ Wähle **Meine Reise**, **Rundgang starten**, **Missionen**, **Die letzte Nacht*
 
 Der **Bordpass** oben rechts öffnet alle fünf Spiele direkt. Schließe alle Runden eines Spiels ab, um seinen Stempel zu erhalten. Mit fünf Stempeln schaltest du **Bild speichern** frei und kannst deinen illustrierten Bordpass als PNG herunterladen. Die Stempel bleiben bei einem Neustart der Bildersuche erhalten. Der Browser speichert sie lokal, sofern er das zulässt.
 
+Über **Bordpass → Bilderrundgang offline speichern** lädst du eine einzelne Datei mit rund 1,07 MB herunter. Öffne `Titanic-Offline.html` in einem Browser, der JavaScript in lokalen Dateien ausführt. Die fünf Bilder, alle fünf Spiele, das Hörquiz mit Ton und der Bordpass sind enthalten. Eine reine Dateivorschau reicht zum Spielen nicht aus. Die Offline-Datei übernimmt keine zuvor online gesammelten Stempel. Ob der Fortschritt beim Schließen erhalten bleibt, hängt vom lokalen Browserspeicher ab.
+
 Mit **Lupe 2,5×** kannst du das Bild mit einem Finger verschieben und mit zwei Fingern bis auf das Vierfache vergrößern. Ein bereits markiertes Detail bleibt beim Einschalten der Lupe sichtbar. Mit der Tastatur verwendest du die Pfeiltasten sowie **+** und **−**. **Esc** oder **Übersicht** zeigt wieder das ganze Bild.
 
 An der **Großen Freitreppe** (Bild 1) öffnest du das **Uhrwerk**. Stelle alle drei Zeiger auf zwölf. Die Schlüssel **A**, **B** und **C** drehen jeweils mehrere Zeiger um 90° nach rechts. Tippe einen Schlüssel an oder drücke seinen Buchstaben auf der Tastatur. **Tipp** zeigt den nächsten Schritt einer kürzesten Lösung. **Zurück** nimmt eine Drehung zurück. Die drei Stufen lassen sich in zwei, vier und sechs Drehungen lösen.
@@ -338,7 +340,7 @@ npm ci
 npm run dev
 ```
 
-`npm run build` prüft TypeScript und erstellt die statische Website in `dist/`. `npm run preview` bedient diesen Ordner lokal. Die [Entwicklungsfassung](http://127.0.0.1:5188/) und die [lokale Vorschau](http://127.0.0.1:4188/) sind nur auf diesem Rechner erreichbar. Die Seite über HTTP öffnen, da das direkte Öffnen der HTML-Datei den Modulimport einschränkt.
+`npm run build` prüft TypeScript und erstellt die statische Website in `dist/`. `npm run preview` bedient diesen Ordner lokal. Die [Entwicklungsfassung](http://127.0.0.1:5188/) und die [lokale Vorschau](http://127.0.0.1:4188/) sind nur auf diesem Rechner erreichbar. Öffne die Website über HTTP, damit die Modulimporte funktionieren. Zusätzlich erzeugt der Build `dist/Titanic-Offline.html` für den direkten lokalen Aufruf des Bilderrundgangs. Bei laufender Vorschau prüft `node tests/offlineWalk.mjs` den Download, die fünf Bilder, Spielsteuerung und Audiowiedergabe ohne Netzwerk in Playwright WebKit.
 
 ### Prüfung vor der Veröffentlichung
 
