@@ -41,12 +41,21 @@
     #trailChoices {display:grid;gap:6px}
     #trailFeedback {color:#91e6df;margin:8px 0}
     #trailTitle:focus {outline:0}
-    #trailClose {margin-top:6px}
+    #trailActions {display:flex;gap:6px;justify-content:space-between}
+    #trailActions button {font-size:15px;padding:6px}
+    #trailListen {color:#ebcc93}
+    @media(max-width:360px),(max-height:350px) {
+      #trail {padding:8px;font-size:14px}
+      #trail h2 {font-size:20px;margin:4px 0}
+      #trail #trailNote {font-size:16px;line-height:1.3;margin:6px 0}
+      #trail small {letter-spacing:.06em;font-size:11px}
+      #trail button {padding:5px;font-size:14px}
+    }
     @media(max-height:510px) and (orientation:landscape){
       #trail[open] {width:min(96%,800px);display:grid;grid-template-columns:3fr 2fr;gap:4px 14px}
       #trailChoices {grid-column:2;grid-row:1/4}
       #trailNote {font-size:16px;margin:4px 0}
-      #trailClose {grid-column:2;grid-row:4}
+      #trailActions {grid-column:2;grid-row:4}
       #trailFeedback {grid-column:1;grid-row:4}
     }
     #rose {touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair;display:block;width:min(100%,245px,34dvh);margin:0 auto}
@@ -323,7 +332,7 @@
   <p id="trailNote"></p>
   <div id="trailChoices"></div>
   <p id="trailFeedback" role="status"></p>
-  <button id="trailClose">Zum Bild</button>
+  <div id="trailActions"><button id="trailClose">Zum Bild</button><button id="trailListen" hidden>Vorlesen</button></div>
 </dialog>
 <script type="module" src="./src/pictureWalk.ts"></script>
 </body>

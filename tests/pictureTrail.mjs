@@ -9,20 +9,50 @@ try {
   p.on('request', (r) => {
     if (r.url().includes('/rundgang/')) images.push(r.url())
   })
+  await p.addInitScript(() => {
+    const synth = new EventTarget()
+    synth.getVoices = () => [
+      { lang: 'de-DE', localService: false },
+      { lang: 'de-CH', localService: true },
+    ]
+    synth.speak = (line) => {
+      window.line = line
+    }
+    synth.cancel = () => {
+      window.line = null
+    }
+    Object.defineProperty(window, 'speechSynthesis', { value: synth })
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+      value: class {
+        constructor(text) {
+          this.text = text
+        }
+      },
+    })
+  })
   await p.goto(new URL('bilder.html', process.env.URL || 'http://127.0.0.1:4188/').href)
   await p.tap('#trailOpen')
   await p.tap('#trailChoices button:text("Funkraum")')
   assert.match(await p.innerText('#trailFeedback'), /Teller/)
   assert.equal(images.length, 1)
+  await p.tap('#trailListen')
+  assert.equal(await p.evaluate(() => window.line.lang), 'de-CH')
+  assert.match(await p.evaluate(() => window.line.text), /Bleistift/)
   for (const title of ['Speisesaal', 'Kommandobrücke', 'Funkraum', 'An der Reling']) {
     await p.tap('#trailChoices button:text("' + title + '")')
     assert.equal(await p.innerText('h1'), title)
+    assert.ok(await p.evaluate(() => !window.line))
+    await p.tap('#trailListen')
     await p.locator('#scene').evaluate((img) => img.decode())
     await p.tap('#trailClose')
+    await p.waitForFunction(() => !window.line)
     await p.tap('#trailOpen')
     assert.ok((await p.innerText('#trailTitle')).includes(title))
   }
   assert.equal(images.length, 5)
+  await p.reload()
+  assert.match(await p.innerText('#trailOpen'), /✓/)
+  await p.tap('#trailOpen')
   assert.match(await p.innerText('#trailFeedback'), /zurückgebracht/)
   await p.tap('#trailChoices button')
   assert.match(await p.innerText('#trailTitle'), /Freitreppe/)

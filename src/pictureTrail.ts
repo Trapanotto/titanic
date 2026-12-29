@@ -40,8 +40,70 @@ export function pictureTrail(visit: (i: number) => void, titles: string[]) {
   const choices = document.getElementById('trailChoices')!
   const feedback = document.getElementById('trailFeedback')!
   const open = document.getElementById('trailOpen')!
+  const key = 'titanic.pictureTrail.v1'
   let step = 0
+  try {
+    const saved = Number(sessionStorage.getItem(key))
+    if (Number.isInteger(saved) && pages[saved]) step = saved
+  } catch {
+    // Keep the story playable without storage.
+  }
+  const listen = document.getElementById('trailListen')!
+  const synth = window.speechSynthesis
+  let voice: SpeechSynthesisVoice | undefined
+  let active: SpeechSynthesisUtterance | undefined
+  function stop() {
+    if (!active) return
+    active = undefined
+    listen.textContent = 'Vorlesen'
+    synth.cancel()
+  }
+  function refreshVoice() {
+    voice = synth.getVoices().find((v) => v.localService && /^de([-_]|$)/i.test(v.lang))
+    listen.hidden = !voice
+    if (!voice) stop()
+  }
+  if (synth && window.SpeechSynthesisUtterance) {
+    refreshVoice()
+    synth.addEventListener('voiceschanged', refreshVoice)
+  }
+  listen.onclick = () => {
+    if (active) return stop()
+    if (!voice) return
+    const line = new SpeechSynthesisUtterance(titles[pages[step].stop] + '. ' + pages[step].note)
+    line.voice = voice
+    line.lang = voice.lang
+    active = line
+    listen.textContent = 'Stopp'
+    line.onend = line.onerror = () => {
+      if (active !== line) return
+      active = undefined
+      listen.textContent = 'Vorlesen'
+    }
+    synth.speak(line)
+  }
+  panel.onclose = stop
+  window.addEventListener('pagehide', stop)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop()
+  })
+  function label() {
+    open.textContent =
+      step === 0
+        ? 'Claras Spur'
+        : step === pages.length - 1
+          ? 'Claras Spur ✓'
+          : 'Claras Spur · ' + (step + 1) + '/5'
+  }
+  label()
   function show() {
+    stop()
+    label()
+    try {
+      sessionStorage.setItem(key, String(step))
+    } catch {
+      // Keep the current chapter in memory.
+    }
     const page = pages[step]
     visit(page.stop)
     title.textContent = step + 1 + ' / ' + pages.length + ' · ' + titles[page.stop]
@@ -74,12 +136,6 @@ export function pictureTrail(visit: (i: number) => void, titles: string[]) {
       }
       choices.append(again)
     }
-    open.textContent =
-      step === 0
-        ? 'Claras Spur'
-        : step === pages.length - 1
-          ? 'Claras Spur ✓'
-          : 'Claras Spur · ' + (step + 1) + '/5'
   }
   open.onclick = () => {
     show()
