@@ -142,7 +142,7 @@ export function replaceProgress(
 
 export const backupPanel = `<small>R.M.S. Titanic</small><h2 id="modalTitle">Spielstand</h2>
 <section id="backup">
-<p>Die Datei enthält Rundgang, Reisen und vorhandene Spielstände und Szenen aus „Die letzte Nacht“. Fotos bleiben im Browser. Lade sie im Fotoalbum einzeln als PNG herunter.</p>
+<p>Die Datei enthält Rundgang, Reisen und vorhandene Spielstände und Szenen aus „Die letzte Nacht“. Fotos bleiben im Browser. Sichere sie im Fotoalbum einzeln als PNG oder gemeinsam als ZIP.</p>
 <strong>Auf diesem Gerät</strong><p id="backup-now"></p>
 <button id="backup-save">Spielstand herunterladen</button>
 <button id="backup-open">JSON-Datei auswählen</button>

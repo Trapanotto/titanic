@@ -52,6 +52,11 @@ try {
   const bytes = await readFile(await (await downloading).path())
   assert.ok(bytes.length > 15000)
   assert.equal(bytes.readUInt32BE(16), 360)
+  await p.locator('#albumZip').evaluate((button) => {
+    button.click()
+    button.click()
+  })
+  await p.waitForSelector('#archiveStatus:text("ZIP abgebrochen")')
   const exporting = p.waitForEvent('download')
   await p.tap('#albumZip')
   const file = await exporting
@@ -72,7 +77,20 @@ try {
       timeout: 6000,
     })
     if (process.env.GALLERY_FRAME) await gallery.screenshot({ path: process.env.GALLERY_FRAME })
-    await gallery.locator('figure a').first().click()
+    assert.ok(await gallery.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await gallery.setViewportSize({ width: 1080, height: 800 })
+    await gallery.emulateMedia({ media: 'print' })
+    assert.equal(
+      await gallery
+        .locator('figure')
+        .first()
+        .evaluate((el) => getComputedStyle(el).breakInside),
+      'avoid',
+    )
+    await gallery.emulateMedia({ media: 'screen' })
+    await gallery.keyboard.press('Tab')
+    await gallery.keyboard.press('Enter')
+    await gallery.waitForURL('**/Titanic-Album-2.png')
     assert.ok(gallery.url().endsWith('Titanic-Album-2.png'))
   } finally {
     await gallery.close()
