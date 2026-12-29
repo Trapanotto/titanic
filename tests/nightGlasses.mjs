@@ -16,7 +16,10 @@ try {
   game.jacket = true
   const view = { yaw: 0.1, pitch: -0.04, lantern: false }
   await page.addInitScript(
-    (save) => localStorage.setItem('titanic.1912.night.v1', JSON.stringify(save)),
+    (save) => {
+      if (!localStorage.getItem('titanic.1912.night.v1'))
+        localStorage.setItem('titanic.1912.night.v1', JSON.stringify(save))
+    },
     nightSave(game, view),
   )
   await page.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
@@ -41,9 +44,48 @@ try {
   await page.keyboard.press('z')
   assert.equal(await page.innerText('#magnify'), '6×')
   await page.tap('#pause')
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('titanic.1912.night.pause.v1')))
+  assert.equal(saved.yaw, view.yaw)
+  assert.equal(saved.pitch, view.pitch)
+  assert.equal(saved.journal.filter((entry) => entry.key === 'steamer').length, 1)
   await page.tap('#resume')
   await page.waitForSelector('#pause:visible')
   assert.ok(await page.isHidden('#lens'))
+  await page.reload()
+  await page.tap('#loadPause')
+  await page.tap('#pause')
+  assert.match(await page.textContent('#memories'), /Dampfers/)
+  await page.setViewportSize({ width: 640, height: 360 })
+  for (const aboard of [false, true]) {
+    const n = new Night(160)
+    n.player = aboard ? { x: -8, z: -16 } : { x: 1, z: -19.5 }
+    n.mustered = n.jacket = true
+    if (aboard) {
+      n.rowing = true
+      n.act()
+      n.advanceTo(73)
+      assert.equal(n.aboard, 0)
+    }
+    await page.evaluate(
+      (save) => localStorage.setItem('titanic.1912.night.v1', JSON.stringify(save)),
+      nightSave(n, view),
+    )
+    await page.reload()
+    await page.uncheck('#sound')
+    await page.tap('#loadNight')
+    await page.tap('#glasses')
+    await page.keyboard.press('g')
+    await page.waitForFunction(() =>
+      /Dampfer|versperrt/.test(document.querySelector('#sighting').textContent),
+    )
+    const msg = await page.innerText('#sighting')
+    console.log(aboard ? 'Lifeboat' : 'Behind deckhouse', msg)
+    assert.match(msg, aboard ? /Dampfer/ : /versperrt/)
+    await page.keyboard.press('Escape')
+    assert.ok(await page.isHidden('#lens'))
+    await page.tap('#pause')
+    assert.equal((await page.textContent('#memories')).includes('Dampfers'), aboard)
+  }
   assert.deepEqual(errors, [])
   console.log('Binoculars touch, keys, zoom and pause OK')
 } finally {
