@@ -14,6 +14,13 @@
       <header>
         <div><small id="zone"></small><strong id="clock"></strong></div>
         <div id="stats"><span id="water"></span><span id="angle"></span><span id="power"></span></div>
+        <button id="immersive" aria-label="Freie Sicht" title="Freie Sicht (H)" aria-keyshortcuts="H" aria-pressed="false">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M2 12Q12 -3 22 12Q12 27 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+            <path class="slash" d="M3 3L21 21" />
+          </svg>
+        </button>
         <button
           id="lantern"
           aria-label="Handlampe"
@@ -157,6 +164,7 @@
             <option value="160">160 Minuten · Echtzeit</option>
           </select>
           <label class="sound"><input type="checkbox" id="sound" checked /> Ton</label>
+          <label class="sound"><input type="checkbox" id="freeView" /> Freie Sicht · Anzeigen mit H oder dem Auge umschalten</label>
           <div class="nightQuality">
             <label for="graphics">Bildqualität</label>
             <select id="graphics">

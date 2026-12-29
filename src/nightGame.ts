@@ -30,6 +30,19 @@ const quality = new NightQuality()
 const graphics = el('graphics') as HTMLSelectElement
 graphics.value = nightMode(readLocal('night.quality.v1'))
 graphics.onchange = () => saveLocal('night.quality.v1', graphics.value)
+const freeView = el('freeView') as HTMLInputElement
+const viewKey = 'night.freeView.v1'
+function applyView() {
+  el('instruments').classList.toggle('freeView', freeView.checked)
+  el('immersive').setAttribute('aria-pressed', String(freeView.checked))
+}
+freeView.checked = readLocal(viewKey) === true
+applyView()
+freeView.onchange = () => {
+  applyView()
+  saveLocal(viewKey, freeView.checked)
+}
+el('immersive').onclick = () => freeView.click()
 const mixKey = 'night.audio.v1'
 const savedMix = readLocal(mixKey) as { captions?: boolean } | null
 const preferences = parsePreferences(savedMix ?? readLocal('settings'), false)
@@ -729,6 +742,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (!running) return
+  if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) freeView.click()
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) watchSignal()
   if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleLantern()
   if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) findSketch()
@@ -865,7 +879,6 @@ function hud() {
   el('compass').hidden = watchingSince !== undefined
   const nearby = watchingSince === undefined && !!game.nearbySketch
   el('findSketch').hidden = !nearby
-  el('event').hidden = nearby
   label('clock', clock(game.minutes))
   stick.hidden = game.aboard >= 0
   label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z))
@@ -873,6 +886,7 @@ function hud() {
   label('water', 'Wasser ' + Math.round(game.water * 100) + ' cm')
   label('power', 'Licht ' + Math.round(game.scene.voltage * 100) + ' %')
   const blackout = game.scene.voltage === 0 && !lantern && game.aboard < 0
+  el('event').hidden = nearby || (freeView.checked && !blackout && time >= captionUntil)
   el('lantern').classList.toggle('needed', blackout)
   label(
     'event',
