@@ -27,6 +27,19 @@ try {
   assert.ok(await page.isHidden('#repeatSignal'))
   assert.match(await page.innerText('#tape'), /•/)
   await page.tap('#ear')
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [393, 852],
+  ]) {
+    await page.setViewportSize({ width, height })
+    assert.ok(
+      await page
+        .locator('#radio')
+        .evaluate((r) => r.scrollWidth <= r.clientWidth && r.scrollHeight <= r.clientHeight),
+      String(width),
+    )
+  }
   await key('M')
   assert.match(await page.innerText('#radioStatus'), /passt nicht/)
   await page.tap('#repeatSignal')
@@ -48,7 +61,7 @@ try {
   await page.tap('#stops button:nth-child(3)')
   await page.tap('#radioOpen')
   assert.match(await page.innerText('#radioStatus'), /Ton nicht verfügbar/)
-  await key('E')
+  await page.keyboard.press('e')
   assert.match(await page.innerText('#tape'), /E__.*••/)
   assert.deepEqual(errors, [])
   console.log('Funkdienst OK')

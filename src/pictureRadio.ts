@@ -103,12 +103,13 @@ export function pictureRadio(open: HTMLElement) {
     tape.textContent = decoded.padEnd(word.length, '_') + '  ' + (listening ? '?' : printed(code))
     tape.setAttribute('aria-label', decoded + ' ' + (listening ? 'Signal anhören' : spoken(code)))
     status.textContent = listening
-      ? 'Erkennst du den Buchstaben am Klang? Schalte „Nur hören“ aus, um die Zeichen zu sehen.'
+      ? 'Welchen Buchstaben hörst du? „Nur hören“ blendet die Zeichen wieder ein.'
       : 'Welcher Buchstabe passt zum Signal? Vergleiche Punkte und Striche.'
     play()
   }
   for (const letter of Object.keys(codes)) {
     const key = document.createElement('button')
+    key.setAttribute('aria-keyshortcuts', letter)
     key.textContent = letter + ' ' + printed(codes[letter])
     key.setAttribute('aria-label', letter + ' · ' + spoken(codes[letter]))
     key.onclick = () => {
@@ -123,6 +124,13 @@ export function pictureRadio(open: HTMLElement) {
       show()
     }
     keys.append(key)
+  }
+  panel.onkeydown = (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.isComposing) return
+    const letter = event.key.toUpperCase()
+    if (!Object.hasOwn(codes, letter)) return
+    event.preventDefault()
+    keys.querySelector<HTMLButtonElement>(`[aria-keyshortcuts="${letter}"]`)?.click()
   }
   ear.onclick = () => {
     listening = !listening

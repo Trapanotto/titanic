@@ -16,6 +16,8 @@ Wähle **Meine Reise**, **Rundgang starten**, **Missionen**, **Die letzte Nacht*
 
 Mit **Lupe 2,5×** kannst du das Bild mit einem Finger verschieben und mit zwei Fingern bis auf das Vierfache vergrößern. Ein bereits markiertes Detail bleibt beim Einschalten der Lupe sichtbar. Mit der Tastatur verwendest du die Pfeiltasten sowie **+** und **−**. **Esc** oder **Übersicht** zeigt wieder das ganze Bild.
 
+Im **Funkraum** (Bild 3) öffnest du den **Funkdienst**. Entschlüssle drei Meldungen, indem du die passenden Buchstaben antippst oder auf der Tastatur eingibst. **Nur hören** verdeckt die Morsezeichen auf dem Papierstreifen. **Anhören** wiederholt das Signal. **Stumm** lässt dich ohne Ton spielen. Nach der dritten Meldung erfährst du, wie viele Zeichen du beim ersten Versuch erkannt hast.
+
 Im **Hörquiz** ordnest du fünf Bordgeräusche den passenden Orten zu. **Erneut hören** wiederholt den Ton, **Ton lesen** zeigt die Beschreibung. Nach der Auswertung kannst du gezielt die verwechselten Geräusche üben. Die Audiodateien werden erst beim Spielen geladen. Wenn eine Aufnahme nicht startet, erscheint nach spätestens fünf Sekunden der Texthinweis.
 
 Die Seite `bilder.html` benötigt kein WebGL und lädt jeweils nur das ausgewählte Bild. Falls der mobile 3D-Start unterbrochen wurde, erscheint beim erneuten Aufruf im selben Tab für kurze Zeit ein direkter Link zum Bilderrundgang. Für einen erneuten 3D-Versuch mit niedriger Auflösung und 30 Bildern pro Sekunde kannst du `?sparmodus=1` verwenden.
