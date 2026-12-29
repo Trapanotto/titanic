@@ -248,6 +248,7 @@ function ocean(scene: T.Scene) {
     blade: { value: [new T.Vector3(), new T.Vector3()] },
     strokePhase: { value: 1 },
     footRings: { value: wake.rings },
+    ceiling: { value: Array.from({ length: 4 }, () => new T.Vector3()) },
     wading: { value: false },
   }
   const sky = new T.Mesh(
@@ -328,6 +329,7 @@ function ocean(scene: T.Scene) {
  uniform vec3 blade[2];
  uniform float strokePhase;
  uniform vec4 footRings[4];
+ uniform vec3 ceiling[4];
  uniform bool wading;
  uniform float drive;
  uniform float power;
@@ -364,6 +366,10 @@ function ocean(scene: T.Scene) {
    n=normalize(n);
  }
  vec3 p=(toShip*vec4(wp,1.)).xyz;
+ // Keep the enclosed water sheltered from the open sea swell.
+ bool inside=dawn<0. && p.z>-5. && p.z<14. && p.x>-7.55 && p.x<3.87 &&
+   (abs(p.x)<1.98 || (p.z>7. && p.x>-3.87) || (p.z>1. && p.z<7. && p.x<0.));
+ if(inside) n=normalize(vec3(n.x*.34,n.y,n.z*.34));
  if(wading && distance(cameraPosition,wp)<6.){
    for(int i=0;i<4;i++){
      vec4 stepWave=footRings[i];
@@ -389,6 +395,24 @@ function ocean(scene: T.Scene) {
  col+=vec3(.135,.24,.32)*foam;
  // Trace the reflection to the ship's side in its tilted local frame.
  vec3 ray=mat3(toShip)*r;
+ // Reflect the active cabin, reading room, passage and stair lights.
+ // Both the reflected ray and the fixtures are in the tilted ship frame.
+ if(inside){
+   col=vec3(.002,.009,.017)+vec3(.018,.032,.043)*edge+vec3(.075,.13,.16)*foam;
+   if(power>0.){
+     float glow=0.;
+     for(int i=0;i<4;i++){
+       vec3 delta=ceiling[i]-p;
+       float range2=dot(delta,delta);
+       if(range2<64. && delta.y>0.){
+         float alignment=max(0.,dot(ray,delta*inversesqrt(max(.01,range2))));
+         float spec=pow(alignment,104.);
+         glow+=(.014+.32*spec+1.7*spec*spec*spec*spec)*(1.-smoothstep(16.,64.,range2))/(1.+.14*range2);
+       }
+     }
+     col+=vec3(1.,.54,.19)*power*(glow+.17*foam);
+   }
+ }
  if(power>0. && r.y>0. && abs(p.x)>9.71 && ray.x*p.x<-.001){
    float dist=(sign(p.x)*9.71-p.x)/ray.x;
    vec3 hit=p+ray*dist;
@@ -704,6 +728,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     lamps[1].position.x =
       game.player.z > 1 && game.player.z < 7 ? clamp(-game.player.x - 1.5, 0, 3) * -1.55 : 0
     for (const lamp of lamps) lamp.intensity = voltage * 13
+    for (let i = 0; i < waves.ceiling.value.length; i++) waves.ceiling.value[i].copy(lamps[i].position)
     glow.color.set(0xffdf9c).multiplyScalar(1.9 * voltage)
     light.color.setRGB(4 * voltage, 2.35 * voltage, voltage)
     for (const { page, item } of pages)
