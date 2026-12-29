@@ -16,6 +16,14 @@ export function seaSearch(open: HTMLButtonElement) {
   const hint = dialog.querySelector<HTMLButtonElement>('#seaHint')!
   const fogButton = dialog.querySelector<HTMLButtonElement>('#seaFog')!
   const listen = dialog.querySelector<HTMLButtonElement>('#seaListen')!
+  const chart = dialog.querySelector<HTMLButtonElement>('#seaChart')!
+  const title = dialog.querySelector<HTMLElement>('#seaTitle')!
+  const arrows = new Map([
+    [1, ['→', 'rechts']],
+    [-1, ['←', 'links']],
+    [columns, ['↓', 'unten']],
+    [-columns, ['↑', 'oben']],
+  ])
   const signal = seaSignal()
   let fog = false
   fogButton.onclick = () => {
@@ -38,6 +46,7 @@ export function seaSearch(open: HTMLButtonElement) {
     fog = sessionStorage.getItem(storageKey + '.fog') === 'on'
     const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]')
     if (Array.isArray(saved)) route = seaRoute(saved)
+    else if (saved?.current === true && Array.isArray(saved.path)) route = seaRoute(saved.path, true)
   } catch {
     // The search works without storage.
   }
@@ -69,19 +78,22 @@ export function seaSearch(open: HTMLButtonElement) {
   })
   function row(index: number) {
     if (!route.canRow(index)) return
-    const saved = route.kind(index) === 'light'
-    route = seaRoute([...route.path, index])
-    draw(saved)
+    const before = route.rescued
+    route = seaRoute([...route.path, index], route.current)
+    draw(route.rescued > before)
   }
   function draw(saved = false) {
     const { left, arrived, rescued, path } = route
     try {
-      sessionStorage.setItem(storageKey, JSON.stringify(path))
+      sessionStorage.setItem(storageKey, JSON.stringify(route.current ? { current: true, path } : path))
       sessionStorage.setItem(storageKey + '.fog', fog ? 'on' : 'off')
     } catch {
       // Keep in-memory undo available.
     }
     signal.stop()
+    chart.hidden = !arrived
+    chart.textContent = route.current ? 'Zur ersten Karte' : 'Zweite Suche · In der Strömung'
+    title.textContent = route.current ? 'Strömung' : 'Lichter im Eis'
     sea.classList.toggle('fog', fog)
     sea.style.setProperty('--boat-x', (((route.boat % columns) + 0.5) / columns) * 100 + '%')
     sea.style.setProperty(
@@ -113,12 +125,23 @@ export function seaSearch(open: HTMLButtonElement) {
               ? 'Alle sind im Boot. Lausche dem Nebelhorn des Schiffs.'
               : 'Im Nebel siehst du nur nahe Lichter. „Lauschen“ zeigt die Richtung zum nächsten Signal.'
             : 'Rette möglichst viele Menschen und erreiche das Schiff, bevor deine Kraft nachlässt.'
+    if (route.current && !arrived && left && !saved) {
+      dialog.querySelector('#seaStory')!.textContent =
+        'Pfeile tragen dich ein Feld weiter, ohne Kraft zu kosten. Rette drei Menschen und erreiche das Schiff.'
+    }
     tiles.forEach((tile, i) => {
       const actual = route.kind(i)
       const kind = fog && actual === 'light' && !route.canRow(i) ? 'water' : actual
       tile.classList.remove('hint')
       tile.dataset.kind = kind
       tile.disabled = !route.canRow(i)
+      const arrow = arrows.get(route.drift(i) ?? 0)
+      if (arrow) {
+        tile.dataset.kind = 'current'
+        tile.textContent = arrow[0]
+        tile.setAttribute('aria-label', 'Strömung nach ' + arrow[1] + ' · ' + coordinate(i))
+        return
+      }
       if (kind === 'boat' || kind === 'ship') {
         tile.innerHTML = `<svg aria-hidden="true" viewBox="0 0 32 32"><use href="#icon-${kind}"/></svg>`
       } else tile.textContent = symbols[kind][0]
@@ -139,11 +162,16 @@ export function seaSearch(open: HTMLButtonElement) {
     if (!event.repeat) row(route.boat + step)
   })
   undo.onclick = () => {
-    route = seaRoute(route.path.slice(0, -1))
+    route = seaRoute(route.path.slice(0, -1), route.current)
     draw()
   }
+  chart.onclick = () => {
+    route = seaRoute([], !route.current)
+    draw()
+    fogButton.focus()
+  }
   dialog.querySelector<HTMLButtonElement>('#seaReset')!.onclick = () => {
-    route = seaRoute([])
+    route = seaRoute([], route.current)
     draw()
   }
   dialog.querySelector<HTMLButtonElement>('#seaClose')!.onclick = () => dialog.close()

@@ -32,6 +32,8 @@
     #sea [data-kind=boat] {background:#edc588;color:#142535}
     #sea [data-kind=light] {color:#ffdb8b;text-shadow:0 0 10px #ffbb43}
     #sea [data-kind=ice] {color:#acccde;background:#aadfff17}
+    #sea button[data-kind=current] {color:#92f4e1;background:#08505e;font-weight:bold}
+    #seaChart {color:#93e0d6}
     #sea [data-kind=ship] {color:#fff}
     #search svg {width:1.5em;height:1.5em;vertical-align:middle;fill:currentColor}
     #sea button svg {display:block;width:80%;height:auto;margin:auto}
@@ -120,6 +122,7 @@
     <p id="seaStats"></p>
     <div id="sea" role="group" aria-label="Seekarte"></div>
     <p id="seaStory" role="status"></p>
+    <button id="seaChart" hidden></button>
     <small id="seaLegend"><svg aria-hidden="true"><use href="#icon-boat"/></svg> Boot · ✦ Hilferuf · ▲ Eis · <svg aria-hidden="true"><use href="#icon-ship"/></svg> Schiff<br>Tippe auf ein Nachbarfeld oder nutze die Pfeiltasten. „Kurs“ gibt einen Tipp.</small>
     <footer><button id="seaUndo">Zurück</button><button id="seaHint">Kurs</button><button id="seaReset">Neustart</button><button id="seaClose">Schließen</button></footer>
   </dialog>

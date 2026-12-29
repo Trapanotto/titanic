@@ -43,3 +43,19 @@ test('Fog signals point to remaining lights and then the ship', () => {
   assert.deepEqual(seaBearing(seaRoute(path)), { dx: 0, dy: -2, distance: 2, ship: true })
   assert.equal(seaBearing(seaRoute([...path, 11, 5])), undefined)
 })
+
+test('Currents move one extra square on a single stroke and survive replay', () => {
+  const route = seaRoute([28], true)
+  assert.equal(route.boat, 22)
+  assert.equal(route.rescued, 1)
+  assert.equal(route.left, 12)
+  assert.deepEqual(route.path, [28])
+  let current = seaRoute([], true)
+  for (let i = 0; i < 13 && !current.arrived; i++) {
+    const advice = seaHint(current)
+    assert.equal(advice.rescued, 3)
+    current = seaRoute([...current.path, advice.next], true)
+  }
+  assert.ok(current.arrived)
+  assert.equal(current.rescued, 3)
+})
