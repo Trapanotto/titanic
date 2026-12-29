@@ -24,6 +24,7 @@ try {
   await p.tap('#photoAlbum summary')
   await p.waitForSelector('#albumStatus:text("1 / 2")')
   assert.match(await p.innerText('#albumStatus'), /Postkarte/)
+  if (process.env.ALBUM_FRAME) await p.locator('#photoAlbum').screenshot({ path: process.env.ALBUM_FRAME })
   await p.tap('#albumImage')
   await p.waitForSelector('#albumLarge[open]')
   const touch = await p.context().newCDPSession(p)
@@ -47,10 +48,33 @@ try {
   const bytes = await readFile(await (await downloading).path())
   assert.ok(bytes.length > 15000)
   assert.equal(bytes.readUInt32BE(16), 360)
+  p.once('dialog', (d) => d.dismiss())
+  await p.tap('#albumDelete')
+  assert.match(await p.innerText('#albumStatus'), /2 \/ 2/)
   p.once('dialog', (d) => d.accept())
   await p.tap('#albumDelete')
   await p.waitForSelector('#albumStatus:text("1 / 1")')
   assert.match(await p.innerText('#albumStatus'), /Postkarte/)
+  await p.addInitScript(() =>
+    Object.defineProperty(window, 'indexedDB', {
+      get: () => {
+        throw new DOMException('Blocked', 'SecurityError')
+      },
+    }),
+  )
+  await p.reload()
+  await p.tap('#photoAlbum summary')
+  await p.waitForSelector('#albumStatus:text("nicht zugegriffen")')
+  await p.uncheck('#sound')
+  await p.tap('#start')
+  await p.waitForSelector('#pause:visible')
+  await p.keyboard.press('p')
+  await p.tap('#photoKeep')
+  await p.waitForSelector('#photoStatus:text("Album nicht verfügbar")')
+  assert.ok(await p.isEnabled('#photoKeep'))
+  const fallback = p.waitForEvent('download')
+  await p.tap('#photoSave')
+  assert.match((await fallback).suggestedFilename(), /\.png$/)
   assert.deepEqual(errors, [])
   console.log('Local photo and postcard album, reload, PNG export and removal OK')
 } finally {

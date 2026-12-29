@@ -1148,7 +1148,12 @@ photoKeep.onclick = async () => {
   try {
     renderPhoto()
     const place = game.aboard >= 0 ? 'Rettungsboot' : area(game.player.z, game.player.x)
-    const title = place + ' · ' + clock(game.minutes) + ' Uhr' + (photoCard.checked ? ' · Postkarte' : '')
+    const title =
+      place +
+      (game.minutes < 20 ? ' · 14. April · ' : ' · 15. April · ') +
+      clock(game.minutes) +
+      ' Uhr' +
+      (photoCard.checked ? ' · Postkarte' : '')
     await photoAlbum.store(photoCard.checked ? card : canvas, title)
     if (photo === session) label('photoStatus', 'Im Fotoalbum gespeichert · Im Pausenmenü ansehen')
   } catch {
@@ -1602,6 +1607,12 @@ function listenPausedPad() {
   menuPadFrame = requestAnimationFrame(() => {
     if (running || loading || document.hidden || !document.hasFocus() || el('overlay').hidden) return
     pad.poll()
+    if (photoAlbum.expanded()) {
+      if (pad.hit(1)) el('fullClose').click()
+      else if (pad.hit(14)) el('fullPrev').click()
+      else if (pad.hit(15)) el('fullNext').click()
+      return listenPausedPad()
+    }
     if (pad.hit(9) || pad.hit(1)) return void begin(false)
     if (pad.hit(12)) showPadPanel(plan)
     else if (pad.hit(13)) showPadPanel(journal)

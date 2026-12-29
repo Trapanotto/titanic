@@ -91,11 +91,12 @@ export function nightAlbum() {
     url = ''
     image.removeAttribute('src')
     download.removeAttribute('href')
-    if (!large.open) el('albumView').hidden = true
+    el('albumView').hidden = true
   }
   async function show(position: number, reload = false) {
-    clear()
-    const current = revision
+    // Keep the previous frame in place until the next blob arrives. This
+    // preserves the scroll position and keyboard focus in the inline album.
+    const current = ++revision
     status.textContent = 'Album wird geöffnet …'
     try {
       if (reload) {
@@ -107,10 +108,13 @@ export function nightAlbum() {
         status.textContent = 'Noch keine Bilder. Öffne den Fotomodus mit P und wähle „Ins Album“.'
         return
       }
-      index = Math.max(0, Math.min(keys.length - 1, position))
-      const picture: Picture = await albumRequest('readonly', (s) => s.get(keys[index]))
+      const target = Math.max(0, Math.min(keys.length - 1, position))
+      const picture: Picture = await albumRequest('readonly', (s) => s.get(keys[target]))
       if (current !== revision) return
+      const previous = url
       url = URL.createObjectURL(picture.blob)
+      if (previous) URL.revokeObjectURL(previous)
+      index = target
       image.src = download.href = url
       image.alt = picture.title
       download.download = 'Titanic-Album-' + keys[index] + '.png'
