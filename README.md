@@ -6,6 +6,8 @@ Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 
 
 ## Schnellstart
 
+Öffne **Einstieg** im Hauptmenü, wenn du die fünf Spielmöglichkeiten vergleichen möchtest. Tippe auf ein Interesse oder wechsle mit den Pfeiltasten. Mit **Tab** und **Enter** startest du die angezeigte Auswahl.
+
 Wähle **Meine Reise**, **Rundgang starten**, **Missionen**, **Die letzte Nacht** oder **Film**. Du kannst die Auswahl bereits treffen, während das Schiff lädt. **Fortsetzen** erscheint bei einem vorhandenen Standort oben. Am Rechner bewegst du dich mit WASD, blickst mit der Maus umher und benutzt Gegenstände mit **R**. Bei aktiver Maussteuerung gibt **Esc** die Maus frei. Auf dem Handy bewegst du dich links, schaust dich mit dem rechten Daumen um und tippst auf die goldene Aktionstaste.
 
 ### Die letzte Nacht

@@ -13,6 +13,7 @@ const selected = process.argv.slice(2)
 const suites = [
   'journey',
   'boarding',
+  'entryGuide',
   'ambientUpdates',
   'audioBank',
   'latePainting',

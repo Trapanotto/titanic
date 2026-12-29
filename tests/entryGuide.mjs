@@ -15,6 +15,20 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.route('**/atelier.webp', () => {})
   await page.goto(process.env.URL || 'http://127.0.0.1:4188/')
+  for (const [width, height] of [
+    [320, 640],
+    [568, 320],
+    [1100, 720],
+    [360, 740],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.locator('#entryHelp').tap({ trial: true })
+    const box = await page.locator('#entryHelp').boundingBox()
+    assert.ok(
+      box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height,
+      'Einstieg outside viewport at ' + width + '×' + height,
+    )
+  }
   await page.tap('#entryHelp')
   for (const [id, name] of Object.entries({
     travel: 'Meine Reise',
