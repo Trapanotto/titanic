@@ -17,6 +17,38 @@ export function pictureHelm(open: HTMLElement) {
     round = 0,
     firstTry = 0,
     missed = false
+  const key = 'titanic.helm.v1'
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
+    if (
+      saved &&
+      Number.isInteger(saved.round) &&
+      saved.round >= 0 &&
+      saved.round <= orders.length &&
+      Number.isInteger(saved.firstTry) &&
+      saved.firstTry >= 0 &&
+      saved.firstTry <= saved.round &&
+      Number.isInteger(saved.heading) &&
+      saved.heading >= 0 &&
+      saved.heading < 360 &&
+      saved.heading % 5 === 0 &&
+      typeof saved.missed === 'boolean'
+    ) {
+      heading = saved.heading
+      round = saved.round
+      firstTry = saved.firstTry
+      missed = saved.missed
+    }
+  } catch {
+    // Start a fresh watch if storage is unavailable or damaged.
+  }
+  function save() {
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ heading, round, firstTry, missed }))
+    } catch {
+      // All four orders work in memory.
+    }
+  }
   get('ticks').innerHTML = Array.from(
     { length: 72 },
     (_, i) => `<path transform="rotate(${5 * i})" d="M0 -94V-${i % 9 === 0 ? 81 : i % 3 === 0 ? 85 : 90}"/>`,
@@ -54,6 +86,7 @@ export function pictureHelm(open: HTMLElement) {
     heading = (heading + delta + 360) % 360
     showHeading()
     guidance()
+    save()
   }
   let pointer: number | undefined
   function aim(event: PointerEvent) {
@@ -77,12 +110,19 @@ export function pictureHelm(open: HTMLElement) {
   rose.onpointermove = aim
   rose.onpointerup = (event) => {
     aim(event)
-    if (pointer === event.pointerId) pointer = undefined
+    if (pointer === event.pointerId) {
+      pointer = undefined
+      save()
+    }
   }
   rose.onpointercancel = rose.onlostpointercapture = (event) => {
-    if (pointer === event.pointerId) pointer = undefined
+    if (pointer === event.pointerId) {
+      pointer = undefined
+      save()
+    }
   }
   panel.onclose = () => {
+    if (pointer !== undefined) save()
     pointer = undefined
   }
   for (const button of buttons) button.onclick = () => turn(Number(button.dataset.turn))
@@ -93,6 +133,7 @@ export function pictureHelm(open: HTMLElement) {
       const difference = ((orders[round][0] - heading + 540) % 360) - 180
       if (difference) {
         missed = true
+        save()
         feedback.textContent =
           'Noch ' +
           Math.abs(difference) +
@@ -104,9 +145,11 @@ export function pictureHelm(open: HTMLElement) {
       round++
     }
     missed = false
+    save()
     draw()
   }
   panel.onkeydown = (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
     turn((event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 45 : 5))

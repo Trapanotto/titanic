@@ -15,6 +15,20 @@ try {
   assert.ok(await page.isHidden('#helmOpen'))
   await page.tap('#stops button:nth-child(4)')
   await page.tap('#helmOpen')
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [852, 393],
+    [393, 852],
+  ]) {
+    await page.setViewportSize({ width, height })
+    assert.ok(
+      await page
+        .locator('#helm')
+        .evaluate((d) => d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight),
+      String(width),
+    )
+  }
   const turn = (n) => page.tap('[data-turn="' + n + '"]')
   const confirm = () => page.tap('#helmConfirm')
   await confirm()
@@ -26,6 +40,11 @@ try {
   await turn(-5)
   assert.equal(await page.innerText('#heading'), '350°')
   await confirm()
+  await page.reload()
+  await page.tap('#helmOpen')
+  assert.equal(await page.innerText('#heading'), '350°')
+  assert.match(await page.innerText('#helmTitle'), /3 \/ 4/)
+  assert.equal(await page.getAttribute('#previousHeading', 'transform'), 'rotate(350)')
   await page.setViewportSize({ width: 852, height: 393 })
   assert.ok(await page.isHidden('#bearing'))
   await turn(45)
@@ -55,6 +74,10 @@ try {
   assert.equal(await page.innerText('#heading'), '045°')
   await confirm()
   await page.tap('#helmClose')
+  await page.evaluate(() => sessionStorage.setItem('titanic.helm.v1', '{"round":999}'))
+  await page.reload()
+  await page.tap('#helmOpen')
+  assert.match(await page.innerText('#helmTitle'), /1 \/ 4/)
   assert.deepEqual(errors, [])
   console.log('Four bridge orders with touch, keyboard, north crossing and retry OK')
 } finally {
