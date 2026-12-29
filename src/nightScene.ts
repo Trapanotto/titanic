@@ -1,4 +1,4 @@
-import { morningIce } from './nightIce.ts'
+import { iceBounds, morningIce } from './nightIce.ts'
 import { kiteSky } from './nightStars.ts'
 import { FootWake } from './nightWake.ts'
 import { nightBreath } from './nightBreath.ts'
@@ -242,6 +242,7 @@ function ocean(scene: T.Scene) {
     beam: { value: new T.Vector3() },
     power: { value: 1 },
     dawn: { value: -1 },
+    bergs: { value: iceBounds },
     flareLight: { value: 0 },
     flareOrigin: { value: new T.Vector3() },
     toShip: { value: new T.Matrix4() },
@@ -333,6 +334,7 @@ function ocean(scene: T.Scene) {
  uniform vec4 footRings[4];
  uniform vec3 ceiling[4];
  uniform bool wading;
+ uniform vec4 bergs[${iceBounds.length}];
  uniform float drive;
  uniform float power;
  uniform float dawn;
@@ -436,6 +438,21 @@ function ocean(scene: T.Scene) {
    vec3 sky=mix(vec3(.127,.077,.105),vec3(.44,.42,.36),dawn);
    col=mix(vec3(.009,.043,.078)*(.5+dawn),sky,.08+.8*edge);
    col+=vec3(1.,.47,.15)*(.3+dawn)*pow(max(0.,dot(r,sun)),180.);
+   // Project the rippled reflection ray onto each distant ice face.
+   if(r.y>0. && r.y<.42){
+     float mask=0.;
+     for(int i=0;i<${iceBounds.length};i++){
+       vec4 berg=bergs[i];
+       vec2 offset=berg.xy-wp.xz;
+       float along=dot(offset,r.xz);
+       if(along>0.){
+         float across=abs(dot(offset,vec2(-r.z,r.x)))/berg.z;
+         float h=along*r.y/berg.w;
+         mask=max(mask,1.-smoothstep(.6,1.08,across*across+h*h));
+       }
+     }
+     col=mix(col,vec3(.11,.25,.4)*(.38+dawn),mask*.66);
+   }
    col=mix(col,sky,smoothstep(65.,240.,distance(cameraPosition,wp)));
  }
  float cone=smoothstep(.85,.98,dot(-eye,beam));
@@ -686,7 +703,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     const replyAge = optics?.replyAge ?? -1
     reply.visible = morning && replyAge >= 0
     waves.dawn.value = dawn
-    ice(dawn)
+    ice(dawn, subdued ? 0 : t)
     waves.starlight.visible = ship.visible = !morning
     steamer.scale.setScalar(morning ? 2.1 : 1)
     steamer.rotation.y = morning ? -0.22 : 0.66
