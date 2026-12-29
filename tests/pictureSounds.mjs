@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
-import { webkit } from 'playwright-core'
-const browser = await webkit.launch()
+import { chromium, webkit } from 'playwright-core'
+const browser = process.env.BROWSER
+  ? await chromium.launch({ channel: process.env.BROWSER })
+  : await webkit.launch()
 try {
   const page = await browser.newPage({
     isMobile: true,
@@ -99,6 +101,20 @@ try {
   await blocked.tap('#answers button:first-child')
   assert.equal(await blocked.isEnabled('#advance'), true)
   await blocked.close()
+  const slow = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 568, height: 320 },
+  })
+  slow.setDefaultTimeout(9000)
+  await slow.route('**/audio/**', () => {})
+  await slow.goto(page.url())
+  await slow.tap('#quiz')
+  await slow.waitForSelector('#soundStatus:text("Ton nicht verfügbar")')
+  await slow.tap('#listen')
+  await slow.tap('#caption')
+  assert.doesNotMatch(await slow.innerText('#soundStatus'), /Wo an Bord/)
+  await slow.close()
   assert.deepEqual(errors, [])
   console.log('Five mobile sound rounds, captions, scoring, targeted practice, replay and close OK')
 } finally {

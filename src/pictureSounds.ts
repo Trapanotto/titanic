@@ -34,12 +34,14 @@ export function pictureSounds(open: HTMLButtonElement) {
   let round = 0
   let score = 0
   let generation = 0
+  let waiting = 0
   let order: number[] = []
   let answered = false
   let missed: number[] = []
   let training = false
 
   function stop() {
+    clearTimeout(waiting)
     ++generation
     audio.pause()
     audio.currentTime = 0
@@ -51,9 +53,17 @@ export function pictureSounds(open: HTMLButtonElement) {
     const url = clipUrl(name)
     if (audio.getAttribute('src') !== url || audio.error) audio.src = url
     status.textContent = 'Wo an Bord bist du?'
-    void audio.play().catch(() => {
-      if (generation === request && dialog.open) status.textContent = 'Ton nicht verfügbar. ' + description
-    })
+    const fallback = () => {
+      if (generation !== request || !dialog.open) return
+      stop()
+      status.textContent = 'Ton nicht verfügbar. ' + description
+    }
+    // A stalled mobile request may never reject. Don't let it start playing
+    // unexpectedly after the player has moved on to the text clue.
+    waiting = window.setTimeout(fallback, 5000)
+    void audio.play().then(() => {
+      if (generation === request) clearTimeout(waiting)
+    }, fallback)
   }
   function shuffled() {
     const list = sounds.map((_, i) => i)
@@ -88,7 +98,8 @@ export function pictureSounds(open: HTMLButtonElement) {
         stop()
         if (i === correct) score++
         else missed.push(correct)
-        status.textContent = (i === correct ? 'Richtig! ' : 'Fast. ') + sounds[correct][3]
+        status.textContent =
+          (i === correct ? 'Richtig! ' : 'Gesucht war „' + sounds[correct][0] + '“. ') + sounds[correct][3]
         for (const button of choices.querySelectorAll('button')) {
           button.disabled = true
           if (button.textContent === sounds[correct][0]) button.classList.add('correct')
@@ -121,7 +132,10 @@ export function pictureSounds(open: HTMLButtonElement) {
     if (!answered) play()
   }
   caption.onclick = () => {
-    if (!answered) status.textContent = sounds[order[round]][2]
+    if (!answered) {
+      stop()
+      status.textContent = sounds[order[round]][2]
+    }
   }
   advance.onclick = () => {
     if (round === order.length) return start()
@@ -140,7 +154,9 @@ export function pictureSounds(open: HTMLButtonElement) {
       advance.textContent = training ? 'Alle fünf' : 'Noch einmal'
     }
   }
-  dialog.onclose = stop
+  dialog.onclose = () => {
+    if (!dialog.open) stop()
+  }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stop()
   })

@@ -14,6 +14,8 @@ Wähle **Meine Reise**, **Rundgang starten**, **Missionen**, **Die letzte Nacht*
 
 Über **Einstieg → Frei erkunden → Bilderrundgang** gelangst du zu fünf Suchbildern aus dem Schiffsmodell. Tippe das gesuchte Detail an. **Tipp** markiert die Stelle. Die nummerierten Tasten wechseln direkt zwischen den Stationen, ein Häkchen zeigt eine gelöste Aufgabe. Dein Browser merkt sich die letzte Station und die gefundenen Spuren, wenn lokaler Speicher verfügbar ist.
 
+Im **Hörquiz** ordnest du fünf Bordgeräusche den passenden Orten zu. **Erneut hören** wiederholt den Ton, **Ton lesen** zeigt die Beschreibung. Nach der Auswertung kannst du gezielt die verwechselten Geräusche üben. Die Audiodateien werden erst beim Spielen geladen. Wenn eine Aufnahme nicht startet, erscheint nach spätestens fünf Sekunden der Texthinweis.
+
 Die Seite `bilder.html` benötigt kein WebGL und lädt jeweils nur das ausgewählte Bild. Falls der mobile 3D-Start unterbrochen wurde, erscheint beim erneuten Aufruf im selben Tab für kurze Zeit ein direkter Link zum Bilderrundgang. Für einen erneuten 3D-Versuch mit niedriger Auflösung und 30 Bildern pro Sekunde kannst du `?sparmodus=1` verwenden.
 
 ### Die letzte Nacht
