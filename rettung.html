@@ -21,6 +21,11 @@
     #search {width:min(94%,410px);background:#081e2d;color:inherit;border:1px solid #bd9a63;border-radius:14px;padding:12px}
     #search::backdrop {background:#030d17e6}
     #search h2 {font:normal 24px Georgia;margin:0 0 6px}
+    #seaHeading {display:flex;align-items:center;justify-content:space-between;gap:8px}
+    #seaHeading button {width:auto;font-size:14px;min-height:44px;margin:0}
+    #seaFog[aria-pressed=true] {background:#c7dae6;color:#081926}
+    #sea.fog {background:radial-gradient(ellipse at var(--boat-x) var(--boat-y),#0b293e 8%,#4a6576 65%,#6b8089)}
+    #sea.fog [data-kind=water] {color:#cee2ec}
     #sea {display:grid;grid-template-columns:repeat(6,1fr);gap:3px;background:linear-gradient(#0b293e,#154962);border-radius:8px;padding:3px}
     #sea button {margin:0;padding:0;min-height:0;aspect-ratio:1;background:transparent;border:1px solid #ffffff15;color:#6895ab;font:22px Georgia}
     #sea button:enabled {border-color:#91e6df;background:#85e5df19}
@@ -35,6 +40,13 @@
     #search footer {display:flex;gap:6px}
     #search footer button {font-size:14px;padding:4px}
     #seaStats {color:#f0cb8f}
+    @media (max-width:360px),(max-height:350px) {
+      #search {padding:8px;font-size:14px}
+      #search h2 {font-size:18px;margin:0}
+      #seaHeading {gap:4px}
+      #seaHeading button {padding:4px}
+      #seaLegend {margin:4px 0}
+    }
     #seaStory {min-height:3em}
     @media (orientation:landscape) and (max-height:520px) {
       #search[open] {display:grid;width:min(95%,680px);grid-template-columns:1fr 1fr;gap:0 12px}
@@ -104,11 +116,11 @@
     </section>
   </main>
   <dialog id="search" aria-labelledby="seaTitle">
-    <h2 id="seaTitle">Lichter im Eis</h2>
+    <div id="seaHeading"><h2 id="seaTitle">Lichter im Eis</h2><button id="seaFog" aria-pressed="false">Nebel</button><button id="seaListen" hidden>Lauschen</button></div>
     <p id="seaStats"></p>
     <div id="sea" role="group" aria-label="Seekarte"></div>
     <p id="seaStory" role="status"></p>
-    <small><svg aria-hidden="true"><use href="#icon-boat"/></svg> Boot · ✦ Hilferuf · ▲ Eis · <svg aria-hidden="true"><use href="#icon-ship"/></svg> Schiff<br>Tippe auf ein Nachbarfeld oder nutze die Pfeiltasten. „Kurs“ gibt einen Tipp.</small>
+    <small id="seaLegend"><svg aria-hidden="true"><use href="#icon-boat"/></svg> Boot · ✦ Hilferuf · ▲ Eis · <svg aria-hidden="true"><use href="#icon-ship"/></svg> Schiff<br>Tippe auf ein Nachbarfeld oder nutze die Pfeiltasten. „Kurs“ gibt einen Tipp.</small>
     <footer><button id="seaUndo">Zurück</button><button id="seaHint">Kurs</button><button id="seaReset">Neustart</button><button id="seaClose">Schließen</button></footer>
   </dialog>
   <script type="module" src="./src/rescueBoard.ts"></script>

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { seaHint, seaRoute, strokes } from '../src/seaRoute.ts'
+import { seaBearing, seaHint, seaRoute, strokes } from '../src/seaRoute.ts'
 
 test('All three survivors can reach the ship and the landing ends play', () => {
   const path = [18, 12, 6, 0, 1, 2, 8, 14, 15, 21, 15, 16, 17, 11, 5]
@@ -34,4 +34,12 @@ test('Course tips lead to all three rescues and detect a stranded boat', () => {
   assert.equal(route.rescued, 3)
   assert.equal(seaHint(route), undefined)
   assert.equal(seaHint(seaRoute(Array(8).fill([18, 24]).flat())), undefined)
+})
+
+test('Fog signals point to remaining lights and then the ship', () => {
+  assert.deepEqual(seaBearing(seaRoute([])), { dx: 0, dy: -4, distance: 4, ship: false })
+  const path = [18, 12, 6, 0, 1, 2, 8, 14, 15, 21, 15, 16, 17]
+  assert.deepEqual(seaBearing(seaRoute(path.slice(0, 4))), { dx: 3, dy: 3, distance: 6, ship: false })
+  assert.deepEqual(seaBearing(seaRoute(path)), { dx: 0, dy: -2, distance: 2, ship: true })
+  assert.equal(seaBearing(seaRoute([...path, 11, 5])), undefined)
 })

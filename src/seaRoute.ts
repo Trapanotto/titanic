@@ -68,3 +68,17 @@ export function seaHint(route: ReturnType<typeof seaRoute>) {
       rescued: best.rescued,
     }
 }
+
+// A bearing describes the direct offset, independent of ice and the safe course.
+export function seaBearing(route: ReturnType<typeof seaRoute>) {
+  if (route.arrived || !route.left) return
+  const targets = beacons.filter((i) => route.kind(i) === 'light')
+  if (!targets.length) targets.push(ship)
+  return targets
+    .map((target) => {
+      const dx = (target % columns) - (route.boat % columns)
+      const dy = Math.floor(target / columns) - Math.floor(route.boat / columns)
+      return { dx, dy, distance: Math.abs(dx) + Math.abs(dy), ship: target === ship }
+    })
+    .sort((a, b) => a.distance - b.distance)[0]
+}

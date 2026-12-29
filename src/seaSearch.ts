@@ -1,4 +1,6 @@
-import { cells, columns, seaHint, seaRoute } from './seaRoute.ts'
+import { cells, columns, seaBearing, seaHint, seaRoute } from './seaRoute.ts'
+
+import { seaSignal, signalCaption } from './seaSignal.ts'
 
 const symbols = {
   boat: ['◈', 'Dein Boot'],
@@ -12,6 +14,24 @@ export function seaSearch(open: HTMLButtonElement) {
   const sea = dialog.querySelector<HTMLElement>('#sea')!
   const undo = dialog.querySelector<HTMLButtonElement>('#seaUndo')!
   const hint = dialog.querySelector<HTMLButtonElement>('#seaHint')!
+  const fogButton = dialog.querySelector<HTMLButtonElement>('#seaFog')!
+  const listen = dialog.querySelector<HTMLButtonElement>('#seaListen')!
+  const signal = seaSignal()
+  let fog = false
+  fogButton.onclick = () => {
+    fog = !fog
+    draw()
+  }
+  listen.onclick = () => {
+    const bearing = seaBearing(route)
+    if (!bearing) return
+    dialog.querySelector('#seaStory')!.textContent = signalCaption(bearing)
+    signal.play(bearing.dx, bearing.distance)
+  }
+  dialog.onclose = signal.close
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) signal.stop()
+  })
   const storageKey = 'titanic.seaSearch.v1'
   let route = seaRoute([])
   try {
@@ -58,6 +78,16 @@ export function seaSearch(open: HTMLButtonElement) {
     } catch {
       // Keep in-memory undo available.
     }
+    signal.stop()
+    sea.classList.toggle('fog', fog)
+    sea.style.setProperty('--boat-x', (((route.boat % columns) + 0.5) / columns) * 100 + '%')
+    sea.style.setProperty(
+      '--boat-y',
+      (((Math.floor(route.boat / columns) + 0.5) * columns) / cells) * 100 + '%',
+    )
+    fogButton.setAttribute('aria-pressed', String(fog))
+    listen.hidden = !fog
+    listen.disabled = arrived || !left
     hint.disabled = arrived || !left
     undo.disabled = !path.length
     dialog.querySelector('#seaStats')!.textContent =
@@ -70,10 +100,17 @@ export function seaSearch(open: HTMLButtonElement) {
         ? 'Die Kraft reicht nicht bis zum Schiff. Nimm einen Zug zurück.'
         : saved
           ? 'Du ziehst jemanden ins Boot. ' +
-            (rescued === 3 ? 'Jetzt zum Schiff!' : 'Weitere Lichter blinken im Eis.')
-          : 'Rette möglichst viele Menschen und erreiche das Schiff, bevor deine Kraft nachlässt.'
+            (rescued === 3
+              ? 'Jetzt zum Schiff!'
+              : fog
+                ? 'Lausche erneut.'
+                : 'Weitere Lichter blinken im Eis.')
+          : fog
+            ? 'Im Nebel siehst du nur nahe Lichter. „Lauschen“ zeigt die Richtung zum nächsten Signal.'
+            : 'Rette möglichst viele Menschen und erreiche das Schiff, bevor deine Kraft nachlässt.'
     tiles.forEach((tile, i) => {
-      const kind = route.kind(i)
+      const actual = route.kind(i)
+      const kind = fog && actual === 'light' && !route.canRow(i) ? 'water' : actual
       tile.classList.remove('hint')
       tile.dataset.kind = kind
       tile.disabled = !route.canRow(i)
