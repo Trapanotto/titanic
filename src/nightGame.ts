@@ -1,4 +1,4 @@
-import { voyageStops, voyageArt } from './nightTimeline.ts'
+import { voyageStops, voyageArt, showVoyageFrame } from './nightTimeline.ts'
 import { guideCue, NightStereo } from './nightStereo.ts'
 import { scenes, startScene, completedScenes, sceneIds, sceneIllustration } from './nightStarts.ts'
 import { stops, walkableLine, walkRoute } from './nightWalk.ts'
@@ -433,7 +433,23 @@ el('sketchResume').onclick = () => void begin(false)
 const voyageTime = el('voyageTime') as HTMLInputElement
 const voyagePrev = el('voyagePrev') as HTMLButtonElement
 const voyageNext = el('voyageNext') as HTMLButtonElement
+const voyagePlay = el('voyagePlay') as HTMLButtonElement
+let voyageTimer: number | undefined
+function stopVoyage() {
+  window.clearTimeout(voyageTimer)
+  voyageTimer = undefined
+  voyagePlay.setAttribute('aria-pressed', 'false')
+  label('voyagePlay', 'Abspielen')
+}
+journal.ontoggle = () => {
+  if (!journal.open) stopVoyage()
+}
+window.addEventListener('pagehide', stopVoyage)
 function refreshJournal() {
+  stopVoyage()
+  el('voyageArt').innerHTML = voyageArt()
+  const svg = el('voyageArt').querySelector('svg')!
+
   const stops = voyageStops(game)
   voyageTime.max = String(stops.length - 1)
   const show = (index: number) => {
@@ -441,16 +457,36 @@ function refreshJournal() {
     voyageTime.value = String(index)
     voyagePrev.disabled = index === 0
     voyageNext.disabled = index === stops.length - 1
-    el('voyageArt').innerHTML = voyageArt(row.at)
+    showVoyageFrame(svg, row.at)
+    label('voyageCount', index + 1 + ' / ' + stops.length)
     const title = clock(row.at) + ' · ' + (row.personal ? 'Mein Logbuch' : 'Bordzeit')
     voyageTime.setAttribute('aria-valuetext', title + ' · ' + row.text)
     const head = document.createElement('strong')
     head.textContent = title
     el('voyageCaption').replaceChildren(head, row.text)
   }
-  voyageTime.oninput = () => show(voyageTime.valueAsNumber)
-  voyagePrev.onclick = () => show(voyageTime.valueAsNumber - 1)
-  voyageNext.onclick = () => show(voyageTime.valueAsNumber + 1)
+  function select(index: number) {
+    stopVoyage()
+    show(index)
+  }
+  voyageTime.oninput = () => select(voyageTime.valueAsNumber)
+  voyagePrev.onclick = () => select(voyageTime.valueAsNumber - 1)
+  voyageNext.onclick = () => select(voyageTime.valueAsNumber + 1)
+  voyagePlay.disabled = stops.length < 2
+  voyagePlay.onclick = () => {
+    if (voyageTimer !== undefined) return stopVoyage()
+    if (voyageTime.valueAsNumber === stops.length - 1) show(0)
+    label('voyagePlay', 'Anhalten')
+    voyagePlay.setAttribute('aria-pressed', 'true')
+    const advance = () => {
+      if (!journal.open || document.hidden || el('overlay').hidden) return stopVoyage()
+      const next = voyageTime.valueAsNumber + 1
+      show(next)
+      if (next === stops.length - 1) return stopVoyage()
+      voyageTimer = window.setTimeout(advance, 3000)
+    }
+    voyageTimer = window.setTimeout(advance, 3000)
+  }
   show(stops.length - 1)
   updateScenes()
   el('memories').replaceChildren(
@@ -576,6 +612,7 @@ function pause() {
 }
 async function begin(fresh: boolean, late = false) {
   if (loading || running) return
+  stopVoyage()
   if (fresh) {
     game = new Night(Number(pace.value), late)
     if ((el('escort') as HTMLInputElement).checked) game.escort = 'waiting'
@@ -938,6 +975,7 @@ function renderPhoto() {
   if (photoCard.checked) postcard(canvas, card, game)
 }
 function openPhoto() {
+  stopVoyage()
   if (!draw || game.ended || loading || photo) return
   photo = { ...lastView, resume: running }
   if (running) pause()
@@ -1114,6 +1152,7 @@ function closeMorning() {
   el('dawnOpen').focus({ preventScroll: true })
 }
 el('dawnOpen').onclick = () => {
+  stopVoyage()
   if (!game.ended || game.aboard < 0 || morning || !draw) return
   const now = performance.now()
   morning = { yaw: 0, pitch: -0.085, start: now, previous: now, playback: false, progress: 0 }
@@ -1232,6 +1271,7 @@ window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', pause)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    stopVoyage()
     closeMorning()
     pause()
   }

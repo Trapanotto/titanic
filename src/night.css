@@ -1116,3 +1116,17 @@ footer {
 #voyageTime { width: 100%; min-width: 0; height: 36px; accent-color: var(--gold); }
 #voyageCaption { padding: 0 14px 12px; min-height: 5.5em; }
 #voyageCaption strong { display: block; color: var(--gold); }
+#voyagePlayback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 8px;
+  font-variant-numeric: tabular-nums;
+}
+#voyagePlay { padding: 7px 15px; min-height: 42px; font-size: 14px; }
+#voyagePlay[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); }
+@media (prefers-reduced-motion: no-preference) {
+  #voyageArt [data-hull], #voyageArt [data-boat], #voyageArt [data-lights] {
+    transition: transform 850ms ease-in-out, opacity 700ms;
+  }
+}
