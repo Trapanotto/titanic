@@ -1,3 +1,4 @@
+import { nightRatio, type NightQuality } from './nightQuality.ts'
 import { climb, signalDuration } from './signalTiming.ts'
 import { rocketShell } from './rockets.ts'
 import { passengerModels } from './crowd.ts'
@@ -222,7 +223,7 @@ function ocean(scene: T.Scene) {
   return uniforms
 }
 
-export async function nightScene(canvas: HTMLCanvasElement) {
+export async function nightScene(canvas: HTMLCanvasElement, quality: NightQuality) {
   await materials(true)
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   const scene = new T.Scene(),
@@ -310,9 +311,10 @@ export async function nightScene(canvas: HTMLCanvasElement) {
   )
   ship.add(marker)
   const up = new T.Vector3(0, 1, 0)
+  let ratio = 0
   function resize() {
-    renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
-    renderer.setSize(innerWidth, innerHeight, false)
+    ratio = nightRatio(devicePixelRatio, quality.mode, quality.level)
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
     camera.aspect = innerWidth / innerHeight
     camera.fov = camera.aspect < 0.8 ? 82 : 67
     camera.updateProjectionMatrix()
@@ -329,6 +331,11 @@ export async function nightScene(canvas: HTMLCanvasElement) {
     watchingSince?: number,
     photoZoom?: number,
   ) => {
+    const scale = nightRatio(devicePixelRatio, photoZoom ? 'sharp' : quality.mode, quality.level)
+    if (scale !== ratio) {
+      ratio = scale
+      renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
+    }
     if (camera.zoom !== (photoZoom ?? 1)) {
       camera.zoom = photoZoom ?? 1
       camera.updateProjectionMatrix()

@@ -556,3 +556,10 @@ footer {
   margin: 0;
   height: 36px;
 }
+.nightQuality {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}

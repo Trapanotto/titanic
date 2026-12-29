@@ -1,3 +1,4 @@
+import { NightQuality, nightMode } from './nightQuality.ts'
 import { NightCues, nightLevels, soundCaption } from './nightAudio.ts'
 import { postcard } from './nightPostcard.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
@@ -11,6 +12,10 @@ const el = (id: string) => document.getElementById(id)!
 const canvas = el('ocean') as HTMLCanvasElement
 const sound = el('sound') as HTMLInputElement
 const pace = el('pace') as HTMLSelectElement
+const quality = new NightQuality()
+const graphics = el('graphics') as HTMLSelectElement
+graphics.value = nightMode(readLocal('night.quality.v1'))
+graphics.onchange = () => saveLocal('night.quality.v1', graphics.value)
 const mixKey = 'night.audio.v1'
 const savedMix = readLocal(mixKey) as { captions?: boolean } | null
 const preferences = parsePreferences(savedMix ?? readLocal('settings'), false)
@@ -284,7 +289,8 @@ async function begin(fresh: boolean, late = false) {
   el('error').hidden = false
   el('error').textContent = 'Schiffsabschnitt wird eingerichtet …'
   try {
-    draw ??= await nightScene(canvas)
+    quality.resume(nightMode(graphics.value))
+    draw ??= await nightScene(canvas, quality)
     lastView.yaw = yaw
     lastView.pitch = pitch
     running = true
@@ -673,6 +679,10 @@ function hud() {
 }
 function frame(now: number) {
   if (!running) return
+  if (!quality.present(now)) {
+    animation = requestAnimationFrame(frame)
+    return
+  }
   const elapsed = previous ? Math.max(0, (now - previous) / 1000) : 0
   const dt = Math.min(0.2, elapsed)
   previous = now
