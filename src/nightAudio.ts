@@ -48,3 +48,24 @@ export class NightCues {
     return { name: 'wave' + this.wave, gain: here === 'afloat' ? 0.33 : 0.18 }
   }
 }
+
+export function soundCaption(name: string, game: Night) {
+  switch (name) {
+    case 'impact':
+      return 'Ein dumpfer Stoß geht durch den Rumpf'
+    case 'creak':
+      return soundLocation(game) === 'lowering' ? 'Die Seile knarren' : 'Holz knarrt'
+    case 'wood':
+      return 'Die Planken knacken'
+    case 'bell':
+      return 'Die Glocke im Gang läutet'
+    case 'paper':
+      return 'Papier raschelt'
+    case 'dip':
+      return game.aboard >= 0 ? 'Die Ruder tauchen ein' : ''
+    case 'splash':
+      return game.afloat ? 'Das Boot trifft aufs Wasser' : 'Wasser schwappt herein'
+    default:
+      return name.startsWith('wave') ? 'Wellen schlagen gegen die Bordwand' : ''
+  }
+}

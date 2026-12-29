@@ -1,4 +1,4 @@
-import { NightCues, nightLevels } from './nightAudio.ts'
+import { NightCues, nightLevels, soundCaption } from './nightAudio.ts'
 import { postcard } from './nightPostcard.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
 import { nightMap } from './nightMap.ts'
@@ -11,8 +11,37 @@ const el = (id: string) => document.getElementById(id)!
 const canvas = el('ocean') as HTMLCanvasElement
 const sound = el('sound') as HTMLInputElement
 const pace = el('pace') as HTMLSelectElement
-const preferences = parsePreferences(readLocal('settings'), false)
-sound.checked = preferences?.sound !== false
+const mixKey = 'night.audio.v1'
+const savedMix = readLocal(mixKey) as { captions?: boolean } | null
+const preferences = parsePreferences(savedMix ?? readLocal('settings'), false)
+sound.checked = preferences.sound
+const captions = el('captions') as HTMLInputElement
+captions.checked = savedMix?.captions === true
+let caption = ''
+let captionUntil = 0
+function saveMix() {
+  saveLocal(mixKey, {
+    sound: sound.checked,
+    captions: captions.checked,
+    ambience: preferences.ambience,
+    effects: preferences.effects,
+  })
+}
+sound.onchange = captions.onchange = saveMix
+for (const [id, key] of [
+  ['ambient', 'ambience'],
+  ['action', 'effects'],
+] as const) {
+  const slider = el(id + 'Level') as HTMLInputElement
+  const value = el(id + 'Value')
+  slider.value = String(Math.round(preferences[key] * 100))
+  value.textContent = slider.value + ' %'
+  slider.oninput = () => {
+    preferences[key] = slider.valueAsNumber / 100
+    value.textContent = slider.value + ' %'
+  }
+  slider.onchange = saveMix
+}
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const keys = new Set<string>()
 let game = new Night()
@@ -39,26 +68,17 @@ function prepareAudio() {
     audio.volume = 0
     ambience.push(audio)
   }
-  for (const name of [
-    'door-01',
-    'door-02',
-    'impact',
-    'splash',
-    'wood',
-    'dip',
-    'paper',
-    'bell',
-    'step1',
-    'step2',
-    'step3',
-    'step4',
-    'creak',
-  ])
-    sounds.set(name, new Audio(clipUrl(name)))
 }
 function play(name: string, gain = 0.38, level = preferences.effects) {
-  if (!sound.checked || !running) return
-  if (level === 0) return
+  if (!running) return
+  if (captions.checked) {
+    const text = soundCaption(name, game)
+    if (text && (!name.startsWith('wave') || time >= captionUntil)) {
+      caption = text
+      captionUntil = time + 2.7
+    }
+  }
+  if (!sound.checked || level === 0) return
   let a = sounds.get(name)
   if (!a) {
     a = new Audio(clipUrl(name))
@@ -69,7 +89,10 @@ function play(name: string, gain = 0.38, level = preferences.effects) {
   void a.play().catch(() => {})
 }
 function mix(dt: number) {
-  if (!sound.checked) return
+  if (!sound.checked && !captions.checked) return
+  const cue = cues.update(game, time)
+  if (cue) play(cue.name, cue.gain, preferences.ambience)
+  if (!sound.checked || !preferences.ambience) return
   const levels = nightLevels(game, time)
   const fade = 1 - Math.exp(-dt * 4)
   ambience.forEach((audio, i) => {
@@ -78,8 +101,6 @@ function mix(dt: number) {
     if (Math.abs(delta) > 0.0005) audio.volume += delta * fade
     else if (target === 0 && audio.volume) audio.volume = 0
   })
-  const cue = cues.update(game, time)
-  if (cue) play(cue.name, cue.gain, preferences.ambience)
 }
 const stick = el('stick')
 let xStick = 0,
@@ -251,9 +272,10 @@ async function begin(fresh: boolean, late = false) {
   }
   game.duration = Number(pace.value)
   loading = true
-  if (sound.checked) {
+  captionUntil = 0
+  cues = new NightCues(game, time)
+  if (sound.checked && preferences.ambience) {
     prepareAudio()
-    cues = new NightCues(game, time)
     for (const a of ambience) {
       a.volume = 0
       void a.play().catch(() => {})
@@ -611,7 +633,9 @@ function hud() {
     'event',
     blackout
       ? 'Stromausfall · Handlampe mit L oder Symbol einschalten'
-      : clock(game.event.at) + ' · ' + game.event.title,
+      : time < captionUntil
+        ? '[' + caption + ']'
+        : clock(game.event.at) + ' · ' + game.event.title,
   )
   el('elapsed').style.width = game.minutes / 1.6 + '%'
   const angle = Math.atan2(goal.x - p.x, p.z - goal.z) + yaw

@@ -133,7 +133,15 @@
             <option value="60">60 Minuten · 2,67×</option>
             <option value="160">160 Minuten · Echtzeit</option>
           </select>
-          <label class="sound"><input type="checkbox" id="sound" checked /> Umgebungsgeräusche</label>
+          <label class="sound"><input type="checkbox" id="sound" checked /> Ton</label>
+          <details id="nightMix">
+            <summary>Lautstärke und Geräuschhinweise</summary>
+            <label for="ambientLevel">Meer, Wind und Schiff <output id="ambientValue"></output></label>
+            <input type="range" id="ambientLevel" min="0" max="100" />
+            <label for="actionLevel">Schritte und Aktionen <output id="actionValue"></output></label>
+            <input type="range" id="actionLevel" min="0" max="100" />
+            <label class="sound"><input type="checkbox" id="captions" /> Geräusche als Text anzeigen</label>
+          </details>
         </div>
         <p id="controls">
           WASD oder Steuerkreis zum Gehen, Ziehen zum Umsehen. Mit R oder der goldenen Taste handeln. „Weg
