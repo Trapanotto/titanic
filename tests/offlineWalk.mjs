@@ -1,0 +1,55 @@
+import { webkit, chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+import { pathToFileURL } from 'node:url'
+import { mkdtemp, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const browser =
+  process.env.BROWSER === 'msedge' ? await chromium.launch({ channel: 'msedge' }) : await webkit.launch()
+const dir = await mkdtemp(join(tmpdir(), 'titanic-'))
+try {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 393, height: 852 },
+  })
+  page.setDefaultTimeout(5000)
+  const errors = [],
+    network = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(new URL('bilder.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  await page.tap('#passOpen')
+  const waiting = page.waitForEvent('download')
+  await page.tap('#offlineWalk')
+  const file = await waiting
+  assert.equal(file.suggestedFilename(), 'Titanic-Offline.html')
+  const path = join(dir, file.suggestedFilename())
+  await file.saveAs(path)
+  assert.ok((await stat(path)).size < 1200000)
+  page.on('request', (r) => {
+    if (/^https?:/.test(r.url())) network.push(r.url())
+  })
+  await page.context().setOffline(true)
+  await page.goto(pathToFileURL(path).href)
+  for (let i = 1; i <= 5; i++) {
+    await page.tap('#stops button:nth-child(' + i + ')')
+    assert.ok(
+      await page.locator('#scene').evaluate(async (img) => {
+        await img.decode()
+        return img.naturalWidth > 500 && img.src.startsWith('data:image/jpeg')
+      }),
+    )
+  }
+  await page.tap('#passOpen')
+  assert.ok(await page.isHidden('#offlineWalk'))
+  await page.locator('#passList button').first().tap()
+  await page.tap('#windHint')
+  await page.tap('#windKeys .suggest')
+  assert.ok(await page.isEnabled('#windUndo'))
+  assert.deepEqual(errors, [])
+  assert.deepEqual(network, [])
+  console.log('Downloaded standalone HTML, all five pictures and clockwork without network OK')
+} finally {
+  await browser.close()
+  await rm(dir, { recursive: true, force: true })
+}

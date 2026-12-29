@@ -1,3 +1,4 @@
+import { pictureMedia } from './pictureMedia.ts'
 import { clipUrl } from './clips.ts'
 
 const sounds = [
@@ -50,7 +51,7 @@ export function pictureSounds(open: HTMLButtonElement) {
     stop()
     const request = generation
     const [, name, description] = sounds[order[round]]
-    const url = clipUrl(name)
+    const url = pictureMedia[name] ?? clipUrl(name)
     if (audio.getAttribute('src') !== url || audio.error) audio.src = url
     status.textContent = 'Wo an Bord bist du?'
     const fallback = () => {

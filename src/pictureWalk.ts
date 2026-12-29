@@ -1,3 +1,4 @@
+import { pictureMedia } from './pictureMedia.ts'
 import { picturePass } from './picturePass.ts'
 import { pictureBoat } from './pictureBoat.ts'
 import { pictureClock } from './pictureClock.ts'
@@ -75,7 +76,7 @@ function loadImage(id: string, title: string) {
   loadState.hidden = false
   loadState.textContent = 'Bild wird geladen …'
   view.setAttribute('aria-label', title + ' · Bild wird geladen')
-  image.src = './rundgang/' + id + '.jpg' + (retry ? '?retry=' + Date.now() : '')
+  image.src = pictureMedia[id] ?? './rundgang/' + id + '.jpg' + (retry ? '?retry=' + Date.now() : '')
 }
 image.onload = () => {
   zoomButton.disabled = false

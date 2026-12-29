@@ -22,6 +22,12 @@
     #passList button span:last-child {margin-left:auto;font-size:24px}
     .seal {display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px dashed #86633f}
     .earned .seal {border:4px double #126256;font-size:23px;font-weight:bold;color:#126256;transform:rotate(-12deg)}
+    #offlineWalk:not([hidden]) {display:block;text-align:center;color:#175d58;padding:10px 0;font-size:15px}
+    @media(max-height:510px) and (orientation:landscape){
+      #passList {position:relative}
+      #pass:has(#offlineWalk:not([hidden])) #passList {margin-bottom:6px}
+      #offlineWalk:not([hidden]) {position:absolute;right:10px;bottom:63px;width:46%;font-size:13px;line-height:1.2;padding:5px}
+    }
     #passActions {display:flex;gap:8px}
     #passActions button {flex:1;color:#f5e7ca;padding:6px;font-size:15px}
     #passSave {background:#175d58}
@@ -295,6 +301,7 @@
   <h2 id="passTitle">Bordpass · Titanic</h2>
   <p id="passStatus"></p>
   <div id="passList"></div>
+  <a id="offlineWalk" href="./Titanic-Offline.html" download hidden>Bilderrundgang offline speichern · ca. 1 MB</a>
   <div id="passActions"><button id="passClose">Schließen</button><button id="passSave" hidden>Bild speichern</button></div>
 </dialog>
 <script type="module" src="./src/pictureWalk.ts"></script>
