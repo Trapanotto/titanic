@@ -4,6 +4,7 @@ export function voyageStops(game: Night) {
   const entries = game.logbook.map(({ at, text }) => ({ at, text, personal: true }))
   for (const { at, title } of events)
     if (at <= game.minutes) entries.push({ at, text: title, personal: false })
+  if (game.minutes >= 146) entries.push({ at: 146, text: 'Die Bordbeleuchtung erlischt', personal: false })
   if (!entries.some((row) => row.at === game.minutes))
     entries.push({ at: game.minutes, text: 'Aktuelle Bordzeit', personal: false })
   return entries.sort((a, b) => a.at - b.at || Number(a.personal) - Number(b.personal))
@@ -59,7 +60,14 @@ export function showVoyageFrame(svg: SVGSVGElement, at: number) {
   const { y, angle, voltage, boats } = voyageFrame(at)
   svg.setAttribute(
     'aria-label',
-    'Schiffsprofil um ' + clock(at) + ' Uhr, Neigung ' + angle.toFixed(1).replace('.', ',') + ' Grad',
+    'Schiffsprofil um ' +
+      clock(at) +
+      ' Uhr, Neigung ' +
+      angle.toFixed(1).replace('.', ',') +
+      ' Grad. ' +
+      (voltage > 0 ? 'Bordlicht an.' : 'Bordlicht aus.') +
+      ' Abgelegte Boote im Spiel: ' +
+      boats.filter((boat) => boat.visible).length,
   )
   svg.querySelector<SVGGElement>('[data-hull]')!.style.transform =
     'translate(215px,' + y + 'px) rotate(' + angle + 'deg)'

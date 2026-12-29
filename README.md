@@ -40,6 +40,8 @@ Drücke **P** oder öffne **Pause → Fotomodus**. Die Bordzeit hält an und die
 
 Mit **J** oder über **Pause → Mein Logbuch** siehst du deine Erlebnisse in Bordzeit. Ein weiteres **J** setzt die Reise fort. Am Ende öffnet sich das Logbuch automatisch. Über **Logbuch als Text speichern** lädst du die Einträge als Textdatei herunter. Bei älteren Spielständen beginnt das Logbuch mit dem Laden des Stands.
 
+Die **Zeitleiste im Logbuch** ordnet deine Erlebnisse zwischen den Ereignissen an Bord ein. Mit den Pfeilen und dem Schieberegler blätterst du durch die bisherige Nacht. **Abspielen** wechselt alle drei Sekunden zum nächsten Eintrag. Am letzten Eintrag beginnt die Wiedergabe wieder bei der Kollision, wenn du erneut auf **Abspielen** drückst. Das Schiffsprofil zeigt schematisch die Neigung, die Beleuchtung und die beiden spielbaren Boote. Deine Position und die Spielzeit bleiben beim Blättern unverändert.
+
 Aktiviere **Spurensuche · Drei verlorene Skizzen** und schau zuerst auf der Truhe rechts in der Kabine nach. In der Nähe einer Zeichnung kannst du sie mit **E** oder **Skizze aufheben** einsammeln. Im Pausenmenü zeigt das **Skizzenbuch** Hinweise auf fehlende Seiten. Finde alle drei vor dem Einsteigen ins Boot, um die kleine fiktive Geschichte zu vervollständigen. Beim Lesen steht die Bordzeit still.
 
 Wähle **Nora aus A 20 begleiten** für eine fiktive Begegnung. Läute die Glocke im Gang und sprich Nora an der gegenüberliegenden Kabinentür an. Sie folgt dir die Treppe hinauf. Auf dem Fluchtplan zeigt ein rosa Punkt ihren Standort. Bring sie am Sammelpunkt zu ihrem Bruder mit dem roten Schal. Dabei meldest du auch die Gruppe an. Der Auftrag lässt sich mit dem Brief für Clara kombinieren.

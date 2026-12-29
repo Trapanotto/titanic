@@ -27,7 +27,18 @@ try {
   if (process.env.TIMELINE_FRAME) await p.locator('#voyage').screenshot({ path: process.env.TIMELINE_FRAME })
   await p.keyboard.press('End')
   assert.equal(await p.innerText('#voyageCaption'), latest)
+  assert.match(latest, /15. April/)
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(
+    await p.locator('#voyageArt [data-hull]').evaluate((n) => getComputedStyle(n).transitionDuration),
+    '0s',
+  )
+  await p.keyboard.press('ArrowLeft')
   await p.tap('#voyagePlay')
+  await p.waitForSelector('#voyagePlay[aria-pressed="false"]')
+  assert.equal(await p.innerText('#voyageCaption'), latest)
+  await p.tap('#voyagePlay')
+  assert.match(await p.innerText('#voyageCaption'), /14. April/)
   assert.equal(await p.inputValue('#voyageTime'), '0')
   await p.waitForFunction(() => document.querySelector('#voyageTime').value === '1')
   await p.tap('#voyagePlay')

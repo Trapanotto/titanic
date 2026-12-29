@@ -459,7 +459,8 @@ function refreshJournal() {
     voyageNext.disabled = index === stops.length - 1
     showVoyageFrame(svg, row.at)
     label('voyageCount', index + 1 + ' / ' + stops.length)
-    const title = clock(row.at) + ' · ' + (row.personal ? 'Mein Logbuch' : 'Bordzeit')
+    const date = row.at < 20 ? '14. April' : '15. April'
+    const title = date + ' · ' + clock(row.at) + ' · ' + (row.personal ? 'Mein Logbuch' : 'Bordzeit')
     voyageTime.setAttribute('aria-valuetext', title + ' · ' + row.text)
     const head = document.createElement('strong')
     head.textContent = title
