@@ -1,0 +1,43 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({
+  channel: process.env.BROWSER || 'msedge',
+  args: ['--ignore-gpu-blocklist'],
+})
+try {
+  const page = await browser.newPage({
+    viewport: { width: 360, height: 740 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  page.setDefaultTimeout(6000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.route('**/atelier.webp', () => {})
+  await page.goto(process.env.URL || 'http://127.0.0.1:4188/')
+  await page.tap('#entryHelp')
+  for (const [id, name] of Object.entries({
+    travel: 'Meine Reise',
+    tour: 'Rundgang',
+    missions: 'Missionen',
+    movie: 'Film',
+    night: 'Die letzte Nacht',
+  })) {
+    await page.tap('[data-interest=' + id + ']')
+    assert.equal(await page.innerText('#entryPreview h3'), name)
+    assert.equal(await page.locator('#entryOptions [aria-pressed=true]').count(), 1)
+  }
+  if (process.env.ENTRY_FRAME) await page.screenshot({ path: process.env.ENTRY_FRAME })
+  await page.tap('[data-interest=travel]')
+  await page.tap('#entryPreview button')
+  assert.equal(await page.locator('.roles button').count(), 4)
+  await page.tap('dialog .close')
+  await page.tap('#entryHelp')
+  await page.tap('[data-interest=night]')
+  await page.tap('#entryPreview a')
+  await page.waitForSelector('#late:visible')
+  assert.deepEqual(errors, [])
+  console.log('Five menu choices, role selection and night link before 3D loading OK')
+} finally {
+  await browser.close()
+}

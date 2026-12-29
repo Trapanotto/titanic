@@ -288,3 +288,65 @@ details.journey[open] > summary::before {
   float: right;
   margin-left: 8px;
 }
+
+#home #entryHelp {
+  width: auto;
+  border-radius: 24px;
+  padding: 0 14px;
+  color: var(--gold);
+  font-size: 14px;
+}
+#entryGuide h2 { margin: 8px 20px 18px 0; }
+#entryOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 6px;
+}
+#entryOptions button {
+  gap: 10px;
+  text-align: left;
+  justify-content: start;
+  min-height: 46px;
+  padding: 9px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font-size: 15px;
+}
+#entryOptions svg { width: 22px; flex: none; color: var(--gold); }
+#entryOptions [aria-pressed=true] {
+  background: #433622;
+  border-color: var(--gold);
+  color: #ffe5b7;
+}
+#entryPreview {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 6px;
+  background: #0b293c;
+}
+#entryPreview h3 { margin: 6px 0; font: 28px Georgia, serif; color: var(--ivory); }
+#entryPreview p { font-size: 16px; line-height: 1.5; margin: 8px 0 16px; }
+#entryPreview button, #entryPreview a {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 46px;
+  border-radius: 6px;
+  background: var(--gold);
+  color: var(--ink);
+  text-decoration: none;
+  width: 100%;
+  font-weight: bold;
+}
+@media(max-width: 490px) {
+  #home .brand { display: none; }
+  #home header .actions { width: 100%; gap: 4px; justify-content: space-between; }
+  #home #entryHelp { padding-inline: 10px; }
+}
+@media (max-width: 490px) {
+  dialog:has(#entryGuide) { padding: 18px; }
+  #entryGuide h2 { font-size: 26px; margin: 16px 0 12px; }
+  #entryPreview { margin-top: 10px; padding: 12px; }
+  #entryPreview p { font-size: 15px; line-height: 1.4; margin-bottom: 10px; }
+  #entryPreview small { font-size: 11px; letter-spacing: 1px; }
+}

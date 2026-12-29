@@ -1,3 +1,4 @@
+import {entryGuide,selectEntry} from './entryGuide.ts'
 import { restoreTravels, TravelRoute, destinationFor } from './travel.ts'
 import { travelDesk, travelJournal, downloadCard } from './travelPanel.ts'
 import './travel.css'
@@ -1572,6 +1573,11 @@ function act(action: string) {
       if (active === 'orbit' && ashore) void lookOutside()
       else back()
       break
+    case 'entry':
+      showPanel('entry',entryGuide())
+      selectEntry('travel')
+      dialog.scrollTop = 0
+      break
     case 'travel':
       desk.menu()
       break
@@ -2051,6 +2057,7 @@ document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button')
   if (!b) return
   if (b.closest('#radio-practice')) return
+  if (b.dataset.interest && panel === 'entry') return selectEntry(b.dataset.interest)
   if (b.dataset.trip && dialog.open && !loading) {
     if (b.dataset.trip === 'download' && b.closest('.journey')) {
       void downloadCard(b)
