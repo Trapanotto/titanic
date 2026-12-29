@@ -11,6 +11,20 @@
     main {width:min(96%,820px);margin:auto;padding:16px 8px}
     header,nav {display:flex;align-items:center;justify-content:space-between;gap:8px}
     header a {display:inline-flex;align-items:center;min-height:44px}
+    #quiz {padding:4px 9px;min-height:44px;color:#ebcc93}
+    dialog {background:#0d2333;border:1px solid #b6a17c;color:inherit;border-radius:14px;width:min(94%,460px);padding:16px}
+    dialog::backdrop {background:#020b13db}
+    dialog h2 {font:normal 24px Georgia;margin:6px 0 14px}
+    #answers {display:grid;gap:6px;margin-bottom:16px}
+    #answers .correct {background:#ebcc93;color:#0b2130;opacity:1}
+    #soundStatus {min-height:3em}
+    @media(max-height:450px) {
+      dialog {width:94%;padding:10px}
+      #answers {display:flex;flex-wrap:wrap}
+      #answers button {flex:1}
+      #soundStatus {min-height:0;margin:8px 0}
+    }
+    @media(max-width:370px) {header {font-size:14px}}
     #stops {display:flex;gap:6px;justify-content:center;margin:8px 0}
     #stops button {border-radius:50%;min-width:44px;padding:0;min-height:44px;background:transparent}
     #stops button[aria-current] {outline:2px solid #ebcc93;outline-offset:2px}
@@ -44,7 +58,7 @@
 </head>
 <body>
 <main>
-  <header><a href="./">← Hauptmenü</a><span id="score"></span></header>
+  <header><a href="./">← Hauptmenü</a><button id="quiz" aria-haspopup="dialog">Hörquiz</button><span id="score"></span></header>
   <button id="view" aria-label="Detail im Bild finden"><img id="scene" alt=""><span id="loadState" role="status">Bild wird geladen …</span><span id="ring" hidden></span></button>
   <div id="stops" role="group" aria-label="Station auswählen"></div>
   <section aria-live="polite">
@@ -53,6 +67,13 @@
   </section>
   <nav><button id="back">Zurück</button><button id="hint">Tipp</button><button id="next">Weiter →</button></nav>
 </main>
+<dialog aria-labelledby="quizTitle">
+  <h2 id="quizTitle">Hörquiz</h2>
+  <button id="listen">Erneut hören</button> <button id="caption">Ton lesen</button>
+  <p id="soundStatus" role="status"></p>
+  <div id="answers"></div>
+  <form method="dialog"><nav><button>Schließen</button><button type="button" id="advance">Nächster Ton</button></nav></form>
+</dialog>
 <script type="module" src="./src/pictureWalk.ts"></script>
 </body>
 </html>

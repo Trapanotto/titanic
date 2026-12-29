@@ -1,0 +1,134 @@
+import { clipUrl } from './clips.ts'
+
+const sounds = [
+  [
+    'Freitreppe',
+    'wood',
+    'Holz knarrt unter deinen Füßen.',
+    'Das Holz der großen Treppe knarrt bei jedem Schritt.',
+  ],
+  ['Speisesaal', 'china', 'Porzellan klirrt.', 'Im Speisesaal deckt die Mannschaft die Tische.'],
+  [
+    'Funkraum',
+    'paper',
+    'Ein Blatt Papier raschelt.',
+    'Im Funkraum wartet ein Telegramm auf seinen Empfänger.',
+  ],
+  ['Brücke', 'bell', 'Eine Glocke schlägt.', 'Auf der Brücke ertönt ein Signal.'],
+  ['Reling', 'wave1', 'Eine Welle rauscht vorbei.', 'An der Reling hörst du die Wellen am Schiff.'],
+] as const
+
+// One clip at a time, requested only during a tap. Keep the same media
+// element across rounds so mobile browsers retain playback permission.
+export function pictureSounds(open: HTMLButtonElement) {
+  const dialog = document.querySelector('dialog')!
+  const replay = dialog.querySelector<HTMLButtonElement>('#listen')!
+  const caption = dialog.querySelector<HTMLButtonElement>('#caption')!
+  const advance = dialog.querySelector<HTMLButtonElement>('#advance')!
+  const status = dialog.querySelector<HTMLElement>('#soundStatus')!
+  const title = dialog.querySelector<HTMLElement>('h2')!
+  const choices = dialog.querySelector<HTMLElement>('#answers')!
+  const audio = new Audio()
+  audio.preload = 'none'
+  let round = 0
+  let score = 0
+  let generation = 0
+  let order: number[] = []
+  let answered = false
+
+  function stop() {
+    ++generation
+    audio.pause()
+    audio.currentTime = 0
+  }
+  function play() {
+    stop()
+    const request = generation
+    const [, name, description] = sounds[order[round]]
+    const url = clipUrl(name)
+    if (audio.getAttribute('src') !== url || audio.error) audio.src = url
+    status.textContent = 'Wo an Bord bist du?'
+    void audio.play().catch(() => {
+      if (generation === request && dialog.open) status.textContent = 'Ton nicht verfügbar. ' + description
+    })
+  }
+  function shuffled() {
+    const list = sounds.map((_, i) => i)
+    for (let i = list.length - 1; i > 0; --i) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[list[i], list[j]] = [list[j], list[i]]
+    }
+    return list
+  }
+  function ask() {
+    answered = false
+    replay.disabled = caption.disabled = false
+    title.textContent = 'Hörquiz · ' + (round + 1) + ' / ' + sounds.length
+    choices.replaceChildren()
+    advance.hidden = false
+    advance.disabled = true
+    advance.textContent = round === sounds.length - 1 ? 'Ergebnis' : 'Nächster Ton'
+    const correct = order[round]
+    const options = new Set([
+      correct,
+      ...shuffled()
+        .filter((i) => i !== correct)
+        .slice(0, 2),
+    ])
+    for (const i of shuffled().filter((i) => options.has(i))) {
+      const option = document.createElement('button')
+      option.textContent = sounds[i][0]
+      option.onclick = () => {
+        if (answered) return
+        answered = true
+        replay.disabled = caption.disabled = true
+        stop()
+        if (i === correct) score++
+        status.textContent = (i === correct ? 'Richtig! ' : 'Fast. ') + sounds[correct][3]
+        for (const button of choices.querySelectorAll('button')) {
+          button.disabled = true
+          if (button.textContent === sounds[correct][0]) button.classList.add('correct')
+        }
+        advance.disabled = false
+        advance.focus({ preventScroll: true })
+      }
+      choices.append(option)
+    }
+    play()
+  }
+  function start() {
+    round = score = 0
+    order = shuffled()
+    replay.hidden = caption.hidden = false
+    ask()
+    replay.focus({ preventScroll: true })
+  }
+  open.onclick = () => {
+    dialog.showModal()
+    start()
+  }
+  replay.onclick = () => {
+    if (!answered) play()
+  }
+  caption.onclick = () => {
+    if (!answered) status.textContent = sounds[order[round]][2]
+  }
+  advance.onclick = () => {
+    if (round === sounds.length) return start()
+    if (++round < sounds.length) {
+      ask()
+      replay.focus({ preventScroll: true })
+    } else {
+      title.textContent = 'Dein Gehör für das Schiff'
+      status.textContent = score + ' von ' + sounds.length + ' Geräuschen richtig zugeordnet.'
+      choices.replaceChildren()
+      replay.hidden = caption.hidden = true
+      advance.textContent = 'Noch einmal'
+    }
+  }
+  dialog.onclose = stop
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop()
+  })
+  window.addEventListener('pagehide', stop)
+}

@@ -1,3 +1,4 @@
+import { pictureSounds } from './pictureSounds.ts'
 const stops = [
   [
     'stairs',
@@ -160,4 +161,4 @@ next.onclick = () => {
   show()
 }
 show()
-export {}
+pictureSounds(get('quiz') as HTMLButtonElement)
