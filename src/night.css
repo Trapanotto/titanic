@@ -1009,3 +1009,35 @@ footer {
   color: #c6d8e5;
   font-weight: 500;
 }
+#sceneCount {
+  display: block;
+  margin: 3px 0 0 16px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #c6d8e5;
+}
+#sceneList button {
+  display: grid;
+  grid-template-columns: clamp(64px, 18vw, 100px) 1fr;
+  align-items: center;
+  padding: 10px;
+  gap: 12px;
+}
+#sceneList svg {
+  display: block;
+  width: 100%;
+  border: var(--line);
+  border-radius: 4px;
+}
+#sceneList small {
+  color: #9ed9c6;
+  letter-spacing: .07em;
+  margin-top: 5px;
+}
+@media (max-width: 370px) {
+  #sceneList button {
+    grid-template-columns: 52px 1fr;
+    padding: 8px;
+    gap: 8px;
+  }
+}

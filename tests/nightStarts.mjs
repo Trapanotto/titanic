@@ -13,7 +13,14 @@ try {
     await p.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
     await p.uncheck('#sound')
     await p.tap('#shortScenes summary')
-    if (id === 'library' && process.env.STARTS_FRAME) await p.screenshot({ path: process.env.STARTS_FRAME })
+    assert.equal(await p.locator('#sceneList svg').count(), 3)
+    if (id === 'boat') {
+      assert.match(await p.innerText('#sceneCount'), /1 \/ 3/)
+      assert.ok(await p.isVisible('#done-deck'))
+      assert.ok(await p.isHidden('#done-library'))
+    }
+    if (id === 'boat' && process.env.STARTS_FRAME)
+      await p.locator('#shortScenes').screenshot({ path: process.env.STARTS_FRAME })
     await p.tap('#scene-' + id)
     await p.waitForSelector('#pause:visible')
     if (id === 'library') {

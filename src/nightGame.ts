@@ -1,4 +1,4 @@
-import { scenes, startScene, type SceneStart } from './nightStarts.ts'
+import { scenes, startScene, completedScenes, sceneIds, sceneIllustration } from './nightStarts.ts'
 import { stops, walkableLine, walkRoute } from './nightWalk.ts'
 import { LampSignal, distress } from './nightMorse.ts'
 import { sketchArt } from './nightSketch.ts'
@@ -409,6 +409,7 @@ function findSketch() {
 el('findSketch').onclick = findSketch
 el('sketchResume').onclick = () => void begin(false)
 function refreshJournal() {
+  updateScenes()
   el('memories').replaceChildren(
     ...game.logbook.map(({ at, text }) => {
       const row = document.createElement('li')
@@ -632,7 +633,15 @@ function forward() {
   game.advanceTo(at)
   if (game.ended) pause()
 }
-for (const id of Object.keys(scenes) as SceneStart[]) {
+const progressKey = 'night.scenes.v1'
+function updateScenes() {
+  const stored = readLocal(progressKey)
+  const done = completedScenes(stored, game)
+  if (done.length && JSON.stringify(stored) !== JSON.stringify(done)) saveLocal(progressKey, done)
+  label('sceneCount', done.length + ' / ' + sceneIds.length + ' abgeschlossen')
+  for (const id of sceneIds) el('done-' + id).hidden = !done.includes(id)
+}
+for (const id of sceneIds) {
   const scene = scenes[id]
   const button = document.createElement('button')
   button.id = 'scene-' + id
@@ -640,7 +649,13 @@ for (const id of Object.keys(scenes) as SceneStart[]) {
   heading.textContent = clock(scene.at) + ' · ' + scene.title
   const description = document.createElement('span')
   description.textContent = scene.hint
-  button.append(heading, description)
+  const complete = document.createElement('small')
+  complete.id = 'done-' + id
+  complete.textContent = '✓ Abgeschlossen'
+  const copy = document.createElement('div')
+  copy.append(heading, description, complete)
+  button.innerHTML = sceneIllustration(id)
+  button.append(copy)
   button.onclick = async () => {
     if (running || loading) return
     applyNight(startScene(id, Number(pace.value)))
@@ -653,6 +668,7 @@ for (const id of Object.keys(scenes) as SceneStart[]) {
   }
   el('sceneList').append(button)
 }
+updateScenes()
 el('start').onclick = () => void begin(true)
 el('late').onclick = () => void begin(true, true)
 el('resume').onclick = el('mapResume').onclick = () => void begin(false)
@@ -1433,6 +1449,7 @@ function updateSighting(scope: NonNullable<typeof optics>, dt: number) {
   if (scope.check) {
     if (scope.aligned) {
       game.remember('steamer')
+      updateScenes()
       el('morseStart').hidden = game.journal.some((entry) => entry.key === 'sos')
       label('sighting', 'Dampfer gesichtet · Im Logbuch')
     } else label('sighting', 'Sicht versperrt · Standort wechseln')
