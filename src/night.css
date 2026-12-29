@@ -1381,3 +1381,7 @@ footer {
   bottom: calc(3% + 54px);
   color: var(--gold);
 }
+@media (min-aspect-ratio: 4/3) {
+  #nextSky { left: 3%; max-width: 29%; bottom: 26%; }
+  #lens:has(#starMode[aria-pressed="true"]) #sighting { right: 3%; max-width: 29%; top: 32%; }
+}

@@ -43,7 +43,7 @@ Mit **H** oder dem Augensymbol schaltest du **Freie Sicht** ein und aus. In dies
 | Gästebuch oder Skizze untersuchen | B |
 | Lampe oder Wegführung umschalten | X oder Y |
 | Ansicht wechseln oder Fernglas öffnen | LB oder RB |
-| Im Fernglas | LB wechselt zwischen Meer und Sternen, A richtet aus, X zoomt, Y öffnet nach der Sichtung die Morsetaste, B geht zurück |
+| Im Fernglas | LB wechselt zwischen Meer und Sternen, A richtet aus, X zoomt, Y wechselt das Sternbild oder öffnet nach der Dampfersichtung die Morsetaste, B geht zurück |
 | SOS senden | A für kurz, X für lang, B zum Abbrechen |
 | Fluchtplan oder Logbuch öffnen | Steuerkreuz oben oder unten |
 | In der Pause | Links und rechts blättern durch die Wasservorschau oder die Einträge. A startet und stoppt die Logbuchwiedergabe. |
@@ -103,7 +103,9 @@ Ab **25 % Morgengrauen** kannst du mit dem **Signalspiegel** auf das Rettungsboo
 
 Öffne auf dem Bootsdeck oder im Rettungsboot mit **B** oder dem Fernglassymbol das **Fernglas**. Ziehe am Bild oder benutze die Pfeiltasten. **Z** wechselt zwischen dreifacher und sechsfacher Vergrößerung. Mit **G** oder **Horizont** richtest du das Glas auf einen fiktiven Dampfer. Halte ihn bei freier Sicht eine Sekunde lang im Blick, damit die Sichtung im Logbuch erscheint. Versperrt der Aufbau die Sicht, setze das Glas mit **B** oder **Absetzen** ab und gehe zur Backbordreling. Beim Beobachten läuft die Bordzeit weiter.
 
-Mit **N** oder **Sterne** suchst du im Fernglas nach **Linas Papierdrachen**, einem erfundenen Sternbild. Halte den goldenen Ring jeweils eine dreiviertel Sekunde in der Mitte. **G** oder **Stern** hilft dir beim Anvisieren. Nach dem fünften Stern erscheint der ganze Drachen im Himmel und du erhältst einen Logbucheintrag. Mit **Ins Album** speicherst du den aktuellen Ausschnitt. **N** bringt dich zurück zum Meer. Das fertige Sternbild bleibt in diesem Spielstand erhalten.
+Mit **N** oder **Sterne** wechselst du im Fernglas zum Nachthimmel. Dort findest du drei erfundene Sternbilder. **Linas Papierdrachen** hat fünf Sterne, **Das Segelboot** sieben und **Der Wal** neun. Halte den goldenen Ring jeweils eine dreiviertel Sekunde in der Mitte. **G** oder **Stern** hilft beim Anvisieren. Mit **Y** oder **Weiter** wechselst du das Motiv. **N** bringt dich zurück zum Meer.
+
+Während der laufenden Partie kannst du das Fernglas absetzen und später beim nächsten Stern weitermachen. Im Spielstand bleiben abgeschlossene Sternbilder erhalten. Mit **Ins Album** speicherst du den aktuellen Ausschnitt. Hast du alle drei Bilder vervollständigt, öffne nach dem Absetzen des Fernglases das Logbuch mit **J**. Dort kannst du die gemeinsame **Sternkarte** als PNG mit 1800 × 960 Pixeln herunterladen.
 
 Sobald du den Dampfer gesichtet hast, öffnet **K** die Morsetaste. Gib dreimal kurz, dreimal lang und dreimal kurz ein. Tippe dazu auf die Taste oder halte sie mindestens 0,4 Sekunden lang gedrückt. Die **Leertaste** funktioniert genauso. Alternativ stehen **1** für kurz und **2** für lang zur Verfügung. Nach dem neunten Zeichen sendet die Handlampe das SOS automatisch. Erst nach dem letzten Lichtzeichen erscheint der Eintrag im Logbuch. Bei reduzierter Bewegung zeigt die Markierung den Fortschritt ohne Lichtblitze. Diese fiktive Spielhandlung verändert die Abfahrtszeiten der Boote nicht.
 

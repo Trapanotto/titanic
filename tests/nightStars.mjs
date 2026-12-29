@@ -80,8 +80,13 @@ try {
   }
   await p.waitForSelector('#keepStars:visible')
   await p.tap('#keepStars', { trial: true })
+  if (process.env.SKY_FRAME) await p.screenshot({ path: process.env.SKY_FRAME + 'Landscape.png' })
+  await p.tap('#lower')
+  await p.keyboard.press('j')
+  await p.waitForSelector('#skyCount:text("1 / 3")')
+  assert.ok(await p.isHidden('#skyPrint'))
   assert.deepEqual(errors, [])
-  console.log('Kite on deck and lifeboat, album, return to ship and journal OK')
+  console.log('Three constellations, partial progress, album, star chart and lifeboat OK')
 } finally {
   await browser.close()
 }
