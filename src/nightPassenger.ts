@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { Craft } from './craft.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clear, floor, clamp, type Night } from './night.ts'
 
@@ -34,6 +35,11 @@ export function nightPassenger() {
   round(wool, 0, 1.779, 0, 0.131, 0.08, 0.127)
   part(new T.CylinderGeometry(0.127, 0.134, 0.036, 24), 0x962f36, 0, 1.758, 0)
   const body = finish()
+  const shadow = new T.Group()
+  const shade = new Craft()
+  shade.shade(0, 0, 0.92, 0.75, 0.025)
+  shade.bake(shadow)
+  body.add(shadow)
   for (const s of [-1, 1]) {
     for (let i = -2; i <= 2; i++)
       part(new T.BoxGeometry(0.076, 0.361, 0.08), 0xe6cf9f, i * 0.08, 1.247, s * 0.165)
@@ -121,6 +127,8 @@ export function nightPassenger() {
     jacket.visible = game.jacket
     handle.visible = lantern
     body.position.set(x, floor(z) + 0.028 * energy * Math.abs(Math.sin(step)), z)
+    shadow.visible = game.water < 0.02 && (z >= -3 || z <= -10)
+    shadow.position.y = floor(z) - body.position.y
     body.rotation.y = yaw
     for (const { arm, thigh, shin, side } of limbs) {
       const swing = side * Math.sin(step) * energy

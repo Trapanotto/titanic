@@ -11,6 +11,7 @@ try {
   await page.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
   await page.uncheck('#sound')
   await page.check('#escort')
+  if (process.env.FOLLOW) await page.check('#followView')
   await page.selectOption('#pace', '30')
   const combined = !!process.env.COMBINED
   if (combined) await page.check('#letterMission')

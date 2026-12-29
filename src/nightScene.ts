@@ -769,6 +769,17 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
         ship.add(passenger.body)
       }
       passenger.follow(game, yaw, pitch, walk, camera, ship, t, lantern, subdued)
+      // A companion walking directly behind the player can fill the lens.
+      if (passenger.body.visible && nora.visible) {
+        const offset = sight.copy(camera.position).applyMatrix4(waves.toShip.value)
+        const dx = offset.x - x,
+          dz = offset.z - z
+        const nx = nora.position.x - x,
+          nz = nora.position.z - z
+        const along = (nx * dx + nz * dz) / (dx * dx + dz * dz)
+        if (along > 0 && along < 1.15 && Math.hypot(nx - along * dx, nz - along * dz) < 0.38)
+          nora.visible = false
+      }
     }
     if (watchingSince !== undefined && game.canWatchSignal) {
       // Mirror the shader's ballistic path, then drift down with the stars.
