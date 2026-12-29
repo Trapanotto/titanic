@@ -27,3 +27,18 @@ test('dry steps, jumps and scene changes do not leave rings', () => {
   assert.equal(wake.update(new Night(), 0, 0, 0), false)
   assert.ok(wake.rings.every((r) => r.w === 0))
 })
+
+test('backward and lateral steps send ripples in the movement direction', () => {
+  const game = new Night(),
+    wake = new FootWake()
+  game.player = { x: 0, z: 2 }
+  game.advanceTo(140)
+  wake.update(game, 0, 0, 0)
+  game.player.z += 0.3
+  wake.update(game, 0.5, Math.PI, 0)
+  assert.ok(wake.rings[1].y > game.player.z)
+  game.player.x += 0.25
+  wake.update(game, 1, 2 * Math.PI, 0)
+  assert.ok(wake.rings[2].x > game.player.x)
+  assert.equal(wake.rings[2].y, game.player.z)
+})

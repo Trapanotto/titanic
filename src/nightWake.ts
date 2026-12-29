@@ -6,6 +6,8 @@ import { clamp, type Night } from './night.ts'
 export class FootWake {
   readonly rings = Array.from({ length: 4 }, () => new Vector4(0, 0, -10, 0))
   private previous?: Night
+  private x = 0
+  private z = 0
   private step = 0
   private time = 0
   private minute = 0
@@ -26,16 +28,22 @@ export class FootWake {
       if (water > 0.035) {
         const { x, z } = game.player
         const side = step % 2 ? 0.135 : -0.135
-        const ahead = 0.21
+        // The foot lands in the direction of travel even while backing
+        // away or sidestepping. Separate left and right along the body axis.
+        const dx = x - this.x,
+          dz = z - this.z
+        const ahead = 0.21 / Math.max(0.0001, Math.hypot(dx, dz))
         this.rings[step % this.rings.length].set(
-          x + side * Math.cos(yaw) - ahead * Math.sin(yaw),
-          z - side * Math.sin(yaw) - ahead * Math.cos(yaw),
+          x + side * Math.cos(yaw) + ahead * dx,
+          z - side * Math.sin(yaw) + ahead * dz,
           t,
           clamp((water - 0.035) / 0.19),
         )
         this.latest = t
       }
     }
+    this.x = game.player.x
+    this.z = game.player.z
     this.step = step
     this.previous = game
     this.time = t

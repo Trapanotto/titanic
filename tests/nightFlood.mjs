@@ -45,6 +45,27 @@ try {
     console.log('Flooded passage', minute, gold)
     if (minute === 140) assert.ok(gold > 100)
     else assert.ok(gold < 10)
+    if (minute === 140) {
+      // Look down at the near edge of the water. Bright blue-grey crests
+      // must appear as we walk and subside when the player stops.
+      const checkCrests = (moving) => {
+        const c = document.createElement('canvas')
+        c.width = 680
+        c.height = 440
+        const ctx = c.getContext('2d')
+        ctx.drawImage(document.querySelector('#ocean'), 0, 0, 680, 440)
+        const pixels = ctx.getImageData(180, 260, 320, 180).data
+        let crests = 0
+        for (let i = 0; i < pixels.length; i += 4)
+          if (pixels[i + 2] > 69 && pixels[i + 1] > 60 && pixels[i + 2] >= pixels[i]) crests++
+        return pixels[3] && (moving ? crests > 160 : crests < 10)
+      }
+      await page.waitForFunction(checkCrests, false)
+      await page.keyboard.down('w')
+      await page.waitForFunction(checkCrests, true)
+      await page.keyboard.up('w')
+      await page.waitForFunction(checkCrests, false)
+    }
     await page.close()
   }
   assert.deepEqual(errors, [])
