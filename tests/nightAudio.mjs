@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { Night } from '../src/night.ts'
+import { nightSave } from '../src/nightSave.ts'
+const browser = await chromium.launch({
+  channel: process.env.BROWSER || 'msedge',
+  args: ['--ignore-gpu-blocklist', '--mute-audio'],
+})
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const game = new Night(30)
+  game.player = { x: -8, z: -16 }
+  game.mustered = game.jacket = game.rowing = true
+  game.act()
+  await page.addInitScript(
+    (save) => {
+      localStorage.setItem('titanic.1912.night.v1', JSON.stringify(save))
+      window.clips = {}
+      const Native = window.Audio
+      window.Audio = class extends Native {
+        constructor(src) {
+          super(src)
+          window.clips[src.split('/').at(-1).split('.')[0]] = this
+        }
+      }
+    },
+    nightSave(game, { yaw: 0, pitch: 0, lantern: false }),
+  )
+  await page.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  assert.deepEqual(await page.evaluate(() => Object.keys(window.clips)), [])
+  await page.tap('#loadNight')
+  await page.waitForFunction(() => clips.wind?.currentTime > 0 && clips.wind.volume > 0.1)
+  assert.equal(await page.evaluate(() => clips.ocean3.volume), 0)
+  await page.tap('#skip:text("Zum Ablegen")')
+  await page.waitForFunction(() => clips.creak.currentTime > 0)
+  await page.tap('#skip:text("Zum Rudern")')
+  await page.waitForFunction(() => clips.splash.currentTime > 0 && clips.ocean3.volume > 0.04)
+  await page.tap('#pause')
+  assert.ok(await page.evaluate(() => Object.values(clips).every((a) => a.paused)))
+  await page.uncheck('#sound')
+  await page.tap('#resume')
+  await page.tap('#use')
+  assert.ok(await page.evaluate(() => Object.values(clips).every((a) => a.paused)))
+  console.log('Night audio loads on demand, follows lowering and release, pauses and stays muted')
+} finally {
+  await browser.close()
+}

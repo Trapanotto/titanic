@@ -1,16 +1,17 @@
+import { NightCues, nightLevels } from './nightAudio.ts'
 import { postcard } from './nightPostcard.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
 import { nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
 import { Night, area, clamp, clock, events, launches, strokeCount } from './night.ts'
 import { nightScene } from './nightScene.ts'
-import { readLocal, saveLocal } from './preferences.ts'
+import { readLocal, saveLocal, preferences as parsePreferences } from './preferences.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const canvas = el('ocean') as HTMLCanvasElement
 const sound = el('sound') as HTMLInputElement
 const pace = el('pace') as HTMLSelectElement
-const preferences = readLocal('settings') as { sound?: boolean; ambience?: number; effects?: number } | null
+const preferences = parsePreferences(readLocal('settings'), false)
 sound.checked = preferences?.sound !== false
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const keys = new Set<string>()
@@ -27,11 +28,12 @@ let yaw = 0,
 // Keep the visible angle separate from the saved walking direction during a flare.
 const lastView = { yaw: 0, pitch: 0 }
 let draw: Awaited<ReturnType<typeof nightScene>> | undefined
+let cues = new NightCues(game, time)
 const ambience: HTMLAudioElement[] = []
 const sounds = new Map<string, HTMLAudioElement>()
 function prepareAudio() {
   if (ambience.length) return
-  for (const name of ['engine', 'wind', 'ocean1']) {
+  for (const name of ['engine', 'wind', 'ocean1', 'ocean3']) {
     const audio = new Audio(clipUrl(name))
     audio.loop = true
     audio.volume = 0
@@ -41,6 +43,8 @@ function prepareAudio() {
     'door-01',
     'door-02',
     'impact',
+    'splash',
+    'wood',
     'dip',
     'paper',
     'bell',
@@ -52,19 +56,30 @@ function prepareAudio() {
   ])
     sounds.set(name, new Audio(clipUrl(name)))
 }
-function play(name: string, gain = 0.38) {
+function play(name: string, gain = 0.38, level = preferences.effects) {
   if (!sound.checked || !running) return
-  const a = sounds.get(name)!
-  a.volume = clamp(gain * (preferences?.effects ?? 1))
+  if (level === 0) return
+  let a = sounds.get(name)
+  if (!a) {
+    a = new Audio(clipUrl(name))
+    sounds.set(name, a)
+  }
+  a.volume = clamp(gain * level)
   a.currentTime = 0
   void a.play().catch(() => {})
 }
-function mix() {
+function mix(dt: number) {
   if (!sound.checked) return
-  const gain = (preferences?.ambience ?? 1) * 0.42
-  ambience[0].volume = gain * clamp(1 - game.minutes / 14)
-  ambience[1].volume = gain * clamp((6 - game.player.z) / 15)
-  ambience[2].volume = gain * clamp(0.12 + game.water + (game.aboard >= 0 ? 0.8 : 0))
+  const levels = nightLevels(game, time)
+  const fade = 1 - Math.exp(-dt * 4)
+  ambience.forEach((audio, i) => {
+    const target = levels[i] * preferences.ambience * 0.42
+    const delta = target - audio.volume
+    if (Math.abs(delta) > 0.0005) audio.volume += delta * fade
+    else if (target === 0 && audio.volume) audio.volume = 0
+  })
+  const cue = cues.update(game, time)
+  if (cue) play(cue.name, cue.gain, preferences.ambience)
 }
 const stick = el('stick')
 let xStick = 0,
@@ -238,7 +253,11 @@ async function begin(fresh: boolean, late = false) {
   loading = true
   if (sound.checked) {
     prepareAudio()
-    for (const a of ambience) void a.play().catch(() => {})
+    cues = new NightCues(game, time)
+    for (const a of ambience) {
+      a.volume = 0
+      void a.play().catch(() => {})
+    }
   }
   el('error').hidden = false
   el('error').textContent = 'Schiffsabschnitt wird eingerichtet …'
@@ -638,7 +657,7 @@ function frame(now: number) {
   game.advance(elapsed)
   walk(dt)
   hud()
-  mix()
+  mix(dt)
   const shake = !reduced && game.minutes < 0.6 ? 0.014 * Math.sin(time * 38) * (1 - game.minutes / 0.6) : 0
   const view = draw!(game, yaw, pitch + shake, time, reduced ? 0 : step, lantern, watchingSince)
   lastView.yaw = view.y
