@@ -158,7 +158,7 @@ export function telegramDesk(store: (card: HTMLCanvasElement, title: string) => 
   short.onclick = () => enter('.')
   long.onclick = () => enter('-')
   desk.onkeydown = (e) => {
-    if (e.altKey || e.metaKey || e.ctrlKey || e.target === choice || !desk.open) return
+    if (e.altKey || e.metaKey || e.ctrlKey || !desk.open) return
     if (e.code !== 'Digit1' && e.code !== 'Digit2') return
     e.preventDefault()
     if (!e.repeat) enter(e.code === 'Digit1' ? '.' : '-')

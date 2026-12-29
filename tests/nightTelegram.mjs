@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
@@ -24,7 +25,7 @@ try {
     ['GERETTET', '--. . .-. . - - . -'],
   ]) {
     await p.selectOption('#telegramDesk select', word)
-    await p.focus('#wireShort')
+    await p.focus('#telegramDesk select')
     for (const mark of code.replaceAll(' ', '')) {
       if (word === 'LEBE') await p.tap(mark === '.' ? '#wireShort' : '#wireLong')
       else await p.keyboard.press(mark === '.' ? '1' : '2')
@@ -45,8 +46,20 @@ try {
   await p.tap('#photoAlbum summary')
   await p.waitForSelector('#albumStatus:text("Funktelegramm · GERETTET")')
   await p.waitForFunction(() => document.querySelector('#albumImage').naturalWidth === 1080)
+  const downloading = p.waitForEvent('download')
+  await p.tap('#albumDownload')
+  const download = await downloading
+  const png = await readFile(await download.path())
+  assert.equal(png.toString('ascii', 1, 4), 'PNG')
+  assert.equal(png.readUInt32BE(16), 1080)
+  assert.equal(png.readUInt32BE(20), 620)
+  assert.ok(png.length > 15000)
+  await p.reload()
+  assert.ok(await p.isHidden('#telegramDesk'))
+  await p.tap('#photoAlbum summary')
+  await p.waitForSelector('#albumStatus:text("Funktelegramm · GERETTET")')
   assert.deepEqual(errors, [])
-  console.log('Telegram after rescue, retry, three messages, touch and keys OK')
+  console.log('Telegram after rescue, retry, three messages, touch, keys, PNG and reload OK')
 } finally {
   await browser.close()
 }
