@@ -90,7 +90,9 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
   blend(room, general, general, 1)
   const live = pmrem.fromScene(studio, 0.04)
   blend(live, general, general, 1)
-  const held = [pmrem.fromScene(studio, 0.04), pmrem.fromScene(studio, 0.04)]
+  // Live reflections only run on high quality. Allocate their two buffers
+  // from actual captures instead of rendering the studio twice at startup.
+  const held: T.WebGLCubeRenderTarget[] = []
   const base: Source = { texture: room.texture, gain: 1 }
   let from: Source = base,
     to: Source = base,
@@ -186,7 +188,7 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
           face = -1
           key = place
           slot = 1 - slot
-          pmrem.fromCubemap(shot.texture, held[slot])
+          held[slot] = pmrem.fromCubemap(shot.texture, held[slot])
           // Taken close under a deck of red pine, one picture would dye everything
           // white along the whole promenade.
           // Its roof also hides most of the sky from that one point, which the sun

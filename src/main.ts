@@ -1,3 +1,4 @@
+import { markWalk, recoveryMode } from './mobileRecovery.ts'
 import { limitedHardware } from './renderLimits.ts'
 import { entryGuide, mountEntryGuide } from './entryGuide.ts'
 import { restoreTravels, TravelRoute, destinationFor } from './travel.ts'
@@ -90,7 +91,9 @@ let wet = false
 // walk holds for two weeks, or until someone picks a quality.
 const verdict = Number(readLocal('weak')) || 0
 let weak = Date.now() - verdict < 12096e5 && verdict <= Date.now()
-const rich = () => controls.high && !(controls.adaptive && weak)
+const recovering = onPhone() && recoveryMode()
+let watchingStart = false
+const rich = () => !recovering && controls.high && !(controls.adaptive && weak)
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
 // Tests decide for themselves, however busy the machine is.
 const judging = !qa || new URLSearchParams(location.search).has('weak')
@@ -865,6 +868,7 @@ function settings() {
   showPanel(
     'settings',
     heading('R.M.S. Titanic', 'Kamera & Licht') +
+      (recovering ? '<p>Sparmodus für diesen Start · Deine Grafikeinstellungen bleiben gespeichert.</p>' : '') +
       slider('exposure', 'Belichtung <output id="ev"></output>', -1.5, 1.5) +
       slider('lens', 'Weitwinkelobjektiv') +
       slider('vignette', 'Randabdunklung') +
@@ -929,6 +933,13 @@ function settings() {
       ? 'auto'
       : String(controls.tier)
   $<HTMLSelectElement>('rate').value = String(controls.rate)
+  if (recovering) {
+    for (const [id, value] of [['quality', '0'], ['rate', '30']]) {
+      const select = $<HTMLSelectElement>(id)
+      select.value = value
+      select.disabled = true
+    }
+  }
   $('rate').onchange = () => {
     controls.rate = +$<HTMLSelectElement>('rate').value
     apply()
@@ -992,7 +1003,7 @@ function progress(value: number, stage: string, detail = '') {
 }
 let starting: ReturnType<typeof init> | undefined
 // The film does without the rooms, see voyage.ts.
-const haste = { film: false }
+const haste = { film: false, recovering }
 // Ship and sea are drawn: show them with the menu, and let a slim bar count
 // the rooms. Whoever has already chosen a tour keeps the full screen.
 function titleReady() {
@@ -1150,6 +1161,10 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
   if (active === 'wireless') leaveRadio()
   dialog.close()
   loading = true
+  if (!hasEntered && onPhone()) {
+    watchingStart = true
+    markWalk(true)
+  }
   audio.wake(!world && onPhone())
   const first = !hasEntered,
     film = id === 'film'
@@ -2341,7 +2356,7 @@ function setHidden(element: HTMLElement, hidden: boolean) {
 let litTravel: TravelRoute | undefined
 const pace = new Pace()
 function loop(now: number) {
-  if (active && !pace.ready(now, controls.rate)) {
+  if (active && !pace.ready(now, recovering ? 30 : controls.rate)) {
     requestAnimationFrame(loop)
     return
   }
@@ -2360,6 +2375,11 @@ function loop(now: number) {
     else if (world) {
       const preview = redraw && (active === 'film' ? !world.state.photo : dialog.open)
       world.present(now, preview)
+      if (watchingStart && !world.fitting && !document.hidden) {
+        watchingStart = false
+        if (recovering) notice('Sparmodus · Vereinfachte Grafik und 30 Bilder pro Sekunde')
+        window.setTimeout(() => markWalk(false), 4000)
+      }
       // A quality change can defer the canvas resize until shaders are
       // ready. A paused view then needs its preview on that final frame.
       redraw = preview && world.fitting

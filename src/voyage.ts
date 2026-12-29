@@ -112,132 +112,19 @@ function suspendHidden(root: T.Object3D) {
     dirty = false
   }
 }
-export async function init(
-  canvas: HTMLCanvasElement,
-  onEnd: () => void,
-  report?: (value: number, stage: string, detail?: string) => void,
-  initialQuality = () => true,
-  onTitle?: () => void,
-  // Set as soon as the visitor asks for the film. It shows no rooms, so it does
-  // not wait for them. They follow when somebody wants to walk.
-  haste = { film: false },
+// Indoor starts need neither the hull nor the passengers on the open decks.
+// Build both together when a deck, its windows or the film first needs them.
+function buildExterior(
+  scene: T.Scene,
+  ship: T.Group,
+  board: T.Group,
+  shipTicks: Tick[],
+  camera: T.PerspectiveCamera,
 ) {
-  const mb = (bytes: number) => (bytes / 1e6).toFixed(1).replace('.', ',')
-  watchDownload((share, bytes, total) =>
-    report?.(2 + share * 38, 'Bilder und Himmel', mb(bytes) + ' von ' + mb(total) + ' MB'),
-  )
-  // Carving, castings, stucco and ice are worked out beside the page.
-  const carved = Promise.all([carveAhead(), modelAhead(), drawAhead()])
-  void freezeAhead()
-  const compact = onPhone()
-  const required = Promise.all([skyPicture(compact ? 'mobile' : 'small'), materials(compact)])
-  // Start the shared textures before measuring the GPU. Only the head
-  // geometry and later stages depend on the selected quality.
-  const high = initialQuality()
-  // The compact cast already has textured portraits. Skip the optional
-  // sculpted heads entirely on the mobile low preset.
-  const fast = compact && !high
-  const faces = fast ? undefined : likenesses(!high || compact, required)
-  const [[small]] = await Promise.all([required, faces]).finally(() => watchDownload(undefined))
-  // The rest is not in the title picture and must not hold it up.
-  const landing = fast ? [] : landingPictures()
-  let fullSky: ImageBitmap | undefined
-  let skyRequested = false
-  report?.(41, 'Licht und Atlantik')
-  if (report) await new Promise(requestAnimationFrame)
-  // The scene is multisampled in the HDR target. The canvas only presents
-  // a full-screen triangle, so multisampling it a second time has no effect.
-  const renderer = new T.WebGLRenderer({
-    canvas,
-    powerPreference: 'high-performance',
-    antialias: false,
-  })
-  // Reading the driver's log of every program costs seconds at the start.
-  // Tests keep the logs, and with them a report of any shader error.
-  renderer.debug.checkShaderErrors = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
-  const packing = squeeze(renderer)
-  if (report) {
-    const tell = report
-    // Packing at every step keeps the peak low while the ship is loading.
-    report = (value, stage, detail) => {
-      packing.work()
-      tell(value, stage, detail)
-    }
-  }
-  renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.08
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFShadowMap
-  const skyTarget = unpackSky(renderer, small),
-    panorama = skyTarget.texture
-  // Between two pictures the full sky takes the place of the small one.
-  function clearSky() {
-    // A menu or a cabin does not need a second panorama. Wait until the
-    // visitor actually goes outside or watches the film in high quality.
-    if (!skyRequested && !submitting && state.high && (state.id === 'film' || outdoor.has(state.id))) {
-      skyRequested = true
-      skyPicture(compact ? 'small' : 'full').then(
-        (image) => void (fullSky = image),
-        () => {},
-      )
-    }
-    if (!fullSky || submitting) return
-    const image = fullSky
-    fullSky = undefined
-    unpackSky(renderer, image, skyTarget)
-  }
-  dayglass.uniforms.marine.value = panorama
-  universalSurfaces(renderer)
-  stablePCF()
-  cabinLamps()
-  const grade = optics(renderer)
-  // Tile-based phone graphics smooth edges almost for free.
+  const s = makeVessel(scene, ship)
   const phone = onPhone()
-  if (phone) lampList(renderer)
-  const simple = simpleOutput(renderer, phone ? 4 : 2)
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(64, 1, 0.055, 5400)
-  evenLamps(renderer, scene)
-  const studio = new RoomEnvironment()
-  const probes = lightProbes(renderer, scene, studio)
-  studio.dispose()
-  probes.paint(panorama, daylight)
-  scene.environment = probes.live
-  // Views through a doorway bring light of their own.
-  const shade = roomShade(renderer, scene, () => scene.environment === probes.live)
-  const reflect = lookingGlass(renderer, scene)
-  const door = doorView(renderer, scene, () => share())
-  const sun = new T.DirectionalLight(0xffe9c6, 3.4),
-    fill = new T.HemisphereLight(0xe3f2ff, 0x897664, 1.71)
-  sun.castShadow = true
-  Object.assign(sun.shadow.camera, {
-    left: -32,
-    right: 32,
-    top: 32,
-    bottom: -32,
-    near: 0.4,
-    far: 226,
-  })
-  sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.bias = -0.00017
-  sun.shadow.normalBias = 0.022
-  const doorShadow = auxiliaryShadow(sun)
-  const refreshDeckShadow = deckShadow(sun)
-  const budget = new FrameBudget()
-  scene.add(sun, sun.target, fill)
-  report?.(45, 'Schiff und Decks')
-  if (report) await new Promise(requestAnimationFrame)
-  const waves = splash(scene),
-    water = atmosphere(scene, panorama),
-    fx = effects(scene),
-    s = makeVessel(scene),
-    shipTicks: Tick[] = []
-  dayglass.uniforms.normalSampler.value = water.sea.material.uniforms.normalSampler.value
-  report?.(50, 'Passagiere und Besatzung')
-  if (report) await new Promise(requestAnimationFrame)
-  const board = group(s.ship),
-    who = company(board, shipTicks, camera.position, 'weather', 'clean')
+  ship.add(board)
+  const who = company(board, shipTicks, camera.position, 'weather', 'clean')
   for (const a of [-1, 1]) {
     for (let i = 0; i < 7; i++)
       who(
@@ -296,6 +183,146 @@ export async function init(
   const filmLayers = filmDetail(s.ship, board, camera, s.still)
   suspendHidden(s.ship)
   for (const person of board.children) suspendHidden(person)
+  const halves = shipHalves([s.fore, s.aft])
+  const launched = [...s.boats, ...s.collapsibles].map((b) => b.g)
+  return { ...s, filmLayers, airedale, top, halves, launched }
+}
+
+export async function init(
+  canvas: HTMLCanvasElement,
+  onEnd: () => void,
+  report?: (value: number, stage: string, detail?: string) => void,
+  initialQuality = () => true,
+  onTitle?: () => void,
+  // Set as soon as the visitor asks for the film. It shows no rooms, so it does
+  // not wait for them. They follow when somebody wants to walk.
+  haste: { film: boolean; recovering?: boolean } = { film: false },
+) {
+  const mb = (bytes: number) => (bytes / 1e6).toFixed(1).replace('.', ',')
+  watchDownload((share, bytes, total) =>
+    report?.(2 + share * 38, 'Bilder und Himmel', mb(bytes) + ' von ' + mb(total) + ' MB'),
+  )
+  // Carving, castings, stucco and ice are worked out beside the page.
+  const carved = Promise.all([carveAhead(), modelAhead(), drawAhead()])
+  const compact = onPhone()
+  const required = Promise.all([skyPicture(compact ? 'mobile' : 'small'), materials(compact)])
+  // Start the shared textures before measuring the GPU. Only the head
+  // geometry and later stages depend on the selected quality.
+  const high = initialQuality()
+  // The compact cast already has textured portraits. Skip the optional
+  // sculpted heads entirely on the mobile low preset.
+  const fast = compact && !high
+  if (!fast || haste.film) void freezeAhead()
+  const faces = fast ? undefined : likenesses(!high || compact, required)
+  const [[small]] = await Promise.all([required, faces]).finally(() => watchDownload(undefined))
+  // The rest is not in the title picture and must not hold it up.
+  const landing = fast ? [] : landingPictures()
+  let fullSky: ImageBitmap | undefined
+  let skyRequested = false
+  report?.(41, 'Licht und Atlantik')
+  if (report) await new Promise(requestAnimationFrame)
+  // The scene is multisampled in the HDR target. The canvas only presents
+  // a full-screen triangle, so multisampling it a second time has no effect.
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    powerPreference: 'high-performance',
+    antialias: false,
+  })
+  // Reading the driver's log of every program costs seconds at the start.
+  // Tests keep the logs, and with them a report of any shader error.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
+  const packing = squeeze(renderer)
+  if (report) {
+    const tell = report
+    // Packing at every step keeps the peak low while the ship is loading.
+    report = (value, stage, detail) => {
+      packing.work()
+      tell(value, stage, detail)
+    }
+  }
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.08
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  const skyTarget = unpackSky(renderer, small),
+    panorama = skyTarget.texture
+  // Between two pictures the full sky takes the place of the small one.
+  function clearSky() {
+    // A menu or a cabin does not need a second panorama. Wait until the
+    // visitor actually goes outside or watches the film in high quality.
+    if (!skyRequested && !submitting && state.high && (state.id === 'film' || outdoor.has(state.id))) {
+      skyRequested = true
+      skyPicture(compact ? 'small' : 'full').then(
+        (image) => void (fullSky = image),
+        () => {},
+      )
+    }
+    if (!fullSky || submitting) return
+    const image = fullSky
+    fullSky = undefined
+    unpackSky(renderer, image, skyTarget)
+  }
+  dayglass.uniforms.marine.value = panorama
+  universalSurfaces(renderer)
+  stablePCF()
+  cabinLamps()
+  const grade = optics(renderer)
+  // Avoid a second multisampled HDR surface on memory-constrained phones.
+  const phone = onPhone()
+  if (phone) lampList(renderer)
+  const simple = simpleOutput(renderer, fast ? 0 : phone ? 4 : 2)
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(64, 1, 0.055, 5400)
+  evenLamps(renderer, scene)
+  const studio = new RoomEnvironment()
+  const probes = lightProbes(renderer, scene, studio)
+  studio.dispose()
+  scene.environment = probes.live
+  // Views through a doorway bring light of their own.
+  const shade = roomShade(renderer, scene, () => scene.environment === probes.live)
+  const reflect = lookingGlass(renderer, scene)
+  const door = doorView(renderer, scene, () => share())
+  const sun = new T.DirectionalLight(0xffe9c6, 3.4),
+    fill = new T.HemisphereLight(0xe3f2ff, 0x897664, 1.71)
+  sun.castShadow = true
+  Object.assign(sun.shadow.camera, {
+    left: -32,
+    right: 32,
+    top: 32,
+    bottom: -32,
+    near: 0.4,
+    far: 226,
+  })
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.bias = -0.00017
+  sun.shadow.normalBias = 0.022
+  const doorShadow = auxiliaryShadow(sun)
+  const refreshDeckShadow = deckShadow(sun)
+  const budget = new FrameBudget()
+  scene.add(sun, sun.target, fill)
+  report?.(45, fast && !onTitle && !haste.film ? 'Innenbeleuchtung' : 'Schiff und Decks')
+  if (report) await new Promise(requestAnimationFrame)
+  const waves = splash(scene),
+    water = atmosphere(scene, panorama),
+    fx = effects(scene),
+    ship = group(scene),
+    board = new T.Group(),
+    shipTicks: Tick[] = []
+  dayglass.uniforms.normalSampler.value = water.sea.material.uniforms.normalSampler.value
+  let exterior: ReturnType<typeof buildExterior> | undefined
+  function ensureExterior() {
+    if (!exterior) {
+      probes.paint(panorama, daylight)
+      exterior = buildExterior(scene, ship, board, shipTicks, camera)
+    }
+    return exterior
+  }
+  if (!fast || onTitle || haste.film) {
+    ensureExterior()
+    report?.(50, 'Passagiere und Besatzung')
+    if (report) await new Promise(requestAnimationFrame)
+  }
   let room = group(scene),
     ticks: Tick[] = []
   let building = room,
@@ -306,7 +333,7 @@ export async function init(
     opened = new Set<string>(),
     taps = new Set<string>(),
     extra = new Set<string>()
-  const windows = windowViews(renderer, scene, { off, taps, extra }, s.ship, sun, fill, probes)
+  const windows = windowViews(renderer, scene, { off, taps, extra }, ship, sun, fill, probes)
   let lastGate: Room | undefined, swim: Swim | undefined, seat: Walker | undefined
   let climbing: ReturnType<typeof climb> | undefined
   const watch = new Lookout()
@@ -383,7 +410,7 @@ export async function init(
     if (resizing) return
     const width = Math.max(1, innerWidth)
     const height = Math.max(1, innerHeight)
-    const ratio = pixelRatio(devicePixelRatio, state.high, phone, state.tier)
+    const ratio = haste.recovering ? 1 : pixelRatio(devicePixelRatio, state.high, phone, state.tier)
     renderer.getSize(canvasSize)
     // Writing either canvas dimension clears the image, even at the same
     // size. Set the new ratio and logical dimensions in a single pass.
@@ -399,7 +426,6 @@ export async function init(
   const pieces = stillLife()
   canvas.addEventListener('webglcontextrestored', pieces.renew)
   pieces.update([], !high)
-  const halves = shipHalves([s.fore, s.aft])
   // Keep both sides of the current doorway resident. All halls share the
   // same passage instance when returning via another stair or landing.
   function prepare(id: string, gate?: Room) {
@@ -407,9 +433,10 @@ export async function init(
     const fresh = new T.Group(),
       updates: Tick[] = []
     const d = hallDeck(id)
+    if (!inside || d === 0 || d === 1) ensureExterior()
     const network = d < 0 ? undefined : passage(fresh, d, off, opened, taps, extra)
     const nextSalons = connected(id)
-      ? buildSalons(fresh, updates)
+      ? buildSalons(fresh, updates, fast)
       : openings[id]
         ? aSuite(fresh, updates, id)
         : undefined
@@ -468,8 +495,9 @@ export async function init(
   function showDeck(id: string, x: number, z: number) {
     const deck = id === 'boat' || id === 'hall0' ? 0 : id === 'promenade' || id === 'hall1' ? 1 : -1
     const side = deck < 0 || x < -69 || x > 64 ? 0 : Math.sign(z)
-    s.visibleDeck(deck, side)
-    airedale.object.visible = id === 'promenade' && side <= 0 && state.id !== 'film'
+    if (!exterior) return
+    exterior.visibleDeck(deck, side)
+    exterior.airedale.object.visible = id === 'promenade' && side <= 0 && state.id !== 'film'
     for (const person of board.children) {
       if (!person.userData.role) continue
       const pos = person.position
@@ -527,12 +555,12 @@ export async function init(
     Object.assign(p, across(link.here, link.there, p))
     to.floor.threshold = link.there
     activate(to, link.to, to.floor)
-    water.sea.visible = s.ship.visible = outdoor.has(link.to)
+    water.sea.visible = ship.visible = outdoor.has(link.to)
     audio.samples?.play('door-01', 0.29)
   }
   function start(id: string, gate?: Room) {
     if (state.id === 'film') pieces.release(board)
-    filmLayers(false)
+    exterior?.filmLayers(false)
     showDeck('', 0, 0)
     if (state.id && state.id !== 'orbit') windows.clear()
     stride.reset()
@@ -591,18 +619,25 @@ export async function init(
     state.paused = false
     fitting = 'submit'
     state.fade = film ? 1 : 0
-    water.sea.visible = s.ship.visible = !inside
+    water.sea.visible = ship.visible = !inside
     board.visible = !film
-    s.wires.visible = true
-    s.wires.rotation.set(0, 0, 0)
-    s.wires.position.set(0, 0, 0)
     board.rotation.set(0, 0, 0)
     board.position.set(0, 0, 0)
-    s.ship.position.y = 0
-    s.ship.rotation.set(0, 0, 0)
+    ship.position.y = 0
+    ship.rotation.set(0, 0, 0)
     camera.fov = field(inside)
     camera.near = inside ? 0.044 : 0.108
     camera.updateProjectionMatrix()
+    if (exterior) resetExterior(exterior)
+    if (!film) lamps()
+    // The film has batches of its own.
+    if (film) for (const root of [ship, board]) pieces.release(root)
+    fx(0, false, 0)
+  }
+  function resetExterior(s: ReturnType<typeof buildExterior>) {
+    s.wires.visible = true
+    s.wires.rotation.set(0, 0, 0)
+    s.wires.position.set(0, 0, 0)
     for (const part of [s.fore, s.aft]) {
       part.rotation.set(0, 0, 0)
       part.position.set(-18, 0, 0)
@@ -619,10 +654,6 @@ export async function init(
       g.rotation.set(0, 0, 0)
     }
     s.animate(null)
-    if (!film) lamps()
-    // The film has batches of its own.
-    if (film) for (const root of [s.ship, board]) pieces.release(root)
-    fx(0, false, 0)
   }
   function jump() {
     if (
@@ -730,7 +761,12 @@ export async function init(
         break
       case 'spin':
       case 'pet': {
-        const animal = a.target === 'dog' ? airedale : a.target === 'top' ? top : room.userData.animals?.[0]
+        const animal =
+          a.target === 'dog'
+            ? exterior?.airedale
+            : a.target === 'top'
+              ? exterior?.top
+              : room.userData.animals?.[0]
         animal?.pet()
         audio.creature(a.target as Animal['kind'])
         break
@@ -1072,6 +1108,7 @@ export async function init(
     // the depth buffer can only tell them apart with a far nearer limit.
     camera.near = 1.2
     state.fade = frame.fade
+    const s = ensureExterior()
     for (const [i, part] of [s.fore, s.aft].entries()) {
       const [y, trim, list, x] = i ? frame.stern : frame.bow
       part.position.set(-18 + x, y, 0)
@@ -1127,7 +1164,7 @@ export async function init(
     approachAtSea(camera, reducedMotion ? 0 : t)
     moveCrowd(t, 0.0333)
     for (const person of board.children) if (person.userData.role) person.visible = true
-    afar = filmLayers.crowd()
+    afar = ensureExterior().filmLayers.crowd()
     fx(t, false, 0)
     waves(t, false)
     water.update(t, true, 0, null, true)
@@ -1139,7 +1176,7 @@ export async function init(
     fill.color.setHex(0xb4d0fc)
     fill.groundColor.setHex(0x4e5371)
     fill.intensity = 0.754
-    deckLamps(s.fore.children[0], 5)
+    deckLamps(ensureExterior().fore.children[0], 5)
     if (!submitting) probes.update(camera.position, 'arrival', 0, 0, 0, true, probes.room)
     scene.environmentIntensity = 0.8
     sun.castShadow = false
@@ -1153,7 +1190,6 @@ export async function init(
       else simple(scene, camera, share(0))
     })
   }
-  const launched = [...s.boats, ...s.collapsibles].map((b) => b.g)
   let last = performance.now()
   let shadowPlace = '',
     shadowTurn = 0
@@ -1285,11 +1321,7 @@ export async function init(
     if (!state.high) budget.overtaxed = false
     if (!preview) {
       const middle = state.high && !state.adaptive && state.tier < 2
-      state.loadLevel = budget.update(
-        now,
-        !state.high || state.adaptive || middle,
-        state.rate === 30 ? 2 : 1,
-      )
+      state.loadLevel = budget.update(now, !state.high || state.adaptive || middle, state.rate === 30 ? 2 : 1)
       // Mittel does without the costliest effects from the start.
       if (middle) state.loadLevel = Math.max(1, state.loadLevel)
     }
@@ -1322,12 +1354,12 @@ export async function init(
     if (id !== 'orbit') afar = false
     if (!inside && board.visible) moveCrowd(t, dt)
     if (film) {
-      silhouettes = filmLayers(true, state.adaptive || !state.high)
+      silhouettes = ensureExterior().filmLayers(true, state.adaptive || !state.high)
       // The crowd lives on layer 1 at every setting, out of sight of the water's mirror.
       camera.layers.enable(1)
     }
     showDeck(swim ? '' : id, state.view.x, state.view.z)
-    if (id === 'orbit') afar = filmLayers.crowd()
+    if (id === 'orbit') afar = ensureExterior().filmLayers.crowd()
     // Nobody sees the joints of a silhouette.
     if (film && silhouettes)
       for (const person of board.children) if (person.userData.role) person.visible = false
@@ -1486,7 +1518,7 @@ export async function init(
       } else if (state.nearby && (!a || ['sit', 'jump'].includes(a.kind))) a = undefined
       if (!seat && !swim && !climbing && (!state.nearby || p.pitch < -0.3)) {
         const animal = animalAt(
-          inside ? (room.userData.animals ?? []) : [airedale, top],
+          inside ? (room.userData.animals ?? []) : [ensureExterior().airedale, ensureExterior().top],
           p.x,
           p.z,
           p.yaw,
@@ -1517,7 +1549,7 @@ export async function init(
       }
     }
     pieces.update(film ? [board] : scene.children, !state.high)
-    if (film) waves.rubble.matrix.copy(s.fore.children[0].matrixWorld)
+    if (film) waves.rubble.matrix.copy(ensureExterior().fore.children[0].matrixWorld)
     waves(t, film)
     if (!inside) fx(t, film, frame?.ice ?? watch.ice ?? 0, frame ? frame.iceZ : 9, dusk)
     water.sea.material.uniforms.wake.value = film ? 1 - fadeAt(15, 23, t) : 1
@@ -1583,10 +1615,10 @@ export async function init(
     deckSun(sun, camera.position, night, mist, !inside && tour && state.high, dusk)
     if (inside) sun.intensity = 0
     deckLamps(
-      s.fore.children[0],
+      exterior?.fore.children[0] ?? ship,
       // Lamps are weak against an evening sky.
       frame ? 7 * frame.power : dusk && !inside ? 2.8 : night && !inside ? 7 : 0,
-      film ? launched : undefined,
+      film ? exterior?.launched : undefined,
       camera.position,
     )
     if (frame) filmLight(sun, fill, frame, t, state.high, state.loadLevel ? 0.045 : 0.02)
@@ -1682,7 +1714,7 @@ export async function init(
             : connected(to)
               ? levels[6]
               : levels[place(to).deck]
-          water.sea.visible = s.ship.visible = sea
+          water.sea.visible = ship.visible = sea
           fill.intensity = next.network ? 1.12 : sea ? (night ? 0.52 : 0.93) : 0.84
           if (sea || !inside || shaftLight) {
             fill.color.set(sea ? (night ? 0x99bbee : 0x9dc2ef) : 0xffedcf)
@@ -1746,7 +1778,7 @@ export async function init(
             undo()
           }
         } finally {
-          water.sea.visible = s.ship.visible = !inside
+          water.sea.visible = ship.visible = !inside
           if (sea || !inside || shaftLight) {
             water.update(t, night, mist, null, false, dusk)
             fill.color.setHex(sky)
@@ -1809,7 +1841,7 @@ export async function init(
           sun,
           shaftLight,
           state.loadLevel,
-          film ? halves : undefined,
+          film ? exterior?.halves : undefined,
         )
       else simple(scene, camera, share())
       sight?.restore()
@@ -1858,6 +1890,7 @@ export async function init(
         if (fast) {
           // The normal fitting queue compiles the selected room on entry.
           // Never rehearse every doorway, mirror and deck before the first step.
+          report?.(72, 'Holz und Verzierungen')
           await carved
           return (furnished = true)
         }
@@ -1939,7 +1972,7 @@ export async function init(
     const scratch = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType })
     const previous = renderer.getRenderTarget()
     const restore = saveSun(sun)
-    const vessel = s.ship.visible
+    const vessel = ship.visible
     const ocean = water.sea.visible
     const eye = camera.clone()
     const originalEye = camera.position.clone()
@@ -1949,7 +1982,7 @@ export async function init(
     try {
       renderer.setRenderTarget(scratch)
       const opening = weatherDeck('boat').spawn
-      s.ship.visible = water.sea.visible = true
+      ship.visible = water.sea.visible = true
       const submit = (root: T.Object3D, low = true, title = false) => {
         if (!submitting) return
         pieces.fit(root)
@@ -1994,7 +2027,7 @@ export async function init(
       sun.castShadow = true
       if (part === 'title') {
         await stage(78, 'Decks und Takelage')
-        submit(s.ship, true, true)
+        submit(ship, true, true)
         submit(water.sea, true, true)
         return
       }
@@ -2019,7 +2052,7 @@ export async function init(
         renderer.render(scene, eye)
       }
       windows.hide()
-      s.ship.visible = water.sea.visible = false
+      ship.visible = water.sea.visible = false
       await stage(85, 'Licht in den Gängen')
       halls.root.visible = true
       submit(halls.root)
@@ -2136,7 +2169,7 @@ export async function init(
     } finally {
       camera.position.copy(originalEye)
       water.sea.visible = ocean
-      s.ship.visible = vessel
+      ship.visible = vessel
       for (const area of part === 'rooms' ? [halls, bridge, publicRooms] : []) area.root.visible = false
       renderer.setRenderTarget(previous)
       restore()
@@ -2160,7 +2193,7 @@ export async function init(
   if (onTitle) {
     // The title picture and its menu do not wait for the rooms. Only the
     // programs of this one picture are needed for it, some fifty of them.
-    pieces.fit(s.ship)
+    pieces.fit(ship)
     pieces.fit(water.sea)
     start('orbit')
     probes.update(camera.position, 'arrival', 0, 0, 0, true, probes.room)

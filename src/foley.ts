@@ -1,3 +1,4 @@
+import { onPhone } from './assets.ts'
 import { clipUrl, effects } from './clips.ts'
 import type { Period } from './routines.ts'
 import { ambientTarget } from './ambientTarget.ts'
@@ -49,7 +50,13 @@ export class Foley {
     this.filter.connect(ambience)
     this.motor.connect(this.bass).connect(ambience)
     this.wind.gain.value = this.motor.gain.value = this.waves.gain.value = 0
-    for (const name of effects) void this.load(name)
+    // Bound concurrent audio decoding during the first room's GPU upload.
+    const queue = effects.values()
+    const consume = async () => {
+      for (const name of queue) await this.load(name)
+    }
+    const parallel = onPhone() ? 3 : effects.length
+    for (let i = 0; i < parallel; i++) void consume()
   }
   async load(name: string) {
     try {

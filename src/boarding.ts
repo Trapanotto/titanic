@@ -1,3 +1,4 @@
+import { recoveryMode } from './mobileRecovery.ts'
 import './travel.css'
 import './life.css'
 import './backup.css'
@@ -39,6 +40,7 @@ function choose(event: MouseEvent) {
 }
 const mobile = matchMedia('(hover: none) and (pointer: coarse)').matches
 if (mobile) {
+  if (recoveryMode()) home.querySelector('[data-action="tour"]')!.textContent = 'Rundgang · Sparmodus'
   const motion = home.querySelector<HTMLButtonElement>('[data-action="motion"]')!
   motion.dataset.icon = 'play'
   motion.setAttribute('aria-label', 'Animation abspielen')

@@ -1,9 +1,10 @@
+import { onPhone } from './assets.ts'
 import { background } from './background.ts'
 import * as T from 'three'
 import { carvePanel } from './carving.ts'
 
 const wide = typeof window !== 'undefined' && window.innerWidth * window.devicePixelRatio >= 1366
-const detail = wide ? 2 : 1.5
+const detail = onPhone() ? 1 : wide ? 2 : 1.5
 let panel: ReturnType<typeof carvePanel> | undefined
 // Carve beside the downloads. If a browser refuses the worker, the first
 // panel that is needed carves it on the spot.

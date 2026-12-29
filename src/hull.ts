@@ -670,10 +670,9 @@ function mast(k: Craft, x: number) {
     crowsNest(k, foot)
   }
 }
-export function makeVessel(scene: T.Scene) {
+export function makeVessel(scene: T.Scene, ship = group(scene)) {
   const fittings: { mesh: T.InstancedMesh; box: T.Box3 }[] = []
-  const ship = group(scene),
-    fore = group(ship, split, 0),
+  const fore = group(ship, split, 0),
     aft = group(ship, split, 0)
   const collapsibles: Collapsible[] = []
   const damage: ((t: number) => void)[] = [],

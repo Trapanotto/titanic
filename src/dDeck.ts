@@ -128,34 +128,40 @@ function exposeEnd(f: Floor, z: number, spans: number[][]) {
     start = right
   }
 }
-function connectFloors(f: Floor, r: Floor, d: Floor, p: Floor, b: Floor) {
-  const lower = f.well!.get(5)!
-  exposeEnd(
-    lower,
-    stairs,
-    sides.map((s) => [s * bathAxis - bathSpan, s * bathAxis + bathSpan]),
-  )
-  exposeEnd(p, -pool, [[-bathSpan, bathSpan]])
-  exposeEnd(b, -bath, [[-bathSpan, bathSpan]])
-  const arch = [[-stairOpening, stairOpening]]
-  const doors = sides.map((s) => [s * diningAxis - diningSpan, s * diningAxis + diningSpan])
-  exposeEnd(f, stairs, arch)
-  exposeEnd(r, lobby, arch)
-  exposeEnd(r, -lobby, doors)
-  exposeEnd(d, -dining, doors)
-}
 type Segment = { node: T.Group; floor: Floor }
-export function buildSalons(root: T.Group, ticks: Tick[]) {
+export function buildSalons(root: T.Group, ticks: Tick[], lazy = false) {
+  // Keep the nodes stable for visibility and door tests. On small devices
+  // furnish each lower deck only when it is first visible or entered directly.
   const rooms: Record<string, Segment> = {}
   for (const [id, origin] of Object.entries(axes)) {
     const node = group(root, origin.x, origin.y, origin.z)
     if (direction(id) < 0) node.rotation.y = pi
     node.userData.station = id
-    const floor = interior(node, place(id), ticks)
-    rooms[id] = { node, floor }
+    let floor: Floor | undefined
+    rooms[id] = {
+      node,
+      get floor() {
+        if (floor) return floor
+        floor = interior(node, place(id), ticks)
+        const arch = [[-stairOpening, stairOpening]]
+        const doors = sides.map((s) => [s * diningAxis - diningSpan, s * diningAxis + diningSpan])
+        if (id === 'stairs') {
+          exposeEnd(floor.well!.get(3)!, stairs, arch)
+          exposeEnd(
+            floor.well!.get(5)!,
+            stairs,
+            sides.map((s) => [s * bathAxis - bathSpan, s * bathAxis + bathSpan]),
+          )
+        } else if (id === 'reception') {
+          exposeEnd(floor, lobby, arch)
+          exposeEnd(floor, -lobby, doors)
+        } else if (id === 'dining') exposeEnd(floor, -dining, doors)
+        else exposeEnd(floor, id === 'pool' ? -pool : -bath, [[-bathSpan, bathSpan]])
+        return floor
+      },
+    }
+    if (!lazy || id === 'stairs') void rooms[id].floor
   }
-  const stairFloor = rooms.stairs.floor.well!.get(3)!
-  connectFloors(stairFloor, rooms.reception.floor, rooms.dining.floor, rooms.pool.floor, rooms.bath.floor)
   const doors = sides.map((s) => doorLeaves(rooms.reception.node, s * diningAxis))
   const inLobby = new T.Vector3()
   // Both in the coordinates of the whole model.
@@ -178,6 +184,14 @@ export function buildSalons(root: T.Group, ticks: Tick[]) {
     inLobby.set(-eye.x - bathAxis, eye.y - dHeight, lobby - pool - eye.z)
     const atLanding = inLobby.y > -1.05 && inLobby.y < 4.48
     const lower = eye.y < 4.05
+    if (lazy && atLanding) {
+      void rooms.reception.floor
+      void rooms.dining.floor
+    }
+    if (lazy && lower) {
+      void rooms.bath.floor
+      void rooms.pool.floor
+    }
     rooms.bath.node.visible = lower && (id !== 'pool' || eye.z < -pool)
     rooms.pool.node.visible = lower && (id !== 'bath' || eye.z < -pool)
     rooms.dining.node.visible = atLanding
