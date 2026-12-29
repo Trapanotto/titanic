@@ -768,3 +768,46 @@ footer {
     top: 53%;
   }
 }
+
+#glasses {
+  position: absolute;
+  right: 3vw;
+  top: 85px;
+  padding: 9px;
+  display: grid;
+  color: var(--gold);
+}
+#instruments:has(#glasses:not([hidden])) #event {
+  max-width: calc(100% - 132px);
+}
+#instruments.scanning > :not(#lens, header, #event),
+.scanning header > :not(#pause) {
+  display: none;
+}
+.scanning header {
+  background: transparent;
+  justify-content: flex-end;
+  z-index: 1;
+}
+#lens {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 49% 48%, transparent 72%, #06122055 91%, #020509 97%);
+  display: grid;
+  place-items: center;
+  color: #fff3caac;
+  text-shadow: 0 1px 3px black;
+}
+#lens > div:last-child {
+  position: absolute;
+  bottom: 3%;
+  display: flex;
+  gap: 8px;
+}
+#instruments #magnify {
+  color: var(--gold);
+  min-width: 60px;
+}
+.scanning #event {
+  position: relative;
+}

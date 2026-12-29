@@ -345,6 +345,7 @@ el('findSketch').onclick = findSketch
 el('sketchResume').onclick = () => void begin(false)
 function pause() {
   if (!running) return
+  lowerGlasses()
   watchUntil = 0
   watchingSince = undefined
   running = false
@@ -624,6 +625,36 @@ el('saveNight').onclick = () => {
     el('saveNight').textContent = 'Stand von ' + clock(game.minutes) + ' ersetzen'
   } else status.textContent = 'Speichern nicht möglich. Prüfe die Speichereinstellungen deines Browsers.'
 }
+let optics: { yaw: number; pitch: number; zoom: number } | undefined
+function lowerGlasses() {
+  if (!optics) return
+  optics = undefined
+  keys.clear()
+  el('instruments').classList.remove('scanning')
+  el('lens').hidden = true
+  el('glasses').setAttribute('aria-pressed', 'false')
+}
+function toggleGlasses() {
+  if (optics) return lowerGlasses()
+  if (!running || (game.aboard < 0 && game.player.z > -10.3)) return
+  auto(false)
+  resetStick()
+  keys.clear()
+  watchingSince = undefined
+  watchUntil = 0
+  optics = { yaw, pitch, zoom: 3 }
+  el('instruments').classList.add('scanning')
+  el('lens').hidden = false
+  el('glasses').setAttribute('aria-pressed', 'true')
+  label('magnify', '3×')
+}
+el('glasses').onclick = toggleGlasses
+el('lower').onclick = lowerGlasses
+el('magnify').onclick = () => {
+  if (!optics) return
+  optics.zoom = optics.zoom === 3 ? 6 : 3
+  label('magnify', optics.zoom + '×')
+}
 function toggleWatch() {
   if (!running || !freeView.checked) return
   watchingSince = undefined
@@ -733,6 +764,18 @@ window.addEventListener('keydown', (e) => {
     }
     return
   }
+  if (running && !e.altKey && !e.metaKey && !e.ctrlKey) {
+    if (e.code === 'KeyB' && !e.repeat) return toggleGlasses()
+    if (optics) {
+      if (e.code === 'Escape' && !e.repeat) return lowerGlasses()
+      if (e.code === 'KeyZ' && !e.repeat) return el('magnify').click()
+      if (e.code.startsWith('Arrow')) {
+        e.preventDefault()
+        keys.add(e.code)
+      }
+      return
+    }
+  }
   if ((e.code === 'KeyM' || e.code === 'KeyJ') && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey) {
     const panel = e.code === 'KeyM' ? plan : journal
     if (running) pause()
@@ -837,6 +880,9 @@ canvas.onpointermove = (e) => {
     photo.yaw -= dx / photoZoom.valueAsNumber
     photo.pitch = clamp(photo.pitch - dy / photoZoom.valueAsNumber, -1.5, 1.5)
     renderPhoto()
+  } else if (optics) {
+    optics.yaw -= dx / optics.zoom
+    optics.pitch = clamp(optics.pitch - dy / optics.zoom, -1.5, 1.5)
   } else {
     yaw -= dx
     pitch = clamp(pitch - dy, -1.2, 1.1)
@@ -849,6 +895,12 @@ canvas.onlostpointercapture = () => {
 }
 const key = (name: string) => Number(keys.has(name))
 function walk(dt: number) {
+  if (optics) {
+    const rate = (dt * 1.8) / optics.zoom
+    optics.yaw += (key('ArrowLeft') - key('ArrowRight')) * rate
+    optics.pitch = clamp(optics.pitch + (key('ArrowUp') - key('ArrowDown')) * rate, -1.5, 1.5)
+    return
+  }
   yaw += (key('ArrowLeft') - key('ArrowRight')) * dt * 1.8
   if (game.aboard >= 0) return
   const p = game.player,
@@ -902,6 +954,7 @@ function hud() {
       clock(game.minutes) + (remaining > 0 ? ' · Ablegen in ' + remaining + ' Min.' : ' · Bordzeit'),
     )
   }
+  el('glasses').hidden = game.aboard < 0 && p.z > -10.3
   el('signal').hidden = !game.canWatchSignal || watchingSince !== undefined
   el('compass').hidden = watchingSince !== undefined
   const nearby = watchingSince === undefined && !!game.nearbySketch
@@ -913,7 +966,7 @@ function hud() {
   label('water', 'Wasser ' + Math.round(game.water * 100) + ' cm')
   label('power', 'Licht ' + Math.round(game.scene.voltage * 100) + ' %')
   const blackout = game.scene.voltage === 0 && !lantern && game.aboard < 0
-  el('event').hidden = nearby || (freeView.checked && !blackout && time >= captionUntil)
+  el('event').hidden = nearby || ((freeView.checked || !!optics) && !blackout && time >= captionUntil)
   el('lantern').classList.toggle('needed', blackout)
   label(
     'event',
@@ -976,7 +1029,17 @@ function frame(now: number) {
   mix(dt)
   hud()
   const shake = !reduced && game.minutes < 0.6 ? 0.014 * Math.sin(time * 38) * (1 - game.minutes / 0.6) : 0
-  const view = draw!(game, yaw, pitch + shake, time, reduced ? 0 : step, lantern, watchingSince)
+  const view = draw!(
+    game,
+    optics?.yaw ?? yaw,
+    optics?.pitch ?? pitch + shake,
+    time,
+    reduced || optics ? 0 : step,
+    lantern,
+    watchingSince,
+    undefined,
+    optics?.zoom,
+  )
   lastView.yaw = view.y
   lastView.pitch = view.x
   if (game.ended) pause()

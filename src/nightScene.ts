@@ -470,6 +470,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     lantern: boolean,
     watchingSince?: number,
     photoZoom?: number,
+    opticalZoom = 1,
   ) => {
     const scale = nightRatio(devicePixelRatio, photoZoom ? 'sharp' : quality.mode, quality.level)
     // Resize once at presentation time, including when a photo rotates in eco mode.
@@ -480,10 +481,10 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       ratio = scale
       renderer.setDrawingBufferSize(width, heightPx, ratio)
     }
-    if (resized || camera.zoom !== (photoZoom ?? 1)) {
+    if (resized || camera.zoom !== (photoZoom ?? opticalZoom)) {
       camera.aspect = width / Math.max(1, heightPx)
       camera.fov = camera.aspect < 0.8 ? 82 : 67
-      camera.zoom = photoZoom ?? 1
+      camera.zoom = photoZoom ?? opticalZoom
       camera.updateProjectionMatrix()
     }
     const { height, trim, roll, voltage } = game.scene
