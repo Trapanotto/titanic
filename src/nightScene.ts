@@ -1,3 +1,4 @@
+import { nightBreath } from './nightBreath.ts'
 import { nightPassenger } from './nightPassenger.ts'
 import { floorHit } from './nightWalk.ts'
 import { distantSteamer } from './nightSteamer.ts'
@@ -443,6 +444,8 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   const waves = ocean(scene)
   const sight = new T.Vector3()
   const subdued = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const breathe = subdued ? undefined : nightBreath(scene)
+  const mouth = new T.Vector3()
   const shell = rocketShell(scene, subdued)
   scene.add(new T.HemisphereLight(0xbad9ff, 0x65554c, 0.78))
   const moon = new T.DirectionalLight(0xabcfff, 1.4)
@@ -761,6 +764,21 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
         .applyQuaternion(boat.quaternion)
         .add(boat.position)
     } else camera.position.set(x, floor(z) + 1.6 + Math.sin(walk) * 0.027, z).applyMatrix4(ship.matrixWorld)
+    if (breathe) {
+      mouth.copy(camera.position)
+      mouth.y -= 0.095
+      mouth.x -= 0.11 * Math.sin(yaw)
+      mouth.z -= 0.11 * Math.cos(yaw)
+      const exposed = game.aboard >= 0 || z <= -10
+      breathe(
+        t,
+        mouth,
+        yaw,
+        exposed && !morning && !optics && !photoZoom && watchingSince === undefined,
+        lantern,
+        game.rowing && game.strokes > 0,
+      )
+    }
     if (passenger) passenger.body.visible = false
     if (follow && game.aboard < 0 && !optics && !photoZoom && watchingSince === undefined) {
       if (!passenger) {
