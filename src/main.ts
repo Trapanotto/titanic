@@ -1,3 +1,4 @@
+import { limitedHardware } from './renderLimits.ts'
 import { entryGuide, mountEntryGuide } from './entryGuide.ts'
 import { restoreTravels, TravelRoute, destinationFor } from './travel.ts'
 import { travelDesk, travelJournal, downloadCard } from './travelPanel.ts'
@@ -88,7 +89,7 @@ const canvas = $<HTMLCanvasElement>('world'),
 const drawMap = minimap($<HTMLButtonElement>('minimap'))
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let travelLight: { night: boolean; evening: boolean } | undefined
-const controls = preferences(readLocal('settings'), reducedMotion.matches, onPhone())
+const controls = preferences(readLocal('settings'), reducedMotion.matches, onPhone(), limitedHardware())
 const light = () => travelLight ?? controls
 audio.enabled = controls.sound
 const transcript: { name: string; opening: string }[] = []

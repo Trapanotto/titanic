@@ -234,6 +234,7 @@ header {
   background: #152233;
 }
 #elapsed {
+  transform-origin: left;
   display: block;
   height: 100%;
   background: var(--gold);

@@ -1,3 +1,4 @@
+import { onPhone } from './assets.ts'
 import { AnaglyphEffect } from 'three/addons/effects/AnaglyphEffect.js'
 import { boatLamp } from './nightBoatLamp.ts'
 import { cabinGlass, cabinPorts } from './nightPortholes.ts'
@@ -514,6 +515,7 @@ function ocean(scene: T.Scene) {
 
 export async function nightScene(canvas: HTMLCanvasElement, quality: NightQuality) {
   await materials(true)
+  const mobile = onPhone()
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(68, 1, 0.04, 360),
@@ -716,7 +718,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     follow = false,
   ) => {
     const opticalZoom = optics?.zoom ?? 1
-    const scale = nightRatio(devicePixelRatio, photoZoom ? 'sharp' : quality.mode, quality.level)
+    const scale = nightRatio(devicePixelRatio, photoZoom ? 'sharp' : quality.mode, quality.level, innerWidth, innerHeight, mobile)
     // Resize once at presentation time, including when a photo rotates in eco mode.
     const resized = width !== innerWidth || heightPx !== innerHeight
     const bufferChanged = resized || scale !== ratio

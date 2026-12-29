@@ -66,7 +66,8 @@ import { evenLamps } from './evenLamps.ts'
 import { doorkeeper } from './doorkeeper.ts'
 import { optics, simpleOutput } from './lens.ts'
 import { seatDetail } from './diners.ts'
-import { pixelRatio, sharpShare } from './sharpness.ts'
+import { pixelRatio } from './sharpness.ts'
+import { sceneRatio } from './renderLimits.ts'
 import { universalSurfaces } from './surfaces.ts'
 import { thinOut } from './thinning.ts'
 import { lightProbes } from './probes.ts'
@@ -352,7 +353,11 @@ export async function init(
     sensitivity: 1,
   }
   // Under load a dense screen gets fewer pixels, behind a door as well.
-  const share = () => (state.high ? 1 : sharpShare(renderer.getPixelRatio(), state.loadLevel, false, phone))
+  function share(level = state.loadLevel) {
+    if (state.high || state.photo) return 1
+    const ratio = renderer.getPixelRatio()
+    return sceneRatio(ratio, innerWidth, innerHeight, phone, level) / ratio
+  }
   // A canvas of a new size starts out black. When the quality changes, it waits
   // for the new programs together with the last picture.
   let dressed = '',
@@ -1143,7 +1148,7 @@ export async function init(
     door.hide()
     onePose(() => {
       if (state.high) grade(scene, camera, true)
-      else simple(scene, camera)
+      else simple(scene, camera, share(0))
     })
   }
   const launched = [...s.boats, ...s.collapsibles].map((b) => b.g)
@@ -1279,7 +1284,7 @@ export async function init(
       const middle = state.high && !state.adaptive && state.tier < 2
       state.loadLevel = budget.update(
         now,
-        (!state.high || state.adaptive || middle) && id !== 'orbit',
+        !state.high || state.adaptive || middle,
         state.rate === 30 ? 2 : 1,
       )
       // Mittel does without the costliest effects from the start.

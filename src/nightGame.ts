@@ -1,3 +1,4 @@
+import { limitedHardware } from './renderLimits.ts'
 import { nightVoice } from './nightVoice.ts'
 import { SignalSounds } from './nightSignalSound.ts'
 import { claraDrawing } from './nightClara.ts'
@@ -45,7 +46,7 @@ const el = (id: string) => document.getElementById(id)!
 const canvas = el('ocean') as HTMLCanvasElement
 const sound = el('sound') as HTMLInputElement
 const pace = el('pace') as HTMLSelectElement
-const quality = new NightQuality()
+const quality = new NightQuality(limitedHardware())
 const graphics = el('graphics') as HTMLSelectElement
 graphics.value = nightMode(readLocal('night.quality.v1'))
 graphics.onchange = () => saveLocal('night.quality.v1', graphics.value)
@@ -2267,6 +2268,10 @@ function showCadence() {
   else if (recovering) cue = 'Bei Gold ziehen'
   label('beatHint', cue + ' · Im Takt ' + game.onBeat + '/' + (strokeCount - 1))
 }
+// Avoid invalidating selectors on the entire HUD for unchanged controls.
+function hideHud(node: HTMLElement, hidden: boolean) {
+  if (node.hidden !== hidden) node.hidden = hidden
+}
 function hud() {
   showCadence()
   const goal = game.target,
@@ -2289,14 +2294,14 @@ function hud() {
       clock(game.minutes) + (remaining > 0 ? ' · Ablegen in ' + remaining + ' Min.' : ' · Bordzeit'),
     )
   }
-  el('glasses').hidden = game.aboard < 0 && p.z > -10.3
-  el('signal').hidden = !game.canWatchSignal || watchingSince !== undefined
-  el('compass').hidden = watchingSince !== undefined
+  hideHud(el('glasses'), game.aboard < 0 && p.z > -10.3)
+  hideHud(el('signal'), !game.canWatchSignal || watchingSince !== undefined)
+  hideHud(el('compass'), watchingSince !== undefined)
   const nearby = watchingSince === undefined && !!game.nearbySketch
-  el('readBook').hidden = !game.atBook
-  el('findSketch').hidden = !nearby
-  el('inspectTrunk').hidden = nearby || !game.atTrunk
-  el('switchBoat').hidden = !game.canSwitchBoat || nearby
+  hideHud(el('readBook'), !game.atBook)
+  hideHud(el('findSketch'), !nearby)
+  hideHud(el('inspectTrunk'), nearby || !game.atTrunk)
+  hideHud(el('switchBoat'), !game.canSwitchBoat || nearby)
   if (!el('switchBoat').hidden)
     label('switchBoat', game.preferStarboard ? 'Zu Backbord · 00:45' : 'Zu Steuerbord · 02:05')
   const countdown = game.rescue && game.aboard < 0
@@ -2306,7 +2311,7 @@ function hud() {
   if (countdown) {
     label('clock', rescueClock(game) + ' bis Abfahrt · ' + completed + '/' + rescueSteps.length)
   } else label('clock', clock(game.minutes))
-  stick.hidden = game.aboard >= 0
+  hideHud(stick, game.aboard >= 0)
   label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z, p.x))
   label('angle', 'Trimm ' + ((game.scene.trim * 180) / Math.PI).toFixed(1) + '°')
   label('water', 'Wasser ' + Math.round(game.water * 100) + ' cm')
@@ -2314,9 +2319,11 @@ function hud() {
   const salonHint = p.z > 3.5 && p.z < 5.9 && p.x > -1.65 && !game.bookSolved && game.boat >= 0
   const blackout = game.scene.voltage === 0 && !lantern && game.aboard < 0
   const hearingSignal = time < signalUntil
-  el('event').hidden =
+  hideHud(
+    el('event'),
     !hearingSignal &&
-    (nearby || game.atBook || ((freeView.checked || !!optics) && !blackout && time >= captionUntil))
+      (nearby || game.atBook || ((freeView.checked || !!optics) && !blackout && time >= captionUntil)),
+  )
   el('lantern').classList.toggle('needed', blackout)
   label(
     'event',
@@ -2332,11 +2339,11 @@ function hud() {
               ? 'Lesesalon A 22 · Offene Tür an Backbord'
               : clock(game.event.at) + ' · ' + game.event.title,
   )
-  el('elapsed').style.width = game.minutes / 1.6 + '%'
+  el('elapsed').style.transform = 'scaleX(' + (game.minutes / 160).toFixed(4) + ')'
   const aim = destination ?? goal
   const angle = Math.atan2(aim.x - p.x, p.z - aim.z) + yaw
   el('arrow').style.transform = 'rotate(' + angle + 'rad)'
-  el('arrow').hidden = (!destination && !!goal.action) || game.aboard >= 0 || game.boat < 0
+  hideHud(el('arrow'), (!destination && !!goal.action) || game.aboard >= 0 || game.boat < 0)
   const cue =
     audioGuide.checked && !el('arrow').hidden && !optics && watchingSince === undefined
       ? guideCue(angle, Math.hypot(aim.x - p.x, aim.z - p.z))
@@ -2371,11 +2378,11 @@ function hud() {
   stick.classList.toggle('ready', controls.tap && !!goal.action && game.aboard < 0)
   const recovering = game.rowing && game.afloat && !goal.action
   const use = el('use') as HTMLButtonElement
-  use.hidden = !goal.action && !recovering
-  use.disabled = recovering
+  hideHud(use, !goal.action && !recovering)
+  if (use.disabled !== recovering) use.disabled = recovering
   label('use', recovering ? 'Ruder zurückholen …' : goal.action)
   speakGoal()
-  el('assist').hidden = game.aboard >= 0 || game.boat < 0
+  hideHud(el('assist'), game.aboard >= 0 || game.boat < 0)
   label(
     'skip',
     game.aboard < 0

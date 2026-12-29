@@ -90,6 +90,8 @@ const suites = [
   'nightStars',
   'nightRowing',
   'nightOar',
+  'nightQuality',
+  'nightLaptop',
   'boardingPass',
   'galley',
   'infirmary',

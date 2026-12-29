@@ -51,7 +51,14 @@ export function simpleOutput(renderer: T.WebGLRenderer, samples = 0) {
   let rehearsing = false
   const present = (scene: T.Scene, camera: T.PerspectiveCamera, scale = 1) => {
     renderer.getDrawingBufferSize(size).multiplyScalar(scale).round()
-    target.setSize(size.x, size.y)
+    // Drop multisampling under sustained load. Dispose before changing samples
+    // so Three releases the old multisampled renderbuffers as well.
+    const nextSamples = scale <= 0.75 ? 0 : samples
+    if (target.samples !== nextSamples) {
+      target.dispose()
+      target.samples = nextSamples
+    }
+    target.setSize(Math.max(1, size.x), Math.max(1, size.y))
     renderer.setRenderTarget(target)
     renderer.render(scene, camera)
     if (rehearsing) return

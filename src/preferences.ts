@@ -33,7 +33,7 @@ const limits = {
   textSize: [0.8, 1.6],
   readingTime: [0.8, 2],
 } as const
-export function preferences(raw: unknown, reducedMotion: boolean, phone = false) {
+export function preferences(raw: unknown, reducedMotion: boolean, phone = false, modest = false) {
   const value = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const result = {
     // Phones start with the light picture. The settings offer the full one.
@@ -42,7 +42,7 @@ export function preferences(raw: unknown, reducedMotion: boolean, phone = false)
     // 1 Mittel, 2 Hoch, 3 Ultra. Niedrig is `high: false`.
     tier: 2,
     // Pictures per second at most, 0 for as many as the screen shows.
-    rate: 0,
+    rate: modest ? 30 : phone ? 60 : 0,
     // Doors open with R, or by themselves for whoever finds that easier.
     selfOpening: false,
     night: false,
@@ -79,7 +79,7 @@ export function preferences(raw: unknown, reducedMotion: boolean, phone = false)
       result[key] = n
   }
   if ([1, 2, 3].includes(value.tier as number)) result.tier = value.tier as number
-  if ([30, 60].includes(value.rate as number)) result.rate = value.rate as number
+  if ([0, 30, 60].includes(value.rate as number)) result.rate = value.rate as number
   if (result.adaptive) result.tier = 2
   result.evening &&= result.night
   return result

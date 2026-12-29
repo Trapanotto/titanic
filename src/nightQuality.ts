@@ -1,3 +1,5 @@
+import { sceneRatio } from './renderLimits.ts'
+import { Pace } from './sharpness.ts'
 import { FrameBudget } from './frameBudget.ts'
 
 export type NightMode = 'auto' | 'eco' | 'sharp'
@@ -5,16 +7,27 @@ export function nightMode(raw: unknown): NightMode {
   return raw === 'eco' || raw === 'sharp' ? raw : 'auto'
 }
 
-export function nightRatio(dpr: number, mode: NightMode, level: number) {
+export function nightRatio(
+  dpr: number,
+  mode: NightMode,
+  level: number,
+  width = 1,
+  height = 1,
+  mobile = false,
+) {
   const full = Math.min(1.6, dpr)
   if (mode === 'sharp') return full
-  if (mode === 'eco') return Math.min(1, full * 0.82)
-  return full * (level === 0 ? 1 : level === 1 ? 0.83 : 0.69)
+  if (mode === 'eco') return Math.min(1, full * 0.82, Math.sqrt(921600 / Math.max(1, width * height)))
+  return sceneRatio(full, width, height, mobile, level)
 }
 
 export class NightQuality {
   private budget = new FrameBudget()
-  private next = 0
+  private pace = new Pace()
+  private readonly modest: boolean
+  constructor(modest = false) {
+    this.modest = modest
+  }
   private first = true
   private since = 0
   private frames = 0
@@ -30,19 +43,16 @@ export class NightQuality {
       this.level = 0
     }
     this.mode = mode
-    this.next = 0
+    this.pace = new Pace()
     this.first = true
     this.frames = this.fps = 0
   }
   present(now: number) {
-    if (this.mode === 'eco') {
-      // Carry fractional time on panels whose refresh rate isn't a multiple of 30.
-      if (now + 0.5 < this.next) return false
-      const interval = 1000 / 30
-      this.next = (this.next && now - this.next < interval ? this.next : now) + interval
-    } else if (this.mode === 'auto') {
+    const rate = this.mode === 'eco' || (this.mode === 'auto' && this.modest) ? 30 : 60
+    if (!this.pace.ready(now, rate)) return false
+    if (this.mode === 'auto') {
       if (this.first) this.budget.idle(now)
-      this.level = this.budget.update(now, true)
+      this.level = this.budget.update(now, true, 60 / rate)
       this.first = false
     }
     if (!this.frames) this.since = now

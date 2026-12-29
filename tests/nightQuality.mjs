@@ -46,11 +46,11 @@ try {
     window.requestAnimationFrame = (cb) => request(() => cb((stamp += 40)))
   })
   await page.tap('#resume')
-  await width(Math.floor(740 * (1.6 * 0.69)))
+  await width(Math.floor(740 * (1.5 * 0.72)))
   await page.keyboard.press('p')
   await width(1184)
   await page.keyboard.press('Escape')
-  await width(Math.floor(740 * (1.6 * 0.69)))
+  await width(Math.floor(740 * (1.5 * 0.72)))
   assert.deepEqual(errors, [])
   console.log('Eco, full photo resolution, screen rotation and sharp mode OK', info)
 } finally {

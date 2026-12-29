@@ -29,7 +29,9 @@ test('Adaptive resolution responds to sustained slow frames and preserves photo 
   q.resume('auto')
   q.present(50000)
   assert.equal(q.level, 2)
-  for (let i = 1; i <= 600; i++) q.present(50000 + i * 10)
+  // A capped stream cannot exceed its target. Each recovery step takes
+  // eight stable seconds plus the end of the current measurement window.
+  for (let i = 1; i <= 1800; i++) q.present(50000 + i * 10)
   assert.equal(q.level, 0)
   assert.ok(!q.simpleSea)
   q.resume('sharp')
