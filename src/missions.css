@@ -111,6 +111,7 @@ dialog:has(#missions) h2 {
 #home.arrived #preview-ship {
   display: none;
 }
+#mission-count:empty { display: none; }
 #mission-count {
   border: 1px solid #e5c28977;
   border-radius: 12px;
