@@ -1,3 +1,4 @@
+import { pictureClock } from './pictureClock.ts'
 import { pictureDining } from './pictureDining.ts'
 import { pictureHelm } from './pictureHelm.ts'
 import { pictureRadio } from './pictureRadio.ts'
@@ -120,6 +121,7 @@ function show() {
     // Keep playing in memory.
   }
   const [id, deck, title, clue, x, y, story] = stops[current]
+  get('clockOpen').hidden = id !== 'stairs'
   get('diningOpen').hidden = id !== 'dining'
   get('helmOpen').hidden = id !== 'bridge'
   get('radioOpen').hidden = id !== 'wireless'
@@ -183,3 +185,4 @@ pictureSounds(get('quiz') as HTMLButtonElement)
 pictureRadio(get('radioOpen'))
 pictureHelm(get('helmOpen'))
 pictureDining(get('diningOpen'))
+pictureClock(get('clockOpen'))

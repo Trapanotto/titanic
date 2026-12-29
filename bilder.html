@@ -48,7 +48,23 @@
       #dining h2,#clues,#diningStatus {grid-column:2;margin:4px 0}
       #diningStatus {grid-row:3/5}
     }
-    #diningOpen,#helmOpen,#radioOpen {color:#ebcc93;margin-bottom:8px}
+    #clockFaces,#windKeys {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin:8px 0}
+    #clockFaces svg {display:block;width:100%;max-height:135px}
+    #clockFaces .aligned {color:#89ecd8}
+    #clockFaces .aligned circle:first-child {stroke:#89ecd8}
+    #windKeys button {padding:6px}
+    #windKeys span {display:block;font:16px Georgia;color:#ebcc93}
+    #windKeys .suggest,#windNext {outline:2px solid #89ecd8}
+    #windStatus {min-height:3em}
+    #clockwork nav button {padding:6px}
+    @media(max-height:510px) and (orientation:landscape){
+      #clockwork[open] {display:grid;grid-template-columns:1fr 1fr;gap:0 16px;width:min(94%,780px)}
+      #clockFaces {grid-column:1;grid-row:1/4;align-self:center}
+      #windKeys {grid-column:1;grid-row:4}
+      #clockwork nav {grid-column:2;grid-row:4}
+      #clockwork p {margin:4px 0}
+    }
+    #clockOpen,#diningOpen,#helmOpen,#radioOpen {color:#ebcc93;margin-bottom:8px}
     #tape {display:block;background:#eed8ad;color:#132739;text-align:center;font:bold 28px monospace;padding:8px;border-radius:4px}
     #radioModes {display:flex;gap:6px;margin-bottom:8px}
     #radioModes button {flex:1;font-size:15px;padding:6px}
@@ -128,6 +144,7 @@
     <button id="zoom" title="Bild verschieben und mit zwei Fingern oder + und − zoomen" aria-pressed="false" aria-controls="view" disabled>Lupe 2,5×</button>
     <small id="deck"></small><h1></h1>
     <p id="message"></p>
+    <button id="clockOpen" aria-haspopup="dialog" hidden>Uhrwerk · Zeiger ausrichten</button>
     <button id="diningOpen" aria-haspopup="dialog" hidden>Tisch 7 · Plätze tauschen</button>
     <button id="helmOpen" aria-haspopup="dialog" hidden>Ruderwache · Kurs halten</button>
     <button id="radioOpen" aria-haspopup="dialog" hidden>Funkdienst · Morsezeichen lesen</button>
@@ -194,6 +211,18 @@
   </div>
   <p id="diningStatus" role="status"></p>
   <nav><button id="diningClose">Schließen</button><button id="tableUndo">Zurück</button><button id="checkTable">Prüfen</button></nav>
+</dialog>
+<dialog id="clockwork" aria-labelledby="windTitle">
+  <h2 id="windTitle"></h2>
+  <p>Stelle alle drei Zeiger auf zwölf. Unter jedem Schlüssel stehen die gekoppelten Zifferblätter.</p>
+  <div id="clockFaces"></div>
+  <div id="windKeys">
+    <button>A<span>I + II</span></button>
+    <button>B<span>II + III</span></button>
+    <button>C<span>I + II + III</span></button>
+  </div>
+  <p id="windStatus" role="status"></p>
+  <nav><button id="windClose">Schließen</button><button id="windUndo">Zurück</button><button id="windHint">Tipp</button><button id="windNext" hidden>Weiter</button></nav>
 </dialog>
 <script type="module" src="./src/pictureWalk.ts"></script>
 </body>
