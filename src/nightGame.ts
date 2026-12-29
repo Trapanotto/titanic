@@ -1,3 +1,4 @@
+import { telegramDesk } from './nightTelegram.ts'
 import { starCount } from './nightStars.ts'
 import { nightAlbum } from './nightAlbum.ts'
 import { harbourNotes, harbourPrint } from './nightHarbour.ts'
@@ -391,6 +392,7 @@ function showChapter() {
   }
 }
 chapter.onchange = showChapter
+const showTelegram = telegramDesk()
 const trunk = el('trunk') as HTMLDetailsElement
 const dialSymbols = ['☸', '≋', '⚓︎', '★']
 const dialNames = ['Rad', 'Wellen', 'Anker', 'Stern']
@@ -658,6 +660,7 @@ function pause() {
   el('options').hidden = el('controls').hidden = !!game.ended
   el('summary').hidden = false
   el('dawnOpen').hidden = !game.ended || game.aboard < 0
+  showTelegram(!!game.ended && game.aboard >= 0)
   const labels = replay.labels
   const chapters = el('chapters') as HTMLDetailsElement
   chapters.hidden = !labels.length

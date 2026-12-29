@@ -181,6 +181,21 @@
         </section>
         <section id="summary" hidden></section>
         <button id="dawnOpen" class="gold" hidden>Epilog · Der Morgen auf See</button>
+        <details id="telegramDesk" hidden>
+          <summary>Funkstation · Ein Telegramm nach Hause</summary>
+          <p>Nach der Rettung darfst du ein Wort an deine Familie funken. Wähle deine Nachricht und gib die Morsezeichen von links nach rechts ein.</p>
+          <select aria-label="Nachricht an die Familie">
+            <option>LEBE</option><option>DANKE</option><option>GERETTET</option>
+          </select>
+          <div id="wireStrip"></div>
+          <p id="wireHint" role="status"></p>
+          <div id="wireKeys">
+            <button id="wireShort" aria-keyshortcuts="1">• Kurz · 1</button>
+            <button id="wireLong" aria-keyshortcuts="2">− Lang · 2</button>
+            <button id="wireReset">Von vorn</button>
+          </div>
+          <p class="note">Fiktive Szene · Die Nachricht bleibt im Spiel.</p>
+        </details>
         <details id="trunk" hidden>
           <summary>Pauls Reisekiste · Kabine</summary>
           <div id="trunkPuzzle">

@@ -1263,3 +1263,25 @@ footer {
   color: var(--gold);
   z-index: 2;
 }
+#telegramDesk summary { color: var(--gold); }
+#wireStrip, #wireKeys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#wireStrip {
+  margin-top: 12px;
+  background: #f1dfbd;
+  border-block: 3px double #875b39;
+  padding: 10px 5px;
+  color: #685a48;
+  font: bold 19px monospace;
+  justify-content: center;
+}
+#wireStrip span { padding: 5px; text-align: center; }
+#wireStrip b { display: block; font: bold 17px monospace; }
+#wireStrip i { font-style: normal; }
+#wireStrip [aria-current] { background: #fffbeb; outline: 2px solid #9a5621; }
+#wireStrip .received { color: #00604e; text-decoration: underline; }
+#wireKeys button { flex: 1 0 auto; }
+#wireHint { color: var(--gold); }
