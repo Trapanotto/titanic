@@ -1,3 +1,4 @@
+import { nightVoice } from './nightVoice.ts'
 import { SignalSounds } from './nightSignalSound.ts'
 import { claraDrawing } from './nightClara.ts'
 import { soundTrial } from './nightTrial.ts'
@@ -65,11 +66,14 @@ const followView = el('followView') as HTMLInputElement
 followView.checked = readLocal('night.follow.v1') === true
 followView.onchange = () => saveLocal('night.follow.v1', followView.checked)
 const mixKey = 'night.audio.v1'
-const savedMix = readLocal(mixKey) as { captions?: boolean; stereo?: boolean; guide?: boolean } | null
+const savedMix = readLocal(mixKey) as { captions?: boolean; stereo?: boolean; guide?: boolean; spoken?: boolean } | null
 const preferences = parsePreferences(savedMix ?? readLocal('settings'), false)
 sound.checked = preferences.sound
 const captions = el('captions') as HTMLInputElement
 captions.checked = savedMix?.captions === true
+const spoken = el('spokenGoals') as HTMLInputElement
+spoken.checked = savedMix?.spoken === true
+const narrator = nightVoice(spoken, el('voiceHint'))
 const spatial = new NightStereo()
 const stereo = el('stereo') as HTMLInputElement
 stereo.checked = savedMix?.stereo === true
@@ -89,11 +93,12 @@ function saveMix() {
     captions: captions.checked,
     stereo: stereo.checked,
     guide: audioGuide.checked,
+    spoken: spoken.checked,
     ambience: preferences.ambience,
     effects: preferences.effects,
   })
 }
-sound.onchange = captions.onchange = saveMix
+sound.onchange = captions.onchange = spoken.onchange = saveMix
 stereo.onchange = () => {
   if (!stereo.checked) audioGuide.checked = false
   saveMix()
@@ -737,6 +742,7 @@ function pause() {
   watchUntil = 0
   watchingSince = undefined
   running = false
+  narrator.stop()
   cancelAnimationFrame(animation)
   keys.clear()
   resetStick()
@@ -1750,6 +1756,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (!running) return
+  if (e.code === 'KeyU' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) speakGoal(true)
   if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) switchBoat()
   if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleWatch()
   if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) followView.click()
@@ -2143,6 +2150,16 @@ function walk(dt: number) {
 function label(id: string, value: string) {
   if (el(id).textContent !== value) el(id).textContent = value
 }
+function speakGoal(repeat = false) {
+  if (!running || !sound.checked || !spoken.checked || spoken.disabled || document.hidden) return
+  const objective = el('objective').textContent ?? ''
+  const action = el('use') as HTMLButtonElement
+  // Stroke counts and recovery prompts change faster than a spoken sentence.
+  const rowing = game.rowing && game.afloat
+  const instruction = rowing ? 'Vom Schiff wegrudern' : objective
+  const verb = rowing || action.hidden || action.disabled ? '' : action.textContent
+  narrator.announce(verb ? instruction + '. ' + verb : instruction, repeat)
+}
 function hud() {
   const goal = game.target,
     p = game.player
@@ -2249,6 +2266,7 @@ function hud() {
   use.hidden = !goal.action && !recovering
   use.disabled = recovering
   label('use', recovering ? 'Ruder zurückholen …' : goal.action)
+  speakGoal()
   el('assist').hidden = game.aboard >= 0 || game.boat < 0
   label(
     'skip',
