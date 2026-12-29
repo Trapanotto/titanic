@@ -38,6 +38,35 @@ function choose(event: MouseEvent) {
     startTourCode()
   }
 }
+function refreshQuickGames() {
+  const pictures = document.querySelector<HTMLElement>('#pictureWalk em')!
+  const rescue = document.querySelector<HTMLElement>('#quickRescue em')!
+  pictures.textContent = rescue.textContent = 'Ohne 3D'
+  try {
+    const saved = JSON.parse(localStorage.getItem('titanic.pictureWalk.v1') ?? 'null')
+    if (Array.isArray(saved?.found)) {
+      const count = new Set(
+        saved.found.filter((i: unknown) => typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < 5),
+      ).size
+      if (count) pictures.textContent = count + '/5 Spuren'
+    }
+  } catch {
+    // Keep the shortcuts usable even with blocked or damaged storage.
+  }
+  try {
+    const moves = JSON.parse(sessionStorage.getItem('titanic.rescueBoard.v1') ?? 'null')
+    if (
+      Array.isArray(moves) &&
+      moves.length > 0 &&
+      moves.length <= 9 &&
+      moves.every((move) => ['act', 'rush', 'skip'].includes(move))
+    ) {
+      rescue.textContent = moves.length + (moves.length === 1 ? ' Zug' : ' Züge')
+    }
+  } catch {
+    // Session and local storage may be available independently.
+  }
+}
 const mobile = matchMedia('(hover: none) and (pointer: coarse)').matches
 if (mobile) {
   if (recoveryMode()) {
@@ -47,8 +76,11 @@ if (mobile) {
   quick.classList.add('quickGames')
   quick.setAttribute('role', 'group')
   quick.setAttribute('aria-label', 'Direkt spielen ohne 3D')
-  quick.innerHTML = `<a id="pictureWalk" href="./bilder.html">Bilderrundgang</a>
-    <a id="quickRescue" href="./rettung.html">Rettungskarte</a>`
+  quick.innerHTML = `<a id="pictureWalk" href="./bilder.html">Bilderrundgang<em></em></a>
+    <a id="quickRescue" href="./rettung.html">Rettungskarte<em></em></a>`
+  refreshQuickGames()
+  window.addEventListener('pageshow', refreshQuickGames)
+  window.addEventListener('storage', refreshQuickGames)
   const motion = home.querySelector<HTMLButtonElement>('[data-action="motion"]')!
   motion.dataset.icon = 'play'
   motion.setAttribute('aria-label', 'Animation abspielen')
@@ -92,5 +124,11 @@ function startTourCode() {
       retry.textContent = 'Erneut versuchen'
       retry.onclick = () => location.reload()
       busy.append(retry)
+      const fallback = document.createElement('nav')
+      fallback.id = 'quickFallback'
+      fallback.setAttribute('aria-label', 'Ohne 3D spielen')
+      fallback.innerHTML =
+        '<a href="./bilder.html">Bilderrundgang ohne 3D</a><a href="./rettung.html">Rettungskarte ohne 3D</a>'
+      busy.append(fallback)
     })
 }
