@@ -70,7 +70,23 @@
       #windTitle {font-size:20px;margin:0}
       #clockwork {font-size:14px}
     }
-    #clockOpen,#diningOpen,#helmOpen,#radioOpen {color:#ebcc93;margin-bottom:8px}
+    #boatside {display:block;width:100%;max-height:34dvh;background:#091827;border-radius:10px}
+    #falls {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    #falls button {padding:6px;color:#f1d39d}
+    #falls .suggest {outline:2px solid #91e6df}
+    #fallStatus {min-height:3em;margin:6px 0}
+    #davits nav button {padding:6px}
+    #fallDepth {text-align:center;color:#91e6df;margin:6px 0}
+    @media(max-width:360px),(max-height:510px) {
+      #davits {font-size:14px;padding:8px}
+      #davits h2 {font-size:20px;margin:0 0 6px}
+    }
+    @media(max-height:510px) and (orientation:landscape){
+      #davits[open] {display:grid;grid-template-columns:1fr 1fr;gap:0 12px;width:min(94%,790px)}
+      #boatside {grid-column:1;grid-row:1/6;align-self:center;max-height:75dvh}
+      #davits nav {grid-column:2;grid-row:5}
+    }
+    #boatOpen,#clockOpen,#diningOpen,#helmOpen,#radioOpen {color:#ebcc93;margin-bottom:8px}
     #tape {display:block;background:#eed8ad;color:#132739;text-align:center;font:bold 28px monospace;padding:8px;border-radius:4px}
     #radioModes {display:flex;gap:6px;margin-bottom:8px}
     #radioModes button {flex:1;font-size:15px;padding:6px}
@@ -150,6 +166,7 @@
     <button id="zoom" title="Bild verschieben und mit zwei Fingern oder + und − zoomen" aria-pressed="false" aria-controls="view" disabled>Lupe 2,5×</button>
     <small id="deck"></small><h1></h1>
     <p id="message"></p>
+    <button id="boatOpen" aria-haspopup="dialog" hidden>Bootswache · Boot absenken</button>
     <button id="clockOpen" aria-haspopup="dialog" hidden>Uhrwerk · Zeiger ausrichten</button>
     <button id="diningOpen" aria-haspopup="dialog" hidden>Tisch 7 · Plätze tauschen</button>
     <button id="helmOpen" aria-haspopup="dialog" hidden>Ruderwache · Kurs halten</button>
@@ -229,6 +246,28 @@
   </div>
   <p id="windStatus" role="status"></p>
   <nav><button id="windClose">Schließen</button><button id="windUndo">Zurück</button><button id="windHint">Tipp</button><button id="windNext" hidden>Weiter</button></nav>
+</dialog>
+<dialog id="davits" aria-labelledby="fallTitle">
+  <h2 id="fallTitle"></h2>
+  <svg id="boatside" viewBox="0 0 320 200" aria-hidden="true">
+    <defs><linearGradient id="horizon" x2="0" y2="1"><stop stop-color="#091827"/><stop offset="1" stop-color="#42627b"/></linearGradient></defs>
+    <path fill="url(#horizon)" d="M0 0H320V172H0Z"/>
+    <path stroke="#dae7ee" stroke-linecap="round" stroke-width="2" stroke-dasharray="1 31 1 64 1 73" d="M16 41H303M38 75H319M3 119H300"/>
+    <path d="M0 178Q20 155 65 165L125 170L165 160L200 173L320 154V200H0Z" fill="#124363"/>
+    <path d="M0 181Q20 174 40 181T80 181T120 181T160 181T200 181T240 181T280 181T320 181V200H0Z" fill="#0a304a" stroke="#8bc5cb"/>
+    <path d="M8 200V50Q8 8 70 8M312 200V50Q312 8 250 8" stroke="#dbc9aa" stroke-width="7" fill="none"/>
+    <g fill="#a27846" stroke="#f1daac" stroke-width="3"><circle cx="70" cy="10" r="7"/><circle cx="250" cy="10" r="7"/></g>
+    <g stroke="#edcf9a" stroke-width="2"><line id="bowLine" x1="70" y1="16" x2="70"/><line id="sternLine" x1="250" y1="16" x2="250"/></g>
+    <g id="hull">
+      <path d="M43 -5L273 0L266 19Q243 26 94 24Q59 22 43 -5" fill="#f0e6cd" stroke="#362e2c"/>
+      <path d="M43 -5L273 0" stroke="#c18849" stroke-width="5"/>
+      <text x="160" y="15" text-anchor="middle" font-size="12" letter-spacing="3" fill="#34261a">TITANIC</text>
+    </g>
+  </svg>
+  <p id="fallDepth"></p>
+  <div id="falls"><button id="bow"></button><button id="stern"></button></div>
+  <p id="fallStatus" role="status"></p>
+  <nav><button id="fallClose">Schließen</button><button id="fallUndo">Zurück</button><button id="fallTip">Tipp</button><button id="fallNext" hidden>Weiter</button></nav>
 </dialog>
 <script type="module" src="./src/pictureWalk.ts"></script>
 </body>

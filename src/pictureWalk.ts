@@ -1,3 +1,4 @@
+import { pictureBoat } from './pictureBoat.ts'
 import { pictureClock } from './pictureClock.ts'
 import { pictureDining } from './pictureDining.ts'
 import { pictureHelm } from './pictureHelm.ts'
@@ -121,6 +122,7 @@ function show() {
     // Keep playing in memory.
   }
   const [id, deck, title, clue, x, y, story] = stops[current]
+  get('boatOpen').hidden = id !== 'boat'
   get('clockOpen').hidden = id !== 'stairs'
   get('diningOpen').hidden = id !== 'dining'
   get('helmOpen').hidden = id !== 'bridge'
@@ -186,3 +188,4 @@ pictureRadio(get('radioOpen'))
 pictureHelm(get('helmOpen'))
 pictureDining(get('diningOpen'))
 pictureClock(get('clockOpen'))
+pictureBoat(get('boatOpen'))
