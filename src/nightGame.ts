@@ -2150,15 +2150,28 @@ function walk(dt: number) {
 function label(id: string, value: string) {
   if (el(id).textContent !== value) el(id).textContent = value
 }
+const repeatGoal = el('repeatGoal')
+repeatGoal.onclick = () => speakGoal(true)
 function speakGoal(repeat = false) {
-  if (!running || !sound.checked || !spoken.checked || spoken.disabled || document.hidden) return
+  const muted = !sound.checked || !spoken.checked || spoken.disabled
+  if (repeatGoal.hidden !== muted) repeatGoal.hidden = muted
+  if (!running || repeatGoal.hidden || document.hidden) return
   const objective = el('objective').textContent ?? ''
   const action = el('use') as HTMLButtonElement
   // Stroke counts and recovery prompts change faster than a spoken sentence.
   const rowing = game.rowing && game.afloat
   const instruction = rowing ? 'Vom Schiff wegrudern' : objective
   const verb = rowing || action.hidden || action.disabled ? '' : action.textContent
-  narrator.announce(verb ? instruction + '. ' + verb : instruction, repeat)
+  let detail = ''
+  if (repeat && !el('arrow').hidden) {
+    const aim = destination ?? game.target
+    const dx = aim.x - game.player.x
+    const dz = game.player.z - aim.z
+    const distance = Math.hypot(dx, dz)
+    const direction = guideCue(Math.atan2(dx, dz) + yaw, distance).text
+    detail = (destination ? '. Nächste Etappe. ' : '. ') + direction + ', ' + Math.ceil(distance) + ' Meter.'
+  }
+  narrator.announce(verb ? instruction + '. ' + verb : instruction, repeat, detail)
 }
 function hud() {
   const goal = game.target,

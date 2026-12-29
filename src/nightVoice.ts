@@ -14,7 +14,7 @@ export function nightVoice(setting: HTMLInputElement, hint: HTMLElement) {
     voice = synth?.getVoices().find((v) => v.localService && /^de([-_]|$)/i.test(v.lang))
     setting.disabled = !voice
     hint.textContent = voice
-      ? 'Lokale Stimme · ' + voice.name + '. Mit U das aktuelle Ziel wiederholen.'
+      ? 'Lokale Stimme · ' + voice.name + '. Tippe auf den Lautsprecher oder drücke U für Ziel und Richtung.'
       : 'Keine lokale deutsche Stimme verfügbar.'
     if (!voice) stop()
   }
@@ -25,11 +25,11 @@ export function nightVoice(setting: HTMLInputElement, hint: HTMLElement) {
     setting.parentElement!.hidden = hint.hidden = true
     setting.disabled = true
   }
-  function announce(text: string, repeat = false) {
+  function announce(text: string, repeat = false, detail = '') {
     if (!voice || !setting.checked || !text || (!repeat && text === last)) return
     stop()
     last = text
-    const line = new SpeechSynthesisUtterance(text.replaceAll(' · ', '. '))
+    const line = new SpeechSynthesisUtterance((text + detail).replaceAll(' · ', '. '))
     line.voice = voice
     line.lang = voice.lang
     current = line
