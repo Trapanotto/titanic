@@ -107,6 +107,7 @@ export function morningIce(scene: T.Scene) {
       }`,
     }),
   )
+  field.visible = false
   scene.add(field)
   return (dawn: number, time: number) => {
     elapsed.value = time

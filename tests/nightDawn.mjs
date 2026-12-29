@@ -9,6 +9,7 @@ const browser = await chromium.launch({
 })
 try {
   const p = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true })
+  if (process.env.DAWN_REDUCED) await p.emulateMedia({ reducedMotion: 'reduce' })
   p.setDefaultTimeout(7000)
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
@@ -72,6 +73,7 @@ try {
   await p.tap('#dawnPlay')
   await p.waitForFunction(() => document.querySelector('#daybreak').valueAsNumber < 10)
   await p.setViewportSize({ width: 320, height: 640 })
+  if (process.env.DAWN_PORTRAIT) await p.screenshot({ path: process.env.DAWN_PORTRAIT })
   const download = p.waitForEvent('download')
   await p.tap('#dawnCard')
   const image = await download
