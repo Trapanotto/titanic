@@ -90,6 +90,7 @@
       </header>
       <div class="track"><i id="elapsed"></i></div>
       <div id="event" role="status"></div>
+      <button id="readBook" hidden aria-keyshortcuts="E">Gästebuch öffnen · E</button>
       <button id="findSketch" hidden aria-keyshortcuts="E">Skizze aufheben · E</button>
       <button id="signal" hidden aria-keyshortcuts="F">Notrakete ansehen · F</button>
       <div id="watch" hidden>
@@ -157,6 +158,33 @@
         </section>
         <section id="summary" hidden></section>
         <button id="dawnOpen" class="gold" hidden>Epilog · Der Morgen auf See</button>
+        <details id="guestBook" hidden>
+          <summary>Lesesalon A 22 · Drei Lesezeichen</summary>
+          <section class="stationery">
+            <div>GÄSTEBUCH · 14. APRIL 1912</div>
+            <p>„Unter dem Glas fand ich drei Lesezeichen. Wer hat welches liegen lassen?“</p>
+            <p><b>Nora</b> · Mein Bruder hat mir vom Stricken einen Rest rote Wolle aufgehoben.</p>
+            <p><b>Lina</b> · Paul steckt immer seine Fahrkarte ins Buch. Ich nehme dafür die Zeichnung von unserem Hafen.</p>
+            <div>Fiktive Einträge</div>
+          </section>
+          <div id="bookChoices"></div>
+          <button id="bookCheck" class="gold">Zuordnung prüfen</button>
+          <p id="bookHint" role="status"></p>
+          <section id="bookEnd" class="stationery" hidden>
+            <div>AUF DER RÜCKSEITE DER ZEICHNUNG</div>
+            <svg viewBox="0 0 320 76" role="img" aria-label="Drei kleine Papierboote in einer Bleistiftzeichnung">
+              <g fill="none" stroke="#345776" stroke-width="1.7" stroke-linejoin="round">
+                <path d="M3 56q22 -7 46 0t46 0t46 0t46 0t46 0t46 0t38 0M24 68q23 -5 46 0t46 0m69 0q24 -5 46 0t46 0"/>
+                <path id="paperBoat" d="M20 32l34 9 34-9-17 22H36Zm15 4 19-23 20 23M54 13v28"/>
+                <use href="#paperBoat" transform="translate(91 -11) scale(1.25)"/>
+                <use href="#paperBoat" transform="translate(215 11) scale(.8)"/>
+              </g>
+            </svg>
+            <p>„Für Nora. Morgen zeige ich dir, wie man aus einer Fahrkarte ein Boot faltet. Paul sagt, ich darf seine nehmen.“</p>
+            <div>Lina</div>
+          </section>
+          <button id="bookResume">Buch schließen und weitergehen</button>
+        </details>
         <details id="album" hidden>
           <summary>Skizzenbuch · <span id="sketchCount"></span></summary>
           <div id="sketchPages"></div>

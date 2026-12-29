@@ -668,6 +668,7 @@ footer {
   color: var(--gold);
   margin-bottom: 5px;
 }
+#readBook,
 #findSketch {
   align-self: center;
   color: var(--gold);
@@ -957,4 +958,18 @@ footer {
     width: 100%;
     text-align: center;
   }
+}
+
+#bookChoices label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr minmax(108px, 43%);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#bookHint {
+  color: var(--gold);
+}
+#bookEnd svg {
+  width: 100%;
 }

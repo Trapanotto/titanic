@@ -302,6 +302,50 @@ function showChapter() {
   }
 }
 chapter.onchange = showChapter
+const guestBook = el('guestBook') as HTMLDetailsElement
+const bookmarks = ['Roter Faden', 'Fahrkarte', 'Hafenzeichnung'].map((item) => {
+  const row = document.createElement('label')
+  const select = document.createElement('select')
+  select.append(new Option('Wer?', ''), ...['Lina', 'Nora', 'Paul'].map((name) => new Option(name, name)))
+  row.append(item, select)
+  el('bookChoices').append(row)
+  return select
+})
+function showBook() {
+  guestBook.hidden = !game.bookSolved
+  guestBook.open = false
+  el('bookChoices').hidden = el('bookCheck').hidden = game.bookSolved
+  el('bookEnd').hidden = !game.bookSolved
+  el('bookResume').hidden = !!game.ended
+  for (const select of bookmarks) select.value = ''
+  label('bookHint', '')
+}
+function readBook() {
+  if (!running || !game.atBook) return
+  if (!game.bookSolved) rememberChapter('Gästebuch im Lesesalon')
+  pause()
+  guestBook.hidden = false
+  guestBook.open = true
+  guestBook.querySelector('summary')!.focus({ preventScroll: true })
+  guestBook.scrollIntoView({ block: 'start' })
+}
+el('readBook').onclick = readBook
+el('bookCheck').onclick = () => {
+  if (running || !game.atBook || game.bookSolved) return
+  const answers = bookmarks.map((select) => select.value)
+  if (answers.includes('')) return label('bookHint', 'Wähle für jedes Lesezeichen einen Namen.')
+  if (new Set(answers).size < 3) return label('bookHint', 'Jedes Kind hat ein anderes Lesezeichen.')
+  if (!game.matchBookmarks(answers))
+    return label('bookHint', 'Lies noch einmal, was Lina über Paul schreibt und woher Nora die Wolle hat.')
+  el('bookChoices').hidden = el('bookCheck').hidden = true
+  el('bookEnd').hidden = false
+  label('bookHint', 'Alle drei gefunden. Du drehst die Zeichnung um.')
+  refreshJournal()
+  if (!storeNight(pauseKey))
+    label('saveStatus', 'Automatisches Speichern nicht möglich. Du kannst weiterspielen.')
+  el('bookEnd').scrollIntoView({ block: 'center' })
+}
+el('bookResume').onclick = () => void begin(false)
 const album = el('album') as HTMLDetailsElement
 function showSketches() {
   album.hidden = !game.sketchHunt
@@ -344,6 +388,17 @@ function findSketch() {
 }
 el('findSketch').onclick = findSketch
 el('sketchResume').onclick = () => void begin(false)
+function refreshJournal() {
+  el('memories').replaceChildren(
+    ...game.logbook.map(({ at, text }) => {
+      const row = document.createElement('li')
+      const time = document.createElement('time')
+      time.textContent = clock(at)
+      row.append(time, text)
+      return row
+    }),
+  )
+}
 function pause() {
   if (!running) return
   lowerGlasses()
@@ -361,6 +416,7 @@ function pause() {
   info.textContent = 'Zuletzt ' + quality.fps + ' FPS · ' + canvas.width + ' × ' + canvas.height + ' Pixel'
   showLetter()
   showSketches()
+  showBook()
   plan.open = false
   plan.hidden = !!game.ended
   if (!game.ended) resetPlan()
@@ -397,15 +453,7 @@ function pause() {
   showChapter()
   journal.hidden = !game.logbook.length
   journal.open = !!game.ended
-  el('memories').replaceChildren(
-    ...game.logbook.map(({ at, text }) => {
-      const row = document.createElement('li')
-      const time = document.createElement('time')
-      time.textContent = clock(at)
-      row.append(time, text)
-      return row
-    }),
-  )
+  refreshJournal()
   const log = el('summary')
   const check = (done: boolean, label: string) => (done ? '✓ ' : '– ') + label
   log.innerHTML =
@@ -993,7 +1041,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) freeView.click()
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) watchSignal()
   if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleLantern()
-  if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) findSketch()
+  if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (game.atBook) readBook()
+    else findSketch()
+  }
   if (e.code === 'KeyR' && !e.repeat) interact()
   if (['KeyA', 'KeyD', 'KeyS', 'KeyW', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(e.code)) {
     e.preventDefault()
@@ -1161,6 +1212,7 @@ function hud() {
   el('signal').hidden = !game.canWatchSignal || watchingSince !== undefined
   el('compass').hidden = watchingSince !== undefined
   const nearby = watchingSince === undefined && !!game.nearbySketch
+  el('readBook').hidden = !game.atBook
   el('findSketch').hidden = !nearby
   label('clock', clock(game.minutes))
   stick.hidden = game.aboard >= 0
@@ -1169,7 +1221,8 @@ function hud() {
   label('water', 'Wasser ' + Math.round(game.water * 100) + ' cm')
   label('power', 'Licht ' + Math.round(game.scene.voltage * 100) + ' %')
   const blackout = game.scene.voltage === 0 && !lantern && game.aboard < 0
-  el('event').hidden = nearby || ((freeView.checked || !!optics) && !blackout && time >= captionUntil)
+  el('event').hidden =
+    nearby || game.atBook || ((freeView.checked || !!optics) && !blackout && time >= captionUntil)
   el('lantern').classList.toggle('needed', blackout)
   label(
     'event',

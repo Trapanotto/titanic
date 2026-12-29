@@ -128,6 +128,7 @@ export const memories = {
   nora: 'Nora vor Kabine A 20 abgeholt',
   reunion: 'Nora am Sammelpunkt zu ihrem Bruder gebracht',
   bell: 'Die Nachbarn mit der Glocke gewarnt',
+  readers: 'Im Lesesalon die drei Lesezeichen zugeordnet',
   library: 'Den Lesesalon A 22 betreten',
   deck: 'Das Bootsdeck erreicht',
   rowed: 'Gemeinsam vom Schiff weggerudert',
@@ -143,6 +144,23 @@ export type Memory = { at: number; key: keyof typeof memories }
 export class Night {
   journal: Memory[] = []
   sketchHunt = false
+  get atBook() {
+    return (
+      !this.ended &&
+      this.aboard < 0 &&
+      inLibrary(this.player) &&
+      Math.hypot(this.player.x + 4.96, this.player.z - 5.96) < 2.15 &&
+      depth({ x: -4.96, z: 5.96 }, this.minutes) < 0.68
+    )
+  }
+  get bookSolved() {
+    return this.journal.some((entry) => entry.key === 'readers')
+  }
+  matchBookmarks(names: string[]) {
+    if (!this.atBook || this.bookSolved || names.join(',') !== 'Nora,Paul,Lina') return false
+    this.remember('readers')
+    return true
+  }
   get nearbySketch() {
     if (!this.sketchHunt || this.ended || this.aboard >= 0) return
     return sketches.find(
