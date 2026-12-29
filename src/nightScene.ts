@@ -559,7 +559,17 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   function pickFloor(x: number, y: number) {
     ray.setFromCamera(new T.Vector2((2 * x) / width - 1, 1 - (2 * y) / heightPx), camera)
     const local = ray.ray.clone().applyMatrix4(waves.toShip.value)
-    return floorHit(local.origin, local.direction)
+    const target = floorHit(local.origin, local.direction)
+    if (!target) return
+    // Reject taps on walls and furniture, allowing the rise of a stair tread.
+    const distance = local.origin.distanceTo(new T.Vector3(target.x, floor(target.z), target.z))
+    for (const hit of ray.intersectObject(ship, true)) {
+      if (hit.distance >= distance) break
+      if (!hit.object.visible || hit.object === marker || hit.object === footstep) continue
+      const point = hit.point.applyMatrix4(waves.toShip.value)
+      if (point.y > floor(point.z) + 0.2) return
+    }
+    return target
   }
   const render = (
     game: Night,

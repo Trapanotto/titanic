@@ -38,6 +38,10 @@ Wähle **Nora aus A 20 begleiten** für eine fiktive Begegnung. Läute die Glock
 
 Für den optionalen Auftrag **Ein Brief für meine Schwester** setzt du vor dem Start das Häkchen. Nimm nach der Weste den Brief vom Schreibtisch. Beim Lesen ruht die Bordzeit. Du kannst einen Nachsatz über das Klavier oder den Garten wählen oder den Text unverändert lassen. Übergib den Brief nach der Anmeldung am Sammelpunkt dem Steward an Backbord. Der fiktive Epilog erzählt, wie Clara auf den Brief reagiert.
 
+Unter **Steuerung und Blicktempo** kannst du **Zum Gehen auf den Boden tippen** einschalten. Tippe oder klicke kurz auf eine freie Bodenfläche. Der türkisfarbene Ring zeigt die nächste Etappe. Durch Ziehen siehst du dich weiter um. Mit **Anhalten**, dem Steuerkreis oder den Bewegungstasten übernimmst du wieder selbst.
+
+Im **Fluchtplan** kannst du statt „Nächste Aufgabe“ eines von sieben Zielen auswählen. Die türkise Linie zeigt den Weg. **Zum Ziel gehen** startet den Gang dorthin. Wenn eine Treppe gesperrt wird, sucht die Spielfigur einen Umweg. Am Ziel bestimmst du selbst, ob du etwas aufhebst oder ins Boot steigst. Die Bootsplätze bleiben auch nach der jeweiligen Abfahrt als Orte auf dem Plan erkennbar.
+
 Mit **M** oder über **Pause → Fluchtplan** hältst du die Bordzeit an. Der Pfeil markiert deinen Standort und deine Blickrichtung. Die gestrichelte Linie zeigt den Weg zur nächsten Aktion. Mit **Weg folgen** im Plan gehst du direkt dorthin. Der Plan berücksichtigt den aktuellen Wasserstand und die Treppensperre. Sobald du weitergehst, läuft die Zeit wieder und der Weg kann sich ändern.
 
 Im Fluchtplan kannst du vor dem Einsteigen die **Bordzeit** zur Vorschau verschieben oder eine Bootsabfahrt, die Treppensperre oder den Stromausfall auswählen. Die Karte zeigt, wie sich die Lage an deinem Standort entwickeln würde. Blau steht für Wasser, die Schraffur für mehr als 112 cm Tiefe im Spiel. **Zur aktuellen Zeit** stellt den Plan zurück. Die Vorschau verändert weder die Spielzeit noch den gespeicherten Stand.

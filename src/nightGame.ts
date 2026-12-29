@@ -1221,7 +1221,10 @@ function walk(dt: number) {
       return
     }
     if (game.boat < 0 || !walkableLine(p, destination, game.minutes)) {
-      auto(false)
+      const path = game.boat >= 0 ? walkRoute(p, waypoints.at(-1) ?? destination, game.minutes) : undefined
+      auto(!!path, path)
+      caption = path ? 'Weg gesperrt · Ausweichroute gefunden' : 'Weg gesperrt · Angehalten'
+      captionUntil = time + 2
       return
     }
     if (!reduced && stops.some((stop) => stop === (waypoints.at(-1) ?? destination))) {
@@ -1245,6 +1248,11 @@ function walk(dt: number) {
   const scale = speed / Math.max(1, Math.hypot(dx, dz))
   const before = { ...p }
   game.move(dx * scale, dz * scale)
+  if (destination && speed > 0 && p.x === before.x && p.z === before.z) {
+    auto(false)
+    caption = 'Weg blockiert · Neues Ziel wählen'
+    captionUntil = time + 2
+  }
   const previousStep = Math.floor(step / Math.PI)
   step += Math.hypot(p.x - before.x, p.z - before.z) * 4.6
   if (Math.floor(step / Math.PI) !== previousStep)

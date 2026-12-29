@@ -41,8 +41,8 @@ export const stops = [
   { name: 'Glocke im Gang', x: 0.75, z: 2 },
   { name: 'Sammelpunkt', x: 0, z: -16 },
   { name: 'Bugreling', x: 4, z: -22 },
-  { name: 'Boot an Backbord', x: -8, z: -16 },
-  { name: 'Boot an Steuerbord', x: 8, z: -16 },
+  { name: 'Bootsplatz · Backbord', x: -8, z: -16 },
+  { name: 'Bootsplatz · Steuerbord', x: 8, z: -16 },
 ]
 
 // Connect doorways and both ends of each stair by clear lines. Use the same
