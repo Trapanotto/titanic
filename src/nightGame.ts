@@ -386,6 +386,7 @@ function pause() {
   el('photoOpen').hidden = el('resume').hidden = !!game.ended
   el('options').hidden = el('controls').hidden = !!game.ended
   el('summary').hidden = false
+  el('dawnOpen').hidden = !game.ended || game.aboard < 0
   const labels = replay.labels
   const chapters = el('chapters') as HTMLDetailsElement
   chapters.hidden = !labels.length
@@ -823,7 +824,61 @@ el('photoSave').onclick = () => {
     el('photoStatus').textContent = 'Foto erstellt · ' + dimensions
   })
 }
+const daybreak = el('daybreak') as HTMLInputElement
+let morning: { yaw: number; pitch: number; start: number; previous: number } | undefined
+function morningFrame(now: number) {
+  if (!morning || !draw) return
+  if (quality.present(now)) {
+    const dt = Math.min(0.1, (now - morning.previous) / 1000)
+    morning.previous = now
+    morning.yaw += (key('ArrowLeft') - key('ArrowRight')) * dt
+    morning.pitch = clamp(morning.pitch + (key('ArrowUp') - key('ArrowDown')) * dt, -1.35, 1.35)
+    draw(
+      game,
+      morning.yaw,
+      morning.pitch,
+      (now - morning.start) / 1000,
+      0,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      daybreak.valueAsNumber / 100,
+    )
+  }
+  animation = requestAnimationFrame(morningFrame)
+}
+function closeMorning() {
+  if (!morning) return
+  morning = undefined
+  cancelAnimationFrame(animation)
+  keys.clear()
+  look = -1
+  el('dawnBar').hidden = true
+  el('overlay').hidden = false
+  el('dawnOpen').focus({ preventScroll: true })
+}
+el('dawnOpen').onclick = () => {
+  if (!game.ended || game.aboard < 0 || morning || !draw) return
+  const now = performance.now()
+  morning = { yaw: 0, pitch: -0.085, start: now, previous: now }
+  quality.resume(nightMode(graphics.value))
+  el('overlay').hidden = true
+  el('dawnBar').hidden = false
+  el('dawnBack').focus({ preventScroll: true })
+  animation = requestAnimationFrame(morningFrame)
+}
+el('dawnBack').onclick = closeMorning
+window.addEventListener('blur', closeMorning)
 window.addEventListener('keydown', (e) => {
+  if (morning) {
+    if (e.code === 'Escape') closeMorning()
+    else if (e.target !== daybreak && e.code.startsWith('Arrow')) {
+      e.preventDefault()
+      keys.add(e.code)
+    }
+    return
+  }
   if (e.code === 'KeyP' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
     if (photo) closePhoto()
     else openPhoto()
@@ -968,7 +1023,10 @@ canvas.onpointermove = (e) => {
   if (e.pointerId !== look || message) return
   const dx = (e.clientX - lastX) * 0.005 * controls.speed
   const dy = (e.clientY - lastY) * 0.004 * controls.speed
-  if (photo) {
+  if (morning) {
+    morning.yaw -= dx
+    morning.pitch = clamp(morning.pitch - dy, -1.35, 1.35)
+  } else if (photo) {
     photo.yaw -= dx / photoZoom.valueAsNumber
     photo.pitch = clamp(photo.pitch - dy / photoZoom.valueAsNumber, -1.5, 1.5)
     renderPhoto()

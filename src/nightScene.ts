@@ -178,6 +178,7 @@ function ocean(scene: T.Scene) {
     t: { value: 0 },
     beam: { value: new T.Vector3() },
     power: { value: 1 },
+    dawn: { value: -1 },
     flareLight: { value: 0 },
     flareOrigin: { value: new T.Vector3() },
     toShip: { value: new T.Matrix4() },
@@ -200,7 +201,8 @@ function ocean(scene: T.Scene) {
       }`,
       fragmentShader: `
       varying vec3 direction;
-      uniform float flareLight;
+      uniform float dawn;
+ uniform float flareLight;
       uniform vec3 flareOrigin;
       void main(){
         vec3 d=normalize(direction);
@@ -209,6 +211,15 @@ function ocean(scene: T.Scene) {
         if(flareLight>0.){
           float facing=max(0.,dot(d,normalize(flareOrigin-cameraPosition)));
           sky+=vec3(.14,.19,.25)*flareLight*pow(facing,14.);
+        }
+        if(dawn>=0.){
+          vec3 sun=normalize(vec3(.19,dawn*.17-.04,-1.));
+          float glow=max(0.,dot(d,sun));
+          vec3 zenith=mix(vec3(.014,.029,.086),vec3(.135,.37,.64),dawn);
+          vec3 rim=mix(vec3(.29,.125,.115),vec3(.95,.59,.37),dawn);
+          sky=mix(zenith,rim,exp(-max(0.,d.y)*5.));
+          sky+=vec3(1.,.49,.18)*pow(glow,32.)*(.25+dawn);
+          sky+=vec3(2.,1.9,1.3)*(1.-smoothstep(.018,.021,length(d-sun)));
         }
         gl_FragColor=vec4(sky,1.);
         #include <colorspace_fragment>
@@ -239,6 +250,7 @@ function ocean(scene: T.Scene) {
  uniform float strokePhase;
  uniform float drive;
  uniform float power;
+ uniform float dawn;
  uniform float flareLight;
  uniform vec3 flareOrigin;
  void main(){
@@ -294,6 +306,13 @@ function ocean(scene: T.Scene) {
    col+=vec3(.63,.78,1.)*flareLight*(.04+pow(light,32.));
  }
  col=mix(col,vec3(.014,.033,.063),smoothstep(38.,155.,distance(cameraPosition,wp)));
+ if(dawn>=0.){
+   vec3 sun=normalize(vec3(.19,dawn*.17-.04,-1.));
+   vec3 sky=mix(vec3(.127,.077,.105),vec3(.44,.42,.36),dawn);
+   col=mix(vec3(.009,.043,.078)*(.5+dawn),sky,.08+.8*edge);
+   col+=vec3(1.,.47,.15)*(.3+dawn)*pow(max(0.,dot(r,sun)),180.);
+   col=mix(col,sky,smoothstep(65.,240.,distance(cameraPosition,wp)));
+ }
  float cone=smoothstep(.85,.98,dot(-eye,beam));
  vec3 delta=wp-cameraPosition;
  col+=vec3(1.,.65,.28)*cone*max(dot(n,eye),0.)*3./(1.+dot(delta,delta));
@@ -319,9 +338,11 @@ function ocean(scene: T.Scene) {
   }
   const stars = new T.BufferGeometry()
   stars.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-  scene.add(new T.Points(stars, new T.PointsMaterial({ color: 0xeaf6ff, size: 0.34, fog: false })))
+  const starlight = new T.Points(stars, new T.PointsMaterial({ color: 0xeaf6ff, size: 0.34, fog: false }))
+  scene.add(starlight)
   return {
     ...uniforms,
+    starlight,
     setDetail(simple: boolean) {
       if (!simple) fine ??= new T.PlaneGeometry(130, 130, 220, 220).rotateX(-half)
       surface.geometry = simple ? coarse : fine!
@@ -476,6 +497,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     watchingSince?: number,
     photoZoom?: number,
     optics?: { zoom: number; aim: boolean; aligned: boolean; check: boolean },
+    dawn = -1,
   ) => {
     const opticalZoom = optics?.zoom ?? 1
     const scale = nightRatio(devicePixelRatio, photoZoom ? 'sharp' : quality.mode, quality.level)
@@ -493,11 +515,19 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       camera.zoom = photoZoom ?? opticalZoom
       camera.updateProjectionMatrix()
     }
+    const morning = dawn >= 0
+    waves.dawn.value = dawn
+    waves.starlight.visible = ship.visible = !morning
+    steamer.scale.setScalar(morning ? 2.1 : 1)
+    steamer.rotation.y = morning ? -0.22 : 0.66
+    steamer.position.z = morning ? -110 + 48 * dawn : -200
+    steamer.position.x = morning ? -19 + 10 * dawn : -145 + game.minutes * 0.09
+    moon.color.set(morning ? 0xffcf9c : 0xabcfff)
     const { height, trim, roll, voltage } = game.scene
     ship.rotation.set(-trim, 0, roll, 'ZXY')
     ship.position.y = height
     ship.updateMatrixWorld()
-    shell.mesh.visible = game.canWatchSignal
+    shell.mesh.visible = !morning && game.canWatchSignal
     let flare = 0
     if (shell.mesh.visible) {
       const index = signalTimes.findLastIndex((at) => at <= game.minutes)
@@ -508,10 +538,10 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       if (age > 0 && !subdued) flare = clamp(age / 0.23) * clamp((4 - age) / 3)
     }
     waves.toShip.value.copy(ship.matrixWorld).invert()
-    waves.power.value = voltage
+    waves.power.value = morning ? 0 : voltage
     waves.flareLight.value = flare
     if (flare > 0) waves.flareOrigin.value.copy(shell.u.origin.value).add(shell.u.rise.value)
-    moon.intensity = 1.4 + flare * 2.6
+    moon.intensity = morning ? 1 + dawn * 3 : 1.4 + flare * 2.6
     escort(game, walk)
     neighbours.forEach(({ neighbour, side, steward }, i) => {
       steward.rotation.y = -side * (game.minutes < launches[i] ? 0.55 : 1.9)
@@ -556,6 +586,17 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     waves.drive.value = 0
     waves.strokePhase.value = 1
     for (const [i, { boat, ropes, s, origin, released }] of boats.entries()) {
+      if (morning) {
+        boat.position.set(
+          i === game.aboard ? 0 : 10,
+          0.18 + (subdued ? 0 : 0.06 * Math.sin(t + i)),
+          i === game.aboard ? 0 : -19,
+        )
+        boat.rotation.set(0, i === game.aboard ? 0 : 0.45, subdued ? 0 : 0.022 * Math.sin(t * 0.7 + i))
+        for (const rope of ropes) rope.visible = false
+        for (const { pivot } of sweeps) pivot.visible = false
+        continue
+      }
       const progress = clamp((game.minutes - launches[i]) / 3)
       if (progress === 1) boat.position.copy(released)
       else boat.position.copy(origin).applyMatrix4(ship.matrixWorld)
@@ -640,7 +681,6 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       yaw += blend * Math.atan2(Math.sin(delta), Math.cos(delta))
       pitch += blend * (tilt - pitch)
     }
-    steamer.position.x = -145 + game.minutes * 0.09
     steamer.position.y = 0.05 * Math.sin(t * 0.6)
     if (optics) {
       bearing.copy(steamer.position).sub(camera.position)

@@ -10,6 +10,11 @@
   </head>
   <body>
     <canvas id="ocean" aria-label="Die letzte Nacht · begehbarer Schiffsabschnitt"></canvas>
+    <section id="dawnBar" hidden aria-label="Fiktiver Epilog">
+      <small>15. April · Im Rettungsboot</small>
+      <label>Morgengrauen <input id="daybreak" type="range" min="0" max="100" value="45" /></label>
+      <button id="dawnBack">Zurück zur Chronik</button>
+    </section>
     <section id="instruments" hidden>
       <button id="glasses" hidden aria-label="Fernglas" title="Fernglas (B)" aria-keyshortcuts="B" aria-pressed="false">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -146,6 +151,7 @@
           <label class="sound"><input type="checkbox" id="rowing" /> Im Rettungsboot selbst rudern</label>
         </section>
         <section id="summary" hidden></section>
+        <button id="dawnOpen" class="gold" hidden>Epilog · Der Morgen auf See</button>
         <details id="album" hidden>
           <summary>Skizzenbuch · <span id="sketchCount"></span></summary>
           <div id="sketchPages"></div>
