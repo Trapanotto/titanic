@@ -312,13 +312,8 @@ export function seaSearch(open: HTMLButtonElement) {
       'Zug ' + n + ' / ' + route.path.length + ' · ' + frame.rescued + ' / 3 gerettet'
     dialog.querySelector('#seaStory')!.textContent =
       action +
-      (frame.arrived
-        ? ' · Schiff erreicht.'
-        : frame.rescued > before.rescued
-          ? ' · Person aufgenommen.'
-          : !frame.left
-            ? ' · Keine Kraft mehr.'
-            : '')
+      (frame.rescued > before.rescued ? ' · Person aufgenommen.' : '') +
+      (frame.arrived ? ' · Schiff erreicht.' : !frame.left ? ' · Keine Kraft mehr.' : '')
   }
   replay.onclick = () => {
     signal.stop()
