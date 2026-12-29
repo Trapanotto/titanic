@@ -73,20 +73,51 @@ try {
   assert.match(await p.innerText('#trailFeedback'), /zurückgebracht/)
   await p.tap('#trailChoices button:text("Postkarte")')
   const card = p.locator('#sketchbook canvas')
-  const snapshot = () => card.evaluate((c) => c.toDataURL())
+  // Canvas rasterization can change slightly when the browser switches to CPU readback.
+  const snapshot = () =>
+    card.evaluate((c) => {
+      const pixels = c.getContext('2d').getImageData(0, 0, 960, 600).data
+      let red = 0,
+        blue = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] === 179 && pixels[i + 1] === 44 && pixels[i + 2] === 34) red++
+        if (pixels[i] === 23 && pixels[i + 1] === 86 && pixels[i + 2] === 132) blue++
+      }
+      return Number(red > 4) + 2 * Number(blue > 100)
+    })
   const empty = await snapshot()
   await card.tap()
   const dot = await snapshot()
-  assert.ok(dot !== empty)
+  assert.equal(empty, 0)
+  assert.equal(dot, 1)
   await p.tap('[data-ink]:text("Blau")')
   const box = await card.boundingBox()
   await p.mouse.move(box.x + 30, box.y + 30)
   await p.mouse.down()
   await p.mouse.move(box.x + 110, box.y + 70, { steps: 10 })
   await p.mouse.up()
-  assert.ok((await snapshot()) !== dot)
+  const drawn = await snapshot()
+  assert.equal(drawn, 3)
   await p.tap('#sketchUndo')
   assert.ok((await snapshot()) === dot)
+  await p.tap('#sketchRedo')
+  assert.ok((await snapshot()) === drawn)
+  await p.setViewportSize({ width: 568, height: 320 })
+  assert.ok(
+    await p
+      .locator('#sketchbook')
+      .evaluate((d) => d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight),
+  )
+  assert.ok((await snapshot()) === drawn)
+  await p.setViewportSize({ width: 393, height: 852 })
+  await p.reload()
+  await p.tap('#trailOpen')
+  await p.tap('#trailChoices button:text("Postkarte")')
+  assert.ok((await snapshot()) === drawn)
+  await p.tap('#sketchUndo')
+  assert.ok((await snapshot()) === dot)
+  await card.tap({ position: { x: 60, y: 45 } })
+  assert.ok(await p.isDisabled('#sketchRedo'))
   const download = p.waitForEvent('download')
   await p.tap('#sketchSave')
   assert.equal((await download).suggestedFilename(), 'Titanic-Postkarte.png')
