@@ -43,6 +43,13 @@
     #trailTitle:focus {outline:0}
     #trailActions {display:flex;gap:6px;justify-content:space-between}
     #trailActions button {font-size:15px;padding:6px}
+    #sketchbook {width:min(96%,740px);padding:8px;text-align:center}
+    #sketchbook canvas {display:block;width:min(100%,max(230px,calc(160dvh - 260px)));height:auto;margin:auto;touch-action:none;cursor:crosshair}
+    #sketchbook div {display:flex;gap:4px;margin-top:5px}
+    #sketchbook button {flex:1;padding:3px;font-size:14px;min-height:42px}
+    #sketchbook [data-ink] {background:#f7edd6;color:var(--ink);font-weight:bold;border:3px solid transparent}
+    #sketchbook [aria-pressed=true] {border-color:var(--ink);text-decoration:underline}
+    #sketchbook h2 {font-size:17px;margin:2px 0 6px}
     #trailListen {color:#ebcc93}
     @media(max-width:360px),(max-height:350px) {
       #trail {padding:8px;font-size:14px}
@@ -333,6 +340,12 @@
   <div id="trailChoices"></div>
   <p id="trailFeedback" role="status"></p>
   <div id="trailActions"><button id="trailClose">Zum Bild</button><button id="trailListen" hidden>Vorlesen</button></div>
+</dialog>
+<dialog id="sketchbook" aria-labelledby="sketchTitle">
+  <h2 id="sketchTitle">Claras Skizzenbuch · Zeichne aufs Meer</h2>
+  <canvas width="0" height="0" aria-label="Zeichenfläche für deine Postkarte"></canvas>
+  <div><button data-ink="#b32c22">Rot</button><button data-ink="#175684">Blau</button><button data-ink="#282824">Graphit</button></div>
+  <div><button id="sketchClose">Schließen</button><button id="sketchUndo">Rückgängig</button><button id="sketchSave">Bild sichern</button></div>
 </dialog>
 <script type="module" src="./src/pictureWalk.ts"></script>
 </body>

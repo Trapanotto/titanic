@@ -1,3 +1,5 @@
+import { openSketch } from './pictureSketch'
+
 // A fictional trail through the five existing pictures. Only a correct choice
 // changes the picture, so reading a hint never costs another image download.
 const pages = [
@@ -149,7 +151,13 @@ export function pictureTrail(visit: (i: number) => void, titles: string[]) {
         show()
         title.focus()
       }
-      choices.append(again)
+      const draw = document.createElement('button')
+      draw.textContent = 'Postkarte zeichnen'
+      draw.onclick = () => {
+        stop()
+        openSketch()
+      }
+      choices.append(draw, again)
     }
   }
   open.onclick = () => {
