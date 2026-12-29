@@ -1,3 +1,4 @@
+import { seaSearch } from './seaSearch.ts'
 import { clock, launches } from './night.ts'
 import { nightMap, traceRoute } from './nightMap.ts'
 import { boardKey, boardTurns } from './rescueTurns.ts'
@@ -26,6 +27,7 @@ function show() {
   get('timeLeft').textContent = doneLabel()
   get('timeLeft').hidden = game.aboard >= 0 || !!reason
   const done = game.aboard >= 0 || !!reason
+  button('launchSearch').hidden = game.aboard < 0 || !!reason
   get('toNight').hidden = !moves.length || !!reason || !stored
   const action = done ? '' : traceRoute(game)?.goal.action
   get('clock').textContent = precise(game.minutes)
@@ -83,3 +85,4 @@ try {
   // The map remains playable without session storage.
 }
 show()
+seaSearch(button('launchSearch'))

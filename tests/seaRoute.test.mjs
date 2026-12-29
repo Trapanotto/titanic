@@ -1,0 +1,21 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { seaRoute, strokes } from '../src/seaRoute.ts'
+
+test('All three survivors can reach the ship and the landing ends play', () => {
+  const path = [18, 12, 6, 0, 1, 2, 8, 14, 15, 21, 15, 16, 17, 11, 5]
+  const route = seaRoute([...path, 4])
+  assert.equal(route.arrived, true)
+  assert.equal(route.rescued, 3)
+  assert.deepEqual(route.path, path)
+  assert.equal(route.canRow(11), false)
+  assert.equal(seaRoute(path.slice(0, 9)).rescued, 1)
+})
+test('Ice, edges, repeated visits and fatigue', () => {
+  assert.equal(seaRoute([]).canRow(23), false)
+  assert.equal(seaRoute([18]).canRow(19), false)
+  const route = seaRoute([18, 12, 6, 0, ...Array(strokes).fill([6, 0]).flat()])
+  assert.equal(route.rescued, 1)
+  assert.equal(route.left, 0)
+  assert.equal(route.canRow(0), false)
+})

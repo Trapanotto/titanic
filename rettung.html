@@ -17,6 +17,26 @@
     p {margin:8px 0}
     time {font-size:22px;font-variant-numeric:tabular-nums}
     button {font:inherit;min-height:46px;background:#18374a;color:inherit;border:1px solid #987b50;border-radius:8px;padding:8px;width:100%;margin:4px 0;cursor:pointer}
+    #launchSearch {background:#93e0d6;color:#081926;font-weight:600}
+    #search {width:min(94%,410px);background:#081e2d;color:inherit;border:1px solid #bd9a63;border-radius:14px;padding:12px}
+    #search::backdrop {background:#030d17e6}
+    #search h2 {font:normal 24px Georgia;margin:0 0 6px}
+    #sea {display:grid;grid-template-columns:repeat(6,1fr);gap:3px;background:linear-gradient(#0b293e,#154962);border-radius:8px;padding:3px}
+    #sea button {margin:0;padding:0;min-height:0;aspect-ratio:1;background:transparent;border:1px solid #ffffff15;color:#6895ab;font:22px Georgia}
+    #sea button:enabled {border-color:#91e6df;background:#85e5df19}
+    #sea [data-kind=boat] {background:#edc588;color:#142535}
+    #sea [data-kind=light] {color:#ffdb8b;text-shadow:0 0 10px #ffbb43}
+    #sea [data-kind=ice] {color:#acccde;background:#aadfff17}
+    #sea [data-kind=ship] {color:#fff}
+    #sea button:disabled {opacity:1;cursor:default}
+    #search footer {display:flex;gap:6px}
+    #search footer button {font-size:14px;padding:4px}
+    #seaStats {color:#f0cb8f}
+    #seaStory {min-height:3em}
+    @media (orientation:landscape) and (max-height:520px) {
+      #search[open] {display:grid;width:min(95%,680px);grid-template-columns:1fr 1fr;gap:0 12px}
+      #sea {grid-column:1;grid-row:1/7;align-self:center}
+    }
     #act {background:#f0cb8f;color:#081926;font-weight:600}
     #rush {color:#8ee4dc}
     #timeLeft {color:#f0c88b;font-variant-numeric:tabular-nums}
@@ -60,6 +80,7 @@
       <h1>Das letzte Boot</h1>
       <div id="timeLeft"></div>
       <p id="story" role="status"></p>
+      <button id="launchSearch" hidden>Weiter auf See · Lichter im Eis</button>
       <button id="act"></button>
       <button id="rush"></button>
       <button id="skip" hidden></button>
@@ -70,6 +91,14 @@
       <small>Fiktive Rettung auf einem vereinfachten Schiffsplan.</small>
     </section>
   </main>
+  <dialog id="search" aria-labelledby="seaTitle">
+    <h2 id="seaTitle">Lichter im Eis</h2>
+    <p id="seaStats"></p>
+    <div id="sea" role="group" aria-label="Seekarte"></div>
+    <p id="seaStory" role="status"></p>
+    <small>✦ Ruf um Hilfe · ▲ Eis · ⚓ Schiff<br>Tippe auf ein umrandetes Nachbarfeld oder nutze die Pfeiltasten.</small>
+    <footer><button id="seaUndo">Zurück</button><button id="seaReset">Neustart</button><button id="seaClose">Schließen</button></footer>
+  </dialog>
   <script type="module" src="./src/rescueBoard.ts"></script>
 </body>
 </html>

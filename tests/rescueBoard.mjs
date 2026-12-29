@@ -43,7 +43,17 @@ try {
   assert.equal(await page.isDisabled('#undo'), true)
   for (let i = 0; i < 7; i++) await page.tap(i < 4 ? '#rush' : '#act')
   assert.match(await page.innerText('#story'), /Boot.*Nora.*Brief/)
+  await page.tap('#launchSearch')
+  for (const index of [18, 12, 6, 0, 1, 2, 8, 14, 15, 21, 15, 16, 17, 11, 5]) {
+    await page.locator('#sea button').nth(index).tap()
+  }
+  assert.match(await page.innerText('#seaStory'), /Alle drei/)
+  await page.tap('#seaUndo')
+  await page.keyboard.press('ArrowUp')
+  assert.match(await page.innerText('#seaStory'), /Alle drei/)
+  await page.tap('#seaClose')
   await page.tap('#undo')
+  assert.ok(await page.isHidden('#launchSearch'))
   assert.match(await page.innerText('#act'), /Ins Boot/)
   await page.tap('#act')
   await page.tap('#act')
