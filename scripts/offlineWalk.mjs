@@ -36,12 +36,19 @@ const boardEntry = '<script type="module" src="./src/rescueBoard.ts"></script>'
 const boardCode = await standaloneScript('src/rescueBoard.ts')
 const board = (await readFile('rettung.html', 'utf8'))
   .replace('<link rel="icon" href="./star.svg">', '')
-  .replace('<a href="./nacht.html">← Nachtmenü</a>', '<span>Offline · Rettung</span>')
+  .replace(
+    '<a href="./nacht.html">← Nachtmenü</a>',
+    '<button id="backToPictures" style="width:auto;margin:0;padding:4px 10px">← Bilderrundgang</button>',
+  )
   .replace(
     '<a id="toNight" href="./nacht.html?karte=1" hidden>In 3D weiterspielen →</a>',
     '<span id="toNight" hidden></span>',
   )
-  .replace(boardEntry, () => `<script>${boardCode}</script>`)
+  .replace(
+    boardEntry,
+    () =>
+      `<script>document.getElementById('backToPictures').onclick=()=>parent.postMessage('closeRescue','*')</script><script>${boardCode}</script>`,
+  )
 if (board.includes('./nacht.html') || !board.includes(boardCode))
   throw new Error('Unexpected rescue board markup')
 const source = await readFile('bilder.html', 'utf8')
@@ -51,12 +58,14 @@ const script = await standaloneScript('src/pictureWalk.ts')
 const boardMarkup = JSON.stringify(board).replaceAll('<', '\\u003c')
 const switcher = `
 <dialog id="offlineBoard" aria-label="Das letzte Boot" style="padding:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;background:#061522">
-  <form method="dialog" style="text-align:center"><button style="margin:3px;color:#f5e7ca">← Bilderrundgang</button></form>
-  <iframe title="Rettungskarte" style="display:block;width:100%;height:calc(100% - 52px);border:0"></iframe>
+  <iframe title="Rettungskarte" style="display:block;width:100%;height:100%;border:0"></iframe>
 </dialog>
 <script>
   const rescuePanel=document.getElementById('offlineBoard')
   const rescueFrame=rescuePanel.querySelector('iframe')
+  window.addEventListener('message',event=>{
+    if(event.source===rescueFrame.contentWindow && event.data==='closeRescue')rescuePanel.close()
+  })
   document.getElementById('offlineRescue').onclick=()=>{
     rescuePanel.showModal()
     if(!rescueFrame.hasAttribute('srcdoc'))rescueFrame.srcdoc=${boardMarkup}

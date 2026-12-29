@@ -64,7 +64,8 @@ try {
   await board.locator('#map svg').first().waitFor()
   await board.locator('#rush').tap()
   const time = await board.locator('#clock').innerText()
-  await page.tap('#offlineBoard form button')
+  await board.locator('#backToPictures').tap()
+  await page.waitForSelector('#offlineBoard', { state: 'hidden' })
   await page.tap('#offlineRescue')
   assert.equal(await board.locator('#clock').innerText(), time)
   for (let i = 1; i < 7; i++) await board.locator(i < 4 ? '#rush' : '#act').tap()
@@ -73,8 +74,34 @@ try {
   await board.locator('#seaHint').tap()
   await board.locator('#sea .hint').tap()
   assert.match(await board.locator('#seaStats').innerText(), /^16 /)
+  await board.locator('#seaFog').tap()
+  await board.locator('#seaListen').tap()
+  assert.match(await board.locator('#seaStory').innerText(), /Pfeifsignal/)
+  for (const [width, height] of [
+    [568, 320],
+    [320, 568],
+    [852, 393],
+    [393, 852],
+  ]) {
+    await page.setViewportSize({ width, height })
+    assert.ok(
+      await board
+        .locator('#search')
+        .evaluate((d) => d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight),
+      String(width),
+    )
+  }
+  for (const moves of [14, 11]) {
+    if (moves === 11) await board.locator('#seaChart').tap()
+    for (let i = 0; i < moves; i++) {
+      await board.locator('#seaHint').tap()
+      await board.locator('#sea .hint').tap()
+    }
+    assert.match(await board.locator('#seaStory').innerText(), /Alle drei/)
+  }
   await board.locator('#seaClose').tap()
-  await page.tap('#offlineBoard form button')
+  await board.locator('#backToPictures').tap()
+  await page.waitForSelector('#offlineBoard', { state: 'hidden' })
   for (let i = 1; i <= 5; i++) {
     await page.tap('#stops button:nth-child(' + i + ')')
     assert.ok(
