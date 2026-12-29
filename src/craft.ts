@@ -155,6 +155,7 @@ export async function materials(compact = false) {
         }
       } finally {
         if ('close' in img) img.close()
+        else img.removeAttribute?.('src')
       }
     })
     await decoding

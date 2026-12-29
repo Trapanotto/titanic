@@ -10,10 +10,12 @@ try {
     deviceScaleFactor: 3,
   })
   p.setDefaultTimeout(90000)
+  const fallback = process.argv.includes('--fallback')
+  let cabinetRequests = 0
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   await p.addInitScript(() => {
-    const m = (window.atlas = { live: 0, peak: 0, closed: 0, tiles: 0, pixels: 0, checksum: 0 })
+    const m = (window.atlas = { live: 0, peak: 0, closed: 0, released: 0, tiles: 0, pixels: 0, checksum: 0 })
     const tracked = new WeakSet()
     function track(img) {
       if (img.width !== 940 && img.width !== 1152) return
@@ -26,8 +28,20 @@ try {
       await decode.call(this)
       if (this.src.startsWith('blob:')) track(this)
     }
+    const remove = HTMLImageElement.prototype.removeAttribute
+    HTMLImageElement.prototype.removeAttribute = function (key) {
+      if (key === 'src' && tracked.has(this)) {
+        m.live -= this.width * this.height * 4
+        m.released++
+      }
+      return remove.call(this, key)
+    }
     const create = window.createImageBitmap
     window.createImageBitmap = async (...args) => {
+      if (window.failCabinet && args[0] instanceof Blob && args.length === 1) {
+        window.failCabinet = false
+        throw new DOMException('Test bitmap decoder unavailable')
+      }
       const image = await create(...args)
       if (args[0] instanceof Blob) track(image)
       return image
@@ -63,6 +77,7 @@ try {
     release = resolve
   })
   await p.route('**/mobile/cabinet.webp', async (route) => {
+    cabinetRequests++
     await gate
     await route.continue()
   })
@@ -71,6 +86,10 @@ try {
   try {
     await p.waitForFunction(() => window.atlas.closed === 4)
     assert.equal(await p.evaluate(() => window.atlas.tiles), 29)
+    if (fallback)
+      await p.evaluate(() => {
+        window.failCabinet = true
+      })
   } finally {
     release()
   }
@@ -81,7 +100,10 @@ try {
   // Nominal decoded RGBA source pixels, not browser process memory.
   assert.equal(m.tiles, 38)
   assert.equal(m.pixels, 3400480)
-  assert.equal(m.closed, 5)
+  assert.equal(cabinetRequests, 1)
+  assert.equal(m.closed, fallback ? 4 : 5)
+  assert.equal(m.released, fallback ? 1 : 0)
+  assert.equal(m.live, 10607744)
   assert.ok(m.peak <= 14146688)
   assert.deepEqual(errors, [])
 } finally {
