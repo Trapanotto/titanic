@@ -1,3 +1,4 @@
+import { AnaglyphEffect } from 'three/addons/effects/AnaglyphEffect.js'
 import { boatLamp } from './nightBoatLamp.ts'
 import { cabinGlass, cabinPorts } from './nightPortholes.ts'
 import { iceBounds, morningIce } from './nightIce.ts'
@@ -682,6 +683,15 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     }
     return target
   }
+  let stereoPhoto = false
+  let anaglyph: AnaglyphEffect | undefined
+  function setStereoPhoto(active: boolean) {
+    stereoPhoto = active
+    if (!active) {
+      anaglyph?.dispose()
+      anaglyph = undefined
+    }
+  }
   const render = (
     game: Night,
     yaw: number,
@@ -982,8 +992,23 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     torch.intensity = lantern ? 26 : 0
     if (lantern) camera.getWorldDirection(waves.beam.value)
     else waves.beam.value.set(0, 0, 0)
-    renderer.render(scene, camera)
+    if (photoZoom && stereoPhoto) {
+      if (!anaglyph || resized) {
+        anaglyph?.dispose()
+        anaglyph = new AnaglyphEffect(renderer, canvas.width, canvas.height)
+      }
+      // The stereo frusta use the field of view directly, without camera.zoom.
+      const fov = camera.fov
+      camera.fov = camera.getEffectiveFOV()
+      anaglyph.eyeSep = (0.05 * Math.min(1, camera.aspect)) / photoZoom
+      anaglyph.planeDistance = game.aboard < 0 && game.player.z > -10 ? 2.4 : 5
+      try {
+        anaglyph.render(scene, camera)
+      } finally {
+        camera.fov = fov
+      }
+    } else renderer.render(scene, camera)
     return camera.rotation
   }
-  return Object.assign(render, { pickFloor })
+  return Object.assign(render, { pickFloor, setStereoPhoto })
 }

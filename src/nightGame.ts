@@ -1247,6 +1247,7 @@ const photoAlbum = nightAlbum()
 const photoBar = el('photoBar')
 const card = el('postcard') as HTMLCanvasElement
 const photoCard = el('photoCard') as HTMLInputElement
+const photoStereo = el('photoStereo') as HTMLInputElement
 const photoZoom = el('photoZoom') as HTMLInputElement
 const photoTools = el('photoTools')
 const photoGrid = el('photoGrid')
@@ -1288,6 +1289,7 @@ function queuePhoto() {
 }
 function renderPhoto() {
   if (!photo) return
+  draw!.setStereoPhoto(photoStereo.checked)
   draw!(game, photo.yaw, photo.pitch, time, 0, lantern, undefined, photoZoom.valueAsNumber)
   card.hidden = !photoCard.checked
   const zoom = photoZoom.value.replace('.', ',') + '×'
@@ -1316,6 +1318,8 @@ function openPhoto() {
 }
 function closePhoto() {
   if (!photo) return
+  draw!.setStereoPhoto(false)
+  photoStereo.checked = false
   const resume = photo.resume
   photo = undefined
   look = -1
@@ -1336,7 +1340,16 @@ function closePhoto() {
 }
 el('photoOpen').onclick = openPhoto
 el('photoBack').onclick = closePhoto
-photoCard.onchange = renderPhoto
+photoCard.onchange = () => {
+  if (photoCard.checked) photoStereo.checked = false
+  label('photoStatus', '')
+  renderPhoto()
+}
+photoStereo.onchange = () => {
+  if (photoStereo.checked) photoCard.checked = false
+  label('photoStatus', photoStereo.checked ? '3D-Brille · Rot links, Cyan rechts' : '')
+  renderPhoto()
+}
 photoZoom.oninput = queuePhoto
 window.addEventListener('resize', () => {
   if (photo) queuePhoto()
@@ -1355,7 +1368,7 @@ photoKeep.onclick = async () => {
       (game.minutes < 20 ? ' · 14. April · ' : ' · 15. April · ') +
       clock(game.minutes) +
       ' Uhr' +
-      (photoCard.checked ? ' · Postkarte' : '')
+      (photoCard.checked ? ' · Postkarte' : photoStereo.checked ? ' · 3D Rot/Cyan' : '')
     await photoAlbum.store(photoCard.checked ? card : canvas, title)
     if (photo === session) label('photoStatus', 'Im Fotoalbum gespeichert · Im Pausenmenü ansehen')
   } catch {
