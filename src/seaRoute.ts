@@ -2,11 +2,12 @@ export const columns = 6
 export const cells = 30
 const ice = [7, 9, 13, 19, 22, 26]
 const ship = 5
+const beacons = [0, 21, 17]
 export const strokes = 17
 
 export function seaRoute(history: number[]) {
   let boat = 24
-  const lights = new Set([0, 21, 17])
+  const lights = new Set(beacons)
   const path: number[] = []
   function adjacent(target: number) {
     const dx = Math.abs((target % columns) - (boat % columns))
@@ -21,7 +22,7 @@ export function seaRoute(history: number[]) {
   }
   const left = strokes - path.length
   const arrived = boat === ship
-  const rescued = 3 - lights.size
+  const rescued = beacons.length - lights.size
   function kind(index: number) {
     if (index === boat) return 'boat'
     if (index === ship) return 'ship'
@@ -37,4 +38,33 @@ export function seaRoute(history: number[]) {
     kind,
     canRow: (index: number) => !arrived && left > 0 && adjacent(index),
   }
+}
+
+// Breadth-first search keeps the shortest route to each position and set of rescues.
+// Only expand when the player asks for a hint.
+export function seaHint(route: ReturnType<typeof seaRoute>) {
+  if (route.arrived) return
+  const queue = [route]
+  const seen = new Set<string>()
+  let best: typeof route | undefined
+  for (const state of queue) {
+    const key = state.boat + ':' + beacons.filter((i) => state.kind(i) === 'light').join(',')
+    if (seen.has(key)) continue
+    seen.add(key)
+    if (state.arrived) {
+      if (!best || state.rescued > best.rescued) best = state
+      if (state.rescued === beacons.length) break
+      continue
+    }
+    for (const step of [-columns, 1, columns, -1]) {
+      const next = state.boat + step
+      if (state.canRow(next)) queue.push(seaRoute([...state.path, next]))
+    }
+  }
+  if (best)
+    return {
+      next: best.path[route.path.length],
+      distance: best.path.length - route.path.length,
+      rescued: best.rescued,
+    }
 }

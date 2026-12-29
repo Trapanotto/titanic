@@ -70,12 +70,14 @@ function doneLabel() {
 }
 for (const move of ['act', 'rush', 'skip'] as const)
   button(move).onclick = () => {
+    if (board.game.aboard >= 0) resetSearch()
     board = boardTurns(
       move === 'act' && (board.game.aboard >= 0 || board.reason) ? [] : [...board.moves, move],
     )
     show()
   }
 button('undo').onclick = () => {
+  if (board.game.aboard >= 0) resetSearch()
   board = boardTurns(board.moves.slice(0, -1))
   show()
 }
@@ -85,4 +87,4 @@ try {
   // The map remains playable without session storage.
 }
 show()
-seaSearch(button('launchSearch'))
+const resetSearch = seaSearch(button('launchSearch'))

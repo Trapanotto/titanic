@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { seaRoute, strokes } from '../src/seaRoute.ts'
+import { seaHint, seaRoute, strokes } from '../src/seaRoute.ts'
 
 test('All three survivors can reach the ship and the landing ends play', () => {
   const path = [18, 12, 6, 0, 1, 2, 8, 14, 15, 21, 15, 16, 17, 11, 5]
@@ -18,4 +18,20 @@ test('Ice, edges, repeated visits and fatigue', () => {
   assert.equal(route.rescued, 1)
   assert.equal(route.left, 0)
   assert.equal(route.canRow(0), false)
+})
+
+test('Course tips lead to all three rescues and detect a stranded boat', () => {
+  let route = seaRoute([])
+  const length = seaHint(route).distance
+  for (let i = 0; i < length; i++) {
+    const advice = seaHint(route)
+    assert.equal(advice.rescued, 3)
+    assert.equal(advice.distance, length - i)
+    assert.ok(route.canRow(advice.next))
+    route = seaRoute([...route.path, advice.next])
+  }
+  assert.ok(route.arrived)
+  assert.equal(route.rescued, 3)
+  assert.equal(seaHint(route), undefined)
+  assert.equal(seaHint(seaRoute(Array(8).fill([18, 24]).flat())), undefined)
 })

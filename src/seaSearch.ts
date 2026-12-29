@@ -1,4 +1,4 @@
-import { cells, columns, seaRoute } from './seaRoute.ts'
+import { cells, columns, seaHint, seaRoute } from './seaRoute.ts'
 
 const symbols = {
   boat: ['◈', 'Dein Boot'],
@@ -11,7 +11,34 @@ export function seaSearch(open: HTMLButtonElement) {
   const dialog = document.querySelector<HTMLDialogElement>('#search')!
   const sea = dialog.querySelector<HTMLElement>('#sea')!
   const undo = dialog.querySelector<HTMLButtonElement>('#seaUndo')!
+  const hint = dialog.querySelector<HTMLButtonElement>('#seaHint')!
+  const storageKey = 'titanic.seaSearch.v1'
   let route = seaRoute([])
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]')
+    if (Array.isArray(saved)) route = seaRoute(saved)
+  } catch {
+    // The search works without storage.
+  }
+  const coordinate = (i: number) => String.fromCharCode(65 + (i % columns)) + (1 + Math.floor(i / columns))
+  hint.onclick = () => {
+    const advice = seaHint(route)
+    const story = dialog.querySelector('#seaStory')!
+    if (!advice) {
+      story.textContent = 'Das Schiff ist zu weit entfernt. Nimm einen Zug zurück.'
+      return
+    }
+    tiles[advice.next].classList.add('hint')
+    story.textContent =
+      'Rudere nach ' +
+      coordinate(advice.next) +
+      '. Ziel in ' +
+      advice.distance +
+      (advice.distance === 1 ? ' Zug' : ' Zügen') +
+      ' mit ' +
+      advice.rescued +
+      ' von 3 Geretteten.'
+  }
   const tiles = Array.from({ length: cells }, (_, i) => {
     const tile = document.createElement('button')
     tile.onclick = () => row(i)
@@ -26,6 +53,12 @@ export function seaSearch(open: HTMLButtonElement) {
   }
   function draw(saved = false) {
     const { left, arrived, rescued, path } = route
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(path))
+    } catch {
+      // Keep in-memory undo available.
+    }
+    hint.disabled = arrived || !left
     undo.disabled = !path.length
     dialog.querySelector('#seaStats')!.textContent =
       left + ' Ruderschläge übrig · ' + rescued + ' / 3 gerettet'
@@ -41,13 +74,11 @@ export function seaSearch(open: HTMLButtonElement) {
           : 'Rette möglichst viele Menschen und erreiche das Schiff, bevor deine Kraft nachlässt.'
     tiles.forEach((tile, i) => {
       const kind = route.kind(i)
+      tile.classList.remove('hint')
       tile.dataset.kind = kind
       tile.disabled = !route.canRow(i)
       tile.textContent = symbols[kind][0]
-      tile.setAttribute(
-        'aria-label',
-        symbols[kind][1] + ' · ' + String.fromCharCode(65 + (i % columns)) + (1 + Math.floor(i / columns)),
-      )
+      tile.setAttribute('aria-label', symbols[kind][1] + ' · ' + coordinate(i))
     })
   }
   dialog.onkeydown = (event) => {
@@ -73,5 +104,9 @@ export function seaSearch(open: HTMLButtonElement) {
   open.onclick = () => {
     draw()
     dialog.showModal()
+  }
+  return () => {
+    route = seaRoute([])
+    draw()
   }
 }

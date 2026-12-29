@@ -28,6 +28,7 @@
     #sea [data-kind=light] {color:#ffdb8b;text-shadow:0 0 10px #ffbb43}
     #sea [data-kind=ice] {color:#acccde;background:#aadfff17}
     #sea [data-kind=ship] {color:#fff}
+    #sea button.hint {background:#edc588;color:#081926;outline:2px solid #fff;outline-offset:-3px}
     #sea button:disabled {opacity:1;cursor:default}
     #search footer {display:flex;gap:6px}
     #search footer button {font-size:14px;padding:4px}
@@ -96,8 +97,8 @@
     <p id="seaStats"></p>
     <div id="sea" role="group" aria-label="Seekarte"></div>
     <p id="seaStory" role="status"></p>
-    <small>✦ Ruf um Hilfe · ▲ Eis · ⚓ Schiff<br>Tippe auf ein umrandetes Nachbarfeld oder nutze die Pfeiltasten.</small>
-    <footer><button id="seaUndo">Zurück</button><button id="seaReset">Neustart</button><button id="seaClose">Schließen</button></footer>
+    <small>✦ Ruf um Hilfe · ▲ Eis · ⚓ Schiff<br>Tippe auf ein Nachbarfeld oder nutze die Pfeiltasten. „Kurs“ gibt einen Tipp.</small>
+    <footer><button id="seaUndo">Zurück</button><button id="seaHint">Kurs</button><button id="seaReset">Neustart</button><button id="seaClose">Schließen</button></footer>
   </dialog>
   <script type="module" src="./src/rescueBoard.ts"></script>
 </body>

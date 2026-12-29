@@ -44,6 +44,14 @@ try {
   for (let i = 0; i < 7; i++) await page.tap(i < 4 ? '#rush' : '#act')
   assert.match(await page.innerText('#story'), /Boot.*Nora.*Brief/)
   await page.tap('#launchSearch')
+  await page.tap('#seaHint')
+  assert.match(await page.innerText('#seaStory'), /3 von 3/)
+  await page.tap('#sea .hint')
+  assert.equal(await page.locator('#sea .hint').count(), 0)
+  await page.reload()
+  await page.tap('#launchSearch')
+  assert.match(await page.innerText('#seaStats'), /^16 /)
+  await page.tap('#seaReset')
   for (const index of [18, 12, 6, 0, 1, 2, 8, 14, 15, 21, 15, 16, 17, 11, 5]) {
     await page.locator('#sea button').nth(index).tap()
   }
