@@ -1,3 +1,4 @@
+import { drawFigure } from './nightFigures.ts'
 import * as T from 'three'
 
 // Fictional constellations on tangent planes around the observer.
@@ -20,6 +21,7 @@ function constellation(
     stars,
     coordinates,
     close,
+    rotation,
     centre: project([0, 0]),
     path: [...stars, ...close.map((i) => stars[i])],
   }
@@ -113,7 +115,13 @@ export function starSky(scene: T.Scene) {
     new T.RingGeometry(2.45, 2.89, 48),
     new T.MeshBasicMaterial({ color: 0xffc456, side: T.DoubleSide, fog: false }),
   )
-  group.add(points, line, ring)
+  const illustration = new T.Mesh(
+    new T.PlaneGeometry(143 * 0.3, 143 * 0.3),
+    new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false }),
+  )
+  illustration.renderOrder = -1
+  const plates = new Map<number, T.CanvasTexture>()
+  group.add(points, line, ring, illustration)
   scene.add(group)
 
   return (camera: T.Camera, index: number | undefined, bearing: T.Vector3, chart = 0) => {
@@ -127,6 +135,24 @@ export function starSky(scene: T.Scene) {
     line.material.color.set(color)
     group.position.copy(camera.position)
     shape.setDrawRange(0, index === starCount ? path.length : index)
+    illustration.visible = index === starCount
+    if (illustration.visible) {
+      let texture = plates.get(chart)
+      if (!texture) {
+        const plate = document.createElement('canvas')
+        plate.width = plate.height = 768
+        const pen = plate.getContext('2d')!
+        pen.translate(384, 384)
+        pen.scale(768 / 300, 768 / 300)
+        drawFigure(pen, chart, '#' + color.toString(16))
+        texture = new T.CanvasTexture(plate)
+        texture.colorSpace = T.SRGBColorSpace
+        plates.set(chart, texture)
+      }
+      illustration.material.map = texture
+      illustration.position.copy(centre)
+      illustration.rotation.copy(skies[chart].rotation)
+    }
     ring.visible = index < starCount
     bearing.copy(stars[index] ?? centre)
     if (ring.visible && !ring.position.equals(bearing)) {
@@ -180,6 +206,10 @@ export function skyPrint() {
     ctx.beginPath()
     ctx.arc(0, 0, 240, 0, 2 * Math.PI)
     ctx.stroke()
+    ctx.save()
+    ctx.scale(1.67, 1.67)
+    drawFigure(ctx, i, '#' + color.toString(16))
+    ctx.restore()
     ctx.lineWidth = 3
     ctx.beginPath()
     for (const [x, y] of [...coordinates, ...close.map((idx) => coordinates[idx])])
