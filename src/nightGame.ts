@@ -817,8 +817,8 @@ function pause() {
       game.strokes === strokeCount
         ? 'Mit sechs gemeinsamen Ruderschlägen habt ihr euch vom Schiff entfernt.'
         : 'Die anderen übernehmen die Ruder. Ruderschläge · ' + game.strokes + ' / ' + strokeCount
-    if (game.strokes > 1)
-      result.append(' · Im Takt ' + game.onBeat + ' / ' + (game.strokes - 1))
+    if (game.strokes > 1) result.append(' · Im Takt ' + game.onBeat + ' / ' + (strokeCount - 1))
+    if (game.onBeat === strokeCount - 1) result.append(' · Alle Schläge im Gleichklang!')
     log.append(result)
     const start = replay.rowingStart
     if (start >= 0) {

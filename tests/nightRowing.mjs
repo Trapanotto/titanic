@@ -42,7 +42,9 @@ try {
     }
     if (i === 4 && process.env.ROW_FRAME) await page.screenshot({ path: process.env.ROW_FRAME })
   }
+  const score = (await page.innerText('#beatHint')).match(/Im Takt (\d)\/5/)[1]
   await page.waitForSelector('#summary:visible')
+  assert.ok((await page.innerText('#rowingResult')).includes('Im Takt ' + score + ' / 5'))
   assert.match(await page.innerText('#memories'), /weggerudert/)
   assert.match(await page.innerText('#rowingResult'), /sechs gemeinsamen/)
   assert.ok(await page.isHidden('#retryRowing'))
@@ -61,6 +63,9 @@ try {
   await page.tap('#skip:text("Zum Rudern")')
   await page.tap('#use:text("Rudern")')
   await page.waitForSelector('#distance:text("3 m gerudert")')
+  await page.waitForSelector('#cadence.ready')
+  assert.match(await page.innerText('#beatHint'), /Jetzt ziehen/)
+  assert.equal(await page.locator('#cadence i').evaluate((bar) => bar.style.transform), 'scaleX(1)')
   await page.tap('#skip:text("Zum Epilog")')
   assert.match(await page.innerText('#rowingResult'), /1 \/ 6/)
   assert.doesNotMatch(await page.innerText('#memories'), /weggerudert/)

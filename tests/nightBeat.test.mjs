@@ -42,3 +42,17 @@ test('Rhythm survives a mid-window save, including fractional frame time', () =>
   assert.equal(resumed.onBeat, 5)
   assert.equal(resumed.ended, 'Im Rettungsboot')
 })
+
+test('Older saves can resume rowing without gaining a timing bonus', () => {
+  const game = boat()
+  game.act()
+  game.advance(strokeSeconds)
+  const save = nightSave(game, { yaw: 0, pitch: 0, lantern: false })
+  delete save.onBeat
+  delete save.beatLeft
+  const resumed = restoreNight(save).game
+  resumed.act()
+  assert.equal(resumed.strokes, 2)
+  assert.equal(resumed.onBeat, 0)
+  assert.equal(resumed.beatLeft, beatWindow)
+})
