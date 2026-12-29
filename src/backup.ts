@@ -1,4 +1,4 @@
-import { clock } from './night.ts'
+import { area, clock } from './night.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
 import { sceneIds } from './nightStarts.ts'
 import { restoreTravels } from './travel.ts'
@@ -116,9 +116,10 @@ export function decodeProgress(text: string) {
 export function replaceProgress(
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
   data: Progress,
+  includeTour = true,
 ) {
   // Missing night slots, including those absent from legacy exports, stay untouched.
-  const included = [...keys, ...nightKeys.filter((key) => data[key] !== undefined)]
+  const included = [...(includeTour ? keys : []), ...nightKeys.filter((key) => data[key] !== undefined)]
   const writes = included.map((k) => ({
     key: storagePrefix + k,
     before: storage.getItem(storagePrefix + k),
@@ -149,7 +150,8 @@ export const backupPanel = `<small>R.M.S. Titanic</small><h2 id="modalTitle">Spi
 <div role="status" id="backup-info"></div>
 <div id="backup-check" hidden>
 <strong>Aus der Datei</strong><p id="backup-next"></p>
-<p>Der Import ersetzt den Rundgang, die Reisen und nur die aufgeführten Nachtstände. Danach lädt das Spiel neu. Sichere vorher deinen bisherigen Spielstand. Grafik, Ton und Bedienung bleiben unverändert.</p>
+<fieldset id="backup-parts" hidden><legend>Was möchtest du übernehmen?</legend></fieldset>
+<p>Nur ausgewählte Spielstände werden ersetzt. Sichere vorher deinen bisherigen Fortschritt. Grafik, Ton und Bedienung bleiben erhalten.</p>
 <button id="backup-apply">Spielstand ersetzen</button>
 <button id="backup-cancel">Abbrechen</button>
 </div></section>`
@@ -175,6 +177,48 @@ export function mountBackup(root: HTMLElement) {
   const input = root.querySelector<HTMLInputElement>('#backup-file')!
   const info = get('info'),
     check = get('check')
+  const parts = get('parts')
+  const apply = get('apply') as HTMLButtonElement
+  const choices = new Map<string, HTMLInputElement>()
+  function choose(data: Progress) {
+    const local = currentProgress()
+    choices.clear()
+    parts.replaceChildren(parts.querySelector('legend')!)
+    parts.hidden = !nightKeys.some((key) => data[key] !== undefined)
+    const add = (key: string, title: string, checked: boolean) => {
+      const label = document.createElement('label')
+      const box = document.createElement('input')
+      box.type = 'checkbox'
+      box.checked = checked
+      box.value = key
+      choices.set(key, box)
+      label.append(box, title)
+      parts.append(label)
+    }
+    add('tour', 'Rundgang, Missionen und Reisen', true)
+    for (const key of ['night.v1', 'night.pause.v1'] as const) {
+      const slot = data[key]
+      if (!slot) continue
+      const here = local[key]
+      const location = slot.aboard >= 0 ? 'Rettungsboot' : area(slot.z, slot.x)
+      const title = key === 'night.v1' ? 'Manueller Nachtstand' : 'Letzte Pause'
+      add(
+        key,
+        title +
+          ' · ' +
+          clock(slot.minutes) +
+          ' · ' +
+          location +
+          (here ? ' (ersetzt ' + clock(here.minutes) + ')' : ''),
+        !here,
+      )
+    }
+    if (data['night.scenes.v1']) add('night.scenes.v1', 'Abgeschlossene Nachtszenen ergänzen', true)
+    apply.disabled = false
+    parts.onchange = () => {
+      apply.disabled = ![...choices.values()].some((box) => box.checked)
+    }
+  }
   let pending: Progress | undefined
   let revision = 0
   const reset = () => {
@@ -219,6 +263,7 @@ export function mountBackup(root: HTMLElement) {
       if (file.size > limit) throw Error()
       const data = decodeProgress(await file.text())
       if (revision !== token) return
+      choose(data)
       pending = data
       get('next').textContent = summary(data)
       check.hidden = false
@@ -232,7 +277,14 @@ export function mountBackup(root: HTMLElement) {
   get('apply').onclick = () => {
     if (!pending) return
     try {
-      replaceProgress(localStorage, pending)
+      const selected = { ...pending }
+      for (const key of nightKeys) if (!choices.get(key)?.checked) delete selected[key]
+      const badges = selected['night.scenes.v1']
+      if (badges) {
+        const here = currentProgress()['night.scenes.v1'] ?? []
+        selected['night.scenes.v1'] = sceneIds.filter((id) => here.includes(id) || badges.includes(id))
+      }
+      replaceProgress(localStorage, selected, !!choices.get('tour')?.checked)
       location.reload()
     } catch {
       info.textContent = 'Import fehlgeschlagen. Bitte prüfe den freien Browserspeicher.'
