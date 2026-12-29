@@ -90,6 +90,13 @@ try {
   await freshPhone.tap('#entryPreview a')
   await freshPhone.waitForSelector('#late:visible')
   assert.ok(!requested.some((path) => /\/assets\/(main|voyage)-/.test(path)))
+  const menuBytes = await freshPhone.evaluate(() =>
+    performance.getEntriesByType('resource')
+      .filter((entry) => new URL(entry.name).pathname.endsWith('.js'))
+      .reduce((total, entry) => total + entry.decodedBodySize, 0),
+  )
+  assert.ok(menuBytes > 0 && menuBytes < 180000, 'Night menu JavaScript budget exceeded: ' + menuBytes)
+  console.log('Night menu JavaScript before playing:', menuBytes, 'bytes')
   await freshPhone.close()
   console.log('Direct mobile night entry skips both tour modules')
   // A cold connection can leave the big tour module outstanding. The guide

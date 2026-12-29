@@ -5,7 +5,7 @@ import { claraDrawing } from './nightClara.ts'
 import { soundTrial } from './nightTrial.ts'
 import { rescueClock, rescueProgress, rescueReport, rescueStart, rescueSteps } from './nightRescue.ts'
 import { telegramDesk } from './nightTelegram.ts'
-import { skies, skyPrint } from './nightStars.ts'
+import { skies, skyPrint } from './nightChart.ts'
 import { nightAlbum } from './nightAlbum.ts'
 import { harbourNotes, harbourPrint } from './nightHarbour.ts'
 import { NightPad } from './nightPad.ts'
@@ -39,8 +39,8 @@ import {
   strokeSeconds,
   beatWindow,
 } from './night.ts'
-import { nightScene } from './nightScene.ts'
-import { readLocal, saveLocal, preferences as parsePreferences } from './preferences.ts'
+import type { nightScene } from './nightScene.ts'
+import { readLocal, saveLocal, preferences as parsePreferences } from './userSettings.ts'
 
 const el = (id: string) => document.getElementById(id)!
 const canvas = el('ocean') as HTMLCanvasElement
@@ -941,7 +941,10 @@ async function begin(fresh: boolean, late = false) {
   el('error').textContent = 'Schiffsabschnitt wird eingerichtet …'
   try {
     quality.resume(nightMode(graphics.value))
-    draw ??= await nightScene(canvas, quality)
+    if (!draw) {
+      const { nightScene } = await import('./nightScene.ts')
+      draw = await nightScene(canvas, quality)
+    }
     lastView.yaw = yaw
     lastView.pitch = pitch
     pad.reset()
@@ -1298,7 +1301,7 @@ function showFigure() {
   label('sighting', skies[optics?.chart ?? 0].title + ' · Im Logbuch')
 }
 keepStars.onclick = async () => {
-  if (!optics || optics.star !== skies[optics.chart ?? 0].stars.length || keepStars.disabled) return
+  if (!optics || optics.star !== skies[optics.chart ?? 0].coordinates.length || keepStars.disabled) return
   const session = optics
   const chart = optics.chart
   keepStars.disabled = true
@@ -1322,7 +1325,7 @@ function starMode(active: boolean, chart = 0) {
   keepStars.hidden = figureToggle.hidden = true
   optics.chart = chart
   const figure = skies[chart]
-  const starCount = figure.stars.length
+  const starCount = figure.coordinates.length
   el('nextSky').hidden = !active
   label('nextSky', 'Weiter · ' + skies[(chart + 1) % skies.length].title + ' · Y')
   const complete = active && game.journal.some((entry) => entry.key === figure.key)
@@ -2453,7 +2456,7 @@ function frame(now: number) {
 function updateSighting(scope: NonNullable<typeof optics>, dt: number) {
   if (scope.star !== undefined) {
     const figure = skies[scope.chart ?? 0]
-    const starCount = figure.stars.length
+    const starCount = figure.coordinates.length
     if (scope.star === starCount) return
     if (scope.check && scope.aligned) {
       scope.star++
