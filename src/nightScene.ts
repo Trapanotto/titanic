@@ -1,3 +1,4 @@
+import { morningIce } from './nightIce.ts'
 import { kiteSky } from './nightStars.ts'
 import { FootWake } from './nightWake.ts'
 import { nightBreath } from './nightBreath.ts'
@@ -502,6 +503,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   })
   const waves = ocean(scene)
   const kite = kiteSky(scene)
+  const ice = morningIce(scene)
   const sight = new T.Vector3()
   const subdued = matchMedia('(prefers-reduced-motion: reduce)').matches
   const people: T.Object3D[] = []
@@ -684,6 +686,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     const replyAge = optics?.replyAge ?? -1
     reply.visible = morning && replyAge >= 0
     waves.dawn.value = dawn
+    ice(dawn)
     waves.starlight.visible = ship.visible = !morning
     steamer.scale.setScalar(morning ? 2.1 : 1)
     steamer.rotation.y = morning ? -0.22 : 0.66
