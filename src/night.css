@@ -491,3 +491,8 @@ footer {
   color: var(--gold);
   font-variant-numeric: tabular-nums;
 }
+#use:disabled {
+  background: var(--glass);
+  color: var(--gold);
+  cursor: default;
+}

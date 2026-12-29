@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { Night } from '../src/night.ts'
+import { nightSave } from '../src/nightSave.ts'
+const browser = await chromium.launch({
+  channel: process.env.BROWSER || 'msedge',
+  args: ['--ignore-gpu-blocklist'],
+})
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text().slice(0, 180))
+  })
+  const game = new Night(10)
+  game.rowing = game.jacket = game.mustered = true
+  game.player = { x: -8, z: -16 }
+  game.act()
+  assert.equal(game.aboard, 0)
+  await page.addInitScript(
+    (save) => localStorage.setItem('titanic.1912.night.v1', JSON.stringify(save)),
+    nightSave(game, { yaw: -Math.PI / 2, pitch: -0.23, lantern: false }),
+  )
+  await page.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  await page.uncheck('#sound')
+  await page.tap('#loadNight')
+  await page.tap('#skip:text("Zum Ablegen")')
+  await page.tap('#skip:text("Zum Rudern")')
+  for (let i = 1; i <= 6; i++) {
+    await page.waitForSelector('#use:enabled:text("Rudern")')
+    if (i % 2) await page.tap('#use')
+    else await page.keyboard.press('r')
+    await page.waitForSelector('#use:disabled')
+    assert.match(await page.innerText('#objective'), new RegExp(i + ' / 6'))
+    if (i === 2) {
+      await page.tap('#pause')
+      await page.reload()
+      await page.uncheck('#sound')
+      await page.tap('#loadPause')
+      await page.setViewportSize({ width: 844, height: 390 })
+    }
+    if (i === 4 && process.env.ROW_FRAME) await page.screenshot({ path: process.env.ROW_FRAME })
+  }
+  await page.waitForSelector('#summary:visible')
+  assert.match(await page.innerText('#memories'), /weggerudert/)
+  assert.deepEqual(errors, [])
+  console.log('Six strokes, touch and keyboard, pause and reload OK')
+} finally {
+  await browser.close()
+}

@@ -442,10 +442,10 @@ canvas.onlostpointercapture = () => {
 }
 const key = (name: string) => Number(keys.has(name))
 function walk(dt: number) {
+  yaw += (key('ArrowLeft') - key('ArrowRight')) * dt * 1.8
   if (game.aboard >= 0) return
   const p = game.player,
     goal = game.target
-  yaw += (key('ArrowLeft') - key('ArrowRight')) * dt * 1.8
   const speed = (2.65 * dt) / (1 + 2.8 * game.water)
   const forward = key('KeyW') + key('ArrowUp') - key('KeyS') - key('ArrowDown') + yStick
   const right = key('KeyD') - key('KeyA') + xStick
@@ -480,6 +480,7 @@ function hud() {
   el('signal').hidden = !game.canWatchSignal || watchingSince !== undefined
   el('compass').hidden = watchingSince !== undefined
   label('clock', clock(game.minutes))
+  stick.hidden = game.aboard >= 0
   label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z))
   label('angle', 'Trimm ' + ((game.scene.trim * 180) / Math.PI).toFixed(1) + '°')
   label('water', 'Wasser ' + Math.round(game.water * 100) + ' cm')
@@ -507,8 +508,11 @@ function hud() {
           : Math.ceil(Math.hypot(p.x - goal.x, p.z - goal.z)) + ' m · Wegweiser',
   )
   label('objective', goal.text)
-  el('use').hidden = !goal.action
-  label('use', goal.action)
+  const recovering = game.rowing && game.afloat && !goal.action
+  const use = el('use') as HTMLButtonElement
+  use.hidden = !goal.action && !recovering
+  use.disabled = recovering
+  label('use', recovering ? 'Ruder zurückholen …' : goal.action)
   el('assist').hidden = game.aboard >= 0 || game.boat < 0
   label(
     'skip',

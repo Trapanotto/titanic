@@ -5,7 +5,7 @@ import * as T from 'three'
 import { Craft, brass, cream, dark, half, light, materials, rng, sides } from './craft.ts'
 import { bed, desk, chandelier } from './furniture.ts'
 import { enamel, shipBoat, jib, coil } from './yard.ts'
-import { clamp, closedAt, deck, floor, launches, signalTimes, type Night } from './night.ts'
+import { clamp, closedAt, deck, floor, launches, signalTimes, strokeSeconds, type Night } from './night.ts'
 
 function build(ship: T.Group, glow: T.Material) {
   const k = new Craft()
@@ -243,6 +243,20 @@ export async function nightScene(canvas: HTMLCanvasElement) {
     ship.add(lamp)
     return lamp
   })
+  // The two sweeps pivot in their rowlocks. The blade dips on the drive
+  // and feathers clear of the surface for the return.
+  const sweeps = sides.map((side) => {
+    const spar = new Craft()
+    spar.rod(0xbb8249, [0, 0, -side * 1.12], [0, 0, side * 2.36], 0.043)
+    spar.rod(cream, [0, 0, -side * 1.12], [0, 0, -side * 0.87], 0.047)
+    spar.rod(brass, [0, 0, -side * 0.1], [0, 0, side * 0.1], 0.063)
+    spar.box(0xbd874c, 0, 0, side * 2.55, 0.045, 0.22, 0.93)
+    spar.box(cream, 0, 0, side * 2.9, 0.05, 0.225, 0.12)
+    const pivot = new T.Group()
+    pivot.position.set(-0.73, 0.91, side * 1.34)
+    spar.bake(pivot)
+    return { pivot, side }
+  })
   const boats = sides.map((s) => {
     const boat = new T.Group(),
       body = new Craft()
@@ -355,8 +369,22 @@ export async function nightScene(canvas: HTMLCanvasElement) {
       const suspended = (1 - progress) * clamp((base.y - surface) / 0.45)
       boat.position.y = surface + Math.max(0, base.y - surface) * (1 - progress)
       boat.position.x += s * clamp((game.minutes - launches[i] - 3) / 8) * 11
-      if (i === game.aboard) boat.position.x += s * game.rowDistance
-      boat.rotation.set(-trim * suspended, half, roll * suspended, 'ZXY')
+      const rowing = i === game.aboard && game.rowing && game.afloat
+      const turn = rowing ? clamp(game.rowDistance / 6) : 0
+      if (rowing) {
+        boat.position.x += s * game.rowDistance
+        const phase = game.strokeAge / strokeSeconds
+        const drive = phase < 0.6
+        const sweep = Math.cos(Math.PI * (drive ? phase / 0.6 : (1 - phase) / 0.4))
+        const dip = drive ? Math.min(1, phase * 10, (0.6 - phase) * 10) : 0
+        for (const { pivot, side } of sweeps) {
+          if (pivot.parent !== boat) boat.add(pivot)
+          pivot.rotation.set(side * (0.2 + 0.28 * dip), side * 0.48 * sweep, (1 - dip) * half, 'YXZ')
+          // Keep the inboard sweep clear of the hull during the turn.
+          pivot.visible = side === s || game.rowDistance >= 3
+        }
+      }
+      boat.rotation.set(-trim * suspended, half * (1 - s * turn), roll * suspended, 'ZXY')
       boat.updateMatrixWorld()
       for (const [j, line] of ropes.entries()) {
         line.visible = progress < 1
@@ -372,9 +400,14 @@ export async function nightScene(canvas: HTMLCanvasElement) {
       }
     }
     const { x, z } = game.player
-    if (game.aboard >= 0)
-      camera.position.copy(boats[game.aboard].boat.position).add(new T.Vector3(0, 1.36, 0))
-    else camera.position.set(x, floor(z) + 1.6 + Math.sin(walk) * 0.027, z).applyMatrix4(ship.matrixWorld)
+    if (game.aboard >= 0) {
+      const boat = boats[game.aboard].boat
+      const shift = clamp(game.rowDistance / 6)
+      camera.position
+        .set(0.94 * shift, 1.36 + 0.24 * shift, 0)
+        .applyQuaternion(boat.quaternion)
+        .add(boat.position)
+    } else camera.position.set(x, floor(z) + 1.6 + Math.sin(walk) * 0.027, z).applyMatrix4(ship.matrixWorld)
     if (watchingSince !== undefined && game.canWatchSignal) {
       // Mirror the shader's ballistic path, then drift down with the stars.
       // Never overwrite the player's actual view or the saved direction.
