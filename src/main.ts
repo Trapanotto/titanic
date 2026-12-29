@@ -1,3 +1,4 @@
+import { coverSound, notice, toggleFullscreen } from './menuControls.ts'
 import { recovering } from './earlyTour.ts'
 import { markWalk } from './mobileRecovery.ts'
 import { limitedHardware } from './renderLimits.ts'
@@ -84,7 +85,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let travelLight: { night: boolean; evening: boolean } | undefined
 const controls = preferences(readLocal('settings'), reducedMotion.matches, onPhone(), limitedHardware())
 const light = () => travelLight ?? controls
-audio.enabled = controls.sound
+audio.enabled = controls.sound = coverSound ?? controls.sound
 const transcript: { name: string; opening: string }[] = []
 const journal = new Journal(readLocal('journal'))
 let wet = false
@@ -106,7 +107,6 @@ let active = '',
   previous = 'boat',
   loading = false,
   menuDeck = 0,
-  toast = 0,
   tip = 0,
   filmButtons = 0
 // Where the visitor stood, and where they were heading, before looking at the
@@ -309,12 +309,6 @@ function timeButton() {
     !light().night ? 'sunset' : light().evening ? 'moon' : 'sun',
     !light().night ? 'Zum Abend (N)' : light().evening ? 'Zur Nacht (N)' : 'Zum Tag (N)',
   )
-}
-function notice(msg: string) {
-  $('status').textContent = msg
-  $('status').classList.add('show')
-  clearTimeout(toast)
-  toast = window.setTimeout(() => $('status').classList.remove('show'), 3100)
 }
 // Something worth writing home about has happened.
 function record(kind: string) {
@@ -2074,9 +2068,7 @@ export function act(action: string) {
       apply()
       break
     case 'full':
-      void (
-        document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
-      ).catch(() => notice('Vollbild wird hier nicht unterstützt.'))
+      void toggleFullscreen()
       break
     case 'day':
       // Day, evening, night and round again.

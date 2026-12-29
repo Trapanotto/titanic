@@ -10,7 +10,8 @@ import './missions.css'
 import './mailRound.css'
 import './telegram.css'
 import './touch.css'
-import { icon, initIcons } from './icons.ts'
+import { coverVolume, toggleFullscreen } from './menuControls.ts'
+import { initIcons } from './icons.ts'
 import { entryGuide, mountEntryGuide } from './entryGuide.ts'
 
 // Let visitors explore the guide or open the independent night scene
@@ -23,6 +24,8 @@ function choose(event: MouseEvent) {
   const button = (event.target as Element).closest<HTMLButtonElement>('button[data-action]')
   const action = button?.dataset.action
   if (!action) return
+  if (action === 'full') return void toggleFullscreen()
+  if (action === 'sound' && button) return coverVolume(button, true)
   if (action === 'entry') {
     document.getElementById('inner')!.innerHTML = entryGuide()
     dialog.showModal()
@@ -91,6 +94,7 @@ if (staticCover) {
   const motion = home.querySelector<HTMLButtonElement>('[data-action="motion"]')!
   motion.dataset.icon = 'play'
   motion.setAttribute('aria-label', 'Animation abspielen')
+  coverVolume(home.querySelector<HTMLButtonElement>('[data-action="sound"]')!)
   initIcons()
   home.classList.add('preparing')
   busy.hidden = true
@@ -120,18 +124,13 @@ else {
       .then(({ returnMenu }) => {
         // A tap during this download hands control to the full tour.
         if (started) return
-        const { label, count, sound } = returnMenu()
+        const { label, count } = returnMenu()
         if (label !== undefined) {
           const resume = document.getElementById('continue')!
           resume.textContent = 'Fortsetzen · ' + label
           resume.hidden = false
         }
         document.getElementById('mission-count')!.textContent = count
-        if (!sound) {
-          const button = home.querySelector<HTMLButtonElement>('[data-action="sound"]')!
-          button.title = button.ariaLabel = 'Ton einschalten'
-          button.innerHTML = icon('mute')
-        }
       })
       .catch(() => startTourCode())
   }

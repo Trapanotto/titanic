@@ -1,4 +1,4 @@
-import { preferences, readLocal, savedView } from './preferences.ts'
+import { readLocal, savedView } from './preferences.ts'
 
 // Only identifiers are needed here. Importing the mission routes also loads
 // room geometry and the renderer. The catalogue test keeps this list in sync.
@@ -23,6 +23,5 @@ export function returnMenu() {
   return {
     label: savedView(readLocal('view'))?.label,
     count: done + ' / ' + missionIds.length,
-    sound: preferences(readLocal('settings'), false).sound,
   }
 }

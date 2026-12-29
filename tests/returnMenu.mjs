@@ -17,7 +17,7 @@ try {
   p.on('request', (r) => files.push(new URL(r.url()).pathname))
   await p.addInitScript(() => {
     Object.defineProperty(navigator, 'hardwareConcurrency', { value: 4 })
-    localStorage.setItem('titanic.1912.settings', JSON.stringify({ sound: false }))
+    localStorage.setItem('titanic.1912.settings', JSON.stringify({ sound: false, rate: 30 }))
     localStorage.setItem(
       'titanic.1912.missions',
       JSON.stringify({
@@ -45,8 +45,29 @@ try {
   await p.waitForSelector('#continue:visible')
   assert.equal(await p.textContent('#continue'), 'Fortsetzen · Morsetaste')
   assert.equal(await p.textContent('#mission-count'), '2 / 12')
-  assert.equal(await p.getAttribute('#home [data-action=sound]', 'aria-label'), 'Ton einschalten')
-  assert.ok(!files.some((url) => /assets\/(main|voyage|rockets)-|\.webp$/.test(url)))
+  const sound = p.locator('#home [data-action=sound]')
+  const settings = () => p.evaluate(() => JSON.parse(localStorage.getItem('titanic.1912.settings')))
+  assert.equal(await sound.getAttribute('aria-label'), 'Ton einschalten')
+  await sound.click()
+  assert.deepEqual(await settings(), { sound: true, rate: 30 })
+  assert.equal(await sound.getAttribute('aria-label'), 'Ton ausschalten')
+  await sound.click()
+  assert.deepEqual(await settings(), { sound: false, rate: 30 })
+  const full = p.locator('#home [data-action=full]')
+  if (phone) {
+    await p.evaluate(() =>
+      Object.defineProperty(document.documentElement, 'requestFullscreen', { value: undefined }),
+    )
+    await full.dispatchEvent('click')
+    await p.waitForSelector('#status.show')
+    assert.match(await p.textContent('#status'), /Vollbild/)
+  } else {
+    await full.click()
+    await p.waitForFunction(() => !!document.fullscreenElement, null, { timeout: 5000 })
+    await full.click()
+    await p.waitForFunction(() => !document.fullscreenElement)
+  }
+  assert.ok(!files.some((url) => /assets\/(main|voyage|rockets)-|\.webp$|\.mp3$/.test(url)))
   console.log(
     'menu bytes',
     await p.evaluate(() =>
