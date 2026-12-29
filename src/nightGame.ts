@@ -1,3 +1,4 @@
+import { soundTrial } from './nightTrial.ts'
 import { rescueClock, rescueProgress, rescueReport, rescueStart, rescueSteps } from './nightRescue.ts'
 import { telegramDesk } from './nightTelegram.ts'
 import { starCount } from './nightStars.ts'
@@ -141,6 +142,7 @@ function prepareAudio() {
     ambience[i] = audio
   }
 }
+const stopTrial = soundTrial(spatial, ambience, prepareAudio, preferences)
 function play(name: string, gain = 0.38, level = preferences.effects) {
   if (!running) return
   if (captions.checked && time >= dialogueUntil) {
@@ -732,6 +734,7 @@ function pause() {
 }
 async function begin(fresh: boolean, late = false) {
   if (loading || running) return
+  stopTrial()
   stopVoyage()
   cancelAnimationFrame(menuPadFrame)
   photoAlbum.close()
@@ -1213,6 +1216,7 @@ function renderPhoto() {
   } else photoGrid.style.inset = ''
 }
 function openPhoto() {
+  stopTrial()
   stopVoyage()
   if (!draw || game.ended || loading || photo) return
   photo = { ...lastView, resume: running }

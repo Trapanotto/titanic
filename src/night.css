@@ -1332,3 +1332,15 @@ footer {
 @media (max-width: 360px) {
   #photoTools button { padding-inline: 8px; font-size: 13px; }
 }
+#soundTrial {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: var(--line);
+}
+#soundTrial label, #trialHint { flex-basis: 100%; }
+#soundTrial :is(select, button) { flex: 1 0 auto; padding-inline: 10px; }
+#trialHint { margin: 2px 0; color: var(--gold); }
+#trialHint:empty { display: none; }
+#trialEffect:disabled { opacity: .55; }

@@ -381,6 +381,15 @@
           </details>
           <details id="nightMix">
             <summary>Lautstärke und Geräuschhinweise</summary>
+            <div id="soundTrial">
+              <label for="trialPlace">Hörprobe · 15 Sekunden</label>
+              <select id="trialPlace">
+                <option>Kabine</option><option>Bootsdeck</option><option>Rettungsboot</option>
+              </select>
+              <button id="trialPlay" aria-pressed="false">Anhören</button>
+              <button id="trialEffect" disabled>Papier</button>
+              <p id="trialHint" role="status"></p>
+            </div>
             <label for="ambientLevel">Meer, Wind und Schiff <output id="ambientValue"></output></label>
             <input type="range" id="ambientLevel" min="0" max="100" />
             <label for="actionLevel">Schritte und Aktionen <output id="actionValue"></output></label>
