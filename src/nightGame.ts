@@ -1,3 +1,4 @@
+import { postcard } from './nightPostcard.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
 import { nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
@@ -377,11 +378,15 @@ el('log').querySelector('ol')!.innerHTML = events
   .map((e) => `<li><b>${clock(e.at)}</b> ${e.title}</li>`)
   .join('')
 const photoBar = el('photoBar')
+const card = el('postcard') as HTMLCanvasElement
+const photoCard = el('photoCard') as HTMLInputElement
 const photoZoom = el('photoZoom') as HTMLInputElement
 let photo: { yaw: number; pitch: number; resume: boolean } | undefined
 function renderPhoto() {
   if (!photo) return
   draw!(game, photo.yaw, photo.pitch, time, 0, lantern, undefined, photoZoom.valueAsNumber)
+  card.hidden = !photoCard.checked
+  if (photoCard.checked) postcard(canvas, card, game)
 }
 function openPhoto() {
   if (!draw || game.ended || loading || photo) return
@@ -400,12 +405,15 @@ function closePhoto() {
   photo = undefined
   look = -1
   photoBar.hidden = true
+  card.hidden = true
+  card.width = card.height = 0
   el('overlay').hidden = false
   if (resume && !document.hidden) void begin(false)
   else el('photoOpen').focus({ preventScroll: true })
 }
 el('photoOpen').onclick = openPhoto
 el('photoBack').onclick = closePhoto
+photoCard.onchange = renderPhoto
 photoZoom.oninput = renderPhoto
 window.addEventListener('resize', () => {
   if (photo) requestAnimationFrame(renderPhoto)
@@ -415,7 +423,9 @@ el('photoSave').onclick = () => {
   renderPhoto()
   const link = document.createElement('a')
   link.download = 'Titanic-' + clock(game.minutes).replace(':', '') + '.png'
-  canvas.toBlob((blob) => {
+  const output = photoCard.checked ? card : canvas
+  const dimensions = output.width + ' × ' + output.height
+  output.toBlob((blob) => {
     if (!blob) {
       el('photoStatus').textContent = 'Foto konnte nicht erstellt werden.'
       return
@@ -423,7 +433,7 @@ el('photoSave').onclick = () => {
     link.href = URL.createObjectURL(blob)
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-    el('photoStatus').textContent = 'Foto erstellt · ' + canvas.width + ' × ' + canvas.height
+    el('photoStatus').textContent = 'Foto erstellt · ' + dimensions
   })
 }
 window.addEventListener('keydown', (e) => {

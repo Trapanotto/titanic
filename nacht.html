@@ -48,8 +48,10 @@
       <div id="stick" aria-label="Gehen"><i></i></div>
       <footer><button id="assist">Weg folgen</button><button id="skip">Zeit vor</button></footer>
     </section>
+    <canvas id="postcard" hidden aria-label="Postkarte mit Ort und Bordzeit"></canvas>
     <section id="photoBar" hidden aria-label="Fotomodus">
       <label>Zoom <input id="photoZoom" type="range" min="1" max="3" step="0.1" value="1" /></label>
+      <label class="sound"><input id="photoCard" type="checkbox" /> Postkarte</label>
       <button class="gold" id="photoSave">Foto speichern</button>
       <button id="photoBack">Zurück</button>
       <span id="photoStatus" role="status"></span>

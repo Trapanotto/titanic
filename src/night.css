@@ -507,7 +507,7 @@ footer {
   justify-content: center;
   gap: 6px;
   padding: 9px;
-  width: min(490px, 96vw);
+  width: min(560px, 96vw);
   background: var(--glass);
   border: var(--line);
   border-radius: 12px;
@@ -517,7 +517,11 @@ footer {
   align-items: center;
   gap: 6px;
 }
+#postcard {
+  pointer-events: none;
+}
 #photoZoom {
+  width: 108px;
   height: 36px;
   accent-color: var(--gold);
 }
