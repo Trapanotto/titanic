@@ -1,0 +1,51 @@
+import { webkit, chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const browser =
+  process.env.BROWSER === 'msedge' ? await chromium.launch({ channel: 'msedge' }) : await webkit.launch()
+try {
+  const p = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 393, height: 852 } })
+  const files = []
+  p.on('request', (r) => files.push(r.url()))
+  p.setDefaultTimeout(6000)
+  const url = process.env.URL || 'http://127.0.0.1:4188/'
+  await p.goto(url)
+  await p.waitForSelector('#pictureWalk')
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [393, 852],
+    [852, 393],
+    [768, 1024],
+  ]) {
+    await p.setViewportSize({ width, height })
+    for (const selector of [
+      '#pictureWalk',
+      '#quickRescue',
+      '#entryHelp',
+      '#home [data-action=tour]',
+      '#home [data-action=travel]',
+    ]) {
+      assert.ok(
+        await p.locator(selector).evaluate((e) => {
+          const r = e.getBoundingClientRect()
+          return (
+            r.height >= 44 &&
+            r.top >= 0 &&
+            r.bottom <= innerHeight &&
+            e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+          )
+        }),
+        width + ' ' + selector,
+      )
+    }
+  }
+  await p.tap('#pictureWalk')
+  await p.waitForSelector('#scene')
+  await p.tap('header a')
+  await p.tap('#quickRescue')
+  await p.waitForSelector('#map svg')
+  assert.ok(!files.some((u) => /assets\/(main|voyage|nightScene)-/.test(u)))
+  console.log('Both mobile shortcuts launch without 3D on first visit')
+} finally {
+  await browser.close()
+}

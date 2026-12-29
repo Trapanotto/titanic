@@ -42,9 +42,13 @@ const mobile = matchMedia('(hover: none) and (pointer: coarse)').matches
 if (mobile) {
   if (recoveryMode()) {
     home.querySelector('[data-action="tour"]')!.textContent = 'Rundgang · Sparmodus'
-    home.querySelector('.route')!.innerHTML =
-      '<a id="pictureWalk" href="./bilder.html">Bilderrundgang ohne 3D →</a>'
   }
+  const quick = home.querySelector<HTMLElement>('.route')!
+  quick.classList.add('quickGames')
+  quick.setAttribute('role', 'group')
+  quick.setAttribute('aria-label', 'Direkt spielen ohne 3D')
+  quick.innerHTML = `<a id="pictureWalk" href="./bilder.html">Bilderrundgang</a>
+    <a id="quickRescue" href="./rettung.html">Rettungskarte</a>`
   const motion = home.querySelector<HTMLButtonElement>('[data-action="motion"]')!
   motion.dataset.icon = 'play'
   motion.setAttribute('aria-label', 'Animation abspielen')

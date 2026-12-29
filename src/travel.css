@@ -373,26 +373,48 @@ details.journey[open] > summary::before {
   #entryPreview p { font-size: 14px; line-height: 1.4; margin-bottom: 10px; }
 }
 
-#pictureWalk {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 10px;
-  border-radius: 5px;
-  color: var(--gold);
-  background: #071623e8;
-  text-transform: none;
-  font-size: 14px;
-  letter-spacing: normal;
-  text-underline-offset: 4px;
+#home .route.quickGames {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:6px;
+  width:min(86vw,340px);
+  letter-spacing:normal;
+  text-transform:none;
 }
+#home .quickGames a {
+  display:grid;
+  place-items:center;
+  text-decoration:none;
+  min-height:48px;
+  padding:4px;
+  border:1px solid #d9b88188;
+  border-radius:6px;
+  background:#051628e8;
+  color:#ffdfab;
+  font-size:14px;
+}
+#home .quickGames a::after {
+  content:'Ohne 3D';
+  font-size:11px;
+  color:#d5e4ec;
+}
+#home .quickGames a:active {background:#35526a}
+#home .quickGames + .modes {margin-top:12px}
 #entryPreview :is(button, a) + a {
   margin-top: 8px;
   background: transparent;
   color: var(--gold);
   border: 1px solid currentColor;
 }
-@media (max-height: 700px) and (orientation: portrait), (max-height: 540px) and (orientation: landscape) {
-  #home .route:has(#pictureWalk) { display: flex; }
-  #home .title:has(#pictureWalk) h1 { display: none; }
+@media (max-height:700px) and (orientation:portrait) {
+  #home .title:has(.quickGames) {top:51%}
+  #home .quickGames + .modes {gap:6px;margin-top:6px}
+}
+@media (max-height:540px) and (orientation:landscape) {
+  #home .route.quickGames {width:clamp(215px,40vw,300px)}
+  #home .quickGames a {font-size:12px;min-height:44px}
+  #home .quickGames + .modes {margin-top:5px}
+}
+@media (max-height:420px) and (orientation:landscape) {
+  #home .title:has(.quickGames) {top:50%}
 }
