@@ -611,10 +611,12 @@ function pause() {
     .querySelectorAll('li')
     .forEach((li, i) => (li.style.opacity = events[i].at <= game.minutes ? '1' : '.6'))
   el(game.ended ? 'again' : 'resume').focus({ preventScroll: true })
+  listenPausedPad()
 }
 async function begin(fresh: boolean, late = false) {
   if (loading || running) return
   stopVoyage()
+  cancelAnimationFrame(menuPadFrame)
   if (fresh) {
     game = new Night(Number(pace.value), late)
     if ((el('escort') as HTMLInputElement).checked) game.escort = 'waiting'
@@ -999,7 +1001,10 @@ function closePhoto() {
   card.width = card.height = 0
   el('overlay').hidden = false
   if (resume && !document.hidden) void begin(false)
-  else el('photoOpen').focus({ preventScroll: true })
+  else {
+    listenPausedPad()
+    el('photoOpen').focus({ preventScroll: true })
+  }
 }
 el('photoOpen').onclick = openPhoto
 el('photoBack').onclick = closePhoto
@@ -1396,8 +1401,63 @@ canvas.onlostpointercapture = () => {
 }
 const key = (name: string) => Number(keys.has(name))
 const pad = new NightPad()
-function controller() {
+let menuPadFrame = 0
+function showPadPanel(panel: HTMLDetailsElement) {
+  if (panel.hidden) return
+  const other = panel === plan ? journal : plan
+  other.open = false
+  panel.open = true
+  panel.querySelector('summary')!.focus({ preventScroll: true })
+  panel.scrollIntoView({ block: 'start' })
+}
+function listenPausedPad() {
+  cancelAnimationFrame(menuPadFrame)
+  if (
+    !pad.connected ||
+    running ||
+    game.ended ||
+    document.hidden ||
+    !document.hasFocus() ||
+    el('overlay').hidden
+  )
+    return
+  menuPadFrame = requestAnimationFrame(() => {
+    if (running || loading || document.hidden || !document.hasFocus() || el('overlay').hidden) return
+    pad.poll()
+    if (pad.hit(9) || pad.hit(1)) return void begin(false)
+    if (pad.hit(12)) showPadPanel(plan)
+    else if (pad.hit(13)) showPadPanel(journal)
+    else if (journal.open) {
+      if (pad.hit(14)) voyagePrev.click()
+      if (pad.hit(15)) voyageNext.click()
+      if (pad.hit(0)) voyagePlay.click()
+    } else if (plan.open && !el('forecast').hidden) {
+      const direction = Number(pad.hit(15)) - Number(pad.hit(14))
+      if (direction) {
+        mapTime.valueAsNumber += direction * 5
+        drawPlan()
+      }
+    }
+    listenPausedPad()
+  })
+}
+function reconnectPad() {
+  if (running || loading || game.ended || el('resume').hidden || el('overlay').hidden) return
+  pad.reset()
   pad.poll()
+  listenPausedPad()
+}
+window.addEventListener('gamepadconnected', reconnectPad)
+window.addEventListener('focus', reconnectPad)
+function controller() {
+  const used = pad.used
+  pad.poll()
+  if (used && !pad.connected) return pause()
+  if (pad.hit(12) || pad.hit(13)) {
+    pause()
+    showPadPanel(pad.hit(12) ? plan : journal)
+    return
+  }
   if (pad.hit(9)) return pause()
   if (message) {
     if (pad.hit(1)) el('cancelMark').click()

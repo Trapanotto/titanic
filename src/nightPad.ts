@@ -8,10 +8,15 @@ export class NightPad {
   private held = 0
   private pressed = 0
   private blocked = false
+  used = false
+  get connected() {
+    return this.index >= 0
+  }
   move = neutral
   look = neutral
 
   reset() {
+    this.used = false
     this.index = -1
     this.held = this.pressed = 0
     this.move = this.look = neutral
@@ -38,6 +43,8 @@ export class NightPad {
     let mask = 0
     for (let i = 0; i < Math.min(16, pad.buttons.length); i++) if (pad.buttons[i].pressed) mask |= 1 << i
     this.pressed = this.index === pad.index ? mask & ~this.held : 0
+    if (this.index !== pad.index) this.used = false
+    if (this.pressed || this.move.x || this.move.y || this.look.x || this.look.y) this.used = true
     this.index = pad.index
     this.held = mask
   }
