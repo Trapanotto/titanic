@@ -1,5 +1,10 @@
 import { area, clock, type Night } from './night.ts'
 
+export function postcardInsets(w: number, h: number) {
+  const unit = Math.min(w, h) / 360
+  return { unit, edge: 9 * unit, band: 62 * unit }
+}
+
 // Compose the preview and download on the same surface. No extra render
 // target is allocated during normal play.
 export function postcard(source: HTMLCanvasElement, card: HTMLCanvasElement, game: Night, morning = false) {
@@ -7,9 +12,7 @@ export function postcard(source: HTMLCanvasElement, card: HTMLCanvasElement, gam
   if (card.width !== w) card.width = w
   if (card.height !== h) card.height = h
   const ctx = card.getContext('2d')!
-  const unit = Math.min(w, h) / 360
-  const edge = 9 * unit
-  const band = 62 * unit
+  const { unit, edge, band } = postcardInsets(w, h)
   ctx.save()
   ctx.fillStyle = '#f4e5c6'
   ctx.fillRect(0, 0, w, h)

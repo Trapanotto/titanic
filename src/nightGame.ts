@@ -14,7 +14,7 @@ import { NightReplay } from './nightReplay.ts'
 import { nightControls, stickInput } from './nightControls.ts'
 import { NightQuality, nightMode } from './nightQuality.ts'
 import { NightCues, nightLevels, soundCaption } from './nightAudio.ts'
-import { postcard } from './nightPostcard.ts'
+import { postcard, postcardInsets } from './nightPostcard.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
 import { boatOptions, forecastNight, nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
@@ -1182,11 +1182,35 @@ photoLines.onclick = () => {
   photoLines.setAttribute('aria-pressed', String(!photoGrid.hidden))
 }
 let photo: { yaw: number; pitch: number; resume: boolean } | undefined
+const photoReset = el('photoReset')
+photoReset.onclick = () => {
+  if (!photo) return
+  photo.yaw = lastView.yaw
+  photo.pitch = lastView.pitch
+  photoZoom.value = '1'
+  renderPhoto()
+}
+let pendingPhoto = 0
+function queuePhoto() {
+  if (!pendingPhoto)
+    pendingPhoto = requestAnimationFrame(() => {
+      pendingPhoto = 0
+      renderPhoto()
+    })
+}
 function renderPhoto() {
   if (!photo) return
   draw!(game, photo.yaw, photo.pitch, time, 0, lantern, undefined, photoZoom.valueAsNumber)
   card.hidden = !photoCard.checked
-  if (photoCard.checked) postcard(canvas, card, game)
+  const zoom = photoZoom.value.replace('.', ',') + '×'
+  label('photoReset', '↺ ' + zoom)
+  photoReset.setAttribute('aria-label', 'Blick und Zoom zurücksetzen · Aktuell ' + zoom)
+  if (photoCard.checked) {
+    postcard(canvas, card, game)
+    const { edge, band } = postcardInsets(card.width, card.height)
+    const y = 100 / card.height
+    photoGrid.style.inset = band * y + '% ' + (edge * 100) / card.width + '% ' + edge * y + '%'
+  } else photoGrid.style.inset = ''
 }
 function openPhoto() {
   stopVoyage()
@@ -1207,6 +1231,8 @@ function closePhoto() {
   photo = undefined
   look = -1
   photoTouches.clear()
+  cancelAnimationFrame(pendingPhoto)
+  pendingPhoto = 0
   photoTools.hidden = photoGrid.hidden = true
   photoLines.setAttribute('aria-pressed', 'false')
   photoBar.hidden = true
@@ -1222,9 +1248,9 @@ function closePhoto() {
 el('photoOpen').onclick = openPhoto
 el('photoBack').onclick = closePhoto
 photoCard.onchange = renderPhoto
-photoZoom.oninput = renderPhoto
+photoZoom.oninput = queuePhoto
 window.addEventListener('resize', () => {
-  if (photo) requestAnimationFrame(renderPhoto)
+  if (photo) queuePhoto()
 })
 const photoKeep = el('photoKeep') as HTMLButtonElement
 photoKeep.onclick = async () => {
@@ -1460,6 +1486,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (photo) {
     if (e.code === 'Escape') closePhoto()
+    else if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Digit0') photoReset.click()
     else if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyH') photoFold.click()
     else if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyG') photoLines.click()
     else if (e.target !== photoZoom && e.code.startsWith('Arrow')) {
@@ -1636,7 +1663,7 @@ canvas.onpointermove = (e) => {
     if (photoTouches.size === 2) {
       const zoom = photoZoom.valueAsNumber
       photoZoom.valueAsNumber = clamp(pinchDistance() * pinchScale, 1, 3)
-      if (zoom !== photoZoom.valueAsNumber) renderPhoto()
+      if (zoom !== photoZoom.valueAsNumber) queuePhoto()
       return
     }
   }
@@ -1653,7 +1680,7 @@ canvas.onpointermove = (e) => {
   } else if (photo) {
     photo.yaw -= dx / photoZoom.valueAsNumber
     photo.pitch = clamp(photo.pitch - dy / photoZoom.valueAsNumber, -1.5, 1.5)
-    renderPhoto()
+    queuePhoto()
   } else if (optics) {
     optics.yaw -= dx / optics.zoom
     optics.pitch = clamp(optics.pitch - dy / optics.zoom, -1.5, 1.5)
