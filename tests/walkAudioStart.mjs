@@ -61,10 +61,18 @@ try {
     if (interrupt) {
       await page.waitForFunction(() => window.metrics.decoded >= 3)
       assert.equal(await page.evaluate(() => window.metrics.started.length), 3)
+      // Returning to a visible tab must not override an explicit mute.
+      const sound = page.locator('#hud [data-action=sound]').first()
+      await sound.dispatchEvent('click')
+      assert.equal(await sound.getAttribute('aria-label'), 'Ton einschalten')
       await page.evaluate(() => {
         delete document.hidden
         document.dispatchEvent(new Event('visibilitychange'))
       })
+      await page.evaluate(() => new Promise(requestAnimationFrame))
+      assert.equal(await page.evaluate(() => window.metrics.started.length), 3)
+      await sound.dispatchEvent('click')
+      assert.equal(await sound.getAttribute('aria-label'), 'Ton ausschalten')
     }
     await page.waitForFunction((count) => window.drawn && window.metrics.decoded >= count, effects.length)
     const data = await page.evaluate(() => window.metrics)
