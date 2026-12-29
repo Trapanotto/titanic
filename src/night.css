@@ -1451,3 +1451,14 @@ footer {
 }
 #routeBlocked strong { color: var(--gold); }
 #routeBlocked p { margin: 0 0 4px; }
+
+#souvenir {
+  padding-block: 14px;
+  margin: 14px 0;
+  border-block: var(--line);
+}
+#souvenir p { margin: 6px 0 12px; }
+#pickPhoto[aria-pressed="true"], #sheetDownload { color: var(--gold); }
+#pickCount { margin-left: 8px; }
+#sheetPreview { width: 100%; display: block; margin-top: 12px; }
+#sheetDownload { display: block; padding: 12px 0; }

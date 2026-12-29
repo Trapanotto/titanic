@@ -84,6 +84,47 @@ export function nightAlbum() {
   let index = 0,
     revision = 0,
     url = ''
+  const picked = new Map<IDBValidKey, Picture>()
+  const pick = el('pickPhoto') as HTMLButtonElement
+  const preview = el('sheetPreview') as HTMLImageElement
+  const sheet = el('sheetDownload') as HTMLAnchorElement
+  const count = el('pickCount')
+  let currentPhoto: Picture | undefined
+  let generation = 0
+  function updatePicker() {
+    const chosen = picked.has(keys[index])
+    pick.disabled = !currentPhoto || (!chosen && picked.size === 3)
+    pick.setAttribute('aria-pressed', String(chosen))
+    pick.textContent = chosen ? 'Aus Auswahl nehmen' : 'Foto wählen'
+  }
+  function clearSheet() {
+    generation++
+    if (sheet.href) URL.revokeObjectURL(sheet.href)
+    preview.hidden = sheet.hidden = true
+    preview.removeAttribute('src')
+    sheet.removeAttribute('href')
+    count.textContent = picked.size + ' / 3'
+  }
+  pick.onclick = async () => {
+    if (!currentPhoto) return
+    const key = keys[index]
+    if (picked.has(key)) picked.delete(key)
+    else picked.set(key, currentPhoto)
+    updatePicker()
+    clearSheet()
+    if (!picked.size) return
+    const token = generation
+    try {
+      const { souvenir } = await import('./nightTriptych.ts')
+      if (token !== generation) return
+      const blob = await souvenir([...picked.values()])
+      if (token !== generation) return
+      preview.src = sheet.href = URL.createObjectURL(blob)
+      preview.hidden = sheet.hidden = false
+    } catch {
+      if (token === generation) count.textContent = 'Vorschau nicht verfügbar.'
+    }
+  }
   const zip = el('albumZip') as HTMLButtonElement
   const archiveStatus = el('archiveStatus')
   let job: AbortController | undefined
@@ -127,6 +168,9 @@ export function nightAlbum() {
     }
   }
   function clear() {
+    picked.clear()
+    currentPhoto = undefined
+    clearSheet()
     job?.abort()
     job = undefined
     zip.textContent = 'Alle Bilder als ZIP speichern'
@@ -143,6 +187,7 @@ export function nightAlbum() {
     // Keep the previous frame in place until the next blob arrives. This
     // preserves the scroll position and keyboard focus in the inline album.
     const current = ++revision
+    pick.disabled = true
     status.textContent = 'Album wird geöffnet …'
     try {
       if (reload) {
@@ -161,6 +206,8 @@ export function nightAlbum() {
       url = URL.createObjectURL(picture.blob)
       if (previous) URL.revokeObjectURL(previous)
       index = target
+      currentPhoto = picture
+      updatePicker()
       image.src = download.href = url
       image.alt = picture.title
       download.download = 'Titanic-Album-' + keys[index] + '.png'
