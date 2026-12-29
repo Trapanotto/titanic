@@ -54,12 +54,15 @@ export function pictureDining(open: HTMLElement) {
       return false
     }
   }
-  function draw() {
+  function save() {
     try {
       sessionStorage.setItem(key, JSON.stringify({ dessert, plan, swaps, history, solved }))
     } catch {
       // Keep playing in memory when session storage is blocked.
     }
+  }
+  function draw(changed = true) {
+    if (changed) save()
     places.forEach((button, i) => {
       button.textContent = plan[i]
       button.setAttribute('aria-pressed', String(selected === i))
@@ -69,7 +72,7 @@ export function pictureDining(open: HTMLElement) {
       )
       button.disabled = solved
     })
-    list.forEach((li) => li.classList.remove('miss'))
+    if (changed) list.forEach((li) => li.classList.remove('miss'))
     check.textContent = solved ? (dessert ? 'Noch mal' : 'Dessert') : 'Prüfen'
     undo.disabled = solved || !history.length
     status.textContent = solved
@@ -94,6 +97,7 @@ export function pictureDining(open: HTMLElement) {
   }
   places.forEach((button, i) => {
     button.onclick = () => {
+      const changed = selected !== -1 && selected !== i
       if (selected === -1) selected = i
       else {
         if (selected !== i) {
@@ -104,7 +108,7 @@ export function pictureDining(open: HTMLElement) {
         }
         selected = -1
       }
-      draw()
+      draw(changed)
     }
   })
   undo.onclick = () => {
