@@ -45,6 +45,13 @@ export function bridgeLight() {
     new T.MeshBasicMaterial({ color: 0xfff4bc, fog: false }),
   )
   lamp.position.set(-3.6, 1.93, 0.85)
+  const halo = lampHalo()
+  halo.position.z = 0.25
+  lamp.add(halo)
+  return { lamp, halo }
+}
+
+export function lampHalo() {
   const image = document.createElement('canvas')
   image.width = image.height = 128
   const ctx = image.getContext('2d')!
@@ -64,7 +71,5 @@ export function bridgeLight() {
       blending: T.AdditiveBlending,
     }),
   )
-  halo.position.z = 0.25
-  lamp.add(halo)
-  return { lamp, halo }
+  return halo
 }

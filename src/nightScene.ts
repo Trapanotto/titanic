@@ -243,6 +243,7 @@ function ocean(scene: T.Scene) {
   const uniforms = {
     t: { value: 0 },
     beam: { value: new T.Vector3() },
+    boatLights: { value: [new T.Vector4(), new T.Vector4()] },
     power: { value: 1 },
     dawn: { value: -1 },
     bergs: { value: iceBounds },
@@ -330,6 +331,7 @@ function ocean(scene: T.Scene) {
  varying vec3 wp;
  uniform float t;
  uniform vec3 beam;
+ uniform vec4 boatLights[2];
  uniform mat4 toShip;
  uniform mat4 toBoat;
  uniform vec3 blade[2];
@@ -457,6 +459,19 @@ function ocean(scene: T.Scene) {
      col=mix(col,vec3(.11,.25,.4)*(.38+dawn),mask*.66);
    }
    col=mix(col,sky,smoothstep(65.,240.,distance(cameraPosition,wp)));
+ }
+ // Only shade a small patch beneath each lantern near the waterline.
+ if(!inside && r.y>0.) {
+   for(int i=0;i<2;i++){
+     vec4 lamp=boatLights[i];
+     vec3 toLamp=lamp.xyz-wp;
+     float range2=dot(toLamp,toLamp);
+     if(lamp.w>0. && range2<40. && toLamp.y>0.){
+       float spec=pow(max(0.,dot(r,toLamp*inversesqrt(max(.01,range2)))),74.);
+       float glow=lamp.w*(1.-smoothstep(12.,40.,range2))/(1.+.42*range2);
+       col+=vec3(1.,.43,.11)*glow*(.042+1.4*spec);
+     }
+   }
  }
  float cone=smoothstep(.85,.98,dot(-eye,beam));
  vec3 delta=wp-cameraPosition;
@@ -797,7 +812,6 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     waves.drive.value = 0
     waves.strokePhase.value = 1
     for (const [i, { boat, ropes, s, origin, released, lamp }] of boats.entries()) {
-      lamp(t, dawn, subdued)
       if (morning) {
         boat.position.set(
           i === game.aboard ? 0 : 10,
@@ -805,6 +819,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
           i === game.aboard ? 0 : -19,
         )
         boat.rotation.set(0, i === game.aboard ? 0 : 0.45, subdued ? 0 : 0.022 * Math.sin(t * 0.7 + i))
+        lamp(t, dawn, subdued, waves.boatLights.value[i])
         for (const rope of ropes) rope.visible = false
         for (const { pivot } of sweeps) pivot.visible = false
         continue
@@ -834,6 +849,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
         }
       }
       boat.rotation.set(-trim * suspended, half * (1 - s * turn), roll * suspended, 'ZXY')
+      lamp(t, dawn, subdued, waves.boatLights.value[i])
       boat.updateMatrixWorld()
       if (rowing && !subdued && game.strokes && game.strokeAge < strokeSeconds) {
         const phase = game.strokeAge / strokeSeconds
