@@ -23,11 +23,44 @@ export function pictureClock(open: HTMLElement) {
   let state = presets[0]
   const history: Dials[] = []
   let moves = 0
-  function draw() {
+  const key = 'titanic.clockwork.v1'
+  const valid = (v: unknown): v is Dials =>
+    Array.isArray(v) && v.length === 3 && v.every((n) => Number.isInteger(n) && n >= 0 && n < 4)
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
+    if (
+      saved &&
+      Number.isInteger(saved.level) &&
+      presets[saved.level] &&
+      valid(saved.state) &&
+      Number.isSafeInteger(saved.moves) &&
+      saved.moves >= 0 &&
+      Array.isArray(saved.history) &&
+      saved.history.length <= Math.min(saved.moves, 50) &&
+      saved.history.every(valid)
+    ) {
+      level = saved.level
+      state = saved.state
+      moves = saved.moves
+      history.push(...saved.history)
+    }
+  } catch {
+    // Begin at the first clock when storage is unavailable.
+  }
+  let angles = [...state]
+  function draw(direction = 0) {
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ level, state, moves, history }))
+    } catch {
+      // In-memory undo is still available.
+    }
+    get('clockFaces').classList.toggle('turning', !!direction)
+    if (!direction) angles = [...state]
     const solved = state.every((v) => v === 0)
     get('windTitle').textContent = 'Uhrwerk · ' + (level + 1) + ' / ' + presets.length
     dials.forEach((dial, i) => {
-      dial.querySelector('g')!.setAttribute('transform', 'rotate(' + state[i] * 90 + ')')
+      if (((angles[i] % 4) + 4) % 4 !== state[i]) angles[i] += direction
+      dial.querySelector('g')!.style.transform = 'rotate(' + angles[i] * 90 + 'deg)'
       dial.querySelector('output')!.textContent = String(state[i] * 3 || 12)
       dial.classList.toggle('aligned', state[i] === 0)
     })
@@ -41,7 +74,11 @@ export function pictureClock(open: HTMLElement) {
     next.textContent = level === presets.length - 1 ? 'Noch mal' : 'Weiter'
     status.textContent = solved
       ? 'Alle Zeiger auf zwölf! ' + moves + ' Drehungen.'
-      : 'Drehungen · ' + moves + ' · Jeder Schlüssel dreht seine Zeiger um eine Vierteldrehung nach rechts.'
+      : 'Drehungen · ' +
+        moves +
+        ' · Bestmöglich mit ' +
+        remaining(presets[level]).reduce((a, b) => a + b, 0) +
+        ' Zügen.'
   }
   keyButtons.forEach(
     (button, i) =>
@@ -50,7 +87,8 @@ export function pictureClock(open: HTMLElement) {
         history.push(state)
         state = wind(state, i)
         moves++
-        draw()
+        draw(1)
+        if (!next.hidden) next.focus()
       }),
   )
   undo.onclick = () => {
@@ -58,21 +96,22 @@ export function pictureClock(open: HTMLElement) {
     if (!previous) return
     state = previous
     moves--
-    draw()
+    draw(-1)
   }
   help.onclick = () => {
     const counts = remaining(state)
     const key = counts.findIndex((n) => n > 0)
     if (key < 0) return
     keyButtons[key].classList.add('suggest')
+    const total = counts.reduce((a, b) => a + b, 0)
     status.textContent =
       'Drehe Schlüssel ' +
       String.fromCharCode(65 + key) +
       ' noch ' +
       counts[key] +
-      '-mal. Insgesamt fehlen mindestens ' +
-      counts.reduce((a, b) => a + b, 0) +
-      ' Drehungen.'
+      '-mal. Minimum · ' +
+      total +
+      (total === 1 ? ' Drehung.' : ' Drehungen.')
   }
   next.onclick = () => {
     level = (level + 1) % presets.length
@@ -81,6 +120,11 @@ export function pictureClock(open: HTMLElement) {
     moves = 0
     draw()
     keyButtons[0].focus()
+  }
+  panel.onkeydown = (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+    const index = ['a', 'b', 'c'].indexOf(e.key.toLowerCase())
+    if (index !== -1) keyButtons[index].click()
   }
   get('windClose').onclick = () => panel.close()
   open.onclick = () => {
