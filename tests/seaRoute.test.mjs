@@ -47,6 +47,7 @@ test('Fog signals point to remaining lights and then the ship', () => {
 test('Currents move one extra square on a single stroke and survive replay', () => {
   const route = seaRoute([28], true)
   assert.equal(route.boat, 22)
+  assert.equal(route.canRow(28), false)
   assert.equal(route.rescued, 1)
   assert.equal(route.left, 12)
   assert.deepEqual(route.path, [28])

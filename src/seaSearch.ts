@@ -59,10 +59,13 @@ export function seaSearch(open: HTMLButtonElement) {
       story.textContent = 'Das Schiff ist zu weit entfernt. Nimm einen Zug zurück.'
       return
     }
+    const offset = route.drift(advice.next)
+    const landing = offset ? ' → ' + coordinate(advice.next + offset) : ''
     tiles[advice.next].classList.add('hint')
     story.textContent =
       'Rudere nach ' +
       coordinate(advice.next) +
+      landing +
       '. Ziel in ' +
       advice.distance +
       (advice.distance === 1 ? ' Zug' : ' Zügen') +
@@ -78,9 +81,34 @@ export function seaSearch(open: HTMLButtonElement) {
   })
   function row(index: number) {
     if (!route.canRow(index)) return
+    const start = route.boat
     const before = route.rescued
     route = seaRoute([...route.path, index], route.current)
     draw(route.rescued > before)
+    if (route.boat !== index && route.left && !route.arrived) {
+      const story = dialog.querySelector('#seaStory')!
+      story.textContent =
+        'Die Strömung trägt dich von ' +
+        coordinate(index) +
+        ' nach ' +
+        coordinate(route.boat) +
+        '.' +
+        (route.rescued > before ? ' Eine Person steigt zu.' : '')
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const destination = tiles[route.boat]
+    const icon = destination.querySelector('svg')
+    if (!icon?.animate) return
+    const steps = route.boat === index ? [start, index] : [start, index, route.boat]
+    const frames = steps.map((i) => ({
+      transform:
+        'translate(' +
+        (tiles[i].offsetLeft - destination.offsetLeft) +
+        'px,' +
+        (tiles[i].offsetTop - destination.offsetTop) +
+        'px)',
+    }))
+    icon.animate(frames, { duration: steps.length === 3 ? 400 : 180, easing: 'ease-in-out' })
   }
   function draw(saved = false) {
     const { left, arrived, rescued, path } = route
@@ -125,7 +153,7 @@ export function seaSearch(open: HTMLButtonElement) {
               ? 'Alle sind im Boot. Lausche dem Nebelhorn des Schiffs.'
               : 'Im Nebel siehst du nur nahe Lichter. „Lauschen“ zeigt die Richtung zum nächsten Signal.'
             : 'Rette möglichst viele Menschen und erreiche das Schiff, bevor deine Kraft nachlässt.'
-    if (route.current && !arrived && left && !saved) {
+    if (route.current && !arrived && left && !saved && rescued < 3) {
       dialog.querySelector('#seaStory')!.textContent =
         'Pfeile tragen dich ein Feld weiter, ohne Kraft zu kosten. Rette drei Menschen und erreiche das Schiff.'
     }
@@ -137,9 +165,20 @@ export function seaSearch(open: HTMLButtonElement) {
       tile.disabled = !route.canRow(i)
       const arrow = arrows.get(route.drift(i) ?? 0)
       if (arrow) {
+        const landing = coordinate(i + route.drift(i)!)
+        const blocked = i + route.drift(i)! === route.boat
         tile.dataset.kind = 'current'
         tile.textContent = arrow[0]
-        tile.setAttribute('aria-label', 'Strömung nach ' + arrow[1] + ' · ' + coordinate(i))
+        tile.setAttribute(
+          'aria-label',
+          'Strömung nach ' +
+            arrow[1] +
+            ' · ' +
+            coordinate(i) +
+            ' bis ' +
+            landing +
+            (blocked ? ' · führt zurück zum Boot' : ''),
+        )
         return
       }
       if (kind === 'boat' || kind === 'ship') {

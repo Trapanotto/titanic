@@ -36,8 +36,11 @@
     #seaChart {color:#93e0d6}
     #sea [data-kind=ship] {color:#fff}
     #search svg {width:1.5em;height:1.5em;vertical-align:middle;fill:currentColor}
+    #sea button[data-kind=boat] {position:relative;z-index:1;pointer-events:none;overflow:visible}
+    #sea button[data-kind=boat] svg {background:#edc588;border-radius:50%}
+    #sea button[data-kind=current]:enabled {outline:2px solid #91e6df;outline-offset:-2px}
     #sea button svg {display:block;width:80%;height:auto;margin:auto}
-    #sea button.hint {background:#edc588;color:#081926;outline:2px solid #fff;outline-offset:-3px}
+    #sea button.hint:enabled {background:#edc588;color:#081926;outline:2px solid #fff;outline-offset:-3px}
     #sea button:disabled {opacity:1;cursor:default}
     #search footer {display:flex;gap:6px}
     #search footer button {font-size:14px;padding:4px}

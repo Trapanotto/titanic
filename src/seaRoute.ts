@@ -27,7 +27,14 @@ export function seaRoute(history: number[], current = false) {
   function adjacent(target: number) {
     const dx = Math.abs((target % columns) - (boat % columns))
     const dy = Math.abs(Math.floor(target / columns) - Math.floor(boat / columns))
-    return Number.isInteger(target) && target >= 0 && target < cells && dx + dy === 1 && !ice.includes(target)
+    return (
+      Number.isInteger(target) &&
+      target >= 0 &&
+      target < cells &&
+      dx + dy === 1 &&
+      !ice.includes(target) &&
+      target + (drift.get(target) ?? 0) !== boat
+    )
   }
   for (const target of history) {
     if (boat === ship || path.length === limit || !adjacent(target)) break
