@@ -44,6 +44,7 @@ try {
   if (process.env.ENTRY_FRAME) await page.screenshot({ path: process.env.ENTRY_FRAME })
   await page.tap('[data-interest=travel]')
   await page.tap('#entryPreview button')
+  await page.waitForSelector('.roles button:visible')
   assert.equal(await page.locator('.roles button').count(), 4)
   await page.tap('dialog .close')
   await page.setViewportSize({ width: 740, height: 360 })

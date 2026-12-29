@@ -77,6 +77,21 @@ try {
     }
     return p
   }
+  const freshPhone = await browser.newPage({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  })
+  const requested = []
+  freshPhone.on('request', (request) => requested.push(new URL(request.url()).pathname))
+  await freshPhone.goto(url)
+  await freshPhone.tap('#entryHelp')
+  await freshPhone.tap('[data-interest=night]')
+  await freshPhone.tap('#entryPreview a')
+  await freshPhone.waitForSelector('#late:visible')
+  assert.ok(!requested.some((path) => /\/assets\/(main|voyage)-/.test(path)))
+  await freshPhone.close()
+  console.log('Direct mobile night entry skips both tour modules')
   // A cold connection can leave the big tour module outstanding. The guide
   // and the night link must remain usable, and an early tap must be kept.
   const phone = await fresh(true)

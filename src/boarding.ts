@@ -17,6 +17,7 @@ const home = document.getElementById('home')!
 const busy = document.getElementById('busy')!
 const dialog = document.querySelector('dialog')!
 let pending: string | undefined
+let started = false
 function choose(event: MouseEvent) {
   const button = (event.target as Element).closest<HTMLButtonElement>('button[data-action]')
   const action = button?.dataset.action
@@ -33,9 +34,11 @@ function choose(event: MouseEvent) {
     document.getElementById('loadingStage')!.textContent = 'Auswahl wird geöffnet …'
     document.getElementById('progress')!.removeAttribute('value')
     document.getElementById('percent')!.hidden = true
+    startTourCode()
   }
 }
-if (matchMedia('(hover: none) and (pointer: coarse)').matches) {
+const mobile = matchMedia('(hover: none) and (pointer: coarse)').matches
+if (mobile) {
   const motion = home.querySelector<HTMLButtonElement>('[data-action="motion"]')!
   motion.dataset.icon = 'play'
   motion.setAttribute('aria-label', 'Animation abspielen')
@@ -44,21 +47,40 @@ if (matchMedia('(hover: none) and (pointer: coarse)').matches) {
   busy.hidden = true
   document.addEventListener('click', choose)
 }
-import('./main.ts')
-  .then(({ act }) => {
-    document.removeEventListener('click', choose)
-    if (pending) {
-      document.getElementById('percent')!.hidden = false
-      document.getElementById('progress')!.setAttribute('value', '0')
-      act(pending)
-    }
-  })
-  .catch(() => {
-    document.removeEventListener('click', choose)
-    busy.hidden = false
-    busy.textContent = 'Die Reise konnte nicht geladen werden. '
-    const retry = document.createElement('button')
-    retry.textContent = 'Erneut versuchen'
-    retry.onclick = () => location.reload()
-    busy.append(retry)
-  })
+// Returning visitors need their saved destination, options and mission counts.
+// New visitors can read the guide or go straight to the night without ever
+// fetching the tour's JavaScript, even on a slow connection.
+function hasTourData() {
+  try {
+    return ['view', 'missions', 'settings'].some(
+      (key) => localStorage.getItem('titanic.1912.' + key) !== null,
+    )
+  } catch {
+    return false
+  }
+}
+if (!mobile || location.search || hasTourData()) startTourCode()
+else home.classList.add('sailing')
+
+function startTourCode() {
+  if (started) return
+  started = true
+  import('./main.ts')
+    .then(({ act }) => {
+      document.removeEventListener('click', choose)
+      if (pending) {
+        document.getElementById('percent')!.hidden = false
+        document.getElementById('progress')!.setAttribute('value', '0')
+        act(pending)
+      }
+    })
+    .catch(() => {
+      document.removeEventListener('click', choose)
+      busy.hidden = false
+      busy.textContent = 'Die Reise konnte nicht geladen werden. '
+      const retry = document.createElement('button')
+      retry.textContent = 'Erneut versuchen'
+      retry.onclick = () => location.reload()
+      busy.append(retry)
+    })
+}
