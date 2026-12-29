@@ -153,3 +153,19 @@ test('Nora can be collected and reunited on both routes with the letter mission'
     assert.equal(restoreNight({ ...nightSave(n, view), escort: 'together' }), undefined)
   }
 })
+
+test('Nora keeps the same gap at different frame rates and resumes on the stairs', () => {
+  for (const frames of [30, 60, 144]) {
+    const n = new Night()
+    n.escort = 'waiting'
+    n.bell = n.jacket = true
+    n.player = { x: -1, z: 2 }
+    n.act()
+    for (let i = 0; i < frames * 4; i++) n.move(0, -2 / frames)
+    assert.ok(Math.abs(n.trail[0].z - n.player.z - 1.35) < 0.06)
+    const saved = nightSave(n, view)
+    assert.deepEqual(restoreNight(saved).game.trail, n.trail)
+    saved.trail = [{ x: 1, z: 12 }]
+    assert.deepEqual(restoreNight(saved).game.trail, [n.player])
+  }
+})

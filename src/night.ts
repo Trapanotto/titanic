@@ -15,6 +15,7 @@ export function clock(min: number) {
   return [Math.floor(m / 60), m % 60].map((n) => String(n).padStart(2, '0')).join(':')
 }
 export const deck = 3.1
+export const trailLength = 14
 export const strokeCount = 6
 export const strokeSeconds = 1.4
 export const launches = [65, 145]
@@ -100,6 +101,7 @@ export class Night {
   player = { x: 0, z: 11.2 }
   letter: 'off' | 'desk' | 'carried' | 'delivered' = 'off'
   postscript: 'none' | 'song' | 'garden' = 'none'
+  trail: Point[] = []
   escort: 'off' | 'waiting' | 'together' | 'reunited' = 'off'
   jacket = false
   bell = false
@@ -177,6 +179,22 @@ export class Night {
     else if (this.minutes >= 160) this.ended = '02:20 · Ende der Überfahrt'
     else if (this.aboard < 0 && this.water >= 1.48) this.ended = 'Der Weg steht unter Wasser'
   }
+  // Sample the route by distance rather than frame count so Nora stays about
+  // one stride behind on slow phones and high-refresh displays alike.
+  private follow() {
+    const last = this.trail.at(-1)
+    if (!last) {
+      this.trail.push({ ...this.player })
+      return
+    }
+    const dx = this.player.x - last.x,
+      dz = this.player.z - last.z
+    const distance = Math.hypot(dx, dz)
+    for (let at = 0.1; at <= distance; at += 0.1) {
+      this.trail.push({ x: last.x + (dx * at) / distance, z: last.z + (dz * at) / distance })
+      if (this.trail.length > trailLength) this.trail.shift()
+    }
+  }
   move(dx: number, dz: number) {
     if (this.ended || this.aboard >= 0) return
     const p = this.player
@@ -189,6 +207,7 @@ export class Night {
         depth({ x: xx, z: zz }, this.minutes) <= Math.max(wadingLimit, this.water + 0.0001)
       if (pass(x + dx / parts, z)) p.x += dx / parts
       if (pass(p.x, z + dz / parts)) p.z += dz / parts
+      if (this.escort === 'together') this.follow()
     }
     if (startedBelow && p.z <= -10.3) this.remember('deck')
   }
@@ -288,6 +307,8 @@ export class Night {
       this.remember('letter')
     } else if (this.escort === 'waiting' && this.bell) {
       this.escort = 'together'
+      this.trail = [{ x: -1.42, z: 2 }]
+      this.follow()
       this.remember('nora')
     } else if (!this.bell && this.player.z > -1.2) {
       this.bell = true
@@ -295,6 +316,7 @@ export class Night {
     } else if (!this.mustered) {
       if (this.escort === 'together') {
         this.escort = 'reunited'
+        this.trail = []
         this.remember('reunion')
       }
       this.mustered = true

@@ -312,7 +312,6 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   brother.add(scarf)
   brother.position.set(0.55, deck, -17)
   ship.add(nora, brother)
-  const trail: T.Vector3[] = []
   function escort(game: Night, walk: number) {
     if (game.escort === 'off') {
       nora.visible = brother.visible = false
@@ -324,13 +323,8 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     brother.visible = Math.hypot(x - 0.55, z + 17) > 0.55
     brother.rotation.y = met ? -half : Math.atan2(x - 0.55, z + 17)
     if (together) {
-      const last = trail.at(-1)
-      if (!last || Math.hypot(last.x - x, last.z - z) > 0.085) trail.push(new T.Vector3(x, floor(z), z))
-      if (trail.length > 16) trail.shift()
-      if (trail.length === 16) {
-        nora.position.copy(trail[0])
-        nora.position.y += 0.026 * Math.abs(Math.sin(walk))
-      }
+      const point = game.trail[0] ?? game.player
+      nora.position.set(point.x, floor(point.z) + 0.026 * Math.abs(Math.sin(walk)), point.z)
     } else if (met) nora.position.set(-0.32, deck, -17)
     else nora.position.set(-1.42, 0, 2)
     nora.rotation.y = met ? half : Math.atan2(x - nora.position.x, z - nora.position.z)

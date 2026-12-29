@@ -12,7 +12,11 @@ import {
 } from './night.ts'
 
 function copyNight(game: Night) {
-  return Object.assign(new Night(), game, { player: { ...game.player }, journal: [...game.journal] })
+  return Object.assign(new Night(), game, {
+    player: { ...game.player },
+    journal: [...game.journal],
+    trail: [...game.trail],
+  })
 }
 
 // Forecast from a stationary player's perspective. Never move the real

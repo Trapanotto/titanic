@@ -291,7 +291,9 @@ function pause() {
     note.id = 'escortNote'
     note.textContent =
       game.escort === 'waiting'
-        ? 'Nora wartet vor A 20 auf Hilfe. Läute zuerst die Glocke.'
+        ? game.bell
+          ? 'Nora wartet links vor A 20 auf dich.'
+          : 'Nora wartet vor A 20 auf Hilfe. Läute zuerst die Glocke.'
         : game.escort === 'together'
           ? 'Nora folgt dir. Ihr Bruder wartet am Sammelpunkt.'
           : 'Am Sammelpunkt erkennt Nora den roten Schal ihres Bruders. „Da bist du ja!“ Sie nimmt ihn in den Arm. Die Gruppe ist angemeldet.'
@@ -381,6 +383,7 @@ function interact() {
   if (!running || !game.target.action) return
   watchingSince = undefined
   const letter = game.letter,
+    escort = game.escort,
     warned = game.bell,
     aboard = game.aboard
   game.act()
@@ -392,7 +395,13 @@ function interact() {
     sheet.scrollIntoView({ block: 'start' })
     return
   }
-  if (aboard >= 0) play('dip', 0.55)
+  if (escort !== game.escort) {
+    caption =
+      game.escort === 'together'
+        ? 'Nora „Mein Bruder trägt einen roten Schal.“'
+        : 'Nora „Da bist du ja! Danke für die Hilfe.“'
+    captionUntil = time + 4
+  } else if (aboard >= 0) play('dip', 0.55)
   else if (game.letter !== letter) play('paper', 0.45)
   else if (game.bell !== warned) play('bell', 0.48)
   else if (aboard !== game.aboard) play('creak')

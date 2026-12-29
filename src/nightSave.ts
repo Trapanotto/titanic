@@ -1,5 +1,14 @@
 import { signalDuration } from './signalTiming.ts'
-import { clear, launches, memories, Night, signalTimes, strokeCount, strokeSeconds } from './night.ts'
+import {
+  clear,
+  launches,
+  memories,
+  Night,
+  signalTimes,
+  strokeCount,
+  strokeSeconds,
+  trailLength,
+} from './night.ts'
 
 type View = { yaw: number; pitch: number; lantern: boolean }
 export function nightSave(game: Night, view: View) {
@@ -18,6 +27,7 @@ export function nightSave(game: Night, view: View) {
   return {
     version: 1,
     escort: game.escort,
+    trail: game.trail.map(({ x, z }) => ({ x, z })),
     rowing: game.rowing,
     strokes: game.strokes,
     strokeAge: game.strokeAge,
@@ -43,6 +53,7 @@ export function restoreNight(raw: unknown) {
   const {
     version,
     escort = 'off',
+    trail,
     rowing = false,
     strokes = 0,
     strokeAge = strokeSeconds,
@@ -120,6 +131,25 @@ export function restoreNight(raw: unknown) {
       if (!Number.isFinite(at) || at < (game.journal.at(-1)?.at ?? 0) || at > minutes) continue
       if (!game.journal.some((item) => item.key === key)) game.journal.push({ at, key })
     }
+  }
+  if (escort === 'together') {
+    game.trail = [{ x, z }]
+    if (
+      Array.isArray(trail) &&
+      trail.length &&
+      trail.length <= trailLength &&
+      trail.every((point, i) => {
+        const next = trail[i + 1] ?? game.player
+        return (
+          point &&
+          Number.isFinite(point.x) &&
+          Number.isFinite(point.z) &&
+          clear(point.x, point.z, 0) &&
+          Math.hypot(next.x - point.x, next.z - point.z) < 0.16
+        )
+      })
+    )
+      game.trail = trail.map(({ x, z }) => ({ x, z }))
   }
   game.advanceTo(minutes)
   if (game.ended) return
