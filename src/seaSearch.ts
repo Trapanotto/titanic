@@ -65,9 +65,7 @@ export function seaSearch(open: HTMLButtonElement) {
     tiles[advice.next].classList.add('hint')
     if (offset) tiles[advice.next + offset].classList.add('landing')
     story.textContent =
-      'Rudere nach ' +
-      coordinate(advice.next) +
-      landing +
+      (advice.next === route.boat ? 'Warte im Boot' : 'Rudere nach ' + coordinate(advice.next) + landing) +
       '. Ziel in ' +
       advice.distance +
       (advice.distance === 1 ? ' Zug' : ' Zügen') +
@@ -87,6 +85,12 @@ export function seaSearch(open: HTMLButtonElement) {
     const before = route.rescued
     route = seaRoute([...route.path, index], route.current)
     draw(route.rescued > before)
+    if (index === start) {
+      if (route.left)
+        dialog.querySelector('#seaStory')!.textContent =
+          'Du wartest einen Zug. Prüfe die neuen Öffnungen im Eis.'
+      return
+    }
     if (route.boat !== index && route.left && !route.arrived) {
       const story = dialog.querySelector('#seaStory')!
       story.textContent =
@@ -145,7 +149,17 @@ export function seaSearch(open: HTMLButtonElement) {
     hint.disabled = arrived || !left
     undo.disabled = !path.length
     dialog.querySelector('#seaStats')!.textContent =
-      left + (left === 1 ? ' Ruderschlag übrig · ' : ' Ruderschläge übrig · ') + rescued + ' / 3 gerettet'
+      left +
+      (route.current === 'tide'
+        ? left === 1
+          ? ' Zug'
+          : ' Züge'
+        : left === 1
+          ? ' Ruderschlag'
+          : ' Ruderschläge') +
+      ' übrig · ' +
+      rescued +
+      ' / 3 gerettet'
     dialog.querySelector('#seaStory')!.textContent = arrived
       ? rescued === 3
         ? 'Alle drei sind sicher an Bord. Die Besatzung reicht euch warme Decken.'
@@ -170,12 +184,14 @@ export function seaSearch(open: HTMLButtonElement) {
     }
     if (route.current === 'tide' && !arrived && left && !saved) {
       dialog.querySelector('#seaStory')!.textContent =
-        'Rette drei Menschen. Zahlen zeigen, wie viele Züge die Passage offen bleibt. × sperrt sie für einen Zug.'
+        (rescued === 3 ? 'Zum Schiff! ' : '') +
+        'Zahl = offene Züge, × = gesperrt. Tippe zum Warten auf dein Boot (1 Zug).'
     }
     tiles.forEach((tile, i) => {
       const actual = route.kind(i)
       const kind = fog && actual === 'light' && !route.canRow(i) ? 'water' : actual
       tile.classList.remove('hint', 'landing')
+      tile.removeAttribute('aria-keyshortcuts')
       tile.dataset.kind = kind
       tile.disabled = !route.canRow(i)
       const turns = route.channel(i)
@@ -212,12 +228,22 @@ export function seaSearch(open: HTMLButtonElement) {
       if (kind === 'boat' || kind === 'ship') {
         tile.innerHTML = `<svg aria-hidden="true" viewBox="0 0 32 32"><use href="#icon-${kind}"/></svg>`
       } else tile.textContent = symbols[kind][0]
-      tile.setAttribute('aria-label', symbols[kind][1] + ' · ' + coordinate(i))
+      const wait = kind === 'boat' && !tile.disabled
+      tile.setAttribute(
+        'aria-label',
+        symbols[kind][1] + ' · ' + coordinate(i) + (wait ? ' · Einen Zug warten (W)' : ''),
+      )
+      if (wait) tile.setAttribute('aria-keyshortcuts', 'w')
     })
   }
   // An occupied tile becomes disabled and Chromium can move focus to body.
   document.addEventListener('keydown', (event) => {
     if (!dialog.open || event.altKey || event.metaKey || event.ctrlKey) return
+    if (route.current === 'tide' && event.key.toLowerCase() === 'w') {
+      event.preventDefault()
+      if (!event.repeat) row(route.boat)
+      return
+    }
     const step = new Map([
       ['ArrowLeft', -1],
       ['ArrowRight', 1],

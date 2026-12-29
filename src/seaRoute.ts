@@ -47,6 +47,7 @@ export function seaRoute(history: number[], current: Chart = false) {
     return (phase + 3 - (path.length % 3)) % 3
   }
   function adjacent(target: number) {
+    if (current === 'tide' && target === boat) return true
     const dx = Math.abs((target % columns) - (boat % columns))
     const dy = Math.abs(Math.floor(target / columns) - Math.floor(boat / columns))
     return (
@@ -96,6 +97,8 @@ export function seaHint(route: ReturnType<typeof seaRoute>) {
   const queue = [route]
   const seen = new Set<string>()
   let best: typeof route | undefined
+  const steps = [-columns, 1, columns, -1]
+  if (route.current === 'tide') steps.push(0)
   for (const state of queue) {
     const key =
       (state.current === 'tide' ? (state.path.length % 3) + ':' : '') +
@@ -109,7 +112,7 @@ export function seaHint(route: ReturnType<typeof seaRoute>) {
       if (state.rescued === beacons.length) break
       continue
     }
-    for (const step of [-columns, 1, columns, -1]) {
+    for (const step of steps) {
       const next = state.boat + step
       if (state.canRow(next)) queue.push(seaRoute([...state.path, next], route.current))
     }

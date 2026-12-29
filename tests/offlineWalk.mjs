@@ -92,8 +92,8 @@ try {
       String(width),
     )
   }
-  for (const moves of [14, 11]) {
-    if (moves === 11) await board.locator('#seaChart').tap()
+  for (const moves of [14, 11, 19]) {
+    if (moves !== 14) await board.locator('#seaChart').tap()
     for (let i = 0; i < moves; i++) {
       await board.locator('#seaHint').tap()
       await board.locator('#sea .hint').tap()

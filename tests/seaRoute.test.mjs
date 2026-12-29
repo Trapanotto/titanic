@@ -68,13 +68,27 @@ test('Ice channels close for a stroke and course planning accounts for their cyc
   assert.equal(seaRoute([26, 25], 'tide').channel(25), 0)
   assert.ok(seaRoute([26, 25], 'tide').canRow(24))
   assert.equal(seaRoute([26], 'tide').canRow(20), false)
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 19; i++) {
     const hint = seaHint(r)
-    assert.equal(hint.distance, 20 - i)
+    assert.equal(hint.distance, 19 - i)
     assert.equal(hint.rescued, 3)
     assert.ok(r.canRow(hint.next))
     r = seaRoute([...r.path, hint.next], 'tide')
   }
   assert.equal(r.rescued, 3)
   assert.ok(r.arrived)
+})
+
+test('Waiting advances the ice cycle only on the third chart', () => {
+  for (const chart of [false, true]) {
+    const r = seaRoute([], chart)
+    assert.equal(r.canRow(r.boat), false)
+  }
+  const start = seaRoute([26], 'tide')
+  assert.equal(start.canRow(20), false)
+  const waited = seaRoute([26, 26], 'tide')
+  assert.equal(waited.boat, start.boat)
+  assert.equal(waited.left, start.left - 1)
+  assert.ok(waited.canRow(20))
+  assert.equal(seaRoute(Array(24).fill(27), 'tide').canRow(27), false)
 })
