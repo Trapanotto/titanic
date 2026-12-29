@@ -526,7 +526,8 @@ footer {
 #postcard {
   pointer-events: none;
 }
-#photoZoom {
+#depthValue { min-width: 48px; font-variant-numeric: tabular-nums; }
+#photoDepth, #photoZoom {
   width: 108px;
   height: 36px;
   accent-color: var(--gold);

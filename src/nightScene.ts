@@ -683,11 +683,11 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     }
     return target
   }
-  let stereoPhoto = false
+  let stereoDepth: number | undefined
   let anaglyph: AnaglyphEffect | undefined
-  function setStereoPhoto(active: boolean) {
-    stereoPhoto = active
-    if (!active) {
+  function setStereoPhoto(depth?: number) {
+    stereoDepth = depth
+    if (depth === undefined) {
       anaglyph?.dispose()
       anaglyph = undefined
     }
@@ -718,7 +718,8 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     const scale = nightRatio(devicePixelRatio, photoZoom ? 'sharp' : quality.mode, quality.level)
     // Resize once at presentation time, including when a photo rotates in eco mode.
     const resized = width !== innerWidth || heightPx !== innerHeight
-    if (resized || scale !== ratio) {
+    const bufferChanged = resized || scale !== ratio
+    if (bufferChanged) {
       width = innerWidth
       heightPx = innerHeight
       ratio = scale
@@ -992,15 +993,19 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     torch.intensity = lantern ? 26 : 0
     if (lantern) camera.getWorldDirection(waves.beam.value)
     else waves.beam.value.set(0, 0, 0)
-    if (photoZoom && stereoPhoto) {
-      if (!anaglyph || resized) {
+    if (photoZoom && stereoDepth !== undefined) {
+      if (!anaglyph || bufferChanged) {
         anaglyph?.dispose()
         anaglyph = new AnaglyphEffect(renderer, canvas.width, canvas.height)
+        // Equal luminance for both eyes keeps the warm cabin lamps visible through cyan.
+        const luma = [0.2126, 0.7152, 0.0722] as const
+        anaglyph.colorMatrixLeft.set(...luma, 0, 0, 0, 0, 0, 0)
+        anaglyph.colorMatrixRight.set(0, 0, 0, ...luma, ...luma)
       }
       // The stereo frusta use the field of view directly, without camera.zoom.
       const fov = camera.fov
       camera.fov = camera.getEffectiveFOV()
-      anaglyph.eyeSep = (0.05 * Math.min(1, camera.aspect)) / photoZoom
+      anaglyph.eyeSep = (stereoDepth * 0.05 * Math.min(1, camera.aspect)) / photoZoom
       anaglyph.planeDistance = game.aboard < 0 && game.player.z > -10 ? 2.4 : 5
       try {
         anaglyph.render(scene, camera)

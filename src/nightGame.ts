@@ -1248,6 +1248,7 @@ const photoBar = el('photoBar')
 const card = el('postcard') as HTMLCanvasElement
 const photoCard = el('photoCard') as HTMLInputElement
 const photoStereo = el('photoStereo') as HTMLInputElement
+const photoDepth = el('photoDepth') as HTMLInputElement
 const photoZoom = el('photoZoom') as HTMLInputElement
 const photoTools = el('photoTools')
 const photoGrid = el('photoGrid')
@@ -1289,7 +1290,8 @@ function queuePhoto() {
 }
 function renderPhoto() {
   if (!photo) return
-  draw!.setStereoPhoto(photoStereo.checked)
+  el('depthControl').hidden = !photoStereo.checked
+  draw!.setStereoPhoto(photoStereo.checked ? photoDepth.valueAsNumber / 100 : undefined)
   draw!(game, photo.yaw, photo.pitch, time, 0, lantern, undefined, photoZoom.valueAsNumber)
   card.hidden = !photoCard.checked
   const zoom = photoZoom.value.replace('.', ',') + '×'
@@ -1318,7 +1320,7 @@ function openPhoto() {
 }
 function closePhoto() {
   if (!photo) return
-  draw!.setStereoPhoto(false)
+  draw!.setStereoPhoto()
   photoStereo.checked = false
   const resume = photo.resume
   photo = undefined
@@ -1347,8 +1349,21 @@ photoCard.onchange = () => {
 }
 photoStereo.onchange = () => {
   if (photoStereo.checked) photoCard.checked = false
-  label('photoStatus', photoStereo.checked ? '3D-Brille · Rot links, Cyan rechts' : '')
+  if (photoStereo.checked) showDepth()
+  else label('photoStatus', '')
   renderPhoto()
+}
+function showDepth() {
+  label('depthValue', photoDepth.value + ' %')
+  label(
+    'photoStatus',
+    photoDepth.valueAsNumber ? '3D-Brille · Rot links, Cyan rechts' : 'Schwarzweiß ohne Tiefenwirkung',
+  )
+  photoDepth.setAttribute('aria-valuetext', photoDepth.value + ' Prozent')
+}
+photoDepth.oninput = () => {
+  showDepth()
+  queuePhoto()
 }
 photoZoom.oninput = queuePhoto
 window.addEventListener('resize', () => {
@@ -1368,7 +1383,13 @@ photoKeep.onclick = async () => {
       (game.minutes < 20 ? ' · 14. April · ' : ' · 15. April · ') +
       clock(game.minutes) +
       ' Uhr' +
-      (photoCard.checked ? ' · Postkarte' : photoStereo.checked ? ' · 3D Rot/Cyan' : '')
+      (photoCard.checked
+        ? ' · Postkarte'
+        : photoStereo.checked
+          ? photoDepth.valueAsNumber
+            ? ' · 3D Rot/Cyan'
+            : ' · Schwarzweiß'
+          : '')
     await photoAlbum.store(photoCard.checked ? card : canvas, title)
     if (photo === session) label('photoStatus', 'Im Fotoalbum gespeichert · Im Pausenmenü ansehen')
   } catch {
@@ -1591,7 +1612,7 @@ window.addEventListener('keydown', (e) => {
     else if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Digit0') photoReset.click()
     else if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyH') photoFold.click()
     else if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyG') photoLines.click()
-    else if (e.target !== photoZoom && e.code.startsWith('Arrow')) {
+    else if (e.target !== photoZoom && e.target !== photoDepth && e.code.startsWith('Arrow')) {
       e.preventDefault()
       const amount = 0.06 / photoZoom.valueAsNumber
       photo.yaw += (Number(e.code === 'ArrowLeft') - Number(e.code === 'ArrowRight')) * amount
