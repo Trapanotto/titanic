@@ -42,3 +42,17 @@ test('Previewing the last pre-departure chapter keeps later moments selectable',
   assert.equal(history.preview(2).status, 'Alle Boote abgelegt')
   assert.equal(history.labels.length, 3)
 })
+
+test('Repeating a chapter keeps the revised decision without a duplicate entry', () => {
+  const game = new Night()
+  game.jacket = true
+  game.letter = 'carried'
+  game.postscript = 'garden'
+  const history = new NightReplay()
+  history.record(game, view, 'Brief übergeben')
+  const revised = history.replay(0).game
+  revised.postscript = 'song'
+  history.record(revised, view, 'Brief übergeben')
+  assert.equal(history.labels.length, 1)
+  assert.equal(history.replay(0).game.postscript, 'song')
+})

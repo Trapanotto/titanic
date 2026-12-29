@@ -13,7 +13,11 @@ export class NightReplay {
     const save = nightSave(game, view)
     if (!restoreNight(save)) return
     const last = this.chapters.at(-1)
-    if (last?.title === title && Math.floor(last.save.minutes) === Math.floor(game.minutes)) return
+    if (last?.title === title && Math.floor(last.save.minutes) === Math.floor(game.minutes)) {
+      // Repeating the same action can still change the letter, gear or camera.
+      last.save = save
+      return
+    }
     this.chapters.push({ title, save })
     if (this.chapters.length > 32) this.chapters.splice(1, 1)
   }

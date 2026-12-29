@@ -24,6 +24,8 @@ Im Start- und Pausenmenü findest du **Lautstärke und Geräuschhinweise**. Dort
 
 Drücke **P** oder öffne **Pause → Fotomodus**. Die Bordzeit hält an und die Spielanzeigen verschwinden. Ziehe am Bild oder benutze die Pfeiltasten, um dich umzusehen. Mit dem Regler zoomst du bis zu dreifach heran. **Foto speichern** lädt eine PNG-Datei herunter. Mit **Postkarte** erhältst du eine Sepia-Aufnahme mit Ort, Datum und Bordzeit. **Zurück** bringt dich zum Spiel oder ins Pausenmenü. Für ein Foto der Notrakete öffne den Fotomodus während der Beobachtung.
 
+Über **Früheren Abschnitt spielen** kannst du in der Pause oder nach dem Ende zu einer Aktion oder einem Zeitsprung zurückkehren. Prüfe in der Vorschau Ort, Ausrüstung und Bootsabfahrt. **Ab hier spielen** verwirft die späteren Schritte dieser Runde. Dein manueller Spielstand bleibt erhalten. Die Abschnittsliste gilt für den geöffneten Durchlauf und beginnt nach dem Neuladen mit dem geladenen Stand. Probiere zum Beispiel vor **Brief übergeben** einen anderen Nachsatz aus.
+
 Mit **J** oder über **Pause → Mein Logbuch** siehst du deine Erlebnisse in Bordzeit. Ein weiteres **J** setzt die Reise fort. Am Ende öffnet sich das Logbuch automatisch. Über **Logbuch als Text speichern** lädst du die Einträge als Textdatei herunter. Bei älteren Spielständen beginnt das Logbuch mit dem Laden des Stands.
 
 Wähle **Nora aus A 20 begleiten** für eine fiktive Begegnung. Läute die Glocke im Gang und sprich Nora an der gegenüberliegenden Kabinentür an. Sie folgt dir die Treppe hinauf. Auf dem Fluchtplan zeigt ein rosa Punkt ihren Standort. Bring sie am Sammelpunkt zu ihrem Bruder mit dem roten Schal. Dabei meldest du auch die Gruppe an. Der Auftrag lässt sich mit dem Brief für Clara kombinieren.
