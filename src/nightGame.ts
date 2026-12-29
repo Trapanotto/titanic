@@ -1,4 +1,4 @@
-import { NightStereo } from './nightStereo.ts'
+import { guideCue, NightStereo } from './nightStereo.ts'
 import { scenes, startScene, completedScenes, sceneIds, sceneIllustration } from './nightStarts.ts'
 import { stops, walkableLine, walkRoute } from './nightWalk.ts'
 import { LampSignal, distress } from './nightMorse.ts'
@@ -53,7 +53,7 @@ const followView = el('followView') as HTMLInputElement
 followView.checked = readLocal('night.follow.v1') === true
 followView.onchange = () => saveLocal('night.follow.v1', followView.checked)
 const mixKey = 'night.audio.v1'
-const savedMix = readLocal(mixKey) as { captions?: boolean; stereo?: boolean } | null
+const savedMix = readLocal(mixKey) as { captions?: boolean; stereo?: boolean; guide?: boolean } | null
 const preferences = parsePreferences(savedMix ?? readLocal('settings'), false)
 sound.checked = preferences.sound
 const captions = el('captions') as HTMLInputElement
@@ -63,6 +63,9 @@ const stereo = el('stereo') as HTMLInputElement
 stereo.checked = savedMix?.stereo === true
 stereo.hidden = typeof AudioContext === 'undefined' || !AudioContext.prototype.createStereoPanner
 if (stereo.hidden) stereo.parentElement!.hidden = true
+const audioGuide = el('audioGuide') as HTMLInputElement
+audioGuide.checked = stereo.checked && savedMix?.guide === true
+el('guideSetting').hidden = stereo.hidden
 let caption = ''
 let captionUntil = 0
 let dialogueUntil = 0
@@ -71,11 +74,20 @@ function saveMix() {
     sound: sound.checked,
     captions: captions.checked,
     stereo: stereo.checked,
+    guide: audioGuide.checked,
     ambience: preferences.ambience,
     effects: preferences.effects,
   })
 }
-sound.onchange = captions.onchange = stereo.onchange = saveMix
+sound.onchange = captions.onchange = saveMix
+stereo.onchange = () => {
+  if (!stereo.checked) audioGuide.checked = false
+  saveMix()
+}
+audioGuide.onchange = () => {
+  if (audioGuide.checked) stereo.checked = true
+  saveMix()
+}
 for (const [id, key] of [
   ['ambient', 'ambience'],
   ['action', 'effects'],
@@ -1381,21 +1393,28 @@ function hud() {
   const angle = Math.atan2(aim.x - p.x, p.z - aim.z) + yaw
   el('arrow').style.transform = 'rotate(' + angle + 'rad)'
   el('arrow').hidden = (!destination && !!goal.action) || game.aboard >= 0 || game.boat < 0
+  const cue =
+    audioGuide.checked && !el('arrow').hidden && !optics && watchingSince === undefined
+      ? guideCue(angle, Math.hypot(aim.x - p.x, aim.z - p.z))
+      : undefined
+  spatial.guide(cue, sound.checked ? preferences.effects : 0)
   label(
     'distance',
-    destination
-      ? Math.ceil(Math.hypot(destination.x - p.x, destination.z - p.z)) + ' m · Etappe'
-      : game.aboard >= 0
-        ? game.rowing && game.afloat
-          ? Math.round(game.rowDistance) + ' m gerudert'
-          : 'Rettungsboot'
-        : game.boat < 0
-          ? 'Letzte Minuten'
-          : goal.action
-            ? controls.tap
-              ? 'Kreismitte oder R'
-              : 'R · Interaktion'
-            : Math.ceil(Math.hypot(p.x - goal.x, p.z - goal.z)) + ' m · Wegweiser',
+    cue
+      ? Math.ceil(Math.hypot(aim.x - p.x, aim.z - p.z)) + ' m · ' + cue.text
+      : destination
+        ? Math.ceil(Math.hypot(destination.x - p.x, destination.z - p.z)) + ' m · Etappe'
+        : game.aboard >= 0
+          ? game.rowing && game.afloat
+            ? Math.round(game.rowDistance) + ' m gerudert'
+            : 'Rettungsboot'
+          : game.boat < 0
+            ? 'Letzte Minuten'
+            : goal.action
+              ? controls.tap
+                ? 'Kreismitte oder R'
+                : 'R · Interaktion'
+              : Math.ceil(Math.hypot(p.x - goal.x, p.z - goal.z)) + ' m · Wegweiser',
   )
   label(
     'objective',

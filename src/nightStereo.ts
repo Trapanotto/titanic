@@ -31,12 +31,66 @@ export function stereoField(name: string, game: Night, yaw: number, dawn = false
   }
 }
 
+export function guideCue(angle: number, distance: number) {
+  const pan = Math.sin(angle)
+  const behind = Math.cos(angle) < 0
+  const text =
+    Math.abs(pan) < 0.22
+      ? behind
+        ? 'Hinter dir'
+        : 'Geradeaus'
+      : (behind ? 'Hinten ' : 'Vorne ') + (pan < 0 ? 'links' : 'rechts')
+  return { pan, behind, text, interval: 0.65 + clamp(distance / 12) * 1.35 }
+}
+
 type Channel = { name: string; pan: StereoPannerNode; filter: BiquadFilterNode }
 export class NightStereo {
   private context?: AudioContext
   private channels = new Map<HTMLAudioElement, Channel>()
   private enabled = false
   private next = 0
+  private click?: AudioBuffer
+  private pulse?: AudioBufferSourceNode
+  private nextPulse = 0
+  guide(cue: ReturnType<typeof guideCue> | undefined, level: number) {
+    const ctx = this.context
+    if (!ctx || !this.enabled || !cue || !level) {
+      if (this.pulse) this.pulse.stop()
+      this.pulse = undefined
+      this.nextPulse = 0
+      return
+    }
+    if (ctx.state !== 'running' || ctx.currentTime < this.nextPulse) return
+    // A soft, unpitched click. Keep one reusable buffer, with a second
+    // tap for a waypoint behind the listener.
+    if (!this.click) {
+      this.click = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.22), ctx.sampleRate)
+      const samples = this.click.getChannelData(0)
+      let smooth = 0
+      for (let i = 0; i < ctx.sampleRate * 0.06; i++) {
+        const t = i / ctx.sampleRate
+        smooth = 0.76 * smooth + 0.24 * (Math.random() * 2 - 1)
+        samples[i] = smooth * Math.min(1, t * 650) * Math.exp(-t * 90)
+      }
+      samples.copyWithin(Math.floor(ctx.sampleRate * 0.14), 0, Math.ceil(ctx.sampleRate * 0.06))
+    }
+    const pulse = ctx.createBufferSource(),
+      gain = ctx.createGain(),
+      pan = ctx.createStereoPanner()
+    pulse.buffer = this.click
+    gain.gain.value = 0.54 * level
+    pan.pan.value = cue.pan
+    pulse.connect(gain).connect(pan).connect(ctx.destination)
+    pulse.onended = () => {
+      pulse.disconnect()
+      gain.disconnect()
+      pan.disconnect()
+      if (this.pulse === pulse) this.pulse = undefined
+    }
+    pulse.start(0, 0, cue.behind ? 0.22 : 0.07)
+    this.pulse = pulse
+    this.nextPulse = ctx.currentTime + cue.interval
+  }
   start(enabled: boolean) {
     this.enabled = enabled
     this.next = 0
@@ -86,6 +140,7 @@ export class NightStereo {
     }
   }
   pause() {
+    this.guide(undefined, 0)
     if (this.context?.state === 'running') void this.context.suspend().catch(() => {})
   }
 }

@@ -1041,3 +1041,8 @@ footer {
     gap: 8px;
   }
 }
+#guideSetting p {
+  margin: 4px 0 10px 29px;
+  font-size: 13px;
+  line-height: 1.4;
+}
