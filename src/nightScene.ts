@@ -1,3 +1,4 @@
+import { boatLamp } from './nightBoatLamp.ts'
 import { cabinGlass, cabinPorts } from './nightPortholes.ts'
 import { iceBounds, morningIce } from './nightIce.ts'
 import { kiteSky } from './nightStars.ts'
@@ -568,6 +569,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     const boat = new T.Group(),
       body = new Craft()
     shipBoat(body)
+    const lamp = boatLamp(boat, body, s)
     body.bake(boat)
     scene.add(boat)
     const ropes = sides.map(() => {
@@ -578,7 +580,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       scene.add(line)
       return line
     })
-    return { boat, ropes, s, origin, released }
+    return { boat, ropes, s, origin, released, lamp }
   })
   const models = passengerModels()
   const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })
@@ -794,7 +796,8 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     }
     waves.drive.value = 0
     waves.strokePhase.value = 1
-    for (const [i, { boat, ropes, s, origin, released }] of boats.entries()) {
+    for (const [i, { boat, ropes, s, origin, released, lamp }] of boats.entries()) {
+      lamp(t, dawn, subdued)
       if (morning) {
         boat.position.set(
           i === game.aboard ? 0 : 10,
