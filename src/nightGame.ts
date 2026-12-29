@@ -800,8 +800,35 @@ function pause() {
   el(game.ended ? 'again' : 'resume').focus({ preventScroll: true })
   listenPausedPad()
 }
+let graphicsLost = false
+const graphicsNotice = el('graphicsNotice')
+function graphicsState(lost: boolean) {
+  graphicsLost = lost
+  const actions = '#resume, #photoOpen, #mapResume, #mapGuide, #dawnOpen, #replay, #rescueRetry'
+  for (const button of document.querySelectorAll<HTMLButtonElement>(actions)) button.disabled = lost
+  graphicsNotice.hidden = false
+  graphicsNotice.textContent = lost
+    ? 'Grafik unterbrochen. Die Bordzeit steht still. Warte auf die Rückkehr des Bildes oder lade die Seite neu.'
+    : 'Grafik wieder verfügbar. Die Bordzeit läuft erst weiter, wenn du das Spiel fortsetzt.'
+}
+canvas.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault()
+  if (photo) {
+    photo.resume = false
+    closePhoto()
+  }
+  closeMorning()
+  pause()
+  graphicsState(true)
+  el('overlay').scrollTop = 0
+})
+canvas.addEventListener('webglcontextrestored', () => {
+  graphicsState(false)
+  reconnectPad()
+})
 async function begin(fresh: boolean, late = false) {
-  if (loading || running) return
+  if (loading || running || graphicsLost) return
+  graphicsNotice.hidden = true
   stopTrial()
   const trialButton = el('trialPlay') as HTMLButtonElement
   trialButton.disabled = true
@@ -849,7 +876,7 @@ async function begin(fresh: boolean, late = false) {
     el('log').removeAttribute('open')
     previous = 0
     // A tab may have been hidden while the first scene was loading.
-    if (document.hidden) {
+    if (document.hidden || graphicsLost) {
       pause()
       return
     }
@@ -972,7 +999,7 @@ for (const id of sceneIds) {
 updateScenes()
 el('rescueStart').onclick = startRescue
 function startRescue() {
-  if (running || loading) return
+  if (graphicsLost || running || loading) return
   replay = new NightReplay()
   applyNight(rescueStart(Number(pace.value)))
   rememberChapter('Das letzte Boot')
@@ -1307,7 +1334,7 @@ function renderPhoto() {
 function openPhoto() {
   stopTrial()
   stopVoyage()
-  if (!draw || game.ended || loading || photo) return
+  if (graphicsLost || !draw || game.ended || loading || photo) return
   photo = { ...lastView, resume: running }
   if (running) pause()
   el('overlay').hidden = true
@@ -1591,7 +1618,7 @@ el('dawnOpen').onclick = () => {
 el('dawnBack').onclick = closeMorning
 window.addEventListener('blur', closeMorning)
 window.addEventListener('keydown', (e) => {
-  if (photoAlbum.expanded()) return
+  if (photoAlbum.expanded() || graphicsLost) return
   if (morning) {
     if (e.code === 'Escape') closeMorning()
     else if (mirror.active && e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)
@@ -2148,7 +2175,8 @@ function frame(now: number) {
   if (game.bell) game.alarmAge = Math.min(10, game.alarmAge + dt)
   controller()
   if (!running) return
-  game.advance(elapsed)
+  // A delayed frame must not consume more rescue time than movement permits.
+  game.advance(dt)
   walk(dt)
   mix(dt)
   hud()
