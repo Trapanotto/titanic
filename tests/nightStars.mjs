@@ -17,6 +17,12 @@ try {
   await p.tap('#starMode')
   for (let i = 2; i <= 5; i++) {
     await p.waitForSelector('#sighting:text("' + i + ' / 5")')
+    if (i === 3) {
+      await p.tap('#lower')
+      await p.tap('#glasses')
+      await p.tap('#starMode')
+      continue
+    }
     await p.tap('#horizon')
   }
   await p.waitForSelector('#sighting:text("Papierdrachen")')
@@ -50,6 +56,13 @@ try {
   await p.waitForSelector('#memories li:text("Papierdrachen")')
   await p.waitForSelector('#memories li:text("Segelboot")')
   await p.waitForSelector('#memories li:text("Wal")')
+  await p.waitForSelector('#skyCount:text("3 / 3")')
+  const download = p.waitForEvent('download')
+  await p.tap('#skyPrint')
+  const card = await download
+  assert.equal(card.suggestedFilename(), 'Titanic-Sternkarte.png')
+  if (process.env.SKY_FRAME) await card.saveAs(process.env.SKY_FRAME + 'Print.png')
+  await p.waitForSelector('#skyStatus:text("1800 × 960")')
   await p.tap('#photoAlbum summary')
   await p.waitForSelector('#albumStatus:text("Papierdrachen")')
   await p.waitForFunction(() => document.querySelector('#albumImage').naturalWidth > 0)

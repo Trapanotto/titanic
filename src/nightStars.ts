@@ -18,6 +18,8 @@ function constellation(
     title,
     color,
     stars,
+    coordinates,
+    close,
     centre: project([0, 0]),
     path: [...stars, ...close.map((i) => stars[i])],
   }
@@ -132,4 +134,67 @@ export function starSky(scene: T.Scene) {
       ring.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), bearing.clone().normalize())
     }
   }
+}
+
+export function skyPrint() {
+  const card = document.createElement('canvas')
+  card.width = 1800
+  card.height = 960
+  const ctx = card.getContext('2d')!
+  const sky = ctx.createLinearGradient(0, 0, 0, 960)
+  sky.addColorStop(0, '#050b1b')
+  sky.addColorStop(0.72, '#132c44')
+  sky.addColorStop(1, '#275060')
+  ctx.fillStyle = sky
+  ctx.fillRect(0, 0, 1800, 960)
+  ctx.fillStyle = '#fff3cb77'
+  for (let i = 1; i < 650; i++) {
+    ctx.beginPath()
+    ctx.arc(
+      900 + 860 * Math.sin(i * 13.13),
+      480 + 428 * Math.sin(i * 12.51),
+      (i % 3) * 0.65 + 0.35,
+      0,
+      2 * Math.PI,
+    )
+    ctx.fill()
+  }
+  ctx.strokeStyle = '#d5b97c'
+  ctx.lineWidth = 3
+  ctx.strokeRect(26, 26, 1748, 908)
+  ctx.lineWidth = 1
+  ctx.strokeRect(36, 36, 1728, 888)
+  ctx.fillStyle = '#ffe7b1'
+  ctx.textAlign = 'center'
+  ctx.font = 'italic 74px Georgia,serif'
+  ctx.fillText('Über dem Nordatlantik', 900, 143)
+  ctx.font = '30px Georgia,serif'
+  ctx.fillText('DIE LETZTE NACHT     ·     14. – 15. APRIL 1912     ·     FIKTIVE STERNBILDER', 900, 876)
+  skies.forEach(({ title, coordinates, close, color }, i) => {
+    ctx.save()
+    ctx.translate(350 + i * 550, 455)
+    ctx.strokeStyle = '#' + color.toString(16)
+    ctx.fillStyle = ctx.strokeStyle
+    ctx.font = '42px Georgia,serif'
+    ctx.fillText(title, 0, 318)
+    ctx.beginPath()
+    ctx.arc(0, 0, 240, 0, 2 * Math.PI)
+    ctx.stroke()
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    for (const [x, y] of [...coordinates, ...close.map((idx) => coordinates[idx])])
+      ctx.lineTo(x * 1670, -y * 1670)
+    ctx.stroke()
+    ctx.shadowColor = ctx.strokeStyle
+    ctx.shadowBlur = 16
+    ctx.fillStyle = '#fffbec'
+    for (const [x, y] of coordinates) {
+      ctx.save()
+      ctx.translate(x * 1670, -y * 1670)
+      ctx.fill(new Path2D('M0 -21 L5 -5 L18 0 L5 5 L0 21 L-5 5 L-18 0 L-5 -5 Z'))
+      ctx.restore()
+    }
+    ctx.restore()
+  })
+  return card
 }

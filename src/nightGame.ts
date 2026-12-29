@@ -2,7 +2,7 @@ import { claraDrawing } from './nightClara.ts'
 import { soundTrial } from './nightTrial.ts'
 import { rescueClock, rescueProgress, rescueReport, rescueStart, rescueSteps } from './nightRescue.ts'
 import { telegramDesk } from './nightTelegram.ts'
-import { skies } from './nightStars.ts'
+import { skies, skyPrint } from './nightStars.ts'
 import { nightAlbum } from './nightAlbum.ts'
 import { harbourNotes, harbourPrint } from './nightHarbour.ts'
 import { NightPad } from './nightPad.ts'
@@ -659,6 +659,18 @@ function refreshJournal() {
   }
   show(stops.length - 1)
   updateScenes()
+  const found = skies.filter((figure) => game.journal.some((entry) => entry.key === figure.key)).length
+  el('skyReward').hidden = !found
+  el('skyPrint').hidden = found !== skies.length
+  label(
+    'skyCount',
+    'Sternbilder · ' +
+      found +
+      ' / ' +
+      skies.length +
+      (found === skies.length ? ' · Sternkarte freigeschaltet' : ' · Finde alle drei für die Sternkarte.'),
+  )
+  label('skyStatus', '')
   el('memories').replaceChildren(
     ...game.logbook.map(({ at, text }) => {
       const row = document.createElement('li')
@@ -1116,6 +1128,8 @@ el('cancelMark').onclick = () => {
   closeMessage()
   el('morseStart').hidden = false
 }
+el('skyPrint').onclick = () => downloadImage(skyPrint(), 'Sternkarte', 'skyStatus')
+const partialStars = new WeakMap<Night, number[]>()
 const keepStars = el('keepStars') as HTMLButtonElement
 function showFigure() {
   keepStars.hidden = false
@@ -1151,7 +1165,7 @@ function starMode(active: boolean, chart = 0) {
   el('nextSky').hidden = !active
   label('nextSky', 'Weiter · ' + skies[(chart + 1) % skies.length].title + ' · Y')
   const complete = active && game.journal.some((entry) => entry.key === figure.key)
-  optics.star = active ? (complete ? starCount : 0) : undefined
+  optics.star = active ? (complete ? starCount : (partialStars.get(game)?.[chart] ?? 0)) : undefined
   optics.zoom = 3
   optics.held = 0
   optics.check = false
@@ -1883,6 +1897,7 @@ function controller() {
     else if (pad.hit(4)) el('starMode').click()
     else if (pad.hit(0)) optics.aim = true
     else if (pad.hit(2)) el('magnify').click()
+    else if (pad.hit(3) && optics.star !== undefined) el('nextSky').click()
     else if (pad.hit(3) && !el('morseStart').hidden) el('morseStart').click()
     return
   }
@@ -2144,6 +2159,9 @@ function updateSighting(scope: NonNullable<typeof optics>, dt: number) {
     if (scope.star === starCount) return
     if (scope.check && scope.aligned) {
       scope.star++
+      const progress = partialStars.get(game) ?? []
+      progress[scope.chart ?? 0] = scope.star
+      partialStars.set(game, progress)
       scope.check = false
       scope.held = 0
       if (scope.star === starCount) {
