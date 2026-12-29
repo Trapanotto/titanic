@@ -735,6 +735,8 @@ function pause() {
 async function begin(fresh: boolean, late = false) {
   if (loading || running) return
   stopTrial()
+  const trialButton = el('trialPlay') as HTMLButtonElement
+  trialButton.disabled = true
   stopVoyage()
   cancelAnimationFrame(menuPadFrame)
   photoAlbum.close()
@@ -793,6 +795,7 @@ async function begin(fresh: boolean, late = false) {
       'Die 3D-Ansicht konnte nicht geladen werden. Prüfe WebGL 2 und lade die Seite neu.'
     console.error(err)
   } finally {
+    trialButton.disabled = false
     loading = false
   }
 }
