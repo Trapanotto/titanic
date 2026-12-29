@@ -1040,9 +1040,31 @@ el('cancelMark').onclick = () => {
   closeMessage()
   el('morseStart').hidden = false
 }
+const keepStars = el('keepStars') as HTMLButtonElement
+function showKite() {
+  keepStars.hidden = false
+  label('horizon', 'Mitte · G')
+  label('sighting', 'Linas Papierdrachen · Im Logbuch')
+}
+keepStars.onclick = async () => {
+  if (!optics || optics.star !== starCount || keepStars.disabled) return
+  const session = optics
+  keepStars.disabled = true
+  try {
+    draw!(game, optics.yaw, optics.pitch, time, 0, lantern, undefined, undefined, optics)
+    await photoAlbum.store(canvas, 'Linas Papierdrachen · Sternenhimmel')
+    if (optics === session && !keepStars.hidden) label('sighting', 'Im Fotoalbum gespeichert')
+  } catch {
+    if (optics === session && !keepStars.hidden) label('sighting', 'Fotoalbum nicht verfügbar')
+  } finally {
+    keepStars.disabled = false
+  }
+}
 function starMode(active: boolean) {
   if (!optics || message) return
-  optics.star = active ? 0 : undefined
+  keepStars.hidden = true
+  const complete = active && game.journal.some((entry) => entry.key === 'kite')
+  optics.star = active ? (complete ? starCount : 0) : undefined
   optics.zoom = 3
   optics.held = 0
   optics.check = false
@@ -1053,6 +1075,7 @@ function starMode(active: boolean) {
   label('horizon', active ? 'Stern · G' : 'Horizont · G')
   label('magnify', '3×')
   label('sighting', '')
+  if (complete) showKite()
 }
 el('starMode').onclick = () => starMode(optics?.star === undefined)
 function lowerGlasses() {
@@ -1946,7 +1969,7 @@ function updateSighting(scope: NonNullable<typeof optics>, dt: number) {
         scope.aim = true
         scope.zoom = 3
         label('magnify', '3×')
-        label('sighting', 'Linas Papierdrachen · Im Logbuch')
+        showKite()
         return
       }
       scope.aligned = false

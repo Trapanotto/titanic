@@ -1255,4 +1255,11 @@ footer {
 #starMode[aria-pressed="true"] { border-color: var(--gold); }
 #instruments:has(#starMode[aria-pressed="true"]) #event { display: none; }
 #lens:has(#starMode[aria-pressed="true"]) #sighting { top: max(16%, 60px); }
-#lens:has(#starMode[aria-pressed="true"]) > div:first-child { visibility: visible; }
+#lens:has(#starMode[aria-pressed="true"]):has(#keepStars[hidden]) > div:first-child { visibility: visible; }
+#keepStars {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  right: calc(3% + 58px);
+  color: var(--gold);
+  z-index: 2;
+}

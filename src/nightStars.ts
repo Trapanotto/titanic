@@ -18,9 +18,30 @@ export function kiteSky(scene: T.Scene) {
     shape,
     new T.LineBasicMaterial({ color: 0xffda89, transparent: true, opacity: 0.8, fog: false }),
   )
+  const sprite = document.createElement('canvas')
+  sprite.width = sprite.height = 64
+  const ctx = sprite.getContext('2d')!
+  const glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+  glow.addColorStop(0, '#ffffff')
+  glow.addColorStop(0.15, '#fff7d9')
+  glow.addColorStop(0.35, '#ffc05c55')
+  glow.addColorStop(1, '#ffbc4400')
+  ctx.fillStyle = glow
+  ctx.fillRect(0, 0, 64, 64)
+  ctx.fillStyle = '#fffbe5'
+  ctx.fill(new Path2D('M32 0 L35 29 L58 32 L35 35 L32 64 L29 35 L6 32 L29 29 Z'))
+  const map = new T.CanvasTexture(sprite)
+  map.colorSpace = T.SRGBColorSpace
   const points = new T.Points(
     new T.BufferGeometry().setFromPoints(stars),
-    new T.PointsMaterial({ color: 0xfff6cd, size: 5, sizeAttenuation: false, fog: false }),
+    new T.PointsMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+      size: 22,
+      sizeAttenuation: false,
+      fog: false,
+    }),
   )
   const ring = new T.Mesh(
     new T.RingGeometry(2.45, 2.89, 48),
