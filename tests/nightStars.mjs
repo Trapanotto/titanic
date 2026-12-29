@@ -28,11 +28,28 @@ try {
   await p.tap('#glasses')
   await p.tap('#starMode')
   await p.waitForSelector('#keepStars:visible')
+  for (const [title, count] of [
+    ['Segelboot', 7],
+    ['Wal', 9],
+  ]) {
+    if (count === 7) await p.tap('#nextSky')
+    else await p.keyboard.press('y')
+    for (let i = 2; i <= count; i++) {
+      await p.waitForSelector('#sighting:text("' + i + ' / ' + count + '")')
+      await p.keyboard.press('g')
+    }
+    await p.waitForSelector('#sighting:text("' + title + '")')
+    if (process.env.SKY_FRAME) await p.screenshot({ path: process.env.SKY_FRAME + title + '.png' })
+  }
+  await p.tap('#nextSky')
+  await p.waitForSelector('#sighting:text("Papierdrachen")')
   await p.keyboard.press('n')
   await p.waitForSelector('#morseStart:visible')
   await p.tap('#lower')
   await p.keyboard.press('j')
   await p.waitForSelector('#memories li:text("Papierdrachen")')
+  await p.waitForSelector('#memories li:text("Segelboot")')
+  await p.waitForSelector('#memories li:text("Wal")')
   await p.tap('#photoAlbum summary')
   await p.waitForSelector('#albumStatus:text("Papierdrachen")')
   await p.waitForFunction(() => document.querySelector('#albumImage').naturalWidth > 0)

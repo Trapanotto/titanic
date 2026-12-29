@@ -1376,3 +1376,8 @@ footer {
 #claraTools { display: flex; margin-top: 8px; gap: 6px; }
 #claraTools select { flex: 1; min-width: 0; }
 #claraDrawing > button { margin-bottom: 5px; font-size: 13px; padding-inline: 6px; }
+#nextSky {
+  position: absolute;
+  bottom: calc(3% + 54px);
+  color: var(--gold);
+}

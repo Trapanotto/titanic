@@ -1,7 +1,7 @@
 import { boatLamp } from './nightBoatLamp.ts'
 import { cabinGlass, cabinPorts } from './nightPortholes.ts'
 import { iceBounds, morningIce } from './nightIce.ts'
-import { kiteSky } from './nightStars.ts'
+import { starSky } from './nightStars.ts'
 import { FootWake } from './nightWake.ts'
 import { nightBreath } from './nightBreath.ts'
 import { nightPassenger } from './nightPassenger.ts'
@@ -538,7 +538,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   })
   const panes = cabinGlass(ship)
   const waves = ocean(scene)
-  const kite = kiteSky(scene)
+  const skyChart = starSky(scene)
   const ice = morningIce(scene)
   const sight = new T.Vector3()
   const subdued = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -697,6 +697,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       aligned: boolean
       check: boolean
       replyAge?: number
+      chart?: number
       star?: number
     },
     dawn = -1,
@@ -947,7 +948,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       pitch += blend * (tilt - pitch)
     }
     steamer.position.y = 0.05 * Math.sin(t * 0.6)
-    kite(camera, optics?.star, bearing)
+    skyChart(camera, optics?.star, bearing, optics?.chart)
     if (optics && !reply.visible) {
       if (morning) reply.getWorldPosition(bearing).sub(camera.position)
       else if (optics.star === undefined) {

@@ -1,21 +1,85 @@
 import * as T from 'three'
 
-// A fictional paper kite on the sky sphere, drawn in a tangent plane so
-// the angles between its stars are independent of the observer's position.
-const rotation = new T.Euler(0.84, 0.65, 0, 'YXZ')
-const stars = [
-  [-0.055, -0.125],
-  [0, -0.032],
-  [0.071, 0.054],
-  [0, 0.126],
-  [-0.071, 0.054],
-].map(([x, y]) => new T.Vector3(x, y, -1).normalize().applyEuler(rotation).multiplyScalar(143))
-export const starCount = stars.length
-export function kiteSky(scene: T.Scene) {
+// Fictional constellations on tangent planes around the observer.
+function constellation(
+  key: 'kite' | 'sail' | 'whale',
+  title: string,
+  yaw: number,
+  color: number,
+  coordinates: number[][],
+  close: number[],
+) {
+  const rotation = new T.Euler(0.84, yaw, 0, 'YXZ')
+  const project = ([x, y]: number[]) =>
+    new T.Vector3(x, y, -1).normalize().applyEuler(rotation).multiplyScalar(143)
+  const stars = coordinates.map(project)
+  return {
+    key,
+    title,
+    color,
+    stars,
+    centre: project([0, 0]),
+    path: [...stars, ...close.map((i) => stars[i])],
+  }
+}
+export const skies = [
+  constellation(
+    'kite',
+    'Linas Papierdrachen',
+    0.65,
+    0xffda89,
+    [
+      [-0.055, -0.125],
+      [0, -0.032],
+      [0.071, 0.054],
+      [0, 0.126],
+      [-0.071, 0.054],
+    ],
+    [1],
+  ),
+  constellation(
+    'sail',
+    'Das Segelboot',
+    -0.58,
+    0x99eaff,
+    [
+      [-0.113, -0.037],
+      [-0.065, -0.095],
+      [0.063, -0.095],
+      [0.114, -0.037],
+      [0.014, -0.037],
+      [0.014, 0.122],
+      [-0.078, -0.037],
+    ],
+    [0, 3],
+  ),
+  constellation(
+    'whale',
+    'Der Wal',
+    1.55,
+    0xe4baff,
+    [
+      [-0.115, 0.02],
+      [-0.07, 0.073],
+      [0.006, 0.07],
+      [0.074, 0.001],
+      [0.117, 0.052],
+      [0.115, -0.05],
+      [0.074, -0.03],
+      [0.005, -0.074],
+      [-0.078, -0.058],
+    ],
+    [0],
+  ),
+]
+export function starSky(scene: T.Scene) {
+  const figures = skies.map(({ stars, path }) => ({
+    dots: new T.BufferGeometry().setFromPoints(stars),
+    shape: new T.BufferGeometry().setFromPoints(path),
+  }))
   const group = new T.Group()
-  const shape = new T.BufferGeometry().setFromPoints([...stars, stars[1]])
   const line = new T.Line(
-    shape,
+    figures[0].shape,
     new T.LineBasicMaterial({ color: 0xffda89, transparent: true, opacity: 0.8, fog: false }),
   )
   const sprite = document.createElement('canvas')
@@ -33,7 +97,7 @@ export function kiteSky(scene: T.Scene) {
   const map = new T.CanvasTexture(sprite)
   map.colorSpace = T.SRGBColorSpace
   const points = new T.Points(
-    new T.BufferGeometry().setFromPoints(stars),
+    figures[0].dots,
     new T.PointsMaterial({
       map,
       transparent: true,
@@ -49,12 +113,18 @@ export function kiteSky(scene: T.Scene) {
   )
   group.add(points, line, ring)
   scene.add(group)
-  const centre = new T.Vector3(0, 0, -143).applyEuler(rotation)
-  return (camera: T.Camera, index: number | undefined, bearing: T.Vector3) => {
+
+  return (camera: T.Camera, index: number | undefined, bearing: T.Vector3, chart = 0) => {
     group.visible = index !== undefined
     if (index === undefined) return
+    const { stars, centre, path, color } = skies[chart]
+    const starCount = stars.length
+    const { dots, shape } = figures[chart]
+    points.geometry = dots
+    line.geometry = shape
+    line.material.color.set(color)
     group.position.copy(camera.position)
-    shape.setDrawRange(0, index === starCount ? starCount + 1 : index)
+    shape.setDrawRange(0, index === starCount ? path.length : index)
     ring.visible = index < starCount
     bearing.copy(stars[index] ?? centre)
     if (ring.visible && !ring.position.equals(bearing)) {

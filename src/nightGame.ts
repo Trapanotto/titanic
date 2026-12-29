@@ -2,7 +2,7 @@ import { claraDrawing } from './nightClara.ts'
 import { soundTrial } from './nightTrial.ts'
 import { rescueClock, rescueProgress, rescueReport, rescueStart, rescueSteps } from './nightRescue.ts'
 import { telegramDesk } from './nightTelegram.ts'
-import { starCount } from './nightStars.ts'
+import { skies } from './nightStars.ts'
 import { nightAlbum } from './nightAlbum.ts'
 import { harbourNotes, harbourPrint } from './nightHarbour.ts'
 import { NightPad } from './nightPad.ts'
@@ -1040,6 +1040,7 @@ let optics:
       aligned: boolean
       check: boolean
       held: number
+      chart?: number
       star?: number
     }
   | undefined
@@ -1116,29 +1117,40 @@ el('cancelMark').onclick = () => {
   el('morseStart').hidden = false
 }
 const keepStars = el('keepStars') as HTMLButtonElement
-function showKite() {
+function showFigure() {
   keepStars.hidden = false
   label('horizon', 'Mitte · G')
-  label('sighting', 'Linas Papierdrachen · Im Logbuch')
+  label('sighting', skies[optics?.chart ?? 0].title + ' · Im Logbuch')
 }
 keepStars.onclick = async () => {
-  if (!optics || optics.star !== starCount || keepStars.disabled) return
+  if (!optics || optics.star !== skies[optics.chart ?? 0].stars.length || keepStars.disabled) return
   const session = optics
+  const chart = optics.chart
   keepStars.disabled = true
   try {
     draw!(game, optics.yaw, optics.pitch, time, 0, lantern, undefined, undefined, optics)
-    await photoAlbum.store(canvas, 'Linas Papierdrachen · Sternenhimmel')
-    if (optics === session && !keepStars.hidden) label('sighting', 'Im Fotoalbum gespeichert')
+    await photoAlbum.store(canvas, skies[chart ?? 0].title + ' · Sternenhimmel')
+    if (optics === session && optics.chart === chart && !keepStars.hidden)
+      label('sighting', 'Im Fotoalbum gespeichert')
   } catch {
-    if (optics === session && !keepStars.hidden) label('sighting', 'Fotoalbum nicht verfügbar')
+    if (optics === session && optics.chart === chart && !keepStars.hidden)
+      label('sighting', 'Fotoalbum nicht verfügbar')
   } finally {
     keepStars.disabled = false
   }
 }
-function starMode(active: boolean) {
+el('nextSky').onclick = () => {
+  if (optics?.star !== undefined) starMode(true, ((optics.chart ?? 0) + 1) % skies.length)
+}
+function starMode(active: boolean, chart = 0) {
   if (!optics || message) return
   keepStars.hidden = true
-  const complete = active && game.journal.some((entry) => entry.key === 'kite')
+  optics.chart = chart
+  const figure = skies[chart]
+  const starCount = figure.stars.length
+  el('nextSky').hidden = !active
+  label('nextSky', 'Weiter · ' + skies[(chart + 1) % skies.length].title + ' · Y')
+  const complete = active && game.journal.some((entry) => entry.key === figure.key)
   optics.star = active ? (complete ? starCount : 0) : undefined
   optics.zoom = 3
   optics.held = 0
@@ -1150,7 +1162,7 @@ function starMode(active: boolean) {
   label('horizon', active ? 'Stern · G' : 'Horizont · G')
   label('magnify', '3×')
   label('sighting', '')
-  if (complete) showKite()
+  if (complete) showFigure()
 }
 el('starMode').onclick = () => starMode(optics?.star === undefined)
 function lowerGlasses() {
@@ -1578,6 +1590,7 @@ window.addEventListener('keydown', (e) => {
         if (!e.repeat && e.code === 'Digit2') message.enter('-')
         return
       }
+      if (e.code === 'KeyY' && !e.repeat) return el('nextSky').click()
       if (e.code === 'KeyN' && !e.repeat) return el('starMode').click()
       if (e.code === 'KeyK' && !e.repeat) return el('morseStart').click()
       if (e.code === 'Escape' && !e.repeat) return lowerGlasses()
@@ -2126,17 +2139,19 @@ function frame(now: number) {
 
 function updateSighting(scope: NonNullable<typeof optics>, dt: number) {
   if (scope.star !== undefined) {
+    const figure = skies[scope.chart ?? 0]
+    const starCount = figure.stars.length
     if (scope.star === starCount) return
     if (scope.check && scope.aligned) {
       scope.star++
       scope.check = false
       scope.held = 0
       if (scope.star === starCount) {
-        game.remember('kite')
+        game.remember(figure.key)
         scope.aim = true
         scope.zoom = 3
         label('magnify', '3×')
-        showKite()
+        showFigure()
         return
       }
       scope.aligned = false
