@@ -276,7 +276,7 @@ function ocean(scene: T.Scene) {
  // Trace the reflection to the ship's side in its tilted local frame.
  vec3 p=(toShip*vec4(wp,1.)).xyz;
  vec3 ray=mat3(toShip)*r;
- if(power>0. && abs(p.x)>9.7 && ray.x*p.x<0.){
+ if(power>0. && r.y>0. && abs(p.x)>9.71 && ray.x*p.x<-.001){
    float dist=(sign(p.x)*9.71-p.x)/ray.x;
    vec3 hit=p+ray*dist;
    float along=abs(fract((hit.z+31.)/1.8+.5)-.5)*1.8;
