@@ -342,7 +342,8 @@ footer {
     transform: none;
     right: 4%;
     bottom: calc(3% + 107px);
-    min-width: 145px;
+    min-width: min(145px, 50vw);
+    max-width: 50vw;
   }
   #stick {
     bottom: 4%;

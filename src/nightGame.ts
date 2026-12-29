@@ -111,7 +111,8 @@ function mix(dt: number) {
 }
 const controlKey = 'night.controls.v1'
 const controls = nightControls(readLocal(controlKey))
-for (const key of ['right', 'large', 'turn', 'tap'] as const) {
+const switches = ['right', 'large', 'turn', 'tap'] as const
+for (const key of switches) {
   const input = el(key + 'Stick') as HTMLInputElement
   input.checked = controls[key]
   el('instruments').classList.toggle(key + 'Stick', controls[key])
@@ -129,6 +130,17 @@ lookSpeed.oninput = () => {
   el('speedValue').textContent = lookSpeed.value + ' %'
 }
 lookSpeed.onchange = () => saveLocal(controlKey, controls)
+el('resetControls').onclick = () => {
+  Object.assign(controls, nightControls(null))
+  for (const key of switches) {
+    const input = el(key + 'Stick') as HTMLInputElement
+    input.checked = controls[key]
+    el('instruments').classList.toggle(key + 'Stick', controls[key])
+  }
+  lookSpeed.value = String(controls.speed * 100)
+  el('speedValue').textContent = lookSpeed.value + ' %'
+  saveLocal(controlKey, controls)
+}
 const stick = el('stick')
 let tap: { x: number; y: number; at: number; action: string } | undefined
 let xStick = 0,
@@ -680,7 +692,10 @@ stick.onpointerup = (e) => {
 stick.onpointercancel = stick.onlostpointercapture = (e) => {
   if (e.pointerId === thumb) resetStick()
 }
-window.addEventListener('resize', resetStick)
+window.addEventListener('resize', () => {
+  resetStick()
+  look = -1
+})
 canvas.onpointerdown = (e) => {
   if (look !== -1) return
   watchingSince = undefined
@@ -777,7 +792,9 @@ function hud() {
       : game.boat < 0
         ? 'Letzte Minuten'
         : goal.action
-          ? 'R · Interaktion'
+          ? controls.tap
+            ? 'Kreismitte oder R'
+            : 'R · Interaktion'
           : Math.ceil(Math.hypot(p.x - goal.x, p.z - goal.z)) + ' m · Wegweiser',
   )
   label('objective', goal.text)
