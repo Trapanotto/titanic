@@ -44,6 +44,25 @@ try {
   }
   await page.waitForSelector('#summary:visible')
   assert.match(await page.innerText('#memories'), /weggerudert/)
+  assert.match(await page.innerText('#rowingResult'), /sechs gemeinsamen/)
+  await page.tap('#again')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.uncheck('#sound')
+  await page.check('#rowing')
+  await page.selectOption('#pace', '30')
+  await page.tap('#late')
+  for (const action of ['Weste anlegen', 'Glocke läuten', 'Gruppe anmelden', 'Ins Boot steigen']) {
+    if (action !== 'Weste anlegen') await page.tap('#assist')
+    await page.tap('#use:text("' + action + '")')
+  }
+  await page.tap('#skip:text("Zum Ablegen")')
+  await page.tap('#skip:text("Zum Rudern")')
+  await page.tap('#use:text("Rudern")')
+  await page.waitForSelector('#distance:text("3 m gerudert")')
+  await page.tap('#skip:text("Zum Epilog")')
+  assert.match(await page.innerText('#rowingResult'), /1 \/ 6/)
+  assert.doesNotMatch(await page.innerText('#memories'), /weggerudert/)
   assert.deepEqual(errors, [])
   console.log('Six strokes, touch and keyboard, pause and reload OK')
 } finally {

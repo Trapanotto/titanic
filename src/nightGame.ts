@@ -1,7 +1,7 @@
 import { nightSave, restoreNight } from './nightSave.ts'
 import { nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
-import { Night, area, clamp, clock, events, launches } from './night.ts'
+import { Night, area, clamp, clock, events, launches, strokeCount } from './night.ts'
 import { nightScene } from './nightScene.ts'
 import { readLocal, saveLocal } from './preferences.ts'
 
@@ -186,6 +186,15 @@ function pause() {
     (game.ended
       ? '<p>Hier endet deine fiktive Perspektive. Die Titanic sank am 15. April 1912 gegen 02:20 Uhr. Rund 1.500 Menschen verloren ihr Leben. Die Carpathia nahm Überlebende auf.</p>'
       : '<p>' + game.target.text + '</p>')
+  if (game.ended && game.rowing && game.aboard >= 0) {
+    const result = document.createElement('p')
+    result.id = 'rowingResult'
+    result.textContent =
+      game.strokes === strokeCount
+        ? 'Mit sechs gemeinsamen Ruderschlägen habt ihr euch vom Schiff entfernt.'
+        : 'Die anderen übernehmen die Ruder. Ruderschläge · ' + game.strokes + ' / ' + strokeCount
+    log.append(result)
+  }
   if (game.letter !== 'off') {
     const note = document.createElement('p')
     note.textContent =
@@ -500,7 +509,9 @@ function hud() {
   label(
     'distance',
     game.aboard >= 0
-      ? 'Rettungsboot'
+      ? game.rowing && game.afloat
+        ? Math.round(game.rowDistance) + ' m gerudert'
+        : 'Rettungsboot'
       : game.boat < 0
         ? 'Letzte Minuten'
         : goal.action

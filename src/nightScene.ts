@@ -5,7 +5,17 @@ import * as T from 'three'
 import { Craft, brass, cream, dark, half, light, materials, rng, sides } from './craft.ts'
 import { bed, desk, chandelier } from './furniture.ts'
 import { enamel, shipBoat, jib, coil } from './yard.ts'
-import { clamp, closedAt, deck, floor, launches, signalTimes, strokeSeconds, type Night } from './night.ts'
+import {
+  clamp,
+  closedAt,
+  deck,
+  floor,
+  launches,
+  pose,
+  signalTimes,
+  strokeSeconds,
+  type Night,
+} from './night.ts'
 
 function build(ship: T.Group, glow: T.Material) {
   const k = new Craft()
@@ -257,7 +267,12 @@ export async function nightScene(canvas: HTMLCanvasElement) {
     spar.bake(pivot)
     return { pivot, side }
   })
-  const boats = sides.map((s) => {
+  const boats = sides.map((s, i) => {
+    // After release the boat no longer follows the sinking hull.
+    const release = pose(launches[i] + 3)
+    const origin = new T.Vector3(s * 11.07, deck + 0.27, -16)
+    const released = origin.clone().applyEuler(new T.Euler(-release.trim, 0, release.roll, 'ZXY'))
+    released.y += release.height
     const boat = new T.Group(),
       body = new Craft()
     shipBoat(body)
@@ -271,7 +286,7 @@ export async function nightScene(canvas: HTMLCanvasElement) {
       scene.add(line)
       return line
     })
-    return { boat, ropes, s }
+    return { boat, ropes, s, origin, released }
   })
   const models = passengerModels()
   const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })
@@ -360,14 +375,15 @@ export async function nightScene(canvas: HTMLCanvasElement) {
       target.z,
     )
     marker.scale.setScalar(1 + 0.1 * Math.sin(t * 3))
-    for (const [i, { boat, ropes, s }] of boats.entries()) {
+    for (const [i, { boat, ropes, s, origin, released }] of boats.entries()) {
       const progress = clamp((game.minutes - launches[i]) / 3)
-      const base = new T.Vector3(s * 11.07, deck + 0.27, -16).applyMatrix4(ship.matrixWorld)
-      boat.position.copy(base)
+      if (progress === 1) boat.position.copy(released)
+      else boat.position.copy(origin).applyMatrix4(ship.matrixWorld)
+      const heightAboveSea = boat.position.y
       // A boat can float before its falls have been released.
       const surface = 0.18 + 0.08 * Math.sin(t)
-      const suspended = (1 - progress) * clamp((base.y - surface) / 0.45)
-      boat.position.y = surface + Math.max(0, base.y - surface) * (1 - progress)
+      const suspended = (1 - progress) * clamp((heightAboveSea - surface) / 0.45)
+      boat.position.y = surface + Math.max(0, heightAboveSea - surface) * (1 - progress)
       boat.position.x += s * clamp((game.minutes - launches[i] - 3) / 8) * 11
       const rowing = i === game.aboard && game.rowing && game.afloat
       const turn = rowing ? clamp(game.rowDistance / 6) : 0
