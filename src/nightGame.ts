@@ -742,6 +742,18 @@ async function begin(fresh: boolean, late = false) {
     loading = false
   }
 }
+function switchBoat() {
+  if (!running || optics || !game.canSwitchBoat) return
+  rememberChapter('Vor dem Bootswechsel')
+  game.switchBoat()
+  auto(false)
+  caption = game.preferStarboard
+    ? 'Steuerbord · Spätere Abfahrt um 02:05 Uhr'
+    : 'Backbord · Frühere Abfahrt um 00:45 Uhr'
+  captionUntil = dialogueUntil = time + 3
+  hud()
+}
+el('switchBoat').onclick = switchBoat
 function interact() {
   if (!running || !game.target.action) return
   watchingSince = undefined
@@ -1326,6 +1338,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (!running) return
+  if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) switchBoat()
   if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleWatch()
   if (e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) followView.click()
   if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) freeView.click()
@@ -1562,6 +1575,7 @@ function controller() {
   else if (pad.hit(2)) toggleLantern()
   else if (pad.hit(3) && game.aboard < 0 && game.boat >= 0) auto(!assist)
   else if (pad.hit(4)) followView.click()
+  else if (pad.hit(15)) switchBoat()
   else if (pad.hit(1)) {
     if (game.atBook) readBook()
     else if (game.nearbySketch) findSketch()
@@ -1669,6 +1683,9 @@ function hud() {
   el('readBook').hidden = !game.atBook
   el('findSketch').hidden = !nearby
   el('inspectTrunk').hidden = nearby || !game.atTrunk
+  el('switchBoat').hidden = !game.canSwitchBoat || p.z > -10.3 || nearby
+  if (!el('switchBoat').hidden)
+    label('switchBoat', game.preferStarboard ? 'Zu Backbord · 00:45' : 'Zu Steuerbord · 02:05')
   label('clock', clock(game.minutes))
   stick.hidden = game.aboard >= 0
   label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z, p.x))

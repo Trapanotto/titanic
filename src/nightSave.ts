@@ -26,6 +26,7 @@ export function nightSave(game: Night, view: View) {
   } = game
   return {
     version: 1,
+    preferStarboard: game.preferStarboard,
     sketchHunt: game.sketchHunt,
     escort: game.escort,
     trail: game.trail.map(({ x, z }) => ({ x, z })),
@@ -53,6 +54,7 @@ export function restoreNight(raw: unknown) {
   if (!raw || typeof raw !== 'object') return
   const {
     version,
+    preferStarboard = false,
     sketchHunt = false,
     escort = 'off',
     trail,
@@ -88,11 +90,16 @@ export function restoreNight(raw: unknown) {
   )
     return
   if (![jacket, bell, mustered, lantern].every((v) => typeof v === 'boolean')) return
+  if (
+    typeof preferStarboard !== 'boolean' ||
+    (preferStarboard && (!mustered || aboard === 0 || letter === 'carried'))
+  )
+    return
   if ((!jacket && (bell || mustered)) || (!bell && alarmAge !== 0)) return
   if (
     aboard >= 0 &&
     (!mustered ||
-      minutes < (launches[aboard - 1] ?? 0) ||
+      (!preferStarboard && minutes < (launches[aboard - 1] ?? 0)) ||
       Math.hypot(x - (aboard === 0 ? -8.85 : 8.85), z + 16) >= 2.1)
   )
     return
@@ -114,6 +121,7 @@ export function restoreNight(raw: unknown) {
   if (escort === 'reunited' && (!bell || !mustered)) return
   if (typeof sketchHunt !== 'boolean') return
   const game = Object.assign(new Night(duration), {
+    preferStarboard,
     sketchHunt,
     escort,
     rowing,

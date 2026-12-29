@@ -223,6 +223,7 @@ export class Night {
   bell = false
   alarmAge = 0
   mustered = false
+  preferStarboard = false
   aboard = -1
   rowing = false
   strokes = 0
@@ -267,7 +268,22 @@ export class Night {
   get event() {
     return events.findLast((e) => e.at <= this.minutes)!
   }
+  get canSwitchBoat() {
+    return (
+      !this.ended &&
+      this.aboard < 0 &&
+      this.mustered &&
+      this.letter !== 'carried' &&
+      this.minutes < launches[0]
+    )
+  }
+  switchBoat() {
+    if (!this.canSwitchBoat) return false
+    this.preferStarboard = !this.preferStarboard
+    return true
+  }
   get boat() {
+    if (this.preferStarboard && this.minutes < launches[1]) return 1
     return launches.findIndex((t) => t > this.minutes)
   }
   get water() {
