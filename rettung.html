@@ -19,6 +19,10 @@
     button {font:inherit;min-height:46px;background:#18374a;color:inherit;border:1px solid #987b50;border-radius:8px;padding:8px;width:100%;margin:4px 0;cursor:pointer}
     #act {background:#f0cb8f;color:#081926;font-weight:600}
     #rush {color:#8ee4dc}
+    #timeLeft {color:#f0c88b;font-variant-numeric:tabular-nums}
+    #undo {background:transparent;border:0;color:#bad7e4;text-decoration:underline;text-underline-offset:4px}
+    #undo:disabled {opacity:.5}
+    @media(max-height:690px) {h1 {font-size:22px;margin:3px 0} p {margin:4px 0} button{margin:2px 0}}
     small {display:block;color:#b6cad8;margin:10px 0}
     summary {cursor:pointer;padding:12px 0}
     @media(min-width:680px),(orientation:landscape) {
@@ -34,11 +38,13 @@
     <div id="map"></div>
     <section>
       <h1>Das letzte Boot</h1>
+      <div id="timeLeft"></div>
       <p id="story" role="status"></p>
       <button id="act"></button>
       <button id="rush"></button>
       <button id="skip" hidden></button>
-      <small>Das Boot legt um 02:05 Uhr ab. Nur deine Züge kosten Bordzeit. Viermal kannst du dich beeilen.</small>
+      <button id="undo">Zug zurücknehmen</button>
+      <small>Die Tasten zeigen die Bordzeit nach deinem Zug. Beim Überlegen bleibt die Uhr stehen. Viermal kannst du dich beeilen.</small>
       <details><summary>Deine Etappen</summary><div id="journal"></div></details>
       <small>Fiktive Rettung auf einem vereinfachten Schiffsplan.</small>
     </section>
