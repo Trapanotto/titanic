@@ -681,3 +681,11 @@ footer {
 #sketchPages p {
   margin-bottom: 0;
 }
+#sketchPages svg {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+#sketchEnding {
+  color: var(--gold);
+}

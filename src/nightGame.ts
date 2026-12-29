@@ -1,3 +1,4 @@
+import { sketchArt } from './nightSketch.ts'
 import { NightReplay } from './nightReplay.ts'
 import { nightControls, stickInput } from './nightControls.ts'
 import { NightQuality, nightMode } from './nightQuality.ts'
@@ -289,10 +290,14 @@ function showSketches() {
       title.textContent = unlocked ? item.title : 'Noch nicht gefunden'
       const note = document.createElement('p')
       note.textContent = unlocked ? item.note : item.hint
-      page.append(title, note)
+      page.append(title)
+      if (unlocked) page.insertAdjacentHTML('beforeend', sketchArt(item.key))
+      page.append(note)
       return page
     }),
   )
+  el('sketchEnding').hidden = found.length !== sketches.length
+  el('sketchResume').hidden = !!game.ended
   album.open = !!game.ended && found.length > 0
 }
 function findSketch() {
@@ -305,6 +310,7 @@ function findSketch() {
   el('page-' + item.key).scrollIntoView({ block: 'center' })
 }
 el('findSketch').onclick = findSketch
+el('sketchResume').onclick = () => void begin(false)
 function pause() {
   if (!running) return
   watchingSince = undefined
