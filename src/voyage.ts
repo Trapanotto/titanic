@@ -72,7 +72,7 @@ import { universalSurfaces } from './surfaces.ts'
 import { thinOut } from './thinning.ts'
 import { lightProbes } from './probes.ts'
 import { shipHalves } from './temporal.ts'
-import { Sound } from './sound.ts'
+import { audio } from './shipAudio.ts'
 
 import { fittings } from './lodging.ts'
 import { roomSide } from './fitout.ts'
@@ -96,7 +96,7 @@ import { Handheld } from './handheld.ts'
 import { Swim } from './swim.ts'
 import { approachAtSea } from './arrival.ts'
 import { speakerScore } from './attention.ts'
-export const audio = new Sound()
+
 // Three also multiplies the matrices of invisible descendants. In this
 // scene each pass hides whole decks or rooms. Let the parent recompute
 // the branch fully on its first visible frame, including the skinned pose.
@@ -134,11 +134,13 @@ export async function init(
   // Start the shared textures before measuring the GPU. Only the head
   // geometry and later stages depend on the selected quality.
   const high = initialQuality()
-  const [[small]] = await Promise.all([required, likenesses(!high || onPhone(), required)]).finally(
-    () => watchDownload(undefined),
-  )
+  // The compact cast already has textured portraits. Skip the optional
+  // sculpted heads entirely on the mobile low preset.
+  const fast = compact && !high
+  const faces = fast ? undefined : likenesses(!high || compact, required)
+  const [[small]] = await Promise.all([required, faces]).finally(() => watchDownload(undefined))
   // The rest is not in the title picture and must not hold it up.
-  const landing = landingPictures()
+  const landing = fast ? [] : landingPictures()
   let fullSky: ImageBitmap | undefined
   let skyRequested = false
   report?.(41, 'Licht und Atlantik')
@@ -1247,6 +1249,7 @@ export async function init(
     if (!other || (other.id !== link.to && !other.salons?.rooms[link.to] && !other.network)) return
     const { root } = other
     if (
+      !fast &&
       !state.night &&
       (root === halls.root || root === bridge.root || (root === publicRooms.root && link.to === 'stairs'))
     )
@@ -1852,6 +1855,12 @@ export async function init(
       if (furnished) return true
       try {
         if (state.id && state.id !== 'orbit') start('orbit')
+        if (fast) {
+          // The normal fitting queue compiles the selected room on entry.
+          // Never rehearse every doorway, mirror and deck before the first step.
+          await carved
+          return (furnished = true)
+        }
         await buildRooms()
         await prepareAll('title', 76, 2)
         await prepareAll('rooms', 80, 7)
@@ -1891,10 +1900,12 @@ export async function init(
   }
   function acquire(id: string, gate?: Room) {
     if (id === 'bridge') {
+      bridge ??= prepare('bridge')
       bridge.floor.threshold = undefined
       return bridge
     }
     if (connected(id)) {
+      publicRooms ??= prepare('stairs')
       publicRooms.id = id
       publicRooms.floor = publicRooms.salons!.rooms[id].floor
       publicRooms.floor.threshold = undefined
@@ -1902,6 +1913,8 @@ export async function init(
     }
     const d = hallDeck(id)
     if (d !== 0 && d !== 1) return prepare(id, gate)
+    halls ??= prepare(hallId(1))
+    upper = halls.network!
     halls.id = id
     halls.floor = upper.floor(d)
     halls.floor.threshold = undefined

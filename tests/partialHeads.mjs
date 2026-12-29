@@ -17,18 +17,27 @@ try {
   page.on('console', (m) => {
     if (/GL_INVALID|WebGL: INVALID|THREE.WebGLProgram: Shader Error/.test(m.text())) errors.push(m.text())
   })
+  // The high preset opts into the additional mobile portraits.
+  await page.addInitScript(() =>
+    localStorage.setItem('titanic.1912.settings', JSON.stringify({ high: true, adaptive: false })),
+  )
   const files = []
-  let delayed
+  let release
+  const held = new Promise((resolve) => (release = resolve))
   await page.route('**/heads/*', (route) => {
     const name = route.request().url().split('/').pop()
     files.push(name)
-    if (name === 'light3.bin') delayed = route
+    if (name === 'light3.bin') return held.then(() => route.continue())
     else if (name === 'skin0.webp' || name === 'relief4.webp') return route.fulfill({ status: 404 })
     else return route.continue()
   })
   await page.goto(new URL('?test&raum=bruecke', process.env.URL || 'http://127.0.0.1:5188/').href)
+  await Promise.all([
+    page.waitForRequest('**/heads/light3.bin'),
+    page.tap('#home.sailing [data-action=motion]'),
+  ])
   await page.waitForFunction(() => document.querySelector('#progress').value >= 41, null, { timeout: 10000 })
-  assert.ok(delayed)
+  assert.ok(files.includes('light3.bin'))
   assert.ok(!files.includes('lashes.webp'))
   const detailed = () =>
     page.evaluate(async () => {
@@ -38,7 +47,8 @@ try {
     })
   const snapshot = await detailed()
   for (const { face, detailed } of snapshot) assert.equal(detailed, ![0, 3, 4].includes(face), 'face ' + face)
-  await delayed.continue()
+  // Release retries as well when the driver took longer than the network timeout.
+  release()
   await page.evaluate(async () => {
     const { asset } = await import('/src/assets.ts')
     await asset('heads/light3.bin')

@@ -34,7 +34,7 @@ export const icon = (name: string) =>
   '</svg>'
 export function initIcons() {
   document.querySelectorAll<HTMLElement>('[data-icon]').forEach((b) => {
-    b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon!))
+    if (!b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon!))
     if (b.ariaLabel) b.title = b.ariaLabel
   })
   let pattern = '<circle r="23"/><circle r="26"/>'

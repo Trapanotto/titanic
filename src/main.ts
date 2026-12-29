@@ -2,22 +2,14 @@ import { limitedHardware } from './renderLimits.ts'
 import { entryGuide, mountEntryGuide } from './entryGuide.ts'
 import { restoreTravels, TravelRoute, destinationFor } from './travel.ts'
 import { travelDesk, travelJournal, downloadCard } from './travelPanel.ts'
-import './travel.css'
 import { keepsake } from './keepsakes.ts'
 import { Assignment, assignments, assignmentPanel, stories, operate } from './assignments.ts'
-import './life.css'
 import { backupPanel, mountBackup } from './backup.ts'
-import './backup.css'
 import { mountPass, passPanel } from './boardingPass.ts'
-import './boardingPass.css'
 import { RadioDrill, mountRadio, radioPanel } from './radioDrill.ts'
-import './radioDrill.css'
 import { ProvisionRound, provisionPanel, updateBasket } from './provisions.ts'
-import './provisions.css'
 import { missions, MissionBook, missionPanel, filterMissions, type Mission } from './missions.ts'
-import './missions.css'
 import { MailRound, mailPanel } from './mailRound.ts'
-import './mailRound.css'
 import { BathRound } from './bathRound.ts'
 import { inOpening } from './aDoors.ts'
 import { GymRound } from './gymRound.ts'
@@ -39,7 +31,6 @@ import { deckOnStairs, isFlight } from './landings.ts'
 import { bindLetter, letterHTML } from './writingLetter.ts'
 import { atCounter, Telegram } from './telegram.ts'
 import { telegramPanel } from './telegramPanel.ts'
-import './telegram.css'
 import { menuHTML } from './menuCard.ts'
 import { Pace } from './sharpness.ts'
 import { Journal, experiences, type Experience } from './journal.ts'
@@ -66,11 +57,11 @@ import { RadioNight, type Signal } from './radioNight.ts'
 import { initIcons, icon } from './icons.ts'
 import { decks, places, place, adjacent } from './catalog.ts'
 import { duration } from './sequence.ts'
-import { audio, init } from './voyage.ts'
-import { onPhone } from './assets.ts'
+import type { init } from './voyage.ts'
+import { audio } from './shipAudio.ts'
+import { onPhone, requestMobileTextures } from './assets.ts'
 import { doorkeeper } from './doorkeeper.ts'
 import { touchControls, touchHelp } from './touch.ts'
-import './touch.css'
 import { graphicsTime, weakGraphics } from './strength.ts'
 import {
   preferences,
@@ -117,7 +108,7 @@ let active = '',
 // Where the visitor stood, and where they were heading, before looking at the
 // ship from outside.
 let ashore: { mark?: SavedView; route?: Navigator } | undefined
-let panel = ''
+let panel = dialog.open && document.getElementById('entryGuide') ? 'entry' : ''
 const objects: Record<string, string> = {
   Reisender: 'Reisenden',
   Maschinist: 'Maschinisten',
@@ -1024,7 +1015,12 @@ async function loadShip() {
   if (world) return world
   if (!starting) {
     progress(2, 'Bilder und Himmel')
-    starting = init(canvas, () => back(true), progress, initialQuality, titleReady, haste)
+    const mobile = onPhone()
+    const title = mobile && loading ? undefined : titleReady
+    starting = import('./voyage.ts').then(({ init }) =>
+      init(canvas, () => back(true), progress, initialQuality, title, haste),
+    )
+    if (mobile) requestMobileTextures()
   }
   try {
     const ready = await starting
@@ -1039,7 +1035,7 @@ async function loadShip() {
     starting = undefined
   }
 }
-let motion = true,
+let motion = !onPhone(),
   resting = false
 let menuTime = 0,
   previousFrame = 0,
@@ -1052,6 +1048,11 @@ function motionButton() {
   actionButtons('motion', motion ? 'pause' : 'play', motion ? 'Animation anhalten' : 'Animation abspielen')
 }
 function menuFrame(now: number) {
+  // The static mobile cover works without a WebGL context or the 3D bundle.
+  if (!motion && !world && !starting && !loading && !menuError) {
+    if (!$('home').classList.contains('sailing')) $('home').classList.add('preparing', 'sailing')
+    return
+  }
   if (
     document.hidden ||
     loading ||
@@ -1149,7 +1150,7 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
   if (active === 'wireless') leaveRadio()
   dialog.close()
   loading = true
-  audio.wake()
+  audio.wake(!world && onPhone())
   const first = !hasEntered,
     film = id === 'film'
   haste.film = film
@@ -1168,6 +1169,7 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
       await new Promise((ok) => requestAnimationFrame(ok))
       while (!(await world.furnish()));
     }
+    audio.loadSamples()
     hasEntered = true
     if (qa) Object.assign(window, { qa: { world, go, places, audio } })
     route = undefined
@@ -1562,12 +1564,16 @@ const desk = travelDesk(travels, {
     else back()
   },
 })
-function act(action: string) {
+export function act(action: string) {
   if (loading) return
   if (world?.state.photo && action !== 'photo' && action !== 'full') return
   switch (action) {
     case 'motion':
       motion = !motion
+      if (motion && !world) {
+        $('home').classList.remove('sailing')
+        $('underway').hidden = false
+      }
       motionButton()
       break
     case 'back':
@@ -2574,5 +2580,5 @@ visibility()
 $('home').classList.add('preparing')
 if (query.has('reise')) desk.menu()
 $('busy').hidden = true
-$('underway').hidden = false
+$('underway').hidden = !motion
 requestAnimationFrame(loop)

@@ -54,11 +54,33 @@ try {
     p.on('response', (r) => {
       if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
     })
+    let release
+    if (!play && mobile) {
+      const wait = new Promise((done) => (release = done))
+      await p.route('**/assets/main-*.js', async (route) => {
+        await wait
+        await route.continue()
+      })
+    }
     await p.goto(url, { waitUntil: 'domcontentloaded' })
+    if (release) {
+      try {
+        await p.tap('#entryHelp')
+        await p.tap('[data-interest=night]')
+        assert.equal(await p.getAttribute('#entryPreview a', 'href'), './nacht.html')
+        await p.tap('[data-interest=travel]')
+        await p.tap('#entryPreview button')
+        await p.waitForSelector('#busy:visible')
+      } finally {
+        release()
+      }
+    }
     return p
   }
+  // A cold connection can leave the big tour module outstanding. The guide
+  // and the night link must remain usable, and an early tap must be kept.
   const phone = await fresh(true)
-  await phone.tap('#home [data-action=travel]')
+  if (play) await phone.tap('#home [data-action=travel]')
   await phone.tap('[data-trip=role-second]')
   await phone.fill('#traveller', 'Mira')
   for (const step of ['issue', 'check', 'choose-1']) await phone.tap('[data-trip=' + step + ']')
@@ -84,14 +106,13 @@ try {
     )
   } else {
     await phone.keyboard.press('Escape')
-    await phone.waitForFunction(() =>
-      performance.getEntriesByType('resource').some((r) => r.name.endsWith('/mobile/sky.webp')),
-    )
   }
   const files = await phone.evaluate(() =>
     performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname),
   )
-  assert.ok(files.includes('/titanic/mobile/sky.webp'))
+  assert.equal(files.includes('/titanic/mobile/sky.webp'), play)
+  assert.ok(!files.some((path) => path.includes('/heads/')))
+  if (!play) assert.ok(!files.some((path) => path.includes('/mobile/') || path.includes('/voyage-')))
   assert.ok(!files.includes('/titanic/sky.webp') && !files.includes('/titanic/atelier.webp'))
   if (play) {
     await phone.tap('#meet')

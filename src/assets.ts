@@ -64,6 +64,12 @@ type File = keyof typeof sizes
 export const onPhone = () =>
   typeof matchMedia !== 'undefined' && matchMedia('(hover: none) and (pointer: coarse)').matches
 
+// Start the compact texture requests alongside the 3D code, only once a
+// visitor actually requests a ship view. asset() shares the in-flight promises.
+export function requestMobileTextures() {
+  for (const name of Object.keys(sizes) as File[]) if (name.startsWith('mobile/')) void asset(name)
+}
+
 const pending = new Map<File, Promise<Blob>>()
 const received = new Map<File, number>()
 let listener: ((share: number, bytes: number, total: number) => void) | undefined

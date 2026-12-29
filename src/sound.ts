@@ -32,9 +32,14 @@ export class Sound {
   flue?: StereoPannerNode
   lastFoot = 0
   film?: FilmSound
-  wake() {
+  loadSamples() {
+    if (this.enabled && !this.samples && this.ctx && this.effectBus && this.ambientBus)
+      this.samples = new Foley(this.ctx, this.effectBus, this.ambientBus)
+  }
+  wake(deferSamples = false) {
     if (!this.enabled) return
     if (this.ctx) {
+      if (!deferSamples) this.loadSamples()
       void this.ctx.resume()
       return
     }
@@ -52,7 +57,7 @@ export class Sound {
     events.gain.value = this.effects
     environment.connect(mix)
     events.connect(mix)
-    this.samples = new Foley(c, events, environment)
+    if (!deferSamples) this.loadSamples()
     this.buffer = c.createBuffer(1, c.sampleRate * 6, c.sampleRate)
     const rand = rng(19120414),
       data = this.buffer.getChannelData(0)
