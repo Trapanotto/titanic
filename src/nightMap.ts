@@ -211,13 +211,22 @@ export function rehearseRoute(game: Night, duration: number, reaction = 1) {
   const legs: { start: Night; path: Point[]; action: string; at: number; seconds: number }[] = []
   let seconds = 0
   let reason = ''
+  function advance(secondsWanted: number) {
+    const left = ((launches[1] - copy.minutes) * duration * 60) / 160
+    if (secondsWanted >= left) {
+      copy.advanceTo(launches[1], left)
+      seconds += left
+    } else {
+      copy.advance(secondsWanted)
+      seconds += secondsWanted
+    }
+  }
   for (let leg = 0; leg < 10 && copy.aboard < 0 && !copy.ended && copy.boat >= 0; leg++) {
     const start = copyNight(copy)
     const path: Point[] = []
     const tick = 0.1
     for (let i = 0; i < 1200 && !copy.target.action && !copy.ended && copy.boat >= 0; i++) {
-      copy.advance(tick)
-      seconds += tick
+      advance(tick)
       if (copy.ended || copy.boat < 0) break
       const { dx, dz } = copy.guidance()
       const scale = (walkingSpeed * tick) / ((1 + 2.8 * copy.water) * Math.max(1, Math.hypot(dx, dz)))
@@ -228,9 +237,7 @@ export function rehearseRoute(game: Night, duration: number, reaction = 1) {
     }
     const action = copy.target.action
     if (action && !copy.ended) {
-      const wait = Math.min(reaction, ((launches[1] - copy.minutes) * duration * 60) / 160)
-      copy.advance(wait)
-      seconds += wait
+      advance(reaction)
       if (action === 'Ins Boot steigen' && copy.boat === 1 && !copy.target.action && !copy.ended) {
         legs.push({
           start,
