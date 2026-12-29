@@ -48,6 +48,35 @@ try {
   await p.selectOption('#puzzleSize', '3')
   const first = await order()
   assert.ok(first.every((x, i) => x !== i))
+  const center = async (i) =>
+    tiles.nth(i).evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+    })
+  const from = await center(0),
+    to = await center(4)
+  await p.mouse.move(from.x, from.y)
+  await p.mouse.down()
+  await p.mouse.move(to.x, to.y, { steps: 5 })
+  assert.ok(await tiles.nth(4).evaluate((el) => el.classList.contains('drop')))
+  await p.mouse.up()
+  const swapped = first.slice()
+  ;[swapped[0], swapped[4]] = [first[4], first[0]]
+  assert.deepEqual(await order(), swapped)
+  assert.equal(await p.locator('#pieces [aria-pressed=true]').count(), 0)
+  await p.tap('#puzzleUndo')
+  if (process.env.BROWSER === 'msedge') {
+    const client = await p.context().newCDPSession(p)
+    for (const [type, touchPoints] of [
+      ['touchStart', [from]],
+      ['touchMove', [to]],
+      ['touchEnd', []],
+    ]) {
+      await client.send('Input.dispatchTouchEvent', { type, touchPoints })
+    }
+    assert.deepEqual(await order(), swapped)
+    await p.tap('#puzzleUndo')
+  }
   await tiles.nth(1).tap()
   await tiles.nth(0).tap()
   await p.tap('#puzzleUndo')

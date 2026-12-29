@@ -70,13 +70,62 @@ export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) 
     }
     render()
   }
+  let drag: { id: number; from: number; x: number; y: number; target: number; active: boolean } | undefined
+  let skipClick = false
+  function cancelDrag() {
+    if (!drag) return
+    const tile = tiles[drag.from]
+    tile.classList.remove('lift')
+    tile.querySelector('canvas')!.style.transform = ''
+    tiles[drag.target]?.classList.remove('drop')
+    drag = undefined
+  }
+  dialog.addEventListener('close', cancelDrag)
+  window.addEventListener('resize', cancelDrag)
+  window.addEventListener('blur', cancelDrag)
   function createTile(i: number) {
     const tile = document.createElement('button')
     const canvas = document.createElement('canvas')
     canvas.width = 720 / side
     canvas.height = Math.round(486 / side)
     tile.append(canvas)
-    tile.onclick = () => select(i)
+    tile.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0 || tile.disabled || drag) return
+      skipClick = false
+      tile.setPointerCapture(e.pointerId)
+      drag = { id: e.pointerId, from: i, x: e.clientX, y: e.clientY, target: -1, active: false }
+    }
+    function track(e: PointerEvent) {
+      if (!drag || drag.id !== e.pointerId) return
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y
+      if (!drag.active && Math.hypot(dx, dy) < 8) return
+      drag.active = skipClick = true
+      tile.classList.add('lift')
+      canvas.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(.92)'
+      const target = tiles.indexOf(document.elementFromPoint(e.clientX, e.clientY) as HTMLButtonElement)
+      tiles[drag.target]?.classList.remove('drop')
+      drag.target = target === i ? -1 : target
+      tiles[drag.target]?.classList.add('drop')
+    }
+    tile.onpointermove = track
+    tile.onpointerup = (e) => {
+      if (!drag || drag.id !== e.pointerId) return
+      track(e)
+      const { target } = drag
+      cancelDrag()
+      if (target >= 0) {
+        chosen = i
+        select(target)
+      }
+    }
+    tile.onlostpointercapture = tile.onpointercancel = (e) => {
+      if (drag?.id === e.pointerId) cancelDrag()
+    }
+    tile.onclick = (e) => {
+      if (drag || (skipClick && e.detail)) return
+      select(i)
+    }
     tile.onkeydown = (event) => {
       if (event.altKey || event.metaKey || event.ctrlKey) return
       const column = i % side
@@ -96,6 +145,7 @@ export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) 
   }
   let tiles: HTMLButtonElement[] = []
   function render() {
+    cancelDrag()
     const right = slots.filter((i) => game.order[i] === i).length
     const won = right === slots.length
     const moves = game.moves.length
@@ -113,7 +163,7 @@ export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) 
           ' richtig · ' +
           moves +
           (moves === 1 ? ' Zug. ' : ' Züge. ') +
-          (chosen < 0 ? 'Tippe zwei Teile zum Tauschen an.' : 'Wähle das zweite Teil.')
+          (chosen < 0 ? 'Ziehen oder zwei Teile antippen.' : 'Wähle das zweite Teil.')
     const w = image.naturalWidth / side,
       h = image.naturalHeight / side
     tiles.forEach((tile, i) => {
@@ -156,6 +206,7 @@ export function picturePuzzle(open: HTMLButtonElement, image: HTMLImageElement) 
     render()
   }
   function start(mix = false) {
+    cancelDrag()
     side = Number(size.value)
     if (tiles.length !== side * side) {
       pieces.replaceChildren()
