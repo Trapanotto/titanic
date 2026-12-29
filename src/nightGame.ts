@@ -637,6 +637,17 @@ const marks = [...distress].map((mark) => {
   el('marks').append(node)
   return node
 })
+const telegraph = el('telegraph')
+telegraph.onpointerdown = (e) => {
+  if (e.button !== 0 || !message?.press(e.pointerId, e.timeStamp)) return
+  telegraph.setPointerCapture(e.pointerId)
+}
+telegraph.onpointerup = (e) => message?.release(e.pointerId, e.timeStamp)
+telegraph.onpointercancel = telegraph.onlostpointercapture = (e) => message?.release(e.pointerId)
+telegraph.oncontextmenu = (e) => e.preventDefault()
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') message?.release('keyboard', e.timeStamp)
+})
 function closeMessage() {
   message = undefined
   pulse = false
@@ -653,6 +664,13 @@ function updateMessage(dt: number) {
     label('sighting', 'SOS gesendet · Im Logbuch')
     return
   }
+  const held = message.markAt(performance.now())
+  telegraph.hidden = message.ready
+  telegraph.classList.toggle('pressed', !!held)
+  label(
+    'keyText',
+    held ? (held === '-' ? 'Lang · Loslassen' : 'Kurz · Loslassen') : 'Tippen oder halten · Leertaste',
+  )
   pulse = lit && !reduced
   el('morse').classList.toggle('lit', pulse)
   marks.forEach((node, i) => {
@@ -674,6 +692,7 @@ el('morseStart').onclick = () => {
   message = new LampSignal()
   el('morse').hidden = false
   el('lens').classList.add('sending')
+  keys.clear()
   updateMessage(0)
 }
 el('shortMark').onclick = () => message?.enter('.')
@@ -829,6 +848,10 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyB' && !e.repeat) return toggleGlasses()
     if (optics) {
       if (message) {
+        if (e.code === 'Space') {
+          e.preventDefault()
+          if (!e.repeat) message.press('keyboard', e.timeStamp)
+        }
         if (!e.repeat && e.code === 'Escape') el('cancelMark').click()
         if (!e.repeat && e.code === 'Digit1') message.enter('.')
         if (!e.repeat && e.code === 'Digit2') message.enter('-')

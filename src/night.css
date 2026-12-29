@@ -866,3 +866,39 @@ footer {
 #marks .filled { color: var(--gold); }
 #marks .next { color: white; border-bottom: 2px solid var(--gold); }
 #morseHint { margin: 4px 0 8px; font-size: 14px; }
+#telegraph {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-top: 8px;
+  font-size: 13px;
+  background: linear-gradient(#463521, #211911);
+  border-color: #c39352;
+  color: #ffedc4;
+  -webkit-touch-callout: none;
+}
+#keyCap {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #fff5c9, #b37e44 62%, #765022);
+  box-shadow: 0 3px 0 #654321, 0 4px 3px #000;
+}
+#telegraph.pressed #keyCap {
+  transform: translateY(3px);
+  box-shadow: 0 0 10px #f5cd89;
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  #morse {
+    bottom: 2%;
+    padding: 6px;
+  }
+  #morse small {
+    display: none;
+  }
+  #telegraph {
+    margin-top: 0;
+  }
+}
