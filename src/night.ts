@@ -56,6 +56,7 @@ export function altitude(p: Point, s: ReturnType<typeof pose>) {
   )
 }
 export const depth = (p: Point, t: number) => Math.max(0, -altitude(p, pose(t)))
+export const wadingLimit = 1.12
 export const closedAt = 112
 export function clear(x: number, z: number, t: number) {
   if (z > 13.65 || z < -22.6) return false
@@ -182,7 +183,7 @@ export class Night {
       const { x, z } = p
       const pass = (xx: number, zz: number) =>
         clear(xx, zz, this.minutes) &&
-        depth({ x: xx, z: zz }, this.minutes) <= Math.max(1.12, this.water + 0.0001)
+        depth({ x: xx, z: zz }, this.minutes) <= Math.max(wadingLimit, this.water + 0.0001)
       if (pass(x + dx / parts, z)) p.x += dx / parts
       if (pass(p.x, z + dz / parts)) p.z += dz / parts
     }

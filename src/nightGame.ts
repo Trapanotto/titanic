@@ -179,7 +179,7 @@ function drawPlan() {
   el('nightMap').innerHTML = chart.markup
   el('mapClock').textContent = clock(preview.minutes) + (future ? ' · Vorschau' : ' · jetzt')
   el('mapHint').textContent = future
-    ? 'Wenn du hier wartest · ' + Math.round(preview.water * 100) + ' cm Wasser am Standort'
+    ? 'Am Standort · ' + Math.round(preview.water * 100) + ' cm Wasser'
     : 'Die Bordzeit bleibt stehen.'
   el('mapNow').hidden = !future
   el('mapGuide').hidden = future || !chart.canGuide

@@ -1,4 +1,15 @@
-import { area, clock, closedAt, depth, launches, Night } from './night.ts'
+import {
+  altitude,
+  area,
+  clock,
+  closedAt,
+  depth,
+  launches,
+  Night,
+  type Point,
+  pose,
+  wadingLimit,
+} from './night.ts'
 
 function copyNight(game: Night) {
   return Object.assign(new Night(), game, { player: { ...game.player }, journal: [...game.journal] })
@@ -32,6 +43,41 @@ export function traceRoute(game: Night) {
   return { points, distance, goal: copy.target }
 }
 
+// Each flat deck and the sloping stair meet the water plane along a line.
+// Clip each section separately to retain both trim and port/starboard list.
+export function floodedAreas(minutes: number, threshold = 0) {
+  const state = pose(minutes)
+  const sections = [
+    [9.18, -22.5, -10],
+    [1.625, -10, -3],
+    [1.625, -3, 7],
+    [3.5, 7, 13.75],
+  ]
+  return sections
+    .map(([width, start, end]) => {
+      const corners = [
+        { x: -width, z: start },
+        { x: width, z: start },
+        { x: width, z: end },
+        { x: -width, z: end },
+      ]
+      const polygon: Point[] = []
+      for (let i = 0; i < corners.length; i++) {
+        const a = corners[i],
+          b = corners[(i + 1) % corners.length]
+        const from = altitude(a, state) + threshold,
+          to = altitude(b, state) + threshold
+        if (from < 0) polygon.push(a)
+        if (from < 0 !== to < 0) {
+          const t = from / (from - to)
+          polygon.push({ x: a.x + t * (b.x - a.x), z: a.z + t * (b.z - a.z) })
+        }
+      }
+      return polygon
+    })
+    .filter((polygon) => polygon.length >= 3)
+}
+
 // Bow up. Deck coordinates in metres share a single projection so the marker
 // crosses both thresholds continuously, even when walking backwards.
 export function nightMap(game: Night, yaw: number) {
@@ -53,6 +99,20 @@ export function nightMap(game: Night, yaw: number) {
     const cm = Math.round(depth({ x: 0, z }, minutes) * 100)
     return cm === 0 ? 'trocken' : cm + ' cm Wasser'
   }
+  const water = floodedAreas(minutes)
+  const deep = floodedAreas(minutes, wadingLimit)
+  const layer = (areas: Point[][], fill: string) =>
+    areas
+      .map(
+        (points) =>
+          `<polygon fill="${fill}" points="${points.map((p) => x(p.x).toFixed(1) + ',' + y(p.z).toFixed(1)).join(' ')}"/>`,
+      )
+      .join('')
+  const legend = water.length
+    ? '<div class="waterKey">Blau · Wasser' +
+      (deep.length ? ' / Schraffiert · über ' + Math.round(wadingLimit * 100) + ' cm' : '') +
+      '</div>'
+    : ''
   const route = traceRoute(game)
   const destination = route?.goal.action ? route.goal : target
   const canGuide = !!route?.goal.action && route.distance > 0
@@ -76,8 +136,12 @@ export function nightMap(game: Night, yaw: number) {
  <g stroke="#95acbb" fill="#1f3d54">
  <path d="M106 30h148v99h-61v137h15v54h-56v-54h15V129h-61Z"/>
  <path d="M167 129h26v57h-26Z" fill="#3b4d5c"/>
- <path d="M180 129v57M152 266h20m16 0h20"/>
  </g>
+ <defs><pattern id="deepWater" width="6" height="6" patternUnits="userSpaceOnUse">
+ <path d="M-1 1L1-1M0 6L6 0M5 7L7 5" stroke="#ffb197" stroke-width="1.6"/></pattern></defs>
+ ${layer(water, '#116ca1')}
+ ${layer(deep, 'url(#deepWater)')}
+ <path d="M180 129v57M152 266h20m16 0h20" stroke="#95acbb"/>
  <text x="180" y="51">Bootsdeck</text>
  <path d="M168 82h24m-12-12v24" stroke="#b7dec7" stroke-width="3"/>
  <text x="180" y="116">Sammelpunkt</text>
@@ -94,6 +158,6 @@ export function nightMap(game: Night, yaw: number) {
  <g transform="translate(${x(where.x)} ${y(where.z)}) rotate(${(-yaw * 180) / Math.PI})">
  <path d="M0-11 7 8 0 5-7 8Z" fill="#83f8f1" stroke="#062138" stroke-width="1.6"/></g>
  <text x="180" y="341" fill="#9bdedc">▲ Standort · ${here}</text></svg>
- <p>${targetMark ? '◎ ' : ''}${instruction}</p>`
+ ${legend}<p>${targetMark ? '◎ ' : ''}${instruction}</p>`
   return { markup, canGuide }
 }

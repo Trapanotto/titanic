@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Night } from '../src/night.ts'
-import { forecastNight, nightMap } from '../src/nightMap.ts'
+import { altitude, pose, wadingLimit, Night } from '../src/night.ts'
+import { floodedAreas, forecastNight, nightMap } from '../src/nightMap.ts'
 
 test('Waiting preview predicts gate, launches and flood without changing the real journey', () => {
   const game = new Night()
@@ -19,4 +19,19 @@ test('Waiting preview predicts gate, launches and flood without changing the rea
   assert.ok(flooded.water > 1.48)
   assert.match(nightMap(flooded, 0).markup, /Weg steht unter Wasser/)
   assert.equal(JSON.stringify(game), snapshot)
+})
+
+test('The waterline follows list, trim and the sloping staircase at both depth thresholds', () => {
+  assert.deepEqual(floodedAreas(65), [])
+  assert.equal(floodedAreas(160, wadingLimit).length, 4)
+  for (const minute of [130, 135, 140, 143, 145, 149, 151, 156]) {
+    for (const threshold of [0, wadingLimit]) {
+      for (const polygon of floodedAreas(minute, threshold)) {
+        for (const point of polygon) assert.ok(altitude(point, pose(minute)) <= -threshold + 1e-8)
+      }
+    }
+  }
+  const game = new Night(10, true)
+  game.advanceTo(145)
+  assert.match(nightMap(game, 0).markup, /Schraffiert/)
 })

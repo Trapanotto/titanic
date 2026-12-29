@@ -589,3 +589,11 @@ footer {
   color: #c7e6f9;
   font-size: 13px;
 }
+.waterKey {
+  font-size: 13px;
+  color: #a5dbf5;
+}
+
+#escapePlan button {
+  margin-top: 6px;
+}
