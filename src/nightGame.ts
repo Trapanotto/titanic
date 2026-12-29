@@ -1160,6 +1160,27 @@ const photoBar = el('photoBar')
 const card = el('postcard') as HTMLCanvasElement
 const photoCard = el('photoCard') as HTMLInputElement
 const photoZoom = el('photoZoom') as HTMLInputElement
+const photoTools = el('photoTools')
+const photoGrid = el('photoGrid')
+const photoFold = el('photoFold')
+const photoLines = el('photoLines')
+const photoTouches = new Map<number, { x: number; y: number }>()
+let pinchScale = 1
+function pinchDistance() {
+  const [a, b] = photoTouches.values()
+  return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+}
+function setPhotoBar(open: boolean) {
+  photoBar.hidden = !open
+  photoFold.setAttribute('aria-expanded', String(open))
+  photoFold.textContent = open ? 'Leiste aus · H' : 'Leiste ein · H'
+  if (!open) photoFold.focus({ preventScroll: true })
+}
+photoFold.onclick = () => setPhotoBar(!!photoBar.hidden)
+photoLines.onclick = () => {
+  photoGrid.hidden = !photoGrid.hidden
+  photoLines.setAttribute('aria-pressed', String(!photoGrid.hidden))
+}
 let photo: { yaw: number; pitch: number; resume: boolean } | undefined
 function renderPhoto() {
   if (!photo) return
@@ -1173,9 +1194,10 @@ function openPhoto() {
   photo = { ...lastView, resume: running }
   if (running) pause()
   el('overlay').hidden = true
-  photoBar.hidden = false
+  photoTools.hidden = false
+  setPhotoBar(true)
   photoZoom.value = '1'
-  el('photoStatus').textContent = 'Ziehen oder Pfeiltasten zum Umsehen'
+  el('photoStatus').textContent = 'Ziehen oder Pfeiltasten · Zwei Finger zum Zoomen'
   renderPhoto()
   el('photoSave').focus({ preventScroll: true })
 }
@@ -1184,6 +1206,9 @@ function closePhoto() {
   const resume = photo.resume
   photo = undefined
   look = -1
+  photoTouches.clear()
+  photoTools.hidden = photoGrid.hidden = true
+  photoLines.setAttribute('aria-pressed', 'false')
   photoBar.hidden = true
   card.hidden = true
   card.width = card.height = 0
@@ -1435,6 +1460,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (photo) {
     if (e.code === 'Escape') closePhoto()
+    else if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyH') photoFold.click()
+    else if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyG') photoLines.click()
     else if (e.target !== photoZoom && e.code.startsWith('Arrow')) {
       e.preventDefault()
       const amount = 0.06 / photoZoom.valueAsNumber
@@ -1569,9 +1596,19 @@ stick.onpointercancel = stick.onlostpointercapture = (e) => {
 }
 window.addEventListener('resize', () => {
   resetStick()
+  photoTouches.clear()
   look = -1
 })
 canvas.onpointerdown = (e) => {
+  if (photo && e.pointerType === 'touch') {
+    if (photoTouches.size >= 2) return
+    photoTouches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    canvas.setPointerCapture(e.pointerId)
+    if (photoTouches.size === 2) {
+      pinchScale = photoZoom.valueAsNumber / pinchDistance()
+      return
+    }
+  }
   if (look !== -1) return
   if (
     controls.walk &&
@@ -1592,6 +1629,17 @@ canvas.onpointerdown = (e) => {
   lastY = e.clientY
 }
 canvas.onpointermove = (e) => {
+  const touch = photoTouches.get(e.pointerId)
+  if (photo && touch) {
+    touch.x = e.clientX
+    touch.y = e.clientY
+    if (photoTouches.size === 2) {
+      const zoom = photoZoom.valueAsNumber
+      photoZoom.valueAsNumber = clamp(pinchDistance() * pinchScale, 1, 3)
+      if (zoom !== photoZoom.valueAsNumber) renderPhoto()
+      return
+    }
+  }
   if (e.pointerId !== look || message) return
   if (floorTap) {
     if (Math.hypot(e.clientX - floorTap.x, e.clientY - floorTap.y) <= 8) return
@@ -1630,7 +1678,15 @@ canvas.onpointerup = (e) => {
     captionUntil = time + 2
   }
 }
-canvas.onlostpointercapture = () => {
+canvas.onlostpointercapture = (e) => {
+  if (photo && photoTouches.delete(e.pointerId) && photoTouches.size) {
+    const [[id, remaining]] = photoTouches
+    look = id
+    lastX = remaining.x
+    lastY = remaining.y
+    return
+  }
+  if (e.pointerId !== look) return
   floorTap = undefined
   look = -1
 }
