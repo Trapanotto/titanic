@@ -1,3 +1,4 @@
+import { setupTransfer } from './pictureTransfer.ts'
 import { passSouvenir } from './passSouvenir.ts'
 const activities = [
   ['clock', 'Uhrwerk', '3 Uhrwerke einstellen'],
@@ -9,7 +10,7 @@ const activities = [
 type Activity = (typeof activities)[number][0]
 const storageKey = 'titanic.picturePass.v1'
 
-export function picturePass(visit: (index: number) => void) {
+export function picturePass(visit: (index: number) => void, found: Set<number>, refresh: () => void) {
   const panel = document.querySelector<HTMLDialogElement>('#pass')!
   const open = document.getElementById('passOpen')!
   const save = panel.querySelector<HTMLButtonElement>('#passSave')!
@@ -66,14 +67,28 @@ export function picturePass(visit: (index: number) => void) {
   open.onclick = () => panel.showModal()
   document.getElementById('passClose')!.onclick = () => panel.close()
   draw()
-  return (id: Activity) => {
-    if (stamps.has(id)) return
-    stamps.add(id)
+  function persist() {
     try {
       localStorage.setItem(storageKey, JSON.stringify([...stamps]))
     } catch {
       // In-memory collection remains available.
     }
     draw()
+  }
+  setupTransfer(
+    () => activities.map(([id], i) => Number(found.has(i)) + 2 * Number(stamps.has(id))),
+    (values) => {
+      values.forEach((value, i) => {
+        if (value & 1) found.add(i)
+        if (value & 2) stamps.add(activities[i][0])
+      })
+      persist()
+      refresh()
+    },
+  )
+  return (id: Activity) => {
+    if (stamps.has(id)) return
+    stamps.add(id)
+    persist()
   }
 }

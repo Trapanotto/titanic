@@ -194,7 +194,7 @@ pictureTrail(
   visit,
   stops.map((stop) => stop[2]),
 )
-const stamp = picturePass(visit)
+const stamp = picturePass(visit, found, show)
 pictureSounds(get('quiz') as HTMLButtonElement)
 pictureRadio(get('radioOpen'), () => stamp('radio'))
 pictureHelm(get('helmOpen'), () => stamp('helm'))

@@ -27,7 +27,18 @@
       #offlineWalk:not([hidden]) {align-self:center;font-size:13px;line-height:1.2;padding:5px}
     }
     #passActions {display:flex;gap:8px}
-    #passActions button {flex:1;color:#f5e7ca;padding:6px;font-size:15px}
+    #passActions button {flex:1;color:#f5e7ca;font-size:14px;padding:4px}
+    #transfer {text-align:center}
+    #transfer p {font-size:15px;margin:10px 0}
+    #travelCode {display:block;color:#ebcc93;font:bold 30px monospace;letter-spacing:.16em;user-select:all}
+    #codeEntry {box-sizing:border-box;padding:8px;font:22px monospace;width:9em;text-align:center;border-radius:6px}
+    #codeInfo {color:#91e6df;min-height:3em}
+    #transfer button {font-size:15px}
+    @media(max-height:450px){
+      #transfer[open] {width:min(96%,680px);display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6px 14px}
+      #transfer h2,#transfer nav {grid-column:1/-1;margin:0}
+      #transfer p {margin:2px 0}
+    }
     #passSave {background:#175d58}
     .stamped::after {content:' ✓';color:#91e6df}
     @media(max-height:510px) and (orientation:landscape){
@@ -374,7 +385,15 @@
   <div id="passList">
     <a id="offlineWalk" href="./Titanic-Offline.html" download hidden>Bilder & Rettung offline · 1,1 MB</a>
   </div>
-  <div id="passActions"><button id="passClose">Schließen</button><button id="passSave" hidden>Bild speichern</button></div>
+  <div id="passActions"><button id="passClose">Schließen</button><button id="transferOpen" aria-haspopup="dialog">Reisecode</button><button id="passSave" hidden>Bild speichern</button></div>
+</dialog>
+<dialog id="transfer" aria-labelledby="transferTitle">
+  <h2 id="transferTitle">Dein Reisecode</h2>
+  <div><output id="travelCode"></output><p id="travelCount"></p></div>
+  <p>Gib diesen Code auf einem anderen Gerät oder in der Offline-Datei unter „Bordpass → Reisecode“ ein.</p>
+  <div><label for="codeEntry">Anderen Code eingeben</label><br><input id="codeEntry" inputmode="numeric" autocomplete="off" placeholder="000000" maxlength="12"></div>
+  <p role="status" id="codeInfo"></p>
+  <nav><button id="transferClose">Zurück</button><button id="transferApply" disabled>Ergänzen</button></nav>
 </dialog>
 <dialog id="trail" aria-labelledby="trailTitle">
   <small>Claras Spur · Eine erfundene Geschichte</small>
