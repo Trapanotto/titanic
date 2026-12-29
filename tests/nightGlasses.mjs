@@ -31,6 +31,8 @@ try {
   await page.keyboard.down('ArrowRight')
   await page.waitForTimeout(350)
   await page.keyboard.up('ArrowRight')
+  await page.tap('#horizon')
+  await page.waitForSelector('#sighting:text("Dampfer gesichtet")')
   if (process.env.GLASSES_FRAME) await page.screenshot({ path: process.env.GLASSES_FRAME })
   await page.tap('#lower')
   await page.waitForSelector('#stick:visible')

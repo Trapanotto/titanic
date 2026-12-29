@@ -1,3 +1,4 @@
+import { distantSteamer } from './nightSteamer.ts'
 import { nightRatio, type NightQuality } from './nightQuality.ts'
 import { climb, signalDuration } from './signalTiming.ts'
 import { rocketShell } from './rockets.ts'
@@ -456,6 +457,10 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     new T.MeshBasicMaterial({ color: 0xffcc74, side: T.DoubleSide }),
   )
   ship.add(marker)
+  const steamer = distantSteamer()
+  scene.add(steamer)
+  const bearing = new T.Vector3()
+  const ray = new T.Raycaster()
   const up = new T.Vector3(0, 1, 0)
   let lastStroke = 0
   let ratio = 0,
@@ -470,8 +475,9 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     lantern: boolean,
     watchingSince?: number,
     photoZoom?: number,
-    opticalZoom = 1,
+    optics?: { zoom: number; aim: boolean; aligned: boolean; check: boolean },
   ) => {
+    const opticalZoom = optics?.zoom ?? 1
     const scale = nightRatio(devicePixelRatio, photoZoom ? 'sharp' : quality.mode, quality.level)
     // Resize once at presentation time, including when a photo rotates in eco mode.
     const resized = width !== innerWidth || heightPx !== innerHeight
@@ -633,6 +639,24 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       const blend = fraction * fraction * (3 - 2 * fraction)
       yaw += blend * Math.atan2(Math.sin(delta), Math.cos(delta))
       pitch += blend * (tilt - pitch)
+    }
+    steamer.position.x = -145 + game.minutes * 0.09
+    steamer.position.y = 0.05 * Math.sin(t * 0.6)
+    if (optics) {
+      bearing.copy(steamer.position).sub(camera.position)
+      bearing.y += 1.5
+      if (optics.aim) {
+        yaw = Math.atan2(-bearing.x, -bearing.z)
+        pitch = Math.atan2(bearing.y, Math.hypot(bearing.x, bearing.z))
+      }
+      const forward = sight.set(0, 0, -1).applyEuler(camera.rotation.set(pitch, yaw, 0, 'YXZ'))
+      optics.aligned = forward.angleTo(bearing) < 0.022
+      if (optics.check && optics.aligned) {
+        ray.set(camera.position, bearing.normalize())
+        optics.aligned = !ray
+          .intersectObjects([ship, ...boats.map(({ boat }) => boat)], true)
+          .some((hit) => hit.object.visible)
+      }
     }
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
     torch.intensity = lantern ? 26 : 0

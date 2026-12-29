@@ -811,3 +811,24 @@ footer {
 .scanning #event {
   position: relative;
 }
+#sighting {
+  position: absolute;
+  top: 65%;
+  font-size: 14px;
+  background: var(--glass);
+  padding: 6px 10px;
+  color: var(--gold);
+  border-radius: 6px;
+}
+#sighting:empty {
+  display: none;
+}
+@media (max-width: 420px) {
+  #instruments #lens button {
+    padding: 8px;
+    min-height: 44px;
+  }
+}
+#lens:has(#sighting:not(:empty)) > div:first-child {
+  visibility: hidden;
+}

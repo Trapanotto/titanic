@@ -625,7 +625,9 @@ el('saveNight').onclick = () => {
     el('saveNight').textContent = 'Stand von ' + clock(game.minutes) + ' ersetzen'
   } else status.textContent = 'Speichern nicht möglich. Prüfe die Speichereinstellungen deines Browsers.'
 }
-let optics: { yaw: number; pitch: number; zoom: number } | undefined
+let optics:
+  | { yaw: number; pitch: number; zoom: number; aim: boolean; aligned: boolean; check: boolean; held: number }
+  | undefined
 function lowerGlasses() {
   if (!optics) return
   optics = undefined
@@ -642,7 +644,8 @@ function toggleGlasses() {
   keys.clear()
   watchingSince = undefined
   watchUntil = 0
-  optics = { yaw, pitch, zoom: 3 }
+  optics = { yaw, pitch, zoom: 3, aim: false, aligned: false, check: false, held: 0 }
+  label('sighting', '')
   el('instruments').classList.add('scanning')
   el('lens').hidden = false
   el('glasses').setAttribute('aria-pressed', 'true')
@@ -650,6 +653,9 @@ function toggleGlasses() {
 }
 el('glasses').onclick = toggleGlasses
 el('lower').onclick = lowerGlasses
+el('horizon').onclick = () => {
+  if (optics) optics.aim = true
+}
 el('magnify').onclick = () => {
   if (!optics) return
   optics.zoom = optics.zoom === 3 ? 6 : 3
@@ -768,6 +774,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyB' && !e.repeat) return toggleGlasses()
     if (optics) {
       if (e.code === 'Escape' && !e.repeat) return lowerGlasses()
+      if (e.code === 'KeyG' && !e.repeat) return el('horizon').click()
       if (e.code === 'KeyZ' && !e.repeat) return el('magnify').click()
       if (e.code.startsWith('Arrow')) {
         e.preventDefault()
@@ -1038,8 +1045,30 @@ function frame(now: number) {
     lantern,
     watchingSince,
     undefined,
-    optics?.zoom,
+    optics,
   )
+  if (optics) {
+    if (optics.aim) {
+      optics.yaw = view.y
+      optics.pitch = view.x
+      optics.aim = false
+    }
+    if (optics.check) {
+      if (optics.aligned) {
+        game.remember('steamer')
+        label('sighting', 'Dampfer gesichtet · Im Logbuch')
+      } else label('sighting', 'Sicht versperrt · Standort wechseln')
+      optics.held = -1
+      optics.check = false
+    } else if (!optics.aligned) {
+      optics.held = 0
+      label('sighting', '')
+    } else if (optics.held >= 0) {
+      optics.held += dt
+      optics.check = optics.held >= 1
+      label('sighting', 'Horizont beobachten …')
+    }
+  }
   lastView.yaw = view.y
   lastView.pitch = view.x
   if (game.ended) pause()
