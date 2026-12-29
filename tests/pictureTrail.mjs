@@ -30,17 +30,34 @@ try {
       },
     })
   })
-  await p.goto(new URL('bilder.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  const offline = process.argv.includes('--offline')
+  if (offline) {
+    await p.context().setOffline(true)
+    await p.goto(new URL('../dist/Titanic-Offline.html', import.meta.url).href)
+  } else await p.goto(new URL('bilder.html', process.env.URL || 'http://127.0.0.1:4188/').href)
   await p.tap('#trailOpen')
   await p.tap('#trailChoices button:text("Funkraum")')
   assert.match(await p.innerText('#trailFeedback'), /Teller/)
-  assert.equal(images.length, 1)
+  assert.equal(images.length, offline ? 0 : 1)
   await p.tap('#trailListen')
   assert.equal(await p.evaluate(() => window.line.lang), 'de-CH')
   assert.match(await p.evaluate(() => window.line.text), /Bleistift/)
   for (const title of ['Speisesaal', 'Kommandobrücke', 'Funkraum', 'An der Reling']) {
     await p.tap('#trailChoices button:text("' + title + '")')
     assert.equal(await p.innerText('h1'), title)
+    for (const [width, height] of [
+      [320, 568],
+      [568, 320],
+      [393, 852],
+    ]) {
+      await p.setViewportSize({ width, height })
+      assert.ok(
+        await p
+          .locator('#trail')
+          .evaluate((d) => d.scrollWidth <= d.clientWidth && d.scrollHeight <= d.clientHeight),
+        title + ' ' + width,
+      )
+    }
     assert.ok(await p.evaluate(() => !window.line))
     await p.tap('#trailListen')
     await p.locator('#scene').evaluate((img) => img.decode())
@@ -49,7 +66,7 @@ try {
     await p.tap('#trailOpen')
     assert.ok((await p.innerText('#trailTitle')).includes(title))
   }
-  assert.equal(images.length, 5)
+  assert.equal(images.length, offline ? 0 : 5)
   await p.reload()
   assert.match(await p.innerText('#trailOpen'), /✓/)
   await p.tap('#trailOpen')
@@ -57,6 +74,20 @@ try {
   await p.tap('#trailChoices button')
   assert.match(await p.innerText('#trailTitle'), /Freitreppe/)
   assert.match(await p.innerText('#score'), /^0/)
+  await p.evaluate(() => {
+    window.speechSynthesis.speak = () => {
+      throw new Error('Voice unavailable')
+    }
+  })
+  await p.tap('#trailListen')
+  assert.match(await p.innerText('#trailFeedback'), /nicht verfügbar/)
+  await p.evaluate(() => {
+    window.speechSynthesis.getVoices = () => [{ lang: 'de-DE', localService: false }]
+    window.speechSynthesis.dispatchEvent(new Event('voiceschanged'))
+  })
+  assert.ok(await p.isHidden('#trailListen'))
+  await p.tap('#trailChoices button:text("Speisesaal")')
+  assert.match(await p.innerText('#trailTitle'), /Speisesaal/)
   console.log('Pencil trail, hint, return, five pictures and replay OK')
 } finally {
   await browser.close()

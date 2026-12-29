@@ -59,7 +59,11 @@ export function pictureTrail(visit: (i: number) => void, titles: string[]) {
     synth.cancel()
   }
   function refreshVoice() {
-    voice = synth.getVoices().find((v) => v.localService && /^de([-_]|$)/i.test(v.lang))
+    try {
+      voice = synth.getVoices().find((v) => v.localService && /^de([-_]|$)/i.test(v.lang))
+    } catch {
+      voice = undefined
+    }
     listen.hidden = !voice
     if (!voice) stop()
   }
@@ -75,12 +79,23 @@ export function pictureTrail(visit: (i: number) => void, titles: string[]) {
     line.lang = voice.lang
     active = line
     listen.textContent = 'Stopp'
-    line.onend = line.onerror = () => {
+    const finish = () => {
       if (active !== line) return
       active = undefined
       listen.textContent = 'Vorlesen'
     }
-    synth.speak(line)
+    line.onend = finish
+    const unavailable = () => {
+      if (active !== line) return
+      finish()
+      feedback.textContent = 'Vorlesen ist gerade nicht verfügbar. Du kannst direkt weiterlesen.'
+    }
+    line.onerror = unavailable
+    try {
+      synth.speak(line)
+    } catch {
+      unavailable()
+    }
   }
   panel.onclose = stop
   window.addEventListener('pagehide', stop)
