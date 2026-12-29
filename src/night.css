@@ -1308,3 +1308,6 @@ footer {
   header:has(#clock.countdown) #stats { display: none; }
   #clock.countdown { font-size: 14px; }
 }
+#clock.urgent { color: #ffb085; }
+#rescueReport li { display: flex; gap: 6px; justify-content: space-between; font-size: 14px; }
+#rescueReport time { font-variant-numeric: tabular-nums; }

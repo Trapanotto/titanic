@@ -1,4 +1,4 @@
-import { rescueClock, rescueReport, rescueStart, rescueSteps } from './nightRescue.ts'
+import { rescueClock, rescueProgress, rescueReport, rescueStart, rescueSteps } from './nightRescue.ts'
 import { telegramDesk } from './nightTelegram.ts'
 import { starCount } from './nightStars.ts'
 import { nightAlbum } from './nightAlbum.ts'
@@ -113,7 +113,7 @@ for (const [id, key] of [
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const keys = new Set<string>()
 let game = new Night()
-const replay = new NightReplay()
+let replay = new NightReplay()
 function rememberChapter(title: string) {
   replay.record(game, { yaw, pitch, lantern }, title)
 }
@@ -681,7 +681,7 @@ function pause() {
     (game.ended
       ? '<p>Hier endet deine fiktive Perspektive. Die Titanic sank am 15. April 1912 gegen 02:20 Uhr. Rund 1.500 Menschen verloren ihr Leben. Die Carpathia nahm Überlebende auf.</p>'
       : '<p id="pausedGoal">' + game.target.text + '</p>')
-  if (game.rescue) log.append(rescueReport(game))
+  if (game.rescue) log.append(rescueReport(game, startRescue))
   if (game.ended && game.rowing && game.aboard >= 0) {
     const result = document.createElement('p')
     result.id = 'rowingResult'
@@ -896,8 +896,10 @@ for (const id of sceneIds) {
   el('sceneList').append(button)
 }
 updateScenes()
-el('rescueStart').onclick = () => {
+el('rescueStart').onclick = startRescue
+function startRescue() {
   if (running || loading) return
+  replay = new NightReplay()
   applyNight(rescueStart(Number(pace.value)))
   rememberChapter('Das letzte Boot')
   void begin(false)
@@ -1844,13 +1846,12 @@ function hud() {
   el('switchBoat').hidden = !game.canSwitchBoat || nearby
   if (!el('switchBoat').hidden)
     label('switchBoat', game.preferStarboard ? 'Zu Backbord · 00:45' : 'Zu Steuerbord · 02:05')
-  el('clock').classList.toggle('countdown', game.rescue && game.aboard < 0)
-  if (game.rescue && game.aboard < 0) {
-    const steps = rescueSteps(game)
-    label(
-      'clock',
-      rescueClock(game) + ' bis Abfahrt · ' + steps.filter(([, done]) => done).length + '/' + steps.length,
-    )
+  const countdown = game.rescue && game.aboard < 0
+  el('clock').classList.toggle('countdown', countdown)
+  el('clock').classList.toggle('urgent', countdown && launches[1] - game.minutes <= 3)
+  const completed = countdown ? rescueProgress(game) : 0
+  if (countdown) {
+    label('clock', rescueClock(game) + ' bis Abfahrt · ' + completed + '/' + rescueSteps.length)
   } else label('clock', clock(game.minutes))
   stick.hidden = game.aboard >= 0
   label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z, p.x))
@@ -1868,9 +1869,11 @@ function hud() {
       ? (blackout ? 'Stromausfall · Licht mit L · ' : '') + '[' + caption + ']'
       : blackout
         ? 'Stromausfall · Handlampe mit L oder Symbol einschalten'
-        : salonHint
-          ? 'Lesesalon A 22 · Offene Tür an Backbord'
-          : clock(game.event.at) + ' · ' + game.event.title,
+        : countdown && rescueSteps[completed]
+          ? clock(game.minutes) + ' · ' + rescueSteps[completed][0]
+          : salonHint
+            ? 'Lesesalon A 22 · Offene Tür an Backbord'
+            : clock(game.event.at) + ' · ' + game.event.title,
   )
   el('elapsed').style.width = game.minutes / 1.6 + '%'
   const aim = destination ?? goal
