@@ -388,6 +388,14 @@
               </select>
               <button id="trialPlay" aria-pressed="false">Anhören</button>
               <button id="trialEffect" disabled>Papier</button>
+              <div id="trialStage" hidden>
+                <progress id="trialTime" max="15" value="0" aria-label="Fortschritt der Hörprobe"></progress>
+                <div id="trialCompass" hidden>
+                  <label for="trialTurn">Blickrichtung <output id="trialHeading"></output></label>
+                  <input id="trialTurn" type="range" min="-180" max="180" step="5" value="0" />
+                  <span id="trialGuide" hidden></span>
+                </div>
+              </div>
               <p id="trialHint" role="status"></p>
             </div>
             <label for="ambientLevel">Meer, Wind und Schiff <output id="ambientValue"></output></label>

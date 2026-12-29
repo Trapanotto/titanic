@@ -10,6 +10,12 @@ try {
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   await p.addInitScript(() => {
+    window.pulses = []
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      window.pulses.push(args[2])
+      return start.apply(this, args)
+    }
     window.clips = {}
     const Native = window.Audio
     window.Audio = class extends Native {
@@ -24,6 +30,17 @@ try {
   assert.equal(await p.evaluate(() => Object.keys(clips).length), 0)
   await p.tap('#trialPlay')
   await p.waitForFunction(() => clips.engine?.volume > 0 && clips.engine.currentTime > 0)
+  assert.ok(await p.isHidden('#trialCompass'))
+  await p.check('#audioGuide')
+  await p.waitForSelector('#trialGuide:text("Geradeaus")')
+  await p.waitForFunction(() => pulses.includes(0.07))
+  await p.focus('#trialTurn')
+  await p.keyboard.press('End')
+  await p.waitForSelector('#trialGuide:text("Hinter dir")')
+  await p.waitForFunction(() => pulses.includes(0.22))
+  if (process.env.TRIAL_FRAME) await p.locator('#nightMix').screenshot({ path: process.env.TRIAL_FRAME })
+  await p.uncheck('#stereo')
+  assert.ok(await p.isHidden('#trialCompass'))
   await p.selectOption('#trialPlace', 'Bootsdeck')
   await p.waitForFunction(() => clips.wind.volume > 0 && clips.engine.volume === 0)
   await p.tap('#trialEffect')
