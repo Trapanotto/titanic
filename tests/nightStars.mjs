@@ -36,8 +36,22 @@ try {
   await p.tap('#photoAlbum summary')
   await p.waitForSelector('#albumStatus:text("Papierdrachen")')
   await p.waitForFunction(() => document.querySelector('#albumImage').naturalWidth > 0)
+  await p.setViewportSize({ width: 844, height: 390 })
+  await p.reload()
+  await p.uncheck('#sound')
+  await p.tap('#shortScenes summary')
+  await p.tap('#scene-boat')
+  await p.waitForSelector('#glasses:visible')
+  await p.keyboard.press('b')
+  await p.keyboard.press('n')
+  for (let i = 2; i <= 5; i++) {
+    await p.waitForSelector('#sighting:text("' + i + ' / 5")')
+    await p.keyboard.press('g')
+  }
+  await p.waitForSelector('#keepStars:visible')
+  await p.tap('#keepStars', { trial: true })
   assert.deepEqual(errors, [])
-  console.log('Five star sightings, return to ship and journal OK')
+  console.log('Kite on deck and lifeboat, album, return to ship and journal OK')
 } finally {
   await browser.close()
 }
