@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { Night } from '../src/night.ts'
 import { nightSave } from '../src/nightSave.ts'
@@ -82,6 +83,32 @@ try {
   await page.reload()
   await page.uncheck('#sound')
   await page.tap('#loadPause')
+  await page.tap('#signal')
+  await page.waitForSelector('#compass', { state: 'hidden' })
+  // The paused photographer should see the tracked flare, not the stored aft heading.
+  await page.waitForTimeout(2100)
+  await page.tap('#pause')
+  await page.tap('#photoOpen')
+  const pending = page.waitForEvent('download')
+  await page.tap('#photoSave')
+  const file = await pending
+  const png = await readFile(await file.path())
+  const white = await page.evaluate(async (base64) => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + base64
+    await image.decode()
+    const frame = document.createElement('canvas')
+    const ctx = frame.getContext('2d')
+    ctx.drawImage(image, 0, 0, 300, 150)
+    const pixels = ctx.getImageData(100, 50, 100, 50).data
+    let count = 0
+    for (let i = 0; i < pixels.length; i += 4)
+      if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) > 180) count++
+    return count
+  }, png.toString('base64'))
+  assert.ok(white > 3, 'flare visible in exported photo')
+  await page.tap('#photoBack')
+  await page.tap('#resume')
   await page.tap('#signal')
   await page.waitForSelector('#compass', { state: 'hidden' })
   await page.keyboard.press('f')

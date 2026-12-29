@@ -24,6 +24,8 @@ let yaw = 0,
   step = 0,
   time = 0,
   previous = 0
+// Keep the visible angle separate from the saved walking direction during a flare.
+const lastView = { yaw: 0, pitch: 0 }
 let draw: Awaited<ReturnType<typeof nightScene>> | undefined
 const ambience: HTMLAudioElement[] = []
 const sounds = new Map<string, HTMLAudioElement>()
@@ -242,6 +244,8 @@ async function begin(fresh: boolean, late = false) {
   el('error').textContent = 'Schiffsabschnitt wird eingerichtet …'
   try {
     draw ??= await nightScene(canvas)
+    lastView.yaw = yaw
+    lastView.pitch = pitch
     running = true
     el('error').hidden = true
     el('overlay').hidden = true
@@ -390,7 +394,7 @@ function renderPhoto() {
 }
 function openPhoto() {
   if (!draw || game.ended || loading || photo) return
-  photo = { yaw, pitch, resume: running }
+  photo = { ...lastView, resume: running }
   if (running) pause()
   el('overlay').hidden = true
   photoBar.hidden = false
@@ -636,7 +640,9 @@ function frame(now: number) {
   hud()
   mix()
   const shake = !reduced && game.minutes < 0.6 ? 0.014 * Math.sin(time * 38) * (1 - game.minutes / 0.6) : 0
-  draw!(game, yaw, pitch + shake, time, reduced ? 0 : step, lantern, watchingSince)
+  const view = draw!(game, yaw, pitch + shake, time, reduced ? 0 : step, lantern, watchingSince)
+  lastView.yaw = view.y
+  lastView.pitch = view.x
   if (game.ended) pause()
   else animation = requestAnimationFrame(frame)
 }

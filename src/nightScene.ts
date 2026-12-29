@@ -452,5 +452,6 @@ export async function nightScene(canvas: HTMLCanvasElement) {
     if (lantern) camera.getWorldDirection(waves.beam.value)
     else waves.beam.value.set(0, 0, 0)
     renderer.render(scene, camera)
+    return camera.rotation
   }
 }
