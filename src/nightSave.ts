@@ -26,6 +26,7 @@ export function nightSave(game: Night, view: View) {
   } = game
   return {
     version: 1,
+    sketchHunt: game.sketchHunt,
     escort: game.escort,
     trail: game.trail.map(({ x, z }) => ({ x, z })),
     rowing: game.rowing,
@@ -52,6 +53,7 @@ export function restoreNight(raw: unknown) {
   if (!raw || typeof raw !== 'object') return
   const {
     version,
+    sketchHunt = false,
     escort = 'off',
     trail,
     rowing = false,
@@ -110,7 +112,9 @@ export function restoreNight(raw: unknown) {
   if (escort === 'waiting' && mustered) return
   if (escort === 'together' && (!bell || mustered)) return
   if (escort === 'reunited' && (!bell || !mustered)) return
+  if (typeof sketchHunt !== 'boolean') return
   const game = Object.assign(new Night(duration), {
+    sketchHunt,
     escort,
     rowing,
     letter,

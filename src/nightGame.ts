@@ -6,7 +6,7 @@ import { postcard } from './nightPostcard.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
 import { forecastNight, nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
-import { Night, area, clamp, clock, closedAt, events, launches, strokeCount } from './night.ts'
+import { Night, area, clamp, clock, closedAt, events, launches, sketches, strokeCount } from './night.ts'
 import { nightScene } from './nightScene.ts'
 import { readLocal, saveLocal, preferences as parsePreferences } from './preferences.ts'
 
@@ -274,6 +274,37 @@ function showChapter() {
   }
 }
 chapter.onchange = showChapter
+const album = el('album') as HTMLDetailsElement
+function showSketches() {
+  album.hidden = !game.sketchHunt
+  if (album.hidden) return
+  const found = sketches.filter((item) => game.journal.some((entry) => entry.key === item.key))
+  el('sketchCount').textContent = found.length + ' / ' + sketches.length
+  el('sketchPages').replaceChildren(
+    ...sketches.map((item) => {
+      const page = document.createElement('section')
+      const unlocked = found.includes(item)
+      page.id = 'page-' + item.key
+      const title = document.createElement('strong')
+      title.textContent = unlocked ? item.title : 'Noch nicht gefunden'
+      const note = document.createElement('p')
+      note.textContent = unlocked ? item.note : item.hint
+      page.append(title, note)
+      return page
+    }),
+  )
+  album.open = !!game.ended && found.length > 0
+}
+function findSketch() {
+  if (!running || !game.nearbySketch) return
+  rememberChapter('Skizze · ' + game.nearbySketch.title)
+  const item = game.collectSketch()!
+  pause()
+  album.open = true
+  album.querySelector('summary')!.focus({ preventScroll: true })
+  el('page-' + item.key).scrollIntoView({ block: 'center' })
+}
+el('findSketch').onclick = findSketch
 function pause() {
   if (!running) return
   watchingSince = undefined
@@ -288,6 +319,7 @@ function pause() {
   info.hidden = !quality.fps
   info.textContent = 'Zuletzt ' + quality.fps + ' FPS · ' + canvas.width + ' × ' + canvas.height + ' Pixel'
   showLetter()
+  showSketches()
   plan.open = false
   plan.hidden = !!game.ended
   if (!game.ended) resetPlan()
@@ -392,6 +424,7 @@ async function begin(fresh: boolean, late = false) {
   if (fresh) {
     game = new Night(Number(pace.value), late)
     if ((el('escort') as HTMLInputElement).checked) game.escort = 'waiting'
+    game.sketchHunt = (el('sketchHunt') as HTMLInputElement).checked
     game.rowing = (el('rowing') as HTMLInputElement).checked
     if ((el('letterMission') as HTMLInputElement).checked) game.letter = 'desk'
     lantern = false
@@ -675,6 +708,7 @@ window.addEventListener('keydown', (e) => {
   if (!running) return
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) watchSignal()
   if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleLantern()
+  if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) findSketch()
   if (e.code === 'KeyR' && !e.repeat) interact()
   if (['KeyA', 'KeyD', 'KeyS', 'KeyW', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(e.code)) {
     e.preventDefault()
@@ -806,6 +840,9 @@ function hud() {
   if (!game.canWatchSignal) watchingSince = undefined
   el('signal').hidden = !game.canWatchSignal || watchingSince !== undefined
   el('compass').hidden = watchingSince !== undefined
+  const nearby = watchingSince === undefined && !!game.nearbySketch
+  el('findSketch').hidden = !nearby
+  el('event').hidden = nearby
   label('clock', clock(game.minutes))
   stick.hidden = game.aboard >= 0
   label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z))

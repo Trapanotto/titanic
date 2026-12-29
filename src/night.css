@@ -664,3 +664,20 @@ footer {
   color: var(--gold);
   margin-bottom: 5px;
 }
+#findSketch {
+  align-self: center;
+  color: var(--gold);
+  border-color: currentColor;
+  margin-top: 3px;
+}
+#sketchPages section {
+  background: #efe0be;
+  color: #382b22;
+  border-radius: 4px;
+  margin: 10px 0;
+  padding: 14px;
+  font: 17px/1.4 Georgia, serif;
+}
+#sketchPages p {
+  margin-bottom: 0;
+}

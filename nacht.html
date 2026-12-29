@@ -39,6 +39,7 @@
       </header>
       <div class="track"><i id="elapsed"></i></div>
       <div id="event" role="status"></div>
+      <button id="findSketch" hidden aria-keyshortcuts="E">Skizze aufheben · E</button>
       <button id="signal" hidden aria-keyshortcuts="F">Notrakete ansehen · F</button>
       <div id="compass">
         <span id="arrow">↑</span>
@@ -77,9 +78,14 @@
             ><input type="checkbox" id="letterMission" /> Zusatzauftrag · Ein Brief für meine Schwester</label
           >
           <label class="sound"><input type="checkbox" id="escort" /> Zusatzauftrag · Nora aus A 20 begleiten</label>
+          <label class="sound"><input type="checkbox" id="sketchHunt" /> Spurensuche · Drei verlorene Skizzen</label>
           <label class="sound"><input type="checkbox" id="rowing" /> Im Rettungsboot selbst rudern</label>
         </section>
         <section id="summary" hidden></section>
+        <details id="album" hidden>
+          <summary>Skizzenbuch · <span id="sketchCount"></span></summary>
+          <div id="sketchPages"></div>
+        </details>
         <details id="chapters" hidden>
           <summary>Früheren Abschnitt spielen</summary>
           <p>Zurück zu einem Moment dieser Runde. Spätere Schritte entfallen. Dein manueller Spielstand bleibt erhalten.</p>

@@ -73,7 +73,39 @@ export function clear(x: number, z: number, t: number) {
   }
   return width < 9.18 && !(width < 2.55 && z < -20.1)
 }
+export const sketches = [
+  {
+    key: 'harbour',
+    x: 2.95,
+    z: 11.26,
+    y: 0.945,
+    title: 'Der Hafen',
+    hint: 'Auf der Truhe in der Kabine',
+    note: 'Mutter winkt mit beiden Händen. Ich habe ihr ein drittes Taschentuch gezeichnet, damit man sie vom Schiff aus erkennt.',
+  },
+  {
+    key: 'passage',
+    x: -1.7,
+    z: 0,
+    y: 1.34,
+    title: 'Der lange Gang',
+    hint: 'Neben der Tür A 18 im Gang',
+    note: 'Zwölf Schritte von der Glocke bis zur Treppe. Paul sagt, es sind nur acht. Er macht aber auch viel größere Schritte.',
+  },
+  {
+    key: 'horizon',
+    x: 3.9,
+    z: -22.87,
+    y: 1.058,
+    title: 'Der Horizont',
+    hint: 'Vorn an der Reling, rechts vom Mast',
+    note: 'Heute durfte ich bis an die Reling. Das Meer reicht bis zum Rand des Blattes. Für morgen brauche ich ein größeres.',
+  },
+] as const
 export const memories = {
+  harbour: 'Skizze gefunden · Der Hafen',
+  passage: 'Skizze gefunden · Der lange Gang',
+  horizon: 'Skizze gefunden · Der Horizont',
   start: 'In der Kabine aufgewacht',
   resumed: 'Logbuch ab diesem Spielstand geführt',
   jacket: 'Schwimmweste angelegt',
@@ -92,6 +124,21 @@ export const memories = {
 export type Memory = { at: number; key: keyof typeof memories }
 export class Night {
   journal: Memory[] = []
+  sketchHunt = false
+  get nearbySketch() {
+    if (!this.sketchHunt || this.ended || this.aboard >= 0) return
+    return sketches.find(
+      (item) =>
+        !this.journal.some((entry) => entry.key === item.key) &&
+        Math.hypot(this.player.x - item.x, this.player.z - item.z) < 1.85 &&
+        depth(item, this.minutes) < item.y,
+    )
+  }
+  collectSketch() {
+    const item = this.nearbySketch
+    if (item) this.remember(item.key)
+    return item
+  }
   minutes = 0
   signalAge = Infinity
   get canWatchSignal() {

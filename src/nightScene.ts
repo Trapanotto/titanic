@@ -14,6 +14,7 @@ import {
   launches,
   pose,
   signalTimes,
+  sketches,
   strokeSeconds,
   type Night,
 } from './night.ts'
@@ -338,6 +339,20 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   scene.add(ship)
   const glow = new T.MeshBasicMaterial({ color: 0xffdf9c })
   const { jacket, barrier, letter } = build(ship, glow)
+  const pages = sketches.map((item) => {
+    const page = new T.Group()
+    const paper = new Craft()
+    paper.box(0xffe1a5, 0, 0, 0, 0.3, 0.008, 0.22)
+    paper.box(0x994636, -0.12, 0.006, 0, 0.017, 0.005, 0.22)
+    for (let i = 0; i < 4; i++)
+      paper.box(0x4a5665, 0.012, 0.005, i * 0.034 - 0.055, 0.16 - i * 0.013, 0.003, 0.005)
+    paper.bake(page)
+    page.position.set(item.x, floor(item.z) + item.y, item.z)
+    if (item.key === 'passage') page.rotation.z = -half
+    else page.rotation.y = 0.14
+    ship.add(page)
+    return { page, item }
+  })
   const waves = ocean(scene)
   const sight = new T.Vector3()
   const subdued = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -510,6 +525,8 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     for (const lamp of lamps) lamp.intensity = voltage * 13
     glow.color.set(0xffdf9c).multiplyScalar(1.9 * voltage)
     light.color.setRGB(4 * voltage, 2.35 * voltage, voltage)
+    for (const { page, item } of pages)
+      page.visible = game.sketchHunt && !game.journal.some((entry) => entry.key === item.key)
     letter.visible = game.letter === 'desk'
     jacket.visible = !game.jacket
     barrier.visible = game.minutes >= closedAt
