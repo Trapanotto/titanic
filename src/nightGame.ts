@@ -260,6 +260,20 @@ mapEvent.onchange = () => {
 }
 mapTime.oninput = drawPlan
 el('mapNow').onclick = resetPlan
+const chapter = el('chapter') as HTMLSelectElement
+function showChapter() {
+  const info = replay.preview(Number(chapter.value))
+  const preview = el('chapterPreview')
+  preview.replaceChildren()
+  if (!info) return
+  for (const line of [info.location, info.gear, info.status, info.next]) {
+    if (!line) continue
+    const row = document.createElement('div')
+    row.textContent = line
+    preview.append(row)
+  }
+}
+chapter.onchange = showChapter
 function pause() {
   if (!running) return
   watchingSince = undefined
@@ -303,7 +317,10 @@ function pause() {
   const chapters = el('chapters') as HTMLDetailsElement
   chapters.hidden = !labels.length
   chapters.open = !!game.ended && game.aboard < 0
-  el('chapter').replaceChildren(...labels.map((text, i) => new Option(text, String(i))).reverse())
+  chapter.replaceChildren(...labels.map((text, i) => new Option(text, String(i))).reverse())
+  if (game.aboard < 0 && game.boat < 0 && replay.lastBoardingChance >= 0)
+    chapter.value = String(replay.lastBoardingChance)
+  showChapter()
   journal.hidden = !game.logbook.length
   journal.open = !!game.ended
   el('memories').replaceChildren(
@@ -502,7 +519,7 @@ function applyNight(saved: NonNullable<ReturnType<typeof restoreNight>>) {
 }
 el('replay').onclick = () => {
   if (running || loading) return
-  const saved = replay.replay(Number((el('chapter') as HTMLSelectElement).value))
+  const saved = replay.replay(Number(chapter.value))
   if (!saved) return
   applyNight(saved)
   void begin(false)

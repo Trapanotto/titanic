@@ -650,3 +650,17 @@ footer {
   margin-bottom: 8px;
   font-size: 14px;
 }
+#chapterPreview {
+  margin-bottom: 12px;
+  padding: 12px;
+  border-left: 3px solid var(--gold);
+  background: #041526;
+  color: #c7e6f9;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#chapterPreview div:first-child {
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 5px;
+}

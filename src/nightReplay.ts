@@ -1,4 +1,4 @@
-import { clock, type Night } from './night.ts'
+import { area, clock, launches, type Night } from './night.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
 
 type View = Parameters<typeof nightSave>[1]
@@ -19,6 +19,42 @@ export class NightReplay {
   }
   get labels() {
     return this.chapters.map(({ title, save }) => clock(save.minutes) + ' · ' + title)
+  }
+  // If all boats have gone, start the selector before the last departure.
+  // This only identifies a remaining boat, not a guaranteed route to it.
+  get lastBoardingChance() {
+    return this.chapters.findLastIndex(
+      ({ save }) => save.aboard < 0 && save.minutes < launches[launches.length - 1],
+    )
+  }
+  preview(index: number) {
+    const chapter = this.chapters[index]
+    if (!chapter) return
+    const restored = restoreNight(chapter.save)
+    if (!restored) return
+    const { game, lantern } = restored
+    const location = game.aboard >= 0 ? 'Rettungsboot' : area(game.player.z)
+    const sea = game.water > 0.005 ? Math.round(game.water * 100) + ' cm Wasser' : 'trocken'
+    const status =
+      game.aboard >= 0
+        ? game.aboard === 0
+          ? 'Backbord'
+          : 'Steuerbord'
+        : game.boat < 0
+          ? 'Alle Boote abgelegt'
+          : (game.boat === 0 ? 'Backbord' : 'Steuerbord') + ' · Abfahrt ' + clock(launches[game.boat])
+    return {
+      location: location + ' · ' + clock(game.minutes) + ' Uhr',
+      status,
+      gear: [
+        game.aboard < 0 ? sea : '',
+        game.jacket ? 'Weste angelegt' : 'ohne Weste',
+        lantern ? 'Handlampe an' : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      next: game.aboard < 0 && game.boat < 0 ? '' : game.target.action || game.target.text,
+    }
   }
   replay(index: number) {
     const chapter = this.chapters[index]
