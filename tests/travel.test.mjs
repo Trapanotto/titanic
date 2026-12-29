@@ -1,3 +1,4 @@
+import { travelDesk } from '../src/travelPanel.ts'
 import { travelEpilogue } from '../src/travelEpilogue.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -56,4 +57,36 @@ test('invalid names are rejected on restore and bounded on input', () => {
   assert.deepEqual(restoreTravels({ first: { name: '<b>bad</b>', choices: [1] } }), {})
   assert.equal(cleanName('  <Alex> & Marie '), 'Alex & Marie')
   assert.equal(cleanName('a'.repeat(29)).length, 28)
+})
+
+test('both final choices survive reopening each role with a matching journal and ending', () => {
+  for (const role of roles) {
+    for (const answer of [0, 1]) {
+      const entry = { name: role.name, choices: [1, 0, 1, 0, 1, 0] }
+      const book = { [role.id]: entry }
+      let html
+      let saved
+      const hooks = {
+        show: (body) => {
+          html = body
+        },
+        save: () => {
+          saved = restoreTravels(structuredClone(book))
+        },
+        finish: (next) => assert.equal(next, undefined),
+      }
+      const desk = travelDesk(book, hooks)
+      desk.meet(new TravelRoute(role, entry))
+      const label = scene(role, entry.choices).answers[answer]
+      const buttons = [...html.matchAll(/data-trip="choose-(\d)"[^>]*>([^<]+)<\/button>/g)]
+      assert.equal(buttons.find((match) => Number(match[1]) === answer)?.[2], label)
+      desk.handle('choose-' + answer)
+      assert.ok(html.includes(label))
+      assert.match(html, answer ? /Du bleibst bei den Wartenden/ : /Du gibst die Namen weiter/)
+      const original = html
+      html = ''
+      travelDesk(saved, hooks).handle('role-' + role.id)
+      assert.equal(html, original)
+    }
+  }
 })

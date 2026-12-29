@@ -74,6 +74,7 @@ const suites = [
   'missions',
   'assignments',
   'travel',
+  'travelEpilogue',
   'night',
   'lantern',
   'nightMap',

@@ -132,6 +132,8 @@ Die Kapitel 2 bis 7 spielen im begehbaren 3D-Schiff. Folge dem Wegweiser oder sp
 
 Die Kollision und die Ereignisse auf dem Weg zum Bootsdeck werden erzählerisch dargestellt. Das Schiff bleibt während des Rundgangs aufrecht. Der Epilog blickt auf deine Entscheidungen zurück und lässt das Schicksal der fiktiven Figur offen.
 
+Öffne in Kapitel 8 **Das Notizbuch aufschlagen** oder **Das Familienfoto umdrehen**. Welches Erinnerungsstück du findest, hängt von deiner Wahl am Kai ab. Drei datierte Einträge erzählen von der ersten Begegnung, der Überfahrt und dem Weg zum Bootsdeck. Mit **Erinnerungen als Text speichern** lädst du diese Einträge und deinen Schluss mit dem Namen von der Bordkarte herunter. Auch bei einer früher abgeschlossenen Reise kannst du dafür in der Rollenwahl **Zum Epilog** öffnen.
+
 Nach jeder Entscheidung wird die Reise dieser Rolle im Browser gespeichert. Über **Meine Reise** und die jeweilige Rolle gelangst du wieder zum aktuellen Kapitel. **Fortsetzen** lädt den zuletzt gespeicherten Standort. Zum Neustart einer Rolle wählst du **Diese Rolle neu beginnen** und bestätigst das Ersetzen durch Ausstellen einer neuen Karte. Die anderen Reisen bleiben erhalten.
 
 ### Spielstand auf ein anderes Gerät übertragen
