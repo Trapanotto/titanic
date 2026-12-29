@@ -35,6 +35,8 @@ import {
   launches,
   sketches,
   strokeCount,
+  strokeSeconds,
+  beatWindow,
 } from './night.ts'
 import { nightScene } from './nightScene.ts'
 import { readLocal, saveLocal, preferences as parsePreferences } from './preferences.ts'
@@ -815,6 +817,8 @@ function pause() {
       game.strokes === strokeCount
         ? 'Mit sechs gemeinsamen Ruderschlägen habt ihr euch vom Schiff entfernt.'
         : 'Die anderen übernehmen die Ruder. Ruderschläge · ' + game.strokes + ' / ' + strokeCount
+    if (game.strokes > 1)
+      result.append(' · Im Takt ' + game.onBeat + ' / ' + (game.strokes - 1))
     log.append(result)
   }
   if (game.escort !== 'off') {
@@ -2234,7 +2238,26 @@ function speakGoal(repeat = false) {
   }
   narrator.announce(verb ? instruction + '. ' + verb : instruction, repeat, detail)
 }
+const cadence = el('cadence')
+const beatBar = cadence.querySelector('i')!
+function showCadence() {
+  const visible = game.rowing && game.afloat
+  if (cadence.hidden === visible) cadence.hidden = !visible
+  if (!visible) return
+  const recovering = game.strokeAge < strokeSeconds
+  const ready = !recovering && game.beatLeft > 0
+  cadence.classList.toggle('ready', ready)
+  const fill = recovering ? game.strokeAge / strokeSeconds : game.beatLeft / beatWindow
+  beatBar.style.transform = 'scaleX(' + (reduced ? Number(ready) : fill) + ')'
+  let cue = 'Takt neu setzen'
+  if (!game.strokes) cue = 'Gib den Takt vor'
+  else if (game.strokes === strokeCount) cue = 'Geschafft'
+  else if (ready) cue = 'Jetzt ziehen!'
+  else if (recovering) cue = 'Bei Gold ziehen'
+  label('beatHint', cue + ' · Im Takt ' + game.onBeat + '/' + (strokeCount - 1))
+}
 function hud() {
+  showCadence()
   const goal = game.target,
     p = game.player
   if (!game.canWatchSignal) watchingSince = undefined

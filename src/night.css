@@ -270,6 +270,24 @@ header {
   border-radius: 50%;
   color: var(--gold);
 }
+#cadence {
+  margin-top: 5px;
+  color: #d2e3ef;
+  font-size: 13px;
+}
+#cadence > div {
+  overflow: hidden;
+  border-radius: 6px;
+  background: #ffffff26;
+  margin-bottom: 4px;
+}
+#cadence i {
+  display: block;
+  height: 5px;
+  background: currentColor;
+  transform-origin: left;
+}
+#cadence.ready { color: var(--gold); }
 #arrow {
   font-size: 26px;
   line-height: 1;

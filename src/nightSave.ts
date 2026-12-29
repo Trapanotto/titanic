@@ -1,5 +1,6 @@
 import { signalDuration } from './signalTiming.ts'
 import {
+  beatWindow,
   clear,
   launches,
   memories,
@@ -33,6 +34,8 @@ export function nightSave(game: Night, view: View) {
     rowing: game.rowing,
     strokes: game.strokes,
     strokeAge: game.strokeAge,
+    beatLeft: game.beatLeft,
+    onBeat: game.onBeat,
     journal: game.journal.map(({ at, key }) => ({ at, key })),
     signalAge: game.signalAge < signalDuration ? game.signalAge : null,
     letter,
@@ -61,6 +64,8 @@ export function restoreNight(raw: unknown) {
     rowing = false,
     strokes = 0,
     strokeAge = strokeSeconds,
+    beatLeft = 0,
+    onBeat = 0,
     journal,
     signalAge,
     letter = 'off',
@@ -112,6 +117,9 @@ export function restoreNight(raw: unknown) {
   if (typeof rowing !== 'boolean' || !Number.isInteger(strokes) || strokes < 0 || strokes > strokeCount)
     return
   if (!Number.isFinite(strokeAge) || strokeAge < 0 || strokeAge > strokeSeconds) return
+  if (!Number.isInteger(onBeat) || onBeat < 0 || onBeat > Math.max(0, strokes - 1)) return
+  if (!Number.isFinite(beatLeft) || beatLeft < 0 || beatLeft > beatWindow) return
+  if (beatLeft && (!strokes || strokes === strokeCount)) return
   if (!strokes && strokeAge !== strokeSeconds) return
   if (strokes && (!rowing || aboard < 0 || minutes < launches[aboard] + 3)) return
   if (strokes === strokeCount && strokeAge === strokeSeconds) return
@@ -167,6 +175,8 @@ export function restoreNight(raw: unknown) {
   if (game.ended) return
   game.strokes = strokes
   game.strokeAge = strokeAge
+  game.beatLeft = beatLeft
+  game.onBeat = onBeat
   if (!game.journal.length) game.remember('resumed')
   game.signalAge =
     typeof signalAge === 'number' && signalAge >= 0 && signalAge < signalDuration && minutes >= signalTimes[0]

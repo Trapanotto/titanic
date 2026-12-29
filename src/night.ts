@@ -19,6 +19,7 @@ export const deck = 3.1
 export const trailLength = 14
 export const strokeCount = 6
 export const strokeSeconds = 1.4
+export const beatWindow = 0.8
 export const launches = [65, 145]
 // Illustrative signal times in the playable section, independent of film time.
 export const signalTimes = [65, 76, 88, 100, 112, 121, 130, 140]
@@ -233,6 +234,8 @@ export class Night {
   rowing = false
   strokes = 0
   strokeAge = strokeSeconds
+  beatLeft = 0
+  onBeat = 0
   get nora(): Point | undefined {
     switch (this.escort) {
       case 'waiting':
@@ -323,6 +326,8 @@ export class Night {
     // Keep a traveller already crossing the gate on the nearer side when it closes.
     if (this.minutes >= closedAt && this.player.x > 0 && Math.abs(this.player.z + 4) < 0.4)
       this.player.z = this.player.z <= -4 ? -4.41 : -3.59
+    const readyTime = Math.max(0, elapsed - (strokeSeconds - this.strokeAge))
+    this.beatLeft = Math.max(0, this.beatLeft - readyTime)
     this.strokeAge = Math.min(strokeSeconds, this.strokeAge + elapsed)
     const finished = this.strokes === strokeCount && this.strokeAge >= strokeSeconds
     if (finished) this.remember('rowed')
@@ -454,7 +459,9 @@ export class Night {
   act() {
     if (!this.target.action || this.ended) return
     if (this.aboard >= 0) {
+      if (this.beatLeft > 0) this.onBeat++
       this.strokes++
+      this.beatLeft = this.strokes < strokeCount ? beatWindow : 0
       this.strokeAge = 0
       return
     }
