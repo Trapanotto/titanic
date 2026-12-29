@@ -1,3 +1,4 @@
+import { NightStereo } from './nightStereo.ts'
 import { scenes, startScene, completedScenes, sceneIds, sceneIllustration } from './nightStarts.ts'
 import { stops, walkableLine, walkRoute } from './nightWalk.ts'
 import { LampSignal, distress } from './nightMorse.ts'
@@ -52,11 +53,16 @@ const followView = el('followView') as HTMLInputElement
 followView.checked = readLocal('night.follow.v1') === true
 followView.onchange = () => saveLocal('night.follow.v1', followView.checked)
 const mixKey = 'night.audio.v1'
-const savedMix = readLocal(mixKey) as { captions?: boolean } | null
+const savedMix = readLocal(mixKey) as { captions?: boolean; stereo?: boolean } | null
 const preferences = parsePreferences(savedMix ?? readLocal('settings'), false)
 sound.checked = preferences.sound
 const captions = el('captions') as HTMLInputElement
 captions.checked = savedMix?.captions === true
+const spatial = new NightStereo()
+const stereo = el('stereo') as HTMLInputElement
+stereo.checked = savedMix?.stereo === true
+stereo.hidden = typeof AudioContext === 'undefined' || !AudioContext.prototype.createStereoPanner
+if (stereo.hidden) stereo.parentElement!.hidden = true
 let caption = ''
 let captionUntil = 0
 let dialogueUntil = 0
@@ -64,11 +70,12 @@ function saveMix() {
   saveLocal(mixKey, {
     sound: sound.checked,
     captions: captions.checked,
+    stereo: stereo.checked,
     ambience: preferences.ambience,
     effects: preferences.effects,
   })
 }
-sound.onchange = captions.onchange = saveMix
+sound.onchange = captions.onchange = stereo.onchange = saveMix
 for (const [id, key] of [
   ['ambient', 'ambience'],
   ['action', 'effects'],
@@ -106,12 +113,12 @@ let cues = new NightCues(game, time)
 const ambience: HTMLAudioElement[] = []
 const sounds = new Map<string, HTMLAudioElement>()
 function prepareAudio() {
-  if (ambience.length) return
-  for (const name of ['engine', 'wind', 'ocean1', 'ocean3']) {
-    const audio = new Audio(clipUrl(name))
+  for (const [i, name] of ['engine', 'wind', 'ocean1', 'ocean3'].entries()) {
+    const audio = ambience[i] ?? new Audio(clipUrl(name))
+    spatial.attach(audio, name, game, yaw)
     audio.loop = true
     audio.volume = 0
-    ambience.push(audio)
+    ambience[i] = audio
   }
 }
 function play(name: string, gain = 0.38, level = preferences.effects) {
@@ -129,6 +136,7 @@ function play(name: string, gain = 0.38, level = preferences.effects) {
     a = new Audio(clipUrl(name))
     sounds.set(name, a)
   }
+  spatial.attach(a, name, game, yaw)
   a.volume = clamp(gain * level)
   a.currentTime = 0
   void a.play().catch(() => {})
@@ -137,6 +145,7 @@ function mix(dt: number) {
   if (!sound.checked && !captions.checked) return
   const cue = cues.update(game, time)
   if (cue) play(cue.name, cue.gain, preferences.ambience)
+  if (sound.checked) spatial.update(game, lastView.yaw)
   if (!sound.checked || !preferences.ambience) return
   const levels = nightLevels(game, time)
   const fade = 1 - Math.exp(-dt * 4)
@@ -432,6 +441,7 @@ function pause() {
   look = -1
   auto(false)
   for (const a of [...ambience, ...sounds.values()]) a.pause()
+  spatial.pause()
   const info = el('renderInfo')
   info.hidden = !quality.fps
   info.textContent = 'Zuletzt ' + quality.fps + ' FPS · ' + canvas.width + ' × ' + canvas.height + ' Pixel'
@@ -548,6 +558,7 @@ async function begin(fresh: boolean, late = false) {
   loading = true
   captionUntil = dialogueUntil = 0
   cues = new NightCues(game, time)
+  if (sound.checked) spatial.start(stereo.checked)
   if (sound.checked && preferences.ambience) {
     prepareAudio()
     for (const a of ambience) {
@@ -580,6 +591,7 @@ async function begin(fresh: boolean, late = false) {
     animation = requestAnimationFrame(frame)
   } catch (err) {
     for (const a of ambience) a.pause()
+    spatial.pause()
     el('error').textContent =
       'Die 3D-Ansicht konnte nicht geladen werden. Prüfe WebGL 2 und lade die Seite neu.'
     console.error(err)
@@ -964,6 +976,7 @@ function morningFrame(now: number) {
         audio.volume += (levels[i] * preferences.ambience - audio.volume) * (1 - Math.exp(-2 * dt))
       })
     }
+    spatial.update(game, morning.yaw, true)
     renderMorning(now)
   }
   animation = requestAnimationFrame(morningFrame)
@@ -1004,6 +1017,7 @@ function closeMorning() {
   if (!morning) return
   morning = undefined
   for (const a of ambience) a.pause()
+  spatial.pause()
   card.width = card.height = 0
   cancelAnimationFrame(animation)
   keys.clear()
@@ -1018,6 +1032,7 @@ el('dawnOpen').onclick = () => {
   morning = { yaw: 0, pitch: -0.085, start: now, previous: now, playback: false, progress: 0 }
   setPlayback(false)
   label('dawnStatus', '')
+  if (sound.checked) spatial.start(stereo.checked)
   if (sound.checked && preferences.ambience) {
     prepareAudio()
     for (const a of ambience.slice(1)) {
