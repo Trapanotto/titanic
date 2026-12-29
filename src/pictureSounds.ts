@@ -25,6 +25,7 @@ export function pictureSounds(open: HTMLButtonElement) {
   const replay = dialog.querySelector<HTMLButtonElement>('#listen')!
   const caption = dialog.querySelector<HTMLButtonElement>('#caption')!
   const advance = dialog.querySelector<HTMLButtonElement>('#advance')!
+  const practice = dialog.querySelector<HTMLButtonElement>('#practice')!
   const status = dialog.querySelector<HTMLElement>('#soundStatus')!
   const title = dialog.querySelector<HTMLElement>('h2')!
   const choices = dialog.querySelector<HTMLElement>('#answers')!
@@ -35,6 +36,8 @@ export function pictureSounds(open: HTMLButtonElement) {
   let generation = 0
   let order: number[] = []
   let answered = false
+  let missed: number[] = []
+  let training = false
 
   function stop() {
     ++generation
@@ -63,11 +66,11 @@ export function pictureSounds(open: HTMLButtonElement) {
   function ask() {
     answered = false
     replay.disabled = caption.disabled = false
-    title.textContent = 'Hörquiz · ' + (round + 1) + ' / ' + sounds.length
+    title.textContent = (training ? 'Übung' : 'Hörquiz') + ' · ' + (round + 1) + ' / ' + order.length
     choices.replaceChildren()
     advance.hidden = false
     advance.disabled = true
-    advance.textContent = round === sounds.length - 1 ? 'Ergebnis' : 'Nächster Ton'
+    advance.textContent = round === order.length - 1 ? 'Ergebnis' : 'Nächster Ton'
     const correct = order[round]
     const options = new Set([
       correct,
@@ -84,6 +87,7 @@ export function pictureSounds(open: HTMLButtonElement) {
         replay.disabled = caption.disabled = true
         stop()
         if (i === correct) score++
+        else missed.push(correct)
         status.textContent = (i === correct ? 'Richtig! ' : 'Fast. ') + sounds[correct][3]
         for (const button of choices.querySelectorAll('button')) {
           button.disabled = true
@@ -96,12 +100,18 @@ export function pictureSounds(open: HTMLButtonElement) {
     }
     play()
   }
-  function start() {
+  function start(retry = false) {
     round = score = 0
-    order = shuffled()
+    training = retry
+    order = shuffled().filter((index) => !retry || missed.includes(index))
+    missed = []
+    practice.hidden = true
     replay.hidden = caption.hidden = false
     ask()
     replay.focus({ preventScroll: true })
+  }
+  practice.onclick = () => {
+    if (missed.length) start(true)
   }
   open.onclick = () => {
     dialog.showModal()
@@ -114,16 +124,20 @@ export function pictureSounds(open: HTMLButtonElement) {
     if (!answered) status.textContent = sounds[order[round]][2]
   }
   advance.onclick = () => {
-    if (round === sounds.length) return start()
-    if (++round < sounds.length) {
+    if (round === order.length) return start()
+    if (++round < order.length) {
       ask()
       replay.focus({ preventScroll: true })
     } else {
-      title.textContent = 'Dein Gehör für das Schiff'
-      status.textContent = score + ' von ' + sounds.length + ' Geräuschen richtig zugeordnet.'
+      title.textContent = training ? 'Deine Übung' : 'Dein Gehör für das Schiff'
+      status.textContent = score + ' von ' + order.length + ' richtig zugeordnet.'
+      if (missed.length) {
+        practice.textContent = missed.length === 1 ? 'Einen Ton üben' : missed.length + ' Töne üben'
+        practice.hidden = false
+      }
       choices.replaceChildren()
       replay.hidden = caption.hidden = true
-      advance.textContent = 'Noch einmal'
+      advance.textContent = training ? 'Alle fünf' : 'Noch einmal'
     }
   }
   dialog.onclose = stop

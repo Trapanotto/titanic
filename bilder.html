@@ -18,6 +18,7 @@
     #answers {display:grid;gap:6px;margin-bottom:16px}
     #answers .correct {background:#ebcc93;color:#0b2130;opacity:1}
     #soundStatus {min-height:3em}
+    #practice {width:100%;margin:0 0 12px;color:#ebcc93}
     @media(max-height:450px) {
       dialog {width:94%;padding:10px}
       #answers {display:flex;flex-wrap:wrap}
@@ -72,6 +73,7 @@
   <button id="listen">Erneut hören</button> <button id="caption">Ton lesen</button>
   <p id="soundStatus" role="status"></p>
   <div id="answers"></div>
+  <button id="practice" hidden>Fehler üben</button>
   <form method="dialog"><nav><button>Schließen</button><button type="button" id="advance">Nächster Ton</button></nav></form>
 </dialog>
 <script type="module" src="./src/pictureWalk.ts"></script>
