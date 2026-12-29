@@ -2078,6 +2078,8 @@ function controller() {
     else if (pad.hit(4)) el('starMode').click()
     else if (pad.hit(0)) optics.aim = true
     else if (pad.hit(2)) el('magnify').click()
+    else if (pad.hit(14) && !figureToggle.hidden) figureToggle.click()
+    else if (pad.hit(15) && !keepStars.hidden) keepStars.click()
     else if (pad.hit(3) && optics.star !== undefined) el('nextSky').click()
     else if (pad.hit(3) && !el('morseStart').hidden) el('morseStart').click()
     return

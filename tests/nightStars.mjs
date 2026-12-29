@@ -76,6 +76,12 @@ try {
   await p.waitForSelector('#albumStatus:text("Papierdrachen")')
   await p.waitForFunction(() => document.querySelector('#albumImage').naturalWidth > 0)
   await p.setViewportSize({ width: 844, height: 390 })
+  await p.addInitScript(() => {
+    const buttons = Array.from({ length: 16 }, () => ({ pressed: false }))
+    window.padButtons = buttons
+    const pad = { index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons }
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
+  })
   await p.reload()
   await p.uncheck('#sound')
   await p.tap('#shortScenes summary')
@@ -92,6 +98,14 @@ try {
   await p.tap('#figureToggle', { trial: true })
   assert.ok((await p.locator('#figureToggle').boundingBox()).width >= 44)
   if (process.env.SKY_FRAME) await p.screenshot({ path: process.env.SKY_FRAME + 'Landscape.png' })
+  await p.evaluate(() => (window.padButtons[14].pressed = true))
+  await p.waitForSelector('#figureToggle[aria-pressed="false"]')
+  await p.evaluate(() => {
+    window.padButtons[14].pressed = false
+    window.padButtons[15].pressed = true
+  })
+  await p.waitForSelector('#sighting:text("Im Fotoalbum gespeichert")')
+  await p.evaluate(() => (window.padButtons[15].pressed = false))
   await p.tap('#lower')
   await p.keyboard.press('j')
   await p.waitForSelector('#skyCount:text("1 / 3")')

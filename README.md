@@ -49,7 +49,7 @@ Mit **H** oder dem Augensymbol schaltest du **Freie Sicht** ein und aus. In dies
 | Gästebuch oder Skizze untersuchen | B |
 | Lampe oder Wegführung umschalten | X oder Y |
 | Ansicht wechseln oder Fernglas öffnen | LB oder RB |
-| Im Fernglas | LB wechselt zwischen Meer und Sternen, A richtet aus, X zoomt, Y wechselt das Sternbild oder öffnet nach der Dampfersichtung die Morsetaste, B geht zurück |
+| Im Fernglas | LB wechselt zwischen Meer und Sternen, A richtet aus, X zoomt, Y wechselt das Sternbild oder öffnet nach der Dampfersichtung die Morsetaste, B geht zurück. Bei fertigen Sternbildern schaltet das Steuerkreuz links die Zeichnung ein oder aus, rechts speichert es das Bild im Album |
 | SOS senden | A für kurz, X für lang, B zum Abbrechen |
 | Fluchtplan oder Logbuch öffnen | Steuerkreuz oben oder unten |
 | In der Pause | Links und rechts blättern durch die Wasservorschau oder die Einträge. A startet und stoppt die Logbuchwiedergabe. |
@@ -121,7 +121,7 @@ Ab **25 % Morgengrauen** kannst du mit dem **Signalspiegel** auf das Rettungsboo
 
 Mit **N** oder **Sterne** wechselst du im Fernglas zum Nachthimmel. Dort findest du drei erfundene Sternbilder. **Linas Papierdrachen** hat fünf Sterne, **Das Segelboot** sieben und **Der Wal** neun. Halte den goldenen Ring jeweils eine dreiviertel Sekunde in der Mitte. **G** oder **Stern** hilft beim Anvisieren. Mit **Y** oder **Weiter** wechselst du das Motiv. **N** bringt dich zurück zum Meer.
 
-Während der laufenden Partie kannst du das Fernglas absetzen und später beim nächsten Stern weitermachen. Im Spielstand bleiben abgeschlossene Sternbilder erhalten. Mit **Ins Album** speicherst du den aktuellen Ausschnitt. Hast du alle drei Bilder vervollständigt, öffne nach dem Absetzen des Fernglases das Logbuch mit **J**. Dort kannst du die gemeinsame **Sternkarte** als PNG mit 1800 × 960 Pixeln herunterladen.
+Während der laufenden Partie kannst du das Fernglas absetzen und später beim nächsten Stern weitermachen. Im Spielstand bleiben abgeschlossene Sternbilder erhalten. Nach dem letzten Stern erscheint eine farbige Zeichnung. Tippe auf das **Stiftsymbol** oder drücke **I**, um zwischen der Illustration und den reinen Sternlinien zu wechseln. Mit **Ins Album** speicherst du den aktuellen Ausschnitt in der gewählten Ansicht. Hast du alle drei Bilder vervollständigt, öffne nach dem Absetzen des Fernglases das Logbuch mit **J**. Dort kannst du die gemeinsame illustrierte **Sternkarte** als PNG mit 1800 × 960 Pixeln herunterladen.
 
 Sobald du den Dampfer gesichtet hast, öffnet **K** die Morsetaste. Gib dreimal kurz, dreimal lang und dreimal kurz ein. Tippe dazu auf die Taste oder halte sie mindestens 0,4 Sekunden lang gedrückt. Die **Leertaste** funktioniert genauso. Alternativ stehen **1** für kurz und **2** für lang zur Verfügung. Nach dem neunten Zeichen sendet die Handlampe das SOS automatisch. Erst nach dem letzten Lichtzeichen erscheint der Eintrag im Logbuch. Bei reduzierter Bewegung zeigt die Markierung den Fortschritt ohne Lichtblitze. Diese fiktive Spielhandlung verändert die Abfahrtszeiten der Boote nicht.
 

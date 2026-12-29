@@ -87,6 +87,7 @@ const suites = [
   'nightSignal',
   'nightSignalSound',
   'nightVoice',
+  'nightStars',
   'boardingPass',
   'galley',
   'infirmary',
