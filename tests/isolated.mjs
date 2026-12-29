@@ -80,6 +80,7 @@ const suites = [
   'lantern',
   'nightMap',
   'nightSave',
+  'nightCheckpoints',
   'nightTransfer',
   'nightAlbum',
   'nightLetter',

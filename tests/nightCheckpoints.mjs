@@ -57,6 +57,27 @@ try {
     await page.tap('#checkpoints summary')
     assert.equal(await page.locator('#checkpointList button').count(), 5)
   }
+  await page.evaluate(() => {
+    localStorage.removeItem('titanic.1912.night.checkpoint.jacket.v1')
+    localStorage.setItem('titanic.1912.night.checkpoint.bell.v1', '{')
+  })
+  await page.reload()
+  assert.equal(await page.locator('#checkpointList button').count(), 3)
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Quota', 'QuotaExceededError')
+    }
+  })
+  await page.tap('#late')
+  await page.tap('#use')
+  await page.tap('#pause')
+  await page.tap('#checkpoints summary')
+  assert.match(await page.innerText('[data-checkpoint="jacket"]'), /Nur bis zum Neuladen/)
+  await page.tap('[data-checkpoint="jacket"]')
+  await page.waitForSelector('#pause:visible')
+  assert.match(await page.innerText('#objective'), /Kabinentür/)
+  await page.reload()
+  assert.equal(await page.locator('[data-checkpoint="jacket"]').count(), 0)
   assert.deepEqual(errors, [])
   console.log('All five night checkpoints, boat choice and manual save isolation OK')
 } finally {

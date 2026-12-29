@@ -1004,7 +1004,11 @@ function interact() {
   if (game.journal.length > before) {
     const key = game.journal.at(-1)?.key
     const milestone = checkpoints.find((point) => point.id === key)
-    if (milestone) storeNight(milestone.key)
+    if (milestone) {
+      const snapshot = nightSave(game, { yaw, pitch, lantern })
+      if (storeNight(milestone.key, snapshot)) temporarySteps.delete(milestone.key)
+      else temporarySteps.set(milestone.key, snapshot)
+    }
   }
 }
 function forward() {
@@ -1094,8 +1098,8 @@ const checkpoints = [
   ['port', 'Im Boot an Backbord'],
   ['starboard', 'Im Boot an Steuerbord'],
 ].map(([id, title]) => ({ id, title, key: 'night.checkpoint.' + id + '.v1' }))
-function storeNight(key: string) {
-  const snapshot = nightSave(game, { yaw, pitch, lantern })
+const temporarySteps = new Map<string, ReturnType<typeof nightSave>>()
+function storeNight(key: string, snapshot = nightSave(game, { yaw, pitch, lantern })) {
   snapshot.duration = Number(pace.value)
   saveLocal(key, snapshot)
   return JSON.stringify(readLocal(key)) === JSON.stringify(snapshot)
@@ -1137,7 +1141,8 @@ function offerCheckpoints() {
   const list = el('checkpointList')
   list.replaceChildren()
   for (const point of checkpoints) {
-    const saved = restoreNight(readLocal(point.key))
+    const temporary = temporarySteps.get(point.key)
+    const saved = restoreNight(temporary ?? readLocal(point.key))
     if (!saved || saved.game.journal.at(-1)?.key !== point.id) continue
     const button = document.createElement('button')
     button.dataset.checkpoint = point.id
@@ -1145,6 +1150,7 @@ function offerCheckpoints() {
     title.textContent = clock(saved.game.minutes) + ' · ' + point.title
     const next = document.createElement('span')
     next.textContent = saved.game.target.text + ' · ' + saved.game.duration + ' Min. Spielzeit'
+    if (temporary) title.textContent += ' · Nur bis zum Neuladen'
     button.append(title, next)
     button.onclick = () => {
       if (loading || running || graphicsLost) return
