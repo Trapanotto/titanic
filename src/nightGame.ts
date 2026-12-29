@@ -1,3 +1,4 @@
+import { NightPad } from './nightPad.ts'
 import { voyageStops, voyageArt, showVoyageFrame } from './nightTimeline.ts'
 import { guideCue, NightStereo } from './nightStereo.ts'
 import { scenes, startScene, completedScenes, sceneIds, sceneIllustration } from './nightStarts.ts'
@@ -645,6 +646,7 @@ async function begin(fresh: boolean, late = false) {
     draw ??= await nightScene(canvas, quality)
     lastView.yaw = yaw
     lastView.pitch = pitch
+    pad.reset()
     running = true
     el('error').hidden = true
     el('overlay').hidden = true
@@ -1393,22 +1395,58 @@ canvas.onlostpointercapture = () => {
   look = -1
 }
 const key = (name: string) => Number(keys.has(name))
+const pad = new NightPad()
+function controller() {
+  pad.poll()
+  if (pad.hit(9)) return pause()
+  if (message) {
+    if (pad.hit(1)) el('cancelMark').click()
+    else if (pad.hit(0)) message.enter('.')
+    else if (pad.hit(2)) message.enter('-')
+    return
+  }
+  if (pad.hit(5)) return toggleGlasses()
+  if (optics) {
+    if (pad.hit(1)) lowerGlasses()
+    else if (pad.hit(0)) optics.aim = true
+    else if (pad.hit(2)) el('magnify').click()
+    else if (pad.hit(3) && !el('morseStart').hidden) el('morseStart').click()
+    return
+  }
+  if (pad.move.x || pad.move.y || pad.look.x || pad.look.y) {
+    if (assist) auto(false)
+    watchingSince = undefined
+  }
+  if (pad.hit(0)) interact()
+  else if (pad.hit(2)) toggleLantern()
+  else if (pad.hit(3) && game.aboard < 0 && game.boat >= 0) auto(!assist)
+  else if (pad.hit(4)) followView.click()
+  else if (pad.hit(1)) {
+    if (game.atBook) readBook()
+    else findSketch()
+  }
+}
 function walk(dt: number) {
   if (message) return
   if (optics) {
     const rate = (dt * 1.8) / optics.zoom
-    optics.yaw += (key('ArrowLeft') - key('ArrowRight')) * rate
-    optics.pitch = clamp(optics.pitch + (key('ArrowUp') - key('ArrowDown')) * rate, -1.5, 1.5)
+    optics.yaw += (key('ArrowLeft') - key('ArrowRight') - pad.look.x * controls.speed) * rate
+    optics.pitch = clamp(
+      optics.pitch + (key('ArrowUp') - key('ArrowDown') + pad.look.y * controls.speed) * rate,
+      -1.5,
+      1.5,
+    )
     return
   }
-  yaw += (key('ArrowLeft') - key('ArrowRight')) * dt * 1.8
+  yaw += (key('ArrowLeft') - key('ArrowRight') - pad.look.x * controls.speed) * dt * 1.8
+  if (pad.look.y) pitch = clamp(pitch + pad.look.y * controls.speed * dt * 1.45, -1.2, 1.1)
   if (game.aboard >= 0) return
   const p = game.player,
     goal = game.target
   const speed = (2.65 * dt) / (1 + 2.8 * game.water)
-  const forward = key('KeyW') + key('ArrowUp') - key('KeyS') - key('ArrowDown') + yStick
+  const forward = key('KeyW') + key('ArrowUp') - key('KeyS') - key('ArrowDown') + yStick + pad.move.y
   if (controls.turn) yaw -= xStick * dt * 2.1 * controls.speed
-  const right = key('KeyD') - key('KeyA') + (controls.turn ? 0 : xStick)
+  const right = key('KeyD') - key('KeyA') + (controls.turn ? 0 : xStick) + pad.move.x
   let dx = right * Math.cos(yaw) - forward * Math.sin(yaw),
     dz = -forward * Math.cos(yaw) - right * Math.sin(yaw)
   if (destination) {
@@ -1572,6 +1610,8 @@ function frame(now: number) {
   previous = now
   time += dt
   if (game.bell) game.alarmAge = Math.min(10, game.alarmAge + dt)
+  controller()
+  if (!running) return
   game.advance(elapsed)
   walk(dt)
   mix(dt)
