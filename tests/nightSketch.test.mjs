@@ -21,3 +21,19 @@ test('Each optional drawing can be collected once and survives reload', () => {
   assert.equal(game.journal.length, 4)
   assert.equal(game.jacket, false)
 })
+
+test('Sketch hunt is optional and submerged or out-of-reach sheets stay unavailable', () => {
+  const n = new Night()
+  n.player = { x: -1, z: 0 }
+  assert.equal(n.collectSketch(), undefined)
+  n.sketchHunt = true
+  assert.equal(n.nearbySketch.key, 'passage')
+  n.advanceTo(146.75)
+  assert.ok(!n.ended)
+  assert.equal(n.collectSketch(), undefined)
+  const onDeck = new Night()
+  onDeck.sketchHunt = true
+  onDeck.player = { x: 4, z: -22 }
+  onDeck.aboard = 1
+  assert.equal(onDeck.collectSketch(), undefined)
+})

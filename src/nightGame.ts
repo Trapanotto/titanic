@@ -7,7 +7,18 @@ import { postcard } from './nightPostcard.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
 import { forecastNight, nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
-import { Night, area, clamp, clock, closedAt, events, launches, sketches, strokeCount } from './night.ts'
+import {
+  Night,
+  area,
+  clamp,
+  clock,
+  closedAt,
+  depth,
+  events,
+  launches,
+  sketches,
+  strokeCount,
+} from './night.ts'
 import { nightScene } from './nightScene.ts'
 import { readLocal, saveLocal, preferences as parsePreferences } from './preferences.ts'
 
@@ -287,7 +298,13 @@ function showSketches() {
       const unlocked = found.includes(item)
       page.id = 'page-' + item.key
       const title = document.createElement('strong')
-      title.textContent = unlocked ? item.title : 'Noch nicht gefunden'
+      title.textContent = unlocked
+        ? item.title
+        : game.ended || game.aboard >= 0
+          ? 'Nicht eingesammelt'
+          : depth(item, game.minutes) >= item.y
+            ? 'Unter Wasser'
+            : 'Noch nicht gefunden'
       const note = document.createElement('p')
       note.textContent = unlocked ? item.note : item.hint
       page.append(title)

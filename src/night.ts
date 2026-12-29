@@ -85,7 +85,7 @@ export const sketches = [
   },
   {
     key: 'passage',
-    x: -1.7,
+    x: -1.806,
     z: 0,
     y: 1.34,
     title: 'Der lange Gang',
