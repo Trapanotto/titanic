@@ -420,6 +420,16 @@ footer {
 #nightMap p {
   color: var(--gold);
 }
+#checkpointList button {
+  text-align: left;
+  white-space: normal;
+}
+#checkpointList span {
+  display: block;
+  margin-top: 4px;
+  font: 500 13px/1.45 Manrope, system-ui;
+  color: #cad8e2;
+}
 #checkpointList button,
 #loadPause,
 #loadNight {

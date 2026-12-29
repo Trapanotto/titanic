@@ -792,6 +792,10 @@ function pause() {
   if (game.aboard < 0 && game.boat < 0 && replay.lastBoardingChance >= 0)
     chapter.value = String(replay.lastBoardingChance)
   showChapter()
+  const savedSteps = el('checkpoints') as HTMLDetailsElement
+  savedSteps.open = false
+  journal.before(savedSteps)
+  offerCheckpoints()
   journal.hidden = !game.logbook.length
   journal.open = !!game.ended
   refreshJournal()
@@ -1131,14 +1135,20 @@ function offerNight(key: string, id: string, label: string) {
 }
 function offerCheckpoints() {
   const list = el('checkpointList')
+  list.replaceChildren()
   for (const point of checkpoints) {
     const saved = restoreNight(readLocal(point.key))
     if (!saved || saved.game.journal.at(-1)?.key !== point.id) continue
     const button = document.createElement('button')
     button.dataset.checkpoint = point.id
-    button.textContent = clock(saved.game.minutes) + ' · ' + point.title
+    const title = document.createElement('strong')
+    title.textContent = clock(saved.game.minutes) + ' · ' + point.title
+    const next = document.createElement('span')
+    next.textContent = saved.game.target.text + ' · ' + saved.game.duration + ' Min. Spielzeit'
+    button.append(title, next)
     button.onclick = () => {
       if (loading || running || graphicsLost) return
+      replay = new NightReplay()
       applyNight(saved)
       rememberChapter(point.title)
       void begin(false)
