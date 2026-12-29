@@ -50,9 +50,9 @@
     }
     #clockFaces,#windKeys {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin:8px 0}
     #clockFaces svg {display:block;width:100%;max-height:135px}
-    #clockFaces g {transform-origin:50% 50%;transform-box:view-box}
+    #clockFaces .hand {transform-origin:50px 50px}
     @media(prefers-reduced-motion:no-preference) {
-      #clockFaces.turning g {transition:transform .22s ease-out}
+      #clockFaces.turning .hand {transition:transform .22s ease-out}
     }
     #clockFaces .aligned {color:#89ecd8}
     #clockFaces .aligned circle:first-child {stroke:#89ecd8}
