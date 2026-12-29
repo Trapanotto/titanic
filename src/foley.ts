@@ -38,6 +38,19 @@ export class Foley {
   next = 0
   count = 0
   random = rng(73802)
+  private blocked?: Promise<void>
+  private resume?: () => void
+  pauseLoading(paused: boolean) {
+    if (paused && !this.blocked) {
+      this.blocked = new Promise<void>((resolve) => {
+        this.resume = resolve
+      })
+    } else if (!paused && this.blocked) {
+      this.blocked = undefined
+      this.resume?.()
+      this.resume = undefined
+    }
+  }
   constructor(c: AudioContext, mix: GainNode, ambience = mix) {
     this.ctx = c
     this.mix = mix
@@ -57,8 +70,13 @@ export class Foley {
     const first = ['wind', 'engine', 'step1', 'step2', 'step3', 'step4', 'wood']
     const queue = (limited ? [...first, ...effects.filter((name) => !first.includes(name))] : effects).values()
     const consume = async () => {
-      for (const name of queue) await this.load(name)
+      for (const name of queue) {
+        // Let active transfers finish. Resume the same queue without refetching.
+        while (this.blocked) await this.blocked
+        await this.load(name)
+      }
     }
+    this.pauseLoading(document.hidden)
     const parallel = limited ? 3 : effects.length
     for (let i = 0; i < parallel; i++) void consume()
   }

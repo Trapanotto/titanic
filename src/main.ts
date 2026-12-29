@@ -2308,6 +2308,7 @@ window.addEventListener('blur', () => {
   mouse.release()
 })
 document.addEventListener('visibilitychange', () => {
+  audio.samples?.pauseLoading(document.hidden || !audio.enabled)
   if (document.hidden) {
     stopMovement()
     mouse.release()

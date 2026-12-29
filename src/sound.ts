@@ -95,6 +95,7 @@ export class Sound {
   mute(value: boolean) {
     this.enabled = !value
     if (!value) this.wake()
+    this.samples?.pauseLoading(value || document.hidden)
     if (this.ctx) this.mix!.gain.setTargetAtTime(value ? 0 : 0.52, this.ctx.currentTime, 0.051)
   }
   tone(hz: number, end: number, v: number, length: number, noise = false) {

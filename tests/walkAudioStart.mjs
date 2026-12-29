@@ -13,7 +13,8 @@ try {
     page.setDefaultTimeout(60000)
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
-    await page.addInitScript(() => {
+    const interrupt = process.argv.includes('--interrupt')
+    await page.addInitScript((interrupt) => {
       Object.defineProperty(navigator, 'hardwareConcurrency', { value: 4 })
       const metrics = (window.metrics = { pending: 0, peak: 0, decoded: 0, started: [], early: [] })
       const request = window.fetch
@@ -21,6 +22,12 @@ try {
         const name = String(url).match(/audio\/([^/]+)\.mp3/)?.[1]
         if (name) {
           metrics.started.push(name)
+          if (interrupt && metrics.started.length === 3) {
+            queueMicrotask(() => {
+              Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+              document.dispatchEvent(new Event('visibilitychange'))
+            })
+          }
           if (!window.drawn) metrics.early.push(name)
           metrics.peak = Math.max(++metrics.pending, metrics.peak)
         }
@@ -48,9 +55,17 @@ try {
           return result
         }
       }
-    })
+    }, interrupt)
     await page.goto(process.env.URL || 'http://127.0.0.1:4188/')
     await page.click('#home.preparing [data-action=tour]')
+    if (interrupt) {
+      await page.waitForFunction(() => window.metrics.decoded >= 3)
+      assert.equal(await page.evaluate(() => window.metrics.started.length), 3)
+      await page.evaluate(() => {
+        delete document.hidden
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    }
     await page.waitForFunction((count) => window.drawn && window.metrics.decoded >= count, effects.length)
     const data = await page.evaluate(() => window.metrics)
     console.log(phone ? 'phone' : 'laptop', {
@@ -59,6 +74,7 @@ try {
       firstSteps: data.started.indexOf('step1') + 1,
       decoded: data.decoded,
     })
+    if (!process.argv.includes('--baseline')) assert.equal(data.started.indexOf('step1'), 2)
     assert.deepEqual(data.started.sort(), [...effects].sort())
     assert.deepEqual(errors, [])
     if (!process.argv.includes('--baseline')) {
