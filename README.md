@@ -121,6 +121,8 @@ Sobald du den Dampfer gesichtet hast, öffnet **K** die Morsetaste. Gib dreimal 
 
 Vom Bootsdeck oder aus dem Rettungsboot kannst du weiße Notraketen beobachten. Steige zum Ausprobieren beim frühen Start ins erste Boot und drücke **Zum Ablegen**. Sobald das Signal aufsteigt, wähle **Notrakete ansehen** oder drücke **F**. Die Kamera kehrt nach wenigen Sekunden zurück. Tippe ins Bild, um früher zurückzukehren. Die Signalzeiten und die Flughöhe sind für das Spiel gewählt.
 
+Für eine kurze Hörprobe im Spiel wähle **Direkt in eine Szene einsteigen → Lichter am Horizont → Zeit vor**. Beim Aufstieg der Notrakete hörst du ein Zischen. Kurz nach dem Lichtblitz folgen der Knall und das Knistern der Funken. Mit **Räumlicher Klang** wandert das Geräusch bei einer Kopfdrehung zwischen den Kopfhörern. **Schritte und Aktionen** regelt die Lautstärke. **Geräusche als Text anzeigen** funktioniert auch bei ausgeschaltetem Ton.
+
 Die Eckzeiten orientieren sich an der [Chronologie der Titanic-Ausstellung](https://titanicboston.us/wp-content/uploads/2024/07/Titanic-timeline-of-events-Updated-12-5-2023.pdf#page=2). Die vier begehbaren Bereiche, die beiden Bootsplätze, die Reisenden, der Stromausfall und der Verlauf von Flutung und Neigung sind für das Spiel vereinfacht.
 
 ### Meine Reise
