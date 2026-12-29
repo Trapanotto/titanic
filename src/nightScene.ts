@@ -327,7 +327,12 @@ export async function nightScene(canvas: HTMLCanvasElement) {
     walk: number,
     lantern: boolean,
     watchingSince?: number,
+    photoZoom?: number,
   ) => {
+    if (camera.zoom !== (photoZoom ?? 1)) {
+      camera.zoom = photoZoom ?? 1
+      camera.updateProjectionMatrix()
+    }
     const { height, trim, roll, voltage } = game.scene
     ship.rotation.set(-trim, 0, roll, 'ZXY')
     ship.position.y = height
@@ -365,7 +370,7 @@ export async function nightScene(canvas: HTMLCanvasElement) {
     jacket.visible = !game.jacket
     barrier.visible = game.minutes >= closedAt
     const target = game.target
-    marker.visible = game.aboard < 0 && game.boat >= 0
+    marker.visible = !photoZoom && game.aboard < 0 && game.boat >= 0
     marker.position.set(
       target.x,
       Math.max(

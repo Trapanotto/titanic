@@ -164,7 +164,7 @@ function pause() {
       : 'Automatisches Speichern nicht möglich. Du kannst weiterspielen.'
   }
   el('again').hidden = false
-  el('resume').hidden = !!game.ended
+  el('photoOpen').hidden = el('resume').hidden = !!game.ended
   el('options').hidden = el('controls').hidden = !!game.ended
   el('summary').hidden = false
   journal.hidden = !game.logbook.length
@@ -376,7 +376,77 @@ el('assist').onclick = () => auto(!assist)
 el('log').querySelector('ol')!.innerHTML = events
   .map((e) => `<li><b>${clock(e.at)}</b> ${e.title}</li>`)
   .join('')
+const photoBar = el('photoBar')
+const photoZoom = el('photoZoom') as HTMLInputElement
+let photo: { yaw: number; pitch: number; resume: boolean } | undefined
+function renderPhoto() {
+  if (!photo) return
+  draw!(game, photo.yaw, photo.pitch, time, 0, lantern, undefined, photoZoom.valueAsNumber)
+}
+function openPhoto() {
+  if (!draw || game.ended || loading || photo) return
+  photo = { yaw, pitch, resume: running }
+  if (running) pause()
+  el('overlay').hidden = true
+  photoBar.hidden = false
+  photoZoom.value = '1'
+  el('photoStatus').textContent = 'Ziehen oder Pfeiltasten zum Umsehen'
+  renderPhoto()
+  el('photoSave').focus({ preventScroll: true })
+}
+function closePhoto() {
+  if (!photo) return
+  const resume = photo.resume
+  photo = undefined
+  look = -1
+  photoBar.hidden = true
+  el('overlay').hidden = false
+  if (resume && !document.hidden) void begin(false)
+  else el('photoOpen').focus({ preventScroll: true })
+}
+el('photoOpen').onclick = openPhoto
+el('photoBack').onclick = closePhoto
+photoZoom.oninput = renderPhoto
+window.addEventListener('resize', () => {
+  if (photo) requestAnimationFrame(renderPhoto)
+})
+el('photoSave').onclick = () => {
+  // Capture in the same task as rendering, without preserving the WebGL buffer during play.
+  renderPhoto()
+  const link = document.createElement('a')
+  link.download = 'Titanic-' + clock(game.minutes).replace(':', '') + '.png'
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      el('photoStatus').textContent = 'Foto konnte nicht erstellt werden.'
+      return
+    }
+    link.href = URL.createObjectURL(blob)
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+    el('photoStatus').textContent = 'Foto erstellt · ' + canvas.width + ' × ' + canvas.height
+  })
+}
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyP' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (photo) closePhoto()
+    else openPhoto()
+    return
+  }
+  if (photo) {
+    if (e.code === 'Escape') closePhoto()
+    else if (e.target !== photoZoom && e.code.startsWith('Arrow')) {
+      e.preventDefault()
+      const amount = 0.06 / photoZoom.valueAsNumber
+      photo.yaw += (Number(e.code === 'ArrowLeft') - Number(e.code === 'ArrowRight')) * amount
+      photo.pitch = clamp(
+        photo.pitch + (Number(e.code === 'ArrowUp') - Number(e.code === 'ArrowDown')) * amount,
+        -1.5,
+        1.5,
+      )
+      renderPhoto()
+    }
+    return
+  }
   if ((e.code === 'KeyM' || e.code === 'KeyJ') && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey) {
     const panel = e.code === 'KeyM' ? plan : journal
     if (running) pause()
@@ -441,8 +511,16 @@ canvas.onpointerdown = (e) => {
 }
 canvas.onpointermove = (e) => {
   if (e.pointerId !== look) return
-  yaw -= (e.clientX - lastX) * 0.005
-  pitch = clamp(pitch - (e.clientY - lastY) * 0.004, -1.2, 1.1)
+  const dx = (e.clientX - lastX) * 0.005
+  const dy = (e.clientY - lastY) * 0.004
+  if (photo) {
+    photo.yaw -= dx / photoZoom.valueAsNumber
+    photo.pitch = clamp(photo.pitch - dy / photoZoom.valueAsNumber, -1.5, 1.5)
+    renderPhoto()
+  } else {
+    yaw -= dx
+    pitch = clamp(pitch - dy, -1.2, 1.1)
+  }
   lastX = e.clientX
   lastY = e.clientY
 }

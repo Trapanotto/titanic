@@ -48,6 +48,12 @@
       <div id="stick" aria-label="Gehen"><i></i></div>
       <footer><button id="assist">Weg folgen</button><button id="skip">Zeit vor</button></footer>
     </section>
+    <section id="photoBar" hidden aria-label="Fotomodus">
+      <label>Zoom <input id="photoZoom" type="range" min="1" max="3" step="0.1" value="1" /></label>
+      <button class="gold" id="photoSave">Foto speichern</button>
+      <button id="photoBack">Zurück</button>
+      <span id="photoStatus" role="status"></span>
+    </section>
     <main id="overlay">
       <article>
         <a href="./" class="home">← Hauptmenü</a>
@@ -130,7 +136,7 @@
         <p id="controls">
           WASD oder Steuerkreis zum Gehen, Ziehen zum Umsehen. Mit R oder der goldenen Taste handeln. „Weg
           folgen“ übernimmt das Gehen. Mit L oder dem Lampensymbol schaltest du die Handlampe ein und aus. Esc
-          pausiert. M öffnet den Fluchtplan, J dein Logbuch.
+          pausiert. M öffnet den Fluchtplan, J dein Logbuch. Mit P fotografierst du.
         </p>
         <button id="loadPause" hidden></button>
         <button id="loadNight" hidden></button>
@@ -139,6 +145,7 @@
           ><button id="late">01:50 · Wassereinbruch</button>
         </div>
         <button id="resume" hidden class="gold">Weitergehen</button>
+        <button id="photoOpen" hidden>Fotomodus · P</button>
         <button id="saveNight" hidden>Stand speichern</button>
         <p id="saveStatus" role="status" aria-live="polite" hidden></p>
         <button id="again" hidden>Neu beginnen</button>

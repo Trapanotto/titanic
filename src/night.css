@@ -496,3 +496,38 @@ footer {
   color: var(--gold);
   cursor: default;
 }
+#photoBar {
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px;
+  width: min(490px, 96vw);
+  background: var(--glass);
+  border: var(--line);
+  border-radius: 12px;
+}
+#photoBar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#photoZoom {
+  height: 36px;
+  accent-color: var(--gold);
+}
+#photoBar button {
+  padding: 10px;
+  font-size: 14px;
+}
+#photoStatus {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 12px;
+  color: var(--gold);
+}
