@@ -1,3 +1,4 @@
+import { passSouvenir } from './passSouvenir.ts'
 const activities = [
   ['clock', 'Uhrwerk', '3 Uhrwerke einstellen'],
   ['dining', 'Tisch 7', 'Beide Sitzrätsel lösen'],
@@ -11,7 +12,21 @@ const storageKey = 'titanic.picturePass.v1'
 export function picturePass(visit: (index: number) => void) {
   const panel = document.querySelector<HTMLDialogElement>('#pass')!
   const open = document.getElementById('passOpen')!
+  const save = panel.querySelector<HTMLButtonElement>('#passSave')!
   const stamps = new Set<Activity>()
+  save.onclick = () => {
+    if (stamps.size !== activities.length) return
+    try {
+      const sheet = passSouvenir(activities.map(([, title]) => title))
+      const link = document.createElement('a')
+      link.download = 'Titanic-Bordpass.png'
+      link.href = sheet.toDataURL('image/png')
+      link.click()
+    } catch {
+      document.getElementById('passStatus')!.textContent =
+        'Bild konnte nicht erstellt werden. Deine Stempel bleiben erhalten.'
+    }
+  }
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
     if (Array.isArray(saved)) for (const [id] of activities) if (saved.includes(id)) stamps.add(id)
@@ -32,6 +47,7 @@ export function picturePass(visit: (index: number) => void) {
     return button
   })
   function draw() {
+    save.hidden = stamps.size !== activities.length
     document.getElementById('passLabel')!.textContent = 'Bordpass · ' + stamps.size + '/5'
     document.getElementById('passStatus')!.textContent =
       stamps.size === activities.length

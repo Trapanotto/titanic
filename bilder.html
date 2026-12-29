@@ -22,7 +22,9 @@
     #passList button span:last-child {margin-left:auto;font-size:24px}
     .seal {display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px dashed #86633f}
     .earned .seal {border:4px double #126256;font-size:23px;font-weight:bold;color:#126256;transform:rotate(-12deg)}
-    #passClose {width:100%;color:#f5e7ca}
+    #passActions {display:flex;gap:8px}
+    #passActions button {flex:1;color:#f5e7ca;padding:6px;font-size:15px}
+    #passSave {background:#175d58}
     .stamped::after {content:' ✓';color:#91e6df}
     @media(max-height:510px) and (orientation:landscape){
       #passList {grid-template-columns:1fr 1fr;gap:0 12px}
@@ -293,7 +295,7 @@
   <h2 id="passTitle">Bordpass · Titanic</h2>
   <p id="passStatus"></p>
   <div id="passList"></div>
-  <button id="passClose">Schließen</button>
+  <div id="passActions"><button id="passClose">Schließen</button><button id="passSave" hidden>Bild speichern</button></div>
 </dialog>
 <script type="module" src="./src/pictureWalk.ts"></script>
 </body>
