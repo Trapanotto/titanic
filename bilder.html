@@ -33,10 +33,25 @@
     #travelCode {display:block;color:#ebcc93;font:bold 30px monospace;letter-spacing:.16em;user-select:all}
     #codeEntry {box-sizing:border-box;padding:8px;font:22px monospace;width:9em;text-align:center;border-radius:6px}
     #codeInfo {color:#91e6df;min-height:3em}
-    #transfer button {font-size:15px}
+    #transfer button {font-size:15px;padding:6px}
+    #transfer #copyActions {display:flex;justify-content:center;gap:6px}
+    #copyActions button {color:#ebcc93}
+    #transfer #codeInfo {font-size:14px}
+    #transfer label {font-size:15px}
+    #transfer #travelCount {margin:3px 0 7px}
+    @media(max-width:360px){
+      #transfer {padding:9px}
+      #transfer p {margin:5px 0}
+      #transfer h2 {margin:4px 0}
+    }
     @media(max-height:450px){
       #transfer[open] {width:min(96%,680px);display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6px 14px}
       #transfer h2,#transfer nav {grid-column:1/-1;margin:0}
+      #transfer h2 {font-size:19px}
+      #transfer[open] {max-height:98dvh;gap:4px 8px;padding:6px}
+      #transfer #travelCount {margin:0}
+      #transfer button {min-height:44px;font-size:14px}
+      #transfer #codeInfo {min-height:0}
       #transfer p {margin:2px 0}
     }
     #passSave {background:#175d58}
@@ -389,9 +404,11 @@
 </dialog>
 <dialog id="transfer" aria-labelledby="transferTitle">
   <h2 id="transferTitle">Dein Reisecode</h2>
-  <div><output id="travelCode"></output><p id="travelCount"></p></div>
+  <div><output id="travelCode"></output><p id="travelCount"></p>
+    <div id="copyActions"><button id="copyCode">Code kopieren</button><button id="copyLink" hidden>Link kopieren</button></div>
+  </div>
   <p>Gib diesen Code auf einem anderen Gerät oder in der Offline-Datei unter „Bordpass → Reisecode“ ein.</p>
-  <div><label for="codeEntry">Anderen Code eingeben</label><br><input id="codeEntry" inputmode="numeric" autocomplete="off" placeholder="000000" maxlength="12"></div>
+  <div><label for="codeEntry">Anderen Code eingeben</label><br><input id="codeEntry" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="000000" maxlength="12"></div>
   <p role="status" id="codeInfo"></p>
   <nav><button id="transferClose">Zurück</button><button id="transferApply" disabled>Ergänzen</button></nav>
 </dialog>

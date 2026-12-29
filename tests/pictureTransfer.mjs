@@ -17,18 +17,63 @@ const browser = process.env.BROWSER
 try {
   const opts = { isMobile: true, hasTouch: true, viewport: { width: 393, height: 852 } }
   const source = await browser.newPage(opts)
-  await source.goto('http://127.0.0.1:4188/bilder.html')
+  await source.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          window.copied = text
+        },
+      },
+    })
+  })
+  const url = new URL('bilder.html', process.env.URL || 'http://127.0.0.1:4188/').href
+  await source.goto(url + '?test=private')
   await source.tap('#hint')
   await source.tap('#hint')
   await source.tap('#passOpen')
   await source.tap('#transferOpen')
   const code = await source.innerText('#travelCode')
   assert.equal(code, travelCode([1, 0, 0, 0, 0]))
+  await source.tap('#copyCode')
+  assert.equal(await source.evaluate(() => window.copied), code)
+  await source.tap('#copyLink')
+  const link = await source.evaluate(() => window.copied)
+  assert.equal(link, url + '#reise=' + code)
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [852, 393],
+    [393, 852],
+  ]) {
+    await source.setViewportSize({ width, height })
+    const size = await source
+      .locator('#transfer')
+      .evaluate((d) => [d.scrollWidth - d.clientWidth, d.scrollHeight - d.clientHeight])
+    assert.deepEqual(size, [0, 0], width + 'x' + height + ' ' + size)
+  }
+  await source.evaluate(() => {
+    navigator.clipboard.writeText = async () => {
+      throw Error('denied')
+    }
+  })
+  await source.tap('#copyCode')
+  assert.match(await source.innerText('#codeInfo'), /blockiert/)
+  const target = await browser.newPage(opts)
+  await target.goto(link)
+  assert.ok(await target.isVisible('#transfer'))
+  assert.equal(await target.inputValue('#codeEntry'), code)
+  assert.equal(await target.innerText('#travelCode'), '000000')
+  assert.equal(target.url(), url)
+  await target.tap('#transferApply')
+  await target.reload()
+  assert.ok(await target.isHidden('#transfer'))
+  assert.match(await target.innerText('#score'), /^1 /)
   const p = await browser.newPage(opts)
   await p.context().setOffline(true)
   await p.goto(new URL('../dist/Titanic-Offline.html', import.meta.url).href)
   await p.tap('#passOpen')
   await p.tap('#transferOpen')
+  assert.ok(await p.isHidden('#copyLink'))
   await p.fill('#codeEntry', '100000')
   assert.ok(await p.isDisabled('#transferApply'))
   await p.fill('#codeEntry', code)

@@ -15,6 +15,31 @@ export function setupTransfer(current: () => number[], merge: (values: number[])
   const field = document.querySelector<HTMLInputElement>('#codeEntry')!
   const apply = document.querySelector<HTMLButtonElement>('#transferApply')!
   const info = document.getElementById('codeInfo')!
+  const code = document.getElementById('travelCode')!
+  const link = document.querySelector<HTMLButtonElement>('#copyLink')!
+  const web = location.protocol === 'https:' || location.protocol === 'http:'
+  link.hidden = !web || !navigator.clipboard?.writeText
+  async function copy(asLink: boolean) {
+    const value = travelCode(current())
+    const text = asLink ? location.origin + location.pathname + '#reise=' + value : value
+    try {
+      await navigator.clipboard.writeText(text)
+      if (panel.open && !field.value && code.textContent === value)
+        info.textContent = asLink
+          ? 'Link mit Reisecode kopiert. Öffne ihn auf dem anderen Gerät.'
+          : 'Reisecode kopiert.'
+    } catch {
+      if (!panel.open || field.value || code.textContent !== value) return
+      const range = document.createRange()
+      range.selectNodeContents(code)
+      const selection = window.getSelection()
+      selection?.removeAllRanges()
+      selection?.addRange(range)
+      info.textContent = 'Kopieren blockiert. Übertrage die sechs Ziffern von Hand.'
+    }
+  }
+  link.onclick = () => void copy(true)
+  document.getElementById('copyCode')!.onclick = () => void copy(false)
   function count(values: number[]) {
     const clues = values.filter((v) => v & 1).length
     const stamps = values.filter((v) => v & 2).length
@@ -22,7 +47,7 @@ export function setupTransfer(current: () => number[], merge: (values: number[])
   }
   function draw() {
     const values = current()
-    document.getElementById('travelCode')!.textContent = travelCode(values)
+    code.textContent = travelCode(values)
     document.getElementById('travelCount')!.textContent = count(values)
     field.value = ''
     apply.disabled = true
@@ -33,7 +58,7 @@ export function setupTransfer(current: () => number[], merge: (values: number[])
     panel.showModal()
   }
   document.getElementById('transferClose')!.onclick = () => panel.close()
-  field.oninput = () => {
+  function preview() {
     apply.disabled = true
     const values = readTravelCode(field.value)
     if (!values) {
@@ -46,7 +71,31 @@ export function setupTransfer(current: () => number[], merge: (values: number[])
     const existing = current()
     const added = values.map((v, i) => v & ~existing[i])
     apply.disabled = !added.some(Boolean)
-    info.textContent = apply.disabled ? 'Alles schon im Bordpass.' : 'Neu dazu kommen „' + count(added) + '“.'
+    info.textContent = apply.disabled
+      ? 'Alles schon im Bordpass.'
+      : 'Zusätzlich im Bordpass · ' + count(added)
+  }
+  field.oninput = preview
+  field.onkeydown = (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      field.blur()
+      apply.focus()
+    }
+  }
+  // Opening a shared link only previews the merge. Keep this tab's progress
+  // untouched until the player confirms, and never copy query parameters.
+  if (web && /^#reise=[0-9]{6}$/.test(location.hash)) {
+    const incoming = location.hash.slice(7)
+    draw()
+    field.value = incoming
+    preview()
+    panel.showModal()
+    try {
+      history.replaceState(history.state, '', location.pathname + location.search)
+    } catch {
+      // Preview still works if history changes are unavailable.
+    }
   }
   apply.onclick = () => {
     const values = readTravelCode(field.value)
