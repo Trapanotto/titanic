@@ -881,7 +881,7 @@ let graphicsLost = false
 const graphicsNotice = el('graphicsNotice')
 function graphicsState(lost: boolean) {
   graphicsLost = lost
-  const actions = '#resume, #photoOpen, #mapResume, #mapGuide, #dawnOpen, #replay, #rescueRetry, #routeManual'
+  const actions = '#fromBoard, #resume, #photoOpen, #mapResume, #mapGuide, #dawnOpen, #replay, #rescueRetry, #routeManual'
   for (const button of document.querySelectorAll<HTMLButtonElement>(actions)) button.disabled = lost
   graphicsNotice.hidden = false
   graphicsNotice.textContent = lost
@@ -1186,28 +1186,47 @@ function offerCheckpoints() {
 }
 offerCheckpoints()
 offerNight(saveKey, 'loadNight', 'Gespeicherter Stand')
-if (new URLSearchParams(location.search).get('karte') === '1') {
+function offerBoardTransfer() {
+  const load = el('fromBoard') as HTMLButtonElement
+  el('boardTransfer').hidden = false
+  el('intro').prepend(el('boardTransfer'))
+  el('boardTransfer').append(el('backToBoard'))
+  let turns: unknown
   try {
-    const turns = JSON.parse(sessionStorage.getItem(boardKey) ?? 'null')
-    const arrival = boardDeparture(turns, Number(pace.value))
-    if (arrival) {
-      const load = el('fromBoard')
-      load.hidden = false
-      load.textContent = 'Von der Karte übernehmen · ' + clock(arrival.game.minutes)
-      load.onclick = () => {
-        if (loading || running || graphicsLost) return
-        const saved = boardDeparture(turns, Number(pace.value))
-        if (!saved) return
-        replay = new NightReplay()
-        applyNight(saved)
-        rememberChapter('Von der Karte')
-        void begin(false)
-      }
-    }
+    turns = JSON.parse(sessionStorage.getItem(boardKey) ?? 'null')
   } catch {
-    // Other saved games are still available if this tab cannot read its map.
+    // Private browsing may block this tab's map.
+  }
+  const arrival = boardDeparture(turns, Number(pace.value))
+  if (!arrival) {
+    load.hidden = true
+    label('boardHeading', 'Keine aktive Kartenpartie')
+    label('boardInfo', 'Öffne die Karte und spiele mindestens einen Zug im selben Tab.')
+    return
+  }
+  label('backToBoard', 'Zurück zur Kartenpartie →')
+  const position = arrival.game
+  const place = position.aboard >= 0 ? 'Rettungsboot' : area(position.player.z, position.player.x)
+  label('boardHeading', place + ' · ' + clock(position.minutes))
+  label('boardInfo', position.target.text + '. Deine Kartenpartie bleibt erhalten.')
+  load.textContent = 'Von der Karte übernehmen · ' + clock(position.minutes)
+  load.onclick = async () => {
+    if (loading || running || graphicsLost) return
+    const saved = boardDeparture(turns, Number(pace.value))
+    if (!saved) return
+    replay = new NightReplay()
+    applyNight(saved)
+    rememberChapter('Von der Karte')
+    label('boardInfo', '3D-Ansicht wird vorbereitet …')
+    load.disabled = true
+    await begin(false)
+    load.disabled = graphicsLost
+    if (!running && !graphicsLost) {
+      label('boardInfo', '3D konnte nicht starten. Auf der Karte kannst du mit deinem letzten Zug weiterspielen.')
+    }
   }
 }
+if (new URLSearchParams(location.search).get('karte') === '1') offerBoardTransfer()
 const lastPause = readLocal(pauseKey)
 if (JSON.stringify(lastPause) !== JSON.stringify(readLocal(saveKey))) {
   offerNight(pauseKey, 'loadPause', 'Letzte Pause')

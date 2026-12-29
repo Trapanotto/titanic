@@ -182,7 +182,11 @@
             Vom A-Deck zu den Rettungsbooten. Lege die Weste an, warne die Nachbarkabinen und melde dich am
             Sammelpunkt.
           </p>
-          <button id="fromBoard" class="gold" hidden></button>
+          <section id="boardTransfer" aria-label="Kartenpartie" hidden>
+            <strong id="boardHeading"></strong>
+            <p id="boardInfo" role="status"></p>
+            <button id="fromBoard" class="gold"></button>
+          </section>
           <button id="loadPause" hidden></button>
           <button id="loadNight" hidden></button>
           <details id="checkpoints" hidden>
@@ -194,7 +198,7 @@
             <button id="start" class="gold">23:40 · Kollision</button
             ><button id="late">01:50 · Wassereinbruch</button>
           </div>
-          <a href="./rettung.html" style="display:block;color:var(--gold);padding:13px 0">Auf der Karte spielen · Ohne 3D →</a>
+          <a id="backToBoard" href="./rettung.html">Auf der Karte spielen · Ohne 3D →</a>
           <details id="shortScenes">
             <summary>Direkt in eine Szene einsteigen <span id="sceneCount"></span></summary>
             <p>Auch in der normalen Reise zählen gelöste Szenen. Die Zusatzaufträge unten gelten für die beiden Kabinenstarts.</p>
