@@ -1220,6 +1220,7 @@ function hud() {
   label('angle', 'Trimm ' + ((game.scene.trim * 180) / Math.PI).toFixed(1) + '°')
   label('water', 'Wasser ' + Math.round(game.water * 100) + ' cm')
   label('power', 'Licht ' + Math.round(game.scene.voltage * 100) + ' %')
+  const salonHint = p.z > 3.5 && p.z < 5.9 && p.x > -1.65 && !game.bookSolved && game.boat >= 0
   const blackout = game.scene.voltage === 0 && !lantern && game.aboard < 0
   el('event').hidden =
     nearby || game.atBook || ((freeView.checked || !!optics) && !blackout && time >= captionUntil)
@@ -1230,7 +1231,9 @@ function hud() {
       ? (blackout ? 'Stromausfall · Licht mit L · ' : '') + '[' + caption + ']'
       : blackout
         ? 'Stromausfall · Handlampe mit L oder Symbol einschalten'
-        : clock(game.event.at) + ' · ' + game.event.title,
+        : salonHint
+          ? 'Lesesalon A 22 · Offene Tür an Backbord'
+          : clock(game.event.at) + ' · ' + game.event.title,
   )
   el('elapsed').style.width = game.minutes / 1.6 + '%'
   const angle = Math.atan2(goal.x - p.x, p.z - goal.z) + yaw

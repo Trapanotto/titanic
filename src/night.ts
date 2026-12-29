@@ -22,7 +22,7 @@ export const launches = [65, 145]
 // Illustrative signal times in the playable section, independent of film time.
 export const signalTimes = [65, 76, 88, 100, 112, 121, 130, 140]
 export const floor = (z: number) => deck * clamp((-3 - z) / 7)
-export const inLibrary = (p: Point) => p.x < -1.65 && p.z > 1 && p.z < 7
+export const inLibrary = (p: Point) => p.x <= -1.65 && p.z > 1 && p.z < 7
 export const area = (z: number, x = 0) =>
   inLibrary({ x, z })
     ? 'Lesesalon · A 22'
@@ -157,7 +157,15 @@ export class Night {
     return this.journal.some((entry) => entry.key === 'readers')
   }
   matchBookmarks(names: string[]) {
-    if (!this.atBook || this.bookSolved || names.join(',') !== 'Nora,Paul,Lina') return false
+    if (
+      !this.atBook ||
+      this.bookSolved ||
+      names.length !== 3 ||
+      names[0] !== 'Nora' ||
+      names[1] !== 'Paul' ||
+      names[2] !== 'Lina'
+    )
+      return false
     this.remember('readers')
     return true
   }

@@ -622,7 +622,8 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     })
     waves.setDetail(!photoZoom && quality.simpleSea)
     waves.t.value = t
-    lamps[1].position.x = clamp(-game.player.x - 1.5, 0, 3) * -1.55
+    lamps[1].position.x =
+      game.player.z > 1 && game.player.z < 7 ? clamp(-game.player.x - 1.5, 0, 3) * -1.55 : 0
     for (const lamp of lamps) lamp.intensity = voltage * 13
     glow.color.set(0xffdf9c).multiplyScalar(1.9 * voltage)
     light.color.setRGB(4 * voltage, 2.35 * voltage, voltage)

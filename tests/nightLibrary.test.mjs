@@ -28,3 +28,23 @@ test('The guide can leave every part of the reading room', () => {
       assert.equal(traceRoute(n).goal.action, 'Glocke läuten', JSON.stringify(n.player))
     }
 })
+
+test('Guestbook requires a dry table and awards one entry across save and replay', () => {
+  const n = new Night()
+  const solution = ['Nora', 'Paul', 'Lina']
+  assert.ok(!n.matchBookmarks(solution))
+  n.player = { x: -4.9, z: 4.8 }
+  const before = nightSave(n, { yaw: 0, pitch: 0, lantern: false })
+  assert.ok(!n.matchBookmarks(['Nora', 'Paul', 'Paul']))
+  assert.ok(n.matchBookmarks(solution))
+  const after = restoreNight(nightSave(n, { yaw: 0, pitch: 0, lantern: false })).game
+  assert.ok(after.bookSolved)
+  assert.ok(!after.matchBookmarks(solution))
+  assert.equal(after.journal.filter((item) => item.key === 'readers').length, 1)
+  const flooded = restoreNight(before).game
+  assert.ok(!flooded.bookSolved)
+  flooded.advanceTo(149)
+  assert.ok(!flooded.ended)
+  assert.ok(!flooded.atBook)
+  assert.ok(!flooded.matchBookmarks(solution))
+})
