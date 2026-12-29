@@ -23,6 +23,7 @@ import { clipUrl } from './clips.ts'
 import {
   Night,
   walkingSpeed,
+  wadingLimit,
   area,
   clamp,
   clock,
@@ -222,7 +223,11 @@ let xStick = 0,
 let waypoints: Night['player'][] = []
 let destination: Night['player'] | undefined
 let floorTap: { x: number; y: number; start: number } | undefined
-function auto(on: boolean, path: Night['player'][] = []) {
+let stalledSeconds = 0
+let detour = false
+function auto(on: boolean, path: Night['player'][] = [], rerouting = false) {
+  stalledSeconds = 0
+  detour = rerouting
   floorTap = undefined
   waypoints = [...path]
   destination = waypoints.shift()
@@ -804,7 +809,7 @@ let graphicsLost = false
 const graphicsNotice = el('graphicsNotice')
 function graphicsState(lost: boolean) {
   graphicsLost = lost
-  const actions = '#resume, #photoOpen, #mapResume, #mapGuide, #dawnOpen, #replay, #rescueRetry'
+  const actions = '#resume, #photoOpen, #mapResume, #mapGuide, #dawnOpen, #replay, #rescueRetry, #routeManual'
   for (const button of document.querySelectorAll<HTMLButtonElement>(actions)) button.disabled = lost
   graphicsNotice.hidden = false
   graphicsNotice.textContent = lost
@@ -829,6 +834,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 async function begin(fresh: boolean, late = false) {
   if (loading || running || graphicsLost) return
   graphicsNotice.hidden = true
+  el('routeBlocked').hidden = true
   stopTrial()
   const trialButton = el('trialPlay') as HTMLButtonElement
   trialButton.disabled = true
@@ -1977,6 +1983,29 @@ function controller() {
     else inspectTrunk()
   }
 }
+el('routeMap').onclick = () => showPadPanel(plan)
+el('routeChapters').onclick = () => {
+  const chapters = el('chapters') as HTMLDetailsElement
+  chapters.open = true
+  chapter.focus({ preventScroll: true })
+  chapters.scrollIntoView({ block: 'start' })
+}
+el('routeManual').onclick = () => void begin(false)
+function routeBlocked() {
+  const water = game.water
+  pause()
+  el('routeBlocked').hidden = false
+  el('routeChapters').hidden = el('chapters').hidden
+  label(
+    'routeReason',
+    water >= wadingLimit - 0.02
+      ? 'Hier steht das Wasser ' +
+          Math.round(water * 100) +
+          ' cm hoch. Der Weg führt in zu tiefes Wasser. Suche einen höher gelegenen Weg.'
+      : 'Die Wegführung kommt hier nicht weiter. Prüfe die Route auf der Karte oder lenke selbst.',
+  )
+  el('routeMap').focus({ preventScroll: true })
+}
 function walk(dt: number) {
   if (message) return
   if (optics) {
@@ -2000,18 +2029,23 @@ function walk(dt: number) {
   const right = key('KeyD') - key('KeyA') + (controls.turn ? 0 : xStick) + pad.move.x
   let dx = right * Math.cos(yaw) - forward * Math.sin(yaw),
     dz = -forward * Math.cos(yaw) - right * Math.sin(yaw)
+  if (detour && goal.action) {
+    auto(false)
+    return
+  }
   if (destination) {
     dx = destination.x - p.x
     dz = destination.z - p.z
     const length = Math.hypot(dx, dz)
     if (length < 0.001) {
       destination = waypoints.shift()
-      if (!destination) auto(false)
+      if (!destination) auto(detour)
       return
     }
     if (game.boat < 0 || !walkableLine(p, destination, game.minutes)) {
       const path = game.boat >= 0 ? walkRoute(p, waypoints.at(-1) ?? destination, game.minutes) : undefined
-      auto(!!path, path)
+      if (detour && !path && game.boat >= 0) return routeBlocked()
+      auto(!!path, path, detour && !!path)
       caption = path ? 'Weg gesperrt · Ausweichroute gefunden' : 'Weg gesperrt · Angehalten'
       captionUntil = time + 2
       return
@@ -2037,13 +2071,24 @@ function walk(dt: number) {
   const scale = speed / Math.max(1, Math.hypot(dx, dz))
   const before = { ...p }
   game.move(dx * scale, dz * scale)
-  if (destination && speed > 0 && p.x === before.x && p.z === before.z) {
+  const distance = Math.hypot(p.x - before.x, p.z - before.z)
+  if (assist && (!destination || detour)) {
+    // Sliding at a flooded stair can produce tiny sideways movements indefinitely.
+    stalledSeconds = distance < speed * 0.05 ? stalledSeconds + dt : 0
+    if (stalledSeconds >= 0.5) {
+      const path = detour ? undefined : walkRoute(p, goal, game.minutes)
+      if (!path) return routeBlocked()
+      auto(true, path, true)
+      caption = 'Weg blockiert · Ausweichroute gefunden'
+      captionUntil = time + 3
+    }
+  } else if (destination && speed > 0 && distance === 0) {
     auto(false)
     caption = 'Weg blockiert · Neues Ziel wählen'
     captionUntil = time + 2
   }
   const previousStep = Math.floor(step / Math.PI)
-  step += Math.hypot(p.x - before.x, p.z - before.z) * 4.6
+  step += distance * 4.6
   if (Math.floor(step / Math.PI) !== previousStep)
     play(game.water > 0.08 ? 'dip' : 'step' + (1 + (previousStep % 4)), game.water > 0.08 ? 0.22 : 0.74)
 }
@@ -2140,9 +2185,11 @@ function hud() {
   )
   label(
     'objective',
-    destination
-      ? (stops.find((stop) => stop === (waypoints.at(-1) ?? destination))?.name ?? 'Markierter Punkt')
-      : goal.text,
+    detour
+      ? 'Ausweichroute · ' + goal.text
+      : destination
+        ? (stops.find((stop) => stop === (waypoints.at(-1) ?? destination))?.name ?? 'Markierter Punkt')
+        : goal.text,
   )
   stick.classList.toggle('ready', controls.tap && !!goal.action && game.aboard < 0)
   const recovering = game.rowing && game.afloat && !goal.action
@@ -2178,6 +2225,7 @@ function frame(now: number) {
   // A delayed frame must not consume more rescue time than movement permits.
   game.advance(dt)
   walk(dt)
+  if (!running) return
   mix(dt)
   hud()
   if (message && optics) {
