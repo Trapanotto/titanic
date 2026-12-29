@@ -96,6 +96,7 @@
       </header>
       <div class="track"><i id="elapsed"></i></div>
       <div id="event" role="status"></div>
+      <button id="inspectTrunk" hidden aria-keyshortcuts="E">Reisekiste untersuchen · E</button>
       <button id="readBook" hidden aria-keyshortcuts="E">Gästebuch öffnen · E</button>
       <button id="findSketch" hidden aria-keyshortcuts="E">Skizze aufheben · E</button>
       <button id="signal" hidden aria-keyshortcuts="F">Notrakete ansehen · F</button>
@@ -175,6 +176,23 @@
         </section>
         <section id="summary" hidden></section>
         <button id="dawnOpen" class="gold" hidden>Epilog · Der Morgen auf See</button>
+        <details id="trunk" hidden>
+          <summary>Pauls Reisekiste · Kabine</summary>
+          <div id="trunkPuzzle">
+            <p>Auf dem Deckel steht in Bleistift „Für Lina“. Darunter hat Paul drei Zeilen geschrieben.</p>
+            <blockquote>Erst, was uns im Hafen hält.<br>Dann, was uns auf See trägt.<br>Zuletzt, was nachts am Himmel steht.</blockquote>
+            <p>Drehe die drei Scheiben durch Antippen. Lies von links nach rechts.</p>
+            <div id="trunkDials">
+              <button type="button"></button><button type="button"></button><button type="button"></button>
+            </div>
+            <button id="trunkCheck" class="gold">Schloss öffnen</button>
+            <p id="trunkHint" role="status"></p>
+          </div>
+          <div id="trunkPicture" hidden>
+            <p>Unter einem gefalteten Hemd liegt Pauls Hafenbild. Auf der Rückseite steht „Für Lina, damit du weißt, wo ich gewartet habe. Hinter den Kisten ganz links.“</p>
+          </div>
+          <button id="trunkBack">Zurück zur Reise</button>
+        </details>
         <details id="guestBook" hidden>
           <summary>Lesesalon A 22 · Drei Lesezeichen</summary>
           <section class="stationery">

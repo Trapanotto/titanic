@@ -345,6 +345,53 @@ function showChapter() {
   }
 }
 chapter.onchange = showChapter
+const trunk = el('trunk') as HTMLDetailsElement
+const dialSymbols = ['☸', '≋', '⚓︎', '★']
+const dialNames = ['Rad', 'Wellen', 'Anker', 'Stern']
+const dials = [0, 0, 0]
+function showTrunk() {
+  trunk.hidden = !game.trunkOpen
+  trunk.open = false
+  el('trunkPuzzle').hidden = game.trunkOpen
+  el('trunkPicture').hidden = !game.trunkOpen
+  el('trunkBack').hidden = !!game.ended
+  label('trunkHint', '')
+}
+el('trunkDials')
+  .querySelectorAll('button')
+  .forEach((button, i) => {
+    function renderDial() {
+      const value = dials[i]
+      button.innerHTML = '<span aria-hidden="true">' + dialSymbols[value] + '</span>' + dialNames[value]
+      button.setAttribute('aria-label', 'Scheibe ' + (i + 1) + ' · ' + dialNames[value])
+    }
+    button.onclick = () => {
+      dials[i] = (dials[i] + 1) % dialNames.length
+      label('trunkHint', '')
+      renderDial()
+    }
+    renderDial()
+  })
+function inspectTrunk() {
+  if (!running || !game.atTrunk) return
+  if (!game.trunkOpen) rememberChapter('Pauls Reisekiste')
+  pause()
+  trunk.hidden = false
+  trunk.open = true
+  trunk.querySelector('summary')!.focus({ preventScroll: true })
+  trunk.scrollIntoView({ block: 'start' })
+}
+el('inspectTrunk').onclick = inspectTrunk
+el('trunkBack').onclick = () => void begin(false)
+el('trunkCheck').onclick = () => {
+  if (running || !game.unlockTrunk(dials))
+    return label('trunkHint', 'Das Schloss klemmt. Jede Zeile beschreibt ein anderes Zeichen.')
+  el('trunkPuzzle').hidden = true
+  el('trunkPicture').hidden = false
+  refreshJournal()
+  if (!storeNight(pauseKey)) label('saveStatus', 'Automatisches Speichern nicht möglich.')
+  el('trunkBack').focus({ preventScroll: true })
+}
 const guestBook = el('guestBook') as HTMLDetailsElement
 const bookmarks = ['Roter Faden', 'Fahrkarte', 'Hafenzeichnung'].map((item) => {
   const row = document.createElement('label')
@@ -520,6 +567,7 @@ function pause() {
   showLetter()
   showSketches()
   showBook()
+  showTrunk()
   plan.open = false
   plan.hidden = !!game.ended
   if (!game.ended) resetPlan()
@@ -1265,7 +1313,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleLantern()
   if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (game.atBook) readBook()
-    else findSketch()
+    else if (game.nearbySketch) findSketch()
+    else inspectTrunk()
   }
   if (e.code === 'KeyR' && !e.repeat) interact()
   if (['KeyA', 'KeyD', 'KeyS', 'KeyW', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(e.code)) {
@@ -1483,7 +1532,8 @@ function controller() {
   else if (pad.hit(4)) followView.click()
   else if (pad.hit(1)) {
     if (game.atBook) readBook()
-    else findSketch()
+    else if (game.nearbySketch) findSketch()
+    else inspectTrunk()
   }
 }
 function walk(dt: number) {
@@ -1586,6 +1636,7 @@ function hud() {
   const nearby = watchingSince === undefined && !!game.nearbySketch
   el('readBook').hidden = !game.atBook
   el('findSketch').hidden = !nearby
+  el('inspectTrunk').hidden = nearby || !game.atTrunk
   label('clock', clock(game.minutes))
   stick.hidden = game.aboard >= 0
   label('zone', game.aboard >= 0 ? 'Rettungsboot' : area(p.z, p.x))

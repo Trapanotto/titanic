@@ -56,6 +56,14 @@ function build(ship: T.Group, glow: T.Material) {
   k.shade(-2.54, 8.65, 1.4, 1.1)
   k.box('0', 2.97, 0.46, 11.26, 1.08, 0.92, 1.46)
   for (const z of [10.8, 11.7]) k.box(brass, 2.97, 0.47, z, 1.09, 0.93, 0.048)
+  // Brass combination plate on the cabin trunk, facing the centre aisle.
+  k.box(brass, 2.412, 0.61, 11.26, 0.045, 0.26, 0.55)
+  k.box(0x392415, 2.384, 0.61, 11.26, 0.02, 0.2, 0.49)
+  for (const z of [11.1, 11.26, 11.42]) {
+    k.tube(brass, 2.36, 0.61, z, 0.066, 0.054, 1, 16, 0, 0, half)
+    k.box(dark, 2.33, 0.65, z, 0.009, 0.04, 0.012)
+  }
+  k.box(enamel('P.  •  L.'), 2.41, 0.32, 11.26, 0.43, 0.15, 0.018, -half)
   k.box(enamel('WHITE STAR LINE'), -2.54, 1.78, 7.12, 1.6, 0.4, 0.04)
   chandelier(k, 0, 2.96, 10, 0.84)
   // Oak-panelled passage and brass handrails

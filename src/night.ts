@@ -118,6 +118,7 @@ export const sketches = [
   },
 ] as const
 export const memories = {
+  trunk: 'In der Reisekiste Pauls Hafenbild entdeckt',
   harbour: 'Skizze gefunden · Der Hafen',
   passage: 'Skizze gefunden · Der lange Gang',
   horizon: 'Skizze gefunden · Der Horizont',
@@ -144,6 +145,30 @@ export type Memory = { at: number; key: keyof typeof memories }
 export class Night {
   journal: Memory[] = []
   sketchHunt = false
+  get atTrunk() {
+    return (
+      !this.ended &&
+      this.aboard < 0 &&
+      Math.hypot(this.player.x - 2.43, this.player.z - 11.26) < 1.65 &&
+      depth({ x: 2.43, z: 11.26 }, this.minutes) < 0.68
+    )
+  }
+  get trunkOpen() {
+    return this.journal.some((entry) => entry.key === 'trunk')
+  }
+  unlockTrunk(dials: number[]) {
+    if (
+      !this.atTrunk ||
+      this.trunkOpen ||
+      dials.length !== 3 ||
+      dials[0] !== 2 ||
+      dials[1] !== 1 ||
+      dials[2] !== 3
+    )
+      return false
+    this.remember('trunk')
+    return true
+  }
   get atBook() {
     return (
       !this.ended &&

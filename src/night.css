@@ -669,6 +669,7 @@ footer {
   color: var(--gold);
   margin-bottom: 5px;
 }
+#inspectTrunk,
 #readBook,
 #findSketch {
   align-self: center;
@@ -1130,3 +1131,29 @@ footer {
     transition: transform 850ms ease-in-out, opacity 700ms;
   }
 }
+
+#trunk blockquote {
+  font: 600 19px/1.35 'Cormorant Garamond', serif;
+  margin: 10px 0;
+  padding: 12px;
+  background: #efdebb;
+  color: #392616;
+  border-radius: 3px;
+}
+#trunkDials {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 8px;
+  padding: 12px;
+  background: linear-gradient(#805031,#472719);
+  border: 2px solid #ad8052;
+  margin-bottom: 12px;
+}
+#trunkDials button {
+  font-size: 12px;
+  padding: 8px 2px;
+  border: 2px solid #b88b48;
+  color: var(--gold);
+  background: #291d18;
+}
+#trunkDials span { display: block; font-size: 28px; line-height: 1.4; }
