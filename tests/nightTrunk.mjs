@@ -24,6 +24,16 @@ try {
   if (process.env.TRUNK_FRAME) await p.locator('#trunk').screenshot({ path: process.env.TRUNK_FRAME })
   await p.tap('#trunkCheck')
   await p.waitForSelector('#trunkPicture:visible')
+  for (const [i, note] of [
+    [2, 'Klavier'],
+    [1, 'Schlepper'],
+    [0, 'Mütze'],
+  ]) {
+    await p.locator('#harbourPrint button').nth(i).tap()
+    assert.ok((await p.innerText('#harbourNote')).includes(note))
+    assert.equal(await p.locator('#harbourPrint button[aria-pressed=true]').count(), 1)
+  }
+  if (process.env.HARBOUR_FRAME) await p.locator('#trunk').screenshot({ path: process.env.HARBOUR_FRAME })
   await p.tap('#trunkBack')
   await p.waitForSelector('#pause:visible')
   await p.reload()
@@ -32,6 +42,7 @@ try {
   await p.keyboard.press('e')
   assert.ok(await p.isVisible('#trunkPicture'))
   assert.ok(await p.isHidden('#trunkPuzzle'))
+  assert.equal(await p.locator('#harbourPrint svg').count(), 1)
   assert.deepEqual(errors, [])
   console.log('Trunk discovery, puzzle, touch and checkpoint OK')
 } finally {

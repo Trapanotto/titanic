@@ -1157,3 +1157,22 @@ footer {
   background: #291d18;
 }
 #trunkDials span { display: block; font-size: 28px; line-height: 1.4; }
+
+#harbourPrint { position: relative; border: 6px solid #f0d9ae; }
+#harbourPrint svg { display: block; width: 100%; }
+#harbourPrint button {
+  position: absolute;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, #132f41 41%, #ffdd94 43% 47%, transparent 49%);
+}
+#harbourPrint button[aria-pressed="true"] {
+  background: radial-gradient(circle, #913422 41%, #ffe5ac 43% 47%, transparent 49%);
+}
+#harbourPrint button:nth-of-type(1) { top: 71%; left: 10%; }
+#harbourPrint button:nth-of-type(2) { top: 68%; left: 54%; }
+#harbourPrint button:nth-of-type(3) { top: 29%; left: 88%; }
+#harbourNote { min-height: 4.5em; color: #f5dca7; }

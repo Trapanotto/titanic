@@ -1,3 +1,4 @@
+import { harbourNotes, harbourPrint } from './nightHarbour.ts'
 import { NightPad } from './nightPad.ts'
 import { voyageStops, voyageArt, showVoyageFrame } from './nightTimeline.ts'
 import { guideCue, NightStereo } from './nightStereo.ts'
@@ -349,29 +350,46 @@ const trunk = el('trunk') as HTMLDetailsElement
 const dialSymbols = ['☸', '≋', '⚓︎', '★']
 const dialNames = ['Rad', 'Wellen', 'Anker', 'Stern']
 const dials = [0, 0, 0]
+const printButtons = el('harbourPrint').querySelectorAll('button')
+function inspectPrint(index: number) {
+  printButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(index === i)))
+  label('harbourNote', harbourNotes[index] ?? 'Tippe auf eine Zahl, um Pauls Notizen zu lesen.')
+}
+printButtons.forEach((button, i) => (button.onclick = () => inspectPrint(i)))
+function revealPrint() {
+  if (!el('harbourPrint').querySelector('svg'))
+    el('harbourPrint').insertAdjacentHTML('afterbegin', harbourPrint)
+  inspectPrint(-1)
+  el('trunkPicture').hidden = false
+}
 function showTrunk() {
   trunk.hidden = !game.trunkOpen
   trunk.open = false
   el('trunkPuzzle').hidden = game.trunkOpen
-  el('trunkPicture').hidden = !game.trunkOpen
+  if (game.trunkOpen) revealPrint()
+  else el('trunkPicture').hidden = true
   el('trunkBack').hidden = !!game.ended
   label('trunkHint', '')
 }
-el('trunkDials')
-  .querySelectorAll('button')
-  .forEach((button, i) => {
-    function renderDial() {
-      const value = dials[i]
-      button.innerHTML = '<span aria-hidden="true">' + dialSymbols[value] + '</span>' + dialNames[value]
-      button.setAttribute('aria-label', 'Scheibe ' + (i + 1) + ' · ' + dialNames[value])
-    }
-    button.onclick = () => {
-      dials[i] = (dials[i] + 1) % dialNames.length
-      label('trunkHint', '')
+function resetDials() {
+  dials.fill(0)
+  el('trunkDials')
+    .querySelectorAll('button')
+    .forEach((button, i) => {
+      function renderDial() {
+        const value = dials[i]
+        button.innerHTML = '<span aria-hidden="true">' + dialSymbols[value] + '</span>' + dialNames[value]
+        button.setAttribute('aria-label', 'Scheibe ' + (i + 1) + ' · ' + dialNames[value])
+      }
+      button.onclick = () => {
+        dials[i] = (dials[i] + 1) % dialNames.length
+        label('trunkHint', '')
+        renderDial()
+      }
       renderDial()
-    }
-    renderDial()
-  })
+    })
+}
+resetDials()
 function inspectTrunk() {
   if (!running || !game.atTrunk) return
   if (!game.trunkOpen) rememberChapter('Pauls Reisekiste')
@@ -387,10 +405,11 @@ el('trunkCheck').onclick = () => {
   if (running || !game.unlockTrunk(dials))
     return label('trunkHint', 'Das Schloss klemmt. Jede Zeile beschreibt ein anderes Zeichen.')
   el('trunkPuzzle').hidden = true
-  el('trunkPicture').hidden = false
+  revealPrint()
   refreshJournal()
   if (!storeNight(pauseKey)) label('saveStatus', 'Automatisches Speichern nicht möglich.')
-  el('trunkBack').focus({ preventScroll: true })
+  printButtons[0].focus({ preventScroll: true })
+  trunk.scrollIntoView({ block: 'start' })
 }
 const guestBook = el('guestBook') as HTMLDetailsElement
 const bookmarks = ['Roter Faden', 'Fahrkarte', 'Hafenzeichnung'].map((item) => {
@@ -833,6 +852,7 @@ function storeNight(key: string) {
   return JSON.stringify(readLocal(key)) === JSON.stringify(snapshot)
 }
 function applyNight(saved: NonNullable<ReturnType<typeof restoreNight>>) {
+  resetDials()
   game = saved.game
   yaw = saved.yaw
   pitch = saved.pitch
