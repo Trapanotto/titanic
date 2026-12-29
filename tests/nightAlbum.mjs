@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { readFile } from 'node:fs/promises'
+const browser = await chromium.launch({
+  channel: process.env.BROWSER || 'msedge',
+  args: ['--ignore-gpu-blocklist', '--mute-audio'],
+})
+try {
+  const p = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true })
+  p.setDefaultTimeout(7000)
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  await p.uncheck('#sound')
+  await p.tap('#start')
+  await p.waitForSelector('#pause:visible')
+  await p.keyboard.press('p')
+  await p.tap('#photoKeep')
+  await p.waitForSelector('#photoStatus:text("Im Fotoalbum gespeichert")')
+  await p.check('#photoCard')
+  await p.tap('#photoKeep')
+  await p.waitForSelector('#photoStatus:text("Im Fotoalbum gespeichert")')
+  await p.reload()
+  await p.tap('#photoAlbum summary')
+  await p.waitForSelector('#albumStatus:text("1 / 2")')
+  assert.match(await p.innerText('#albumStatus'), /Postkarte/)
+  await p.tap('#albumNext')
+  await p.waitForSelector('#albumStatus:text("2 / 2")')
+  await p.waitForFunction(() => document.querySelector('#albumImage').naturalWidth === 360)
+  const downloading = p.waitForEvent('download')
+  await p.tap('#albumDownload')
+  const bytes = await readFile(await (await downloading).path())
+  assert.ok(bytes.length > 15000)
+  assert.equal(bytes.readUInt32BE(16), 360)
+  p.once('dialog', (d) => d.accept())
+  await p.tap('#albumDelete')
+  await p.waitForSelector('#albumStatus:text("1 / 1")')
+  assert.match(await p.innerText('#albumStatus'), /Postkarte/)
+  assert.deepEqual(errors, [])
+  console.log('Local photo and postcard album, reload, PNG export and removal OK')
+} finally {
+  await browser.close()
+}

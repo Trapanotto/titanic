@@ -1205,3 +1205,25 @@ footer {
   background: #302b25;
 }
 #boatTiming { font-size: 13px; margin: 6px 0; }
+
+#albumImage {
+  display: block;
+  width: 100%;
+  max-height: 54dvh;
+  object-fit: contain;
+  background: #050f18;
+  border: var(--line);
+  border-radius: 4px;
+}
+#albumView > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin: 8px 0;
+}
+#albumView button { min-width: 42px; padding: 7px; }
+#albumView button:disabled { opacity: .4; }
+#albumDownload { color: var(--gold); padding: 10px 0; }
+#albumDelete { font-size: 13px; }

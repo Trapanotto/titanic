@@ -137,6 +137,7 @@
       <label>Zoom <input id="photoZoom" type="range" min="1" max="3" step="0.1" value="1" /></label>
       <label class="sound"><input id="photoCard" type="checkbox" /> Postkarte</label>
       <button class="gold" id="photoSave">Foto speichern</button>
+      <button id="photoKeep">Ins Album</button>
       <button id="photoBack">Zurück</button>
       <span id="photoStatus" role="status"></span>
     </section>
@@ -369,6 +370,20 @@
         <p id="saveStatus" role="status" aria-live="polite" hidden></p>
         <button id="again" hidden>Neu beginnen</button>
         <p id="error" role="alert" hidden></p>
+        <details id="photoAlbum">
+          <summary>Mein Fotoalbum · Auf diesem Gerät</summary>
+          <p id="albumStatus" role="status"></p>
+          <div id="albumView" hidden>
+            <img id="albumImage" alt="" />
+            <div>
+              <button id="albumPrev" aria-label="Neueres Foto">‹</button>
+              <a id="albumDownload">PNG speichern</a>
+              <button id="albumDelete">Löschen</button>
+              <button id="albumNext" aria-label="Älteres Foto">›</button>
+            </div>
+          </div>
+          <p class="note">Die Bilder bleiben in diesem Browser. Beim Löschen der Websitedaten gehen sie verloren.</p>
+        </details>
         <details id="log">
           <summary>Chronik und Quelle</summary>
           <ol></ol>

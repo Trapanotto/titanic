@@ -1,3 +1,4 @@
+import { nightAlbum } from './nightAlbum.ts'
 import { harbourNotes, harbourPrint } from './nightHarbour.ts'
 import { NightPad } from './nightPad.ts'
 import { voyageStops, voyageArt, showVoyageFrame } from './nightTimeline.ts'
@@ -727,6 +728,7 @@ async function begin(fresh: boolean, late = false) {
   if (loading || running) return
   stopVoyage()
   cancelAnimationFrame(menuPadFrame)
+  photoAlbum.close()
   if (fresh) {
     game = new Night(Number(pace.value), late)
     if ((el('escort') as HTMLInputElement).checked) game.escort = 'waiting'
@@ -1091,6 +1093,7 @@ el('assist').onclick = () => auto(!assist)
 el('log').querySelector('ol')!.innerHTML = events
   .map((e) => `<li><b>${clock(e.at)}</b> ${e.title}</li>`)
   .join('')
+const photoAlbum = nightAlbum()
 const photoBar = el('photoBar')
 const card = el('postcard') as HTMLCanvasElement
 const photoCard = el('photoCard') as HTMLInputElement
@@ -1136,6 +1139,25 @@ photoZoom.oninput = renderPhoto
 window.addEventListener('resize', () => {
   if (photo) requestAnimationFrame(renderPhoto)
 })
+const photoKeep = el('photoKeep') as HTMLButtonElement
+photoKeep.onclick = async () => {
+  if (!photo || photoKeep.disabled) return
+  const session = photo
+  photoKeep.disabled = true
+  label('photoStatus', 'Bild wird gespeichert …')
+  try {
+    renderPhoto()
+    const place = game.aboard >= 0 ? 'Rettungsboot' : area(game.player.z, game.player.x)
+    const title = place + ' · ' + clock(game.minutes) + ' Uhr' + (photoCard.checked ? ' · Postkarte' : '')
+    await photoAlbum.store(photoCard.checked ? card : canvas, title)
+    if (photo === session) label('photoStatus', 'Im Fotoalbum gespeichert · Im Pausenmenü ansehen')
+  } catch {
+    if (photo === session)
+      label('photoStatus', 'Album nicht verfügbar. Nutze „Foto speichern“ für den Download.')
+  } finally {
+    photoKeep.disabled = false
+  }
+}
 el('photoSave').onclick = () => {
   // Capture in the same task as rendering, without preserving the WebGL buffer during play.
   renderPhoto()
