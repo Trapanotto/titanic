@@ -631,10 +631,10 @@ function hud() {
   el('lantern').classList.toggle('needed', blackout)
   label(
     'event',
-    blackout
-      ? 'Stromausfall · Handlampe mit L oder Symbol einschalten'
-      : time < captionUntil
-        ? '[' + caption + ']'
+    time < captionUntil
+      ? (blackout ? 'Stromausfall · Licht mit L · ' : '') + '[' + caption + ']'
+      : blackout
+        ? 'Stromausfall · Handlampe mit L oder Symbol einschalten'
         : clock(game.event.at) + ' · ' + game.event.title,
   )
   el('elapsed').style.width = game.minutes / 1.6 + '%'
@@ -680,8 +680,8 @@ function frame(now: number) {
   if (game.bell) game.alarmAge = Math.min(10, game.alarmAge + dt)
   game.advance(elapsed)
   walk(dt)
-  hud()
   mix(dt)
+  hud()
   const shake = !reduced && game.minutes < 0.6 ? 0.014 * Math.sin(time * 38) * (1 - game.minutes / 0.6) : 0
   const view = draw!(game, yaw, pitch + shake, time, reduced ? 0 : step, lantern, watchingSince)
   lastView.yaw = view.y
