@@ -1,5 +1,5 @@
 import { signalDuration } from './signalTiming.ts'
-import { clear, launches, memories, Night, signalTimes } from './night.ts'
+import { clear, launches, memories, Night, signalTimes, strokeCount, strokeSeconds } from './night.ts'
 
 type View = { yaw: number; pitch: number; lantern: boolean }
 export function nightSave(game: Night, view: View) {
@@ -17,6 +17,9 @@ export function nightSave(game: Night, view: View) {
   } = game
   return {
     version: 1,
+    rowing: game.rowing,
+    strokes: game.strokes,
+    strokeAge: game.strokeAge,
     journal: game.journal.map(({ at, key }) => ({ at, key })),
     signalAge: game.signalAge < signalDuration ? game.signalAge : null,
     letter,
@@ -38,6 +41,9 @@ export function restoreNight(raw: unknown) {
   if (!raw || typeof raw !== 'object') return
   const {
     version,
+    rowing = false,
+    strokes = 0,
+    strokeAge = strokeSeconds,
     journal,
     signalAge,
     letter = 'off',
@@ -81,7 +87,14 @@ export function restoreNight(raw: unknown) {
   if (letter === 'desk' && (bell || mustered)) return
   if (letter === 'carried' && (!jacket || aboard >= 0)) return
   if (letter === 'delivered' && !mustered) return
+  if (typeof rowing !== 'boolean' || !Number.isInteger(strokes) || strokes < 0 || strokes > strokeCount)
+    return
+  if (!Number.isFinite(strokeAge) || strokeAge < 0 || strokeAge > strokeSeconds) return
+  if (!strokes && strokeAge !== strokeSeconds) return
+  if (strokes && (!rowing || aboard < 0 || minutes < launches[aboard] + 3)) return
+  if (strokes === strokeCount && strokeAge === strokeSeconds) return
   const game = Object.assign(new Night(duration), {
+    rowing,
     letter,
     postscript,
     player: { x, z },
@@ -103,6 +116,8 @@ export function restoreNight(raw: unknown) {
   }
   game.advanceTo(minutes)
   if (game.ended) return
+  game.strokes = strokes
+  game.strokeAge = strokeAge
   if (!game.journal.length) game.remember('resumed')
   game.signalAge =
     typeof signalAge === 'number' && signalAge >= 0 && signalAge < signalDuration && minutes >= signalTimes[0]

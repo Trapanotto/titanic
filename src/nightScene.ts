@@ -355,6 +355,7 @@ export async function nightScene(canvas: HTMLCanvasElement) {
       const suspended = (1 - progress) * clamp((base.y - surface) / 0.45)
       boat.position.y = surface + Math.max(0, base.y - surface) * (1 - progress)
       boat.position.x += s * clamp((game.minutes - launches[i] - 3) / 8) * 11
+      if (i === game.aboard) boat.position.x += s * game.rowDistance
       boat.rotation.set(-trim * suspended, half, roll * suspended, 'ZXY')
       boat.updateMatrixWorld()
       for (const [j, line] of ropes.entries()) {

@@ -15,6 +15,8 @@ export function clock(min: number) {
   return [Math.floor(m / 60), m % 60].map((n) => String(n).padStart(2, '0')).join(':')
 }
 export const deck = 3.1
+export const strokeCount = 6
+export const strokeSeconds = 1.4
 export const launches = [65, 145]
 // Illustrative signal times in the playable section, independent of film time.
 export const signalTimes = [65, 76, 88, 100, 112, 121, 130, 140]
@@ -76,6 +78,7 @@ export const memories = {
   letter: 'Claras Brief eingesteckt',
   bell: 'Die Nachbarn mit der Glocke gewarnt',
   deck: 'Das Bootsdeck erreicht',
+  rowed: 'Gemeinsam vom Schiff weggerudert',
   signal: 'Eine weiße Notrakete beobachtet',
   muster: 'Die Gruppe am Sammelpunkt angemeldet',
   delivery: 'Den Brief dem Steward anvertraut',
@@ -99,6 +102,18 @@ export class Night {
   alarmAge = 0
   mustered = false
   aboard = -1
+  rowing = false
+  strokes = 0
+  strokeAge = strokeSeconds
+  get afloat() {
+    return this.aboard >= 0 && this.minutes >= launches[this.aboard] + 3
+  }
+  get rowDistance() {
+    return this.strokes ? 3 * (this.strokes - (1 - this.strokeAge / strokeSeconds) ** 2) : 0
+  }
+  get boatEnd() {
+    return launches[this.aboard] + (this.rowing ? 12 : 4)
+  }
   ended = ''
   constructor(duration = 10, late = false) {
     this.duration = duration
@@ -151,7 +166,10 @@ export class Night {
     // Keep a traveller already crossing the gate on the nearer side when it closes.
     if (this.minutes >= closedAt && this.player.x > 0 && Math.abs(this.player.z + 4) < 0.4)
       this.player.z = this.player.z <= -4 ? -4.41 : -3.59
-    if (this.aboard >= 0 && this.minutes >= launches[this.aboard] + 4) this.ended = 'Im Rettungsboot'
+    this.strokeAge = Math.min(strokeSeconds, this.strokeAge + elapsed)
+    const finished = this.strokes === strokeCount && this.strokeAge >= strokeSeconds
+    if (finished) this.remember('rowed')
+    if (this.aboard >= 0 && (this.minutes >= this.boatEnd || finished)) this.ended = 'Im Rettungsboot'
     else if (this.minutes >= 160) this.ended = '02:20 · Ende der Überfahrt'
     else if (this.aboard < 0 && this.water >= 1.48) this.ended = 'Der Weg steht unter Wasser'
   }
@@ -192,6 +210,13 @@ export class Night {
     const { x, z } = this.player
     const near = (a: number, b: number, d = 2.1) => Math.hypot(x - a, z - b) < d
     const goal = (x: number, z: number, text: string, action = '') => ({ x, z, text, action })
+    if (this.rowing && this.afloat)
+      return goal(
+        x,
+        z,
+        'Vom Schiff wegrudern · ' + this.strokes + ' / ' + strokeCount,
+        this.strokeAge >= strokeSeconds && this.strokes < strokeCount ? 'Rudern' : '',
+      )
     if (this.aboard >= 0)
       return goal(
         x,
@@ -235,6 +260,11 @@ export class Night {
   }
   act() {
     if (!this.target.action || this.ended) return
+    if (this.aboard >= 0) {
+      this.strokes++
+      this.strokeAge = 0
+      return
+    }
     if (!this.jacket) {
       this.jacket = true
       this.remember('jacket')

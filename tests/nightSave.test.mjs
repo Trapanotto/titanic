@@ -95,3 +95,34 @@ test('Personal journal keeps ship times over midnight and survives a checkpoint'
   assert.deepEqual(restoreNight(nightSave(resumed, view)).game.journal, resumed.journal)
   assert.deepEqual(new Night(10, true).journal, [{ key: 'start', at: 130 }])
 })
+
+test('Rowing waits for release, resumes mid-stroke and finishes on either side', () => {
+  for (const late of [false, true]) {
+    let n = new Night(10, late)
+    n.rowing = n.jacket = n.mustered = true
+    n.player = { x: late ? 8 : -8, z: -16 }
+    n.act()
+    n.advanceTo(late ? 145 : 65)
+    n.act()
+    assert.equal(n.strokes, 0)
+    n.advanceTo(n.minutes + 3)
+    for (let i = 1; i <= 6; i++) {
+      assert.equal(n.target.action, 'Rudern')
+      n.act()
+      n.act()
+      assert.equal(n.strokes, i)
+      n.advance(0.7)
+      const distance = n.rowDistance
+      n = restoreNight(nightSave(n, view)).game
+      assert.equal(n.rowDistance, distance)
+      assert.equal(n.ended, '')
+      n.advance(0.71)
+      assert.equal(n.rowDistance, 3 * i)
+    }
+    assert.equal(n.ended, 'Im Rettungsboot')
+    assert.equal(n.journal.at(-1).key, 'rowed')
+  }
+  const old = nightSave(new Night(), view)
+  assert.equal(restoreNight({ ...old, rowing: true, strokes: 2 }), undefined)
+  assert.equal(restoreNight({ ...old, strokeAge: -1 }), undefined)
+})

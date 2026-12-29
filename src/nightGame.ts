@@ -215,6 +215,7 @@ async function begin(fresh: boolean, late = false) {
   if (loading || running) return
   if (fresh) {
     game = new Night(Number(pace.value), late)
+    game.rowing = (el('rowing') as HTMLInputElement).checked
     if ((el('letterMission') as HTMLInputElement).checked) game.letter = 'desk'
     lantern = false
     el('lantern').setAttribute('aria-pressed', 'false')
@@ -271,7 +272,8 @@ function interact() {
     sheet.scrollIntoView({ block: 'start' })
     return
   }
-  if (game.letter !== letter) play('paper', 0.45)
+  if (aboard >= 0) play('dip', 0.55)
+  else if (game.letter !== letter) play('paper', 0.45)
   else if (game.bell !== warned) play('bell', 0.48)
   else if (aboard !== game.aboard) play('creak')
   else play(game.mustered ? 'door-02' : 'door-01', 0.25)
@@ -287,7 +289,8 @@ function forward() {
     game.aboard >= 0
       ? launches[game.aboard]
       : ([25, 35, 65, 112, 130, 140, 145, 148, 153, 158, 160].find((v) => v > game.minutes + 0.05) ?? 160)
-  const at = game.aboard >= 0 && jump <= game.minutes ? jump + 4 : jump
+  const at =
+    game.aboard >= 0 && jump <= game.minutes ? (game.rowing && !game.afloat ? jump + 3 : game.boatEnd) : jump
   game.advanceTo(at)
   if (game.ended) pause()
 }
@@ -509,7 +512,13 @@ function hud() {
   el('assist').hidden = game.aboard >= 0 || game.boat < 0
   label(
     'skip',
-    game.aboard < 0 ? 'Zeit vor' : game.minutes < launches[game.aboard] ? 'Zum Ablegen' : 'Zum Epilog',
+    game.aboard < 0
+      ? 'Zeit vor'
+      : game.minutes < launches[game.aboard]
+        ? 'Zum Ablegen'
+        : game.rowing && !game.afloat
+          ? 'Zum Rudern'
+          : 'Zum Epilog',
   )
 }
 function frame(now: number) {
