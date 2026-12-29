@@ -597,3 +597,10 @@ footer {
 #escapePlan button {
   margin-top: 6px;
 }
+#mapEvent {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  margin-bottom: 6px;
+}

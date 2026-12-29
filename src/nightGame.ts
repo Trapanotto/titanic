@@ -4,7 +4,7 @@ import { postcard } from './nightPostcard.ts'
 import { nightSave, restoreNight } from './nightSave.ts'
 import { forecastNight, nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
-import { Night, area, clamp, clock, events, launches, strokeCount } from './night.ts'
+import { Night, area, clamp, clock, closedAt, events, launches, strokeCount } from './night.ts'
 import { nightScene } from './nightScene.ts'
 import { readLocal, saveLocal, preferences as parsePreferences } from './preferences.ts'
 
@@ -172,12 +172,26 @@ el('downloadJournal').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 const mapTime = el('mapTime') as HTMLInputElement
+const mapEvent = el('mapEvent') as HTMLSelectElement
+const milestones = [
+  { at: launches[0], title: 'Boot an Backbord' },
+  { at: closedAt, title: 'Treppensperre' },
+  { at: launches[1], title: 'Boot an Steuerbord' },
+  { at: 146, title: 'Stromausfall' },
+  { at: 160, title: 'Ende der Überfahrt' },
+]
 function drawPlan() {
   const preview = forecastNight(game, mapTime.valueAsNumber)
   const future = preview.minutes > game.minutes
   const chart = nightMap(preview, yaw)
   el('nightMap').innerHTML = chart.markup
   el('mapClock').textContent = clock(preview.minutes) + (future ? ' · Vorschau' : ' · jetzt')
+  mapTime.setAttribute('aria-valuetext', el('mapClock').textContent!)
+  mapEvent.value = !future
+    ? 'now'
+    : milestones.some((m) => m.at === preview.minutes)
+      ? String(preview.minutes)
+      : ''
   el('mapHint').textContent = future
     ? 'Am Standort · ' + Math.round(preview.water * 100) + ' cm Wasser'
     : 'Die Bordzeit bleibt stehen.'
@@ -186,8 +200,21 @@ function drawPlan() {
 }
 function resetPlan() {
   el('forecast').hidden = game.aboard >= 0
+  const custom = new Option('Eigene Vorschau', '')
+  custom.disabled = true
+  mapEvent.replaceChildren(
+    new Option('Jetzt · ' + clock(game.minutes), 'now'),
+    custom,
+    ...milestones
+      .filter((m) => m.at > game.minutes)
+      .map((m) => new Option(clock(m.at) + ' · ' + m.title, String(m.at))),
+  )
   mapTime.min = String(Math.floor(game.minutes))
   mapTime.value = mapTime.min
+  drawPlan()
+}
+mapEvent.onchange = () => {
+  mapTime.value = mapEvent.value === 'now' ? mapTime.min : mapEvent.value
   drawPlan()
 }
 mapTime.oninput = drawPlan
