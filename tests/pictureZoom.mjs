@@ -39,11 +39,40 @@ try {
   await page.tap('#next')
   assert.equal(await page.getAttribute('#zoom', 'aria-pressed'), 'false')
   await page.tap('#zoom')
+  const box = await page.locator('#view').boundingBox()
+  const pinch = (type, span) =>
+    client.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: span
+        ? [-1, 1].map((sign, i) => ({
+            id: i + 1,
+            x: box.x + box.width / 2 + sign * span,
+            y: box.y + box.height / 2,
+          }))
+        : [],
+    })
+  await pinch('touchStart', 35)
+  await pinch('touchMove', 60)
+  await pinch('touchMove', 90)
+  await pinch('touchEnd')
+  await page.waitForSelector('#view[data-factor="4,0×"]')
+  assert.equal(await page.innerText('#score'), '1 / 5 Spuren')
   await page.focus('#view')
+  await page.keyboard.press('-')
+  assert.equal(await page.getAttribute('#view', 'data-factor'), '3,5×')
+  await page.keyboard.press('+')
+  assert.equal(await page.getAttribute('#view', 'data-factor'), '4,0×')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Escape')
+  await page.tap('#zoom')
+  await pinch('touchStart', 100)
+  await pinch('touchMove', 45)
+  await pinch('touchMove', 25)
+  await pinch('touchEnd')
+  await page.waitForSelector('#view[data-factor="1,3×"]')
+  await page.tap('#zoom')
   assert.equal(await page.getAttribute('#zoom', 'aria-pressed'), 'false')
-  console.log('Touch drag, zoomed target, image budget, navigation and keyboard OK')
+  console.log('Touch drag, two-finger zoom limits, zoomed target, image budget, navigation and keyboard OK')
 } finally {
   await browser.close()
 }

@@ -38,7 +38,7 @@
     #view.zoomed {touch-action:none;cursor:grab;user-select:none;-webkit-touch-callout:none}
     #view.zoomed:active {cursor:grabbing}
     #view.zoomed #ring {border-width:2px}
-    #view.zoomed::after {content:'Ziehen zum Verschieben';position:absolute;bottom:4px;left:4px;font:12px system-ui;background:#071622cc;color:white;padding:3px 6px;border-radius:4px;pointer-events:none}
+    #view.zoomed::after {content:attr(data-factor) ' · Ziehen oder mit zwei Fingern zoomen';position:absolute;bottom:4px;left:4px;font:12px system-ui;background:#071622cc;color:white;padding:3px 6px;border-radius:4px;pointer-events:none}
     #zoom {float:right;padding:6px 10px;min-height:44px;color:#ebcc93;font-size:14px}
     #zoom[aria-pressed=true] {background:#ebcc93;color:#071622}
     img {display:block;width:100%;height:100%}
@@ -70,7 +70,7 @@
   <button id="view" aria-label="Detail im Bild finden"><span id="loadState" role="status">Bild wird geladen …</span><span id="slide"><img id="scene" alt="" draggable="false"><span id="ring" hidden></span></span></button>
   <div id="stops" role="group" aria-label="Station auswählen"></div>
   <section aria-live="polite">
-    <button id="zoom" aria-pressed="false" aria-controls="view" disabled>Lupe 2,5×</button>
+    <button id="zoom" title="Bild verschieben und mit zwei Fingern oder + und − zoomen" aria-pressed="false" aria-controls="view" disabled>Lupe 2,5×</button>
     <small id="deck"></small><h1></h1>
     <p id="message"></p>
   </section>
