@@ -1,3 +1,4 @@
+import { cabinGlass, cabinPorts } from './nightPortholes.ts'
 import { iceBounds, morningIce } from './nightIce.ts'
 import { kiteSky } from './nightStars.ts'
 import { FootWake } from './nightWake.ts'
@@ -42,10 +43,11 @@ function build(ship: T.Group, glow: T.Material) {
       k.box(wood, s * 2.55, y, 7.1, 2.75, 0.09, 0.08)
       k.box(wood, s * 3.77, y, 10.5, 0.08, 0.09, 7)
     }
-    for (const z of [8, 9.55, 11.1, 12.65]) {
+    for (const port of cabinPorts) {
+      const z = port - 0.6
       k.box(wood, s * 3.75, 1.4, z, 0.13, 2.86, 0.09)
-      k.ring(brass, s * 3.74, 1.78, z + 0.6, 0.298, 0.046, 0, half)
-      k.tube(0x142536, s * 3.745, 1.78, z + 0.6, 0.286, 0.045, 1, 32, 0, 0, half)
+      k.ring(brass, s * 3.74, 1.78, port, 0.298, 0.046, 0, half)
+      k.tube(0x142536, s * 3.745, 1.78, port, 0.286, 0.045, 1, 32, 0, 0, half)
     }
     k.box(wood, s * 1.16, 1.34, 7, 0.17, 2.72, 0.3)
     k.box(brass, s * 1.16, 1.34, 7.16, 0.035, 2.72, 0.032)
@@ -518,6 +520,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     ship.add(page)
     return { page, item }
   })
+  const panes = cabinGlass(ship)
   const waves = ocean(scene)
   const kite = kiteSky(scene)
   const ice = morningIce(scene)
@@ -733,6 +736,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     }
     waves.toShip.value.copy(ship.matrixWorld).invert()
     waves.power.value = morning ? 0 : voltage
+    panes(game.aboard < 0 && game.player.z > 3, subdued ? 0 : t, voltage, flare)
     waves.flareLight.value = flare
     if (flare > 0) waves.flareOrigin.value.copy(shell.u.origin.value).add(shell.u.rise.value)
     moon.intensity = morning ? 1 + dawn * 3 : 1.4 + flare * 2.6
