@@ -99,7 +99,9 @@ export class NightStereo {
   }
   private signals = new Map<SignalSound, AudioBuffer>()
   private shell?: AudioBufferSourceNode
+  private shellPan?: { node: StereoPannerNode; x: number; z: number; width: number }
   stopSignal() {
+    this.shellPan = undefined
     this.shell?.stop()
     this.shell = undefined
   }
@@ -121,14 +123,19 @@ export class NightStereo {
     source.connect(gain)
     const pan = this.enabled && ctx.createStereoPanner ? ctx.createStereoPanner() : undefined
     if (pan) {
-      pan.pan.value = 0.85 * bearing(x, z, yaw, kind === 'launch' ? 3 : 34)
+      const width = kind === 'launch' ? 3 : 34
+      this.shellPan = { node: pan, x, z, width }
+      pan.pan.value = 0.85 * bearing(x, z, yaw, width)
       gain.connect(pan).connect(ctx.destination)
     } else gain.connect(ctx.destination)
     source.onended = () => {
       source.disconnect()
       gain.disconnect()
       pan?.disconnect()
-      if (this.shell === source) this.shell = undefined
+      if (this.shell === source) {
+        this.shell = undefined
+        this.shellPan = undefined
+      }
     }
     this.shell = source
     source.start()
@@ -174,6 +181,10 @@ export class NightStereo {
     const ctx = this.context
     if (!ctx || !this.enabled || ctx.currentTime < this.next) return
     this.next = ctx.currentTime + 0.04
+    if (this.shellPan) {
+      const { node, x, z, width } = this.shellPan
+      node.pan.setTargetAtTime(0.85 * bearing(x, z, yaw, width), ctx.currentTime, 0.045)
+    }
     for (const [audio, { name, pan, filter }] of this.channels) {
       if (audio.paused) continue
       const field = stereoField(name, game, yaw, dawn)!

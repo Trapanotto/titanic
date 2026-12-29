@@ -78,6 +78,8 @@ if (stereo.hidden) stereo.parentElement!.hidden = true
 const audioGuide = el('audioGuide') as HTMLInputElement
 audioGuide.checked = stereo.checked && savedMix?.guide === true
 el('guideSetting').hidden = stereo.hidden
+let signalCaption = ''
+let signalUntil = 0
 let caption = ''
 let captionUntil = 0
 let dialogueUntil = 0
@@ -174,12 +176,12 @@ function mix(dt: number) {
   const signal = signals.update(game)
   if (signal) {
     if (sound.checked) spatial.signal(signal.kind, signal.x, signal.z, lastView.yaw, preferences.effects)
-    if (captions.checked && time >= dialogueUntil) {
-      caption =
+    if (captions.checked) {
+      signalCaption =
         signal.kind === 'launch'
           ? 'Eine Notrakete zischt empor'
           : 'Ein Knall über dem Wasser · Funken knistern'
-      captionUntil = time + (signal.kind === 'launch' ? 1.8 : 2.6)
+      signalUntil = time + (signal.kind === 'launch' ? 1.8 : 2.6)
     }
   }
   if (sound.checked) spatial.update(game, lastView.yaw)
@@ -898,7 +900,7 @@ async function begin(fresh: boolean, late = false) {
   }
   game.duration = Number(pace.value)
   loading = true
-  captionUntil = dialogueUntil = 0
+  captionUntil = dialogueUntil = signalUntil = 0
   cues = new NightCues(game, time)
   signals = new SignalSounds(game)
   if (sound.checked) spatial.start(stereo.checked, preferences.effects > 0)
@@ -1000,6 +1002,7 @@ function forward() {
     game.aboard >= 0 && jump <= game.minutes ? (game.rowing && !game.afloat ? jump + 3 : game.boatEnd) : jump
   rememberChapter('Vor dem Sprung auf ' + clock(at))
   spatial.stopSignal()
+  signalUntil = 0
   game.advanceTo(at)
   if (game.ended) pause()
 }
@@ -2185,20 +2188,24 @@ function hud() {
   label('power', 'Licht ' + Math.round(game.scene.voltage * 100) + ' %')
   const salonHint = p.z > 3.5 && p.z < 5.9 && p.x > -1.65 && !game.bookSolved && game.boat >= 0
   const blackout = game.scene.voltage === 0 && !lantern && game.aboard < 0
+  const hearingSignal = time < signalUntil
   el('event').hidden =
-    nearby || game.atBook || ((freeView.checked || !!optics) && !blackout && time >= captionUntil)
+    !hearingSignal &&
+    (nearby || game.atBook || ((freeView.checked || !!optics) && !blackout && time >= captionUntil))
   el('lantern').classList.toggle('needed', blackout)
   label(
     'event',
-    time < captionUntil
-      ? (blackout ? 'Stromausfall · Licht mit L · ' : '') + '[' + caption + ']'
-      : blackout
-        ? 'Stromausfall · Handlampe mit L oder Symbol einschalten'
-        : countdown && rescueSteps[completed]
-          ? clock(game.minutes) + ' · ' + rescueSteps[completed][0]
-          : salonHint
-            ? 'Lesesalon A 22 · Offene Tür an Backbord'
-            : clock(game.event.at) + ' · ' + game.event.title,
+    hearingSignal
+      ? '[' + signalCaption + ']'
+      : time < captionUntil
+        ? (blackout ? 'Stromausfall · Licht mit L · ' : '') + '[' + caption + ']'
+        : blackout
+          ? 'Stromausfall · Handlampe mit L oder Symbol einschalten'
+          : countdown && rescueSteps[completed]
+            ? clock(game.minutes) + ' · ' + rescueSteps[completed][0]
+            : salonHint
+              ? 'Lesesalon A 22 · Offene Tür an Backbord'
+              : clock(game.event.at) + ' · ' + game.event.title,
   )
   el('elapsed').style.width = game.minutes / 1.6 + '%'
   const aim = destination ?? goal
