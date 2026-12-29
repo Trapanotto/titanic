@@ -205,7 +205,7 @@ export function nightMap(game: Night, yaw: number, custom?: { name: string; path
 
 // Follow the same steering, flooding and departure rules as assisted walking.
 // Reaction time applies at each stop and excludes pauses.
-export function rehearseRoute(game: Night, duration: number, reaction = 1) {
+export function rehearseRoute(game: Night, duration: number, reaction = 1, steps = 10) {
   const copy = copyNight(game)
   copy.duration = duration
   const legs: { start: Night; path: Point[]; action: string; at: number; seconds: number }[] = []
@@ -221,7 +221,7 @@ export function rehearseRoute(game: Night, duration: number, reaction = 1) {
       seconds += secondsWanted
     }
   }
-  for (let leg = 0; leg < 10 && copy.aboard < 0 && !copy.ended && copy.boat >= 0; leg++) {
+  for (let leg = 0; leg < steps && copy.aboard < 0 && !copy.ended && copy.boat >= 0; leg++) {
     const start = copyNight(copy)
     const path: Point[] = []
     const tick = 0.1
@@ -261,5 +261,5 @@ export function rehearseRoute(game: Night, duration: number, reaction = 1) {
   }
   const spare =
     copy.aboard < 0 ? 0 : Math.max(0, ((launches[copy.aboard] - copy.minutes) * duration * 60) / 160)
-  return { legs, boat: copy.aboard, seconds, reason, spare }
+  return { legs, boat: copy.aboard, seconds, reason, spare, end: copy }
 }
