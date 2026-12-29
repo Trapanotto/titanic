@@ -8,6 +8,8 @@ const browser = await chromium.launch({
 })
 try {
   const page = await browser.newPage({ viewport: { width: 800, height: 500 } })
+  const reduced = !!process.env.PORT_REDUCED
+  if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
@@ -26,8 +28,32 @@ try {
   await page.keyboard.press('h')
   await page.waitForTimeout(550)
   if (process.env.PORT_FRAME) await page.screenshot({ path: process.env.PORT_FRAME })
+  // This crop lies entirely below the horizon inside the starboard window.
+  const clip = { x: 345, y: 351, width: 106, height: 26 }
+  const before = await page.screenshot({ clip })
+  await page.waitForTimeout(480)
+  const after = await page.screenshot({ clip })
+  // The ship still tilts slowly with the simulation clock in both modes.
+  const difference = await page.evaluate(
+    async (frames) => {
+      const pixels = await Promise.all(
+        frames.map(async (frame) => {
+          const img = new Image()
+          img.src = 'data:image/png;base64,' + frame
+          await img.decode()
+          const ctx = document.createElement('canvas').getContext('2d')
+          ctx.drawImage(img, 0, 0)
+          return ctx.getImageData(0, 0, img.width, img.height).data
+        }),
+      )
+      return pixels[0].reduce((sum, v, i) => sum + Math.abs(v - pixels[1][i]), 0) / pixels[0].length
+    },
+    [before.toString('base64'), after.toString('base64')],
+  )
+  console.log('Mean pixel change', difference)
+  assert.ok(reduced ? difference < 1 : difference > 1)
   assert.deepEqual(errors, [])
-  console.log('Cabin window WebGL smoke test OK')
+  console.log('Cabin window and sea OK', reduced ? '(reduced motion)' : '(animated)')
 } finally {
   await browser.close()
 }

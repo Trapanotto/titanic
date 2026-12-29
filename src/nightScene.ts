@@ -725,18 +725,18 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     ship.position.y = height
     ship.updateMatrixWorld()
     shell.mesh.visible = !morning && game.canWatchSignal
-    let flare = 0
+    const age = game.signalAge - climb
+    const flash = age > 0 && age < 4 && !subdued ? clamp(age / 0.23) * clamp((4 - age) / 3) : 0
+    const flare = shell.mesh.visible ? flash : 0
     if (shell.mesh.visible) {
       const index = signalTimes.findLastIndex((at) => at <= game.minutes)
       shell.u.origin.value.set(7, deck + 3, -35).applyMatrix4(ship.matrixWorld)
       shell.u.rise.value.set(6 + (index % 3) * 3, 31 + (index % 2) * 4, -23)
       shell.u.clock.value = game.signalAge
-      const age = game.signalAge - climb
-      if (age > 0 && !subdued) flare = clamp(age / 0.23) * clamp((4 - age) / 3)
     }
     waves.toShip.value.copy(ship.matrixWorld).invert()
     waves.power.value = morning ? 0 : voltage
-    panes(game.aboard < 0 && game.player.z > 3, subdued ? 0 : t, voltage, flare)
+    panes(game.aboard < 0 && game.player.z > 3, subdued ? 0 : t, voltage, flash)
     waves.flareLight.value = flare
     if (flare > 0) waves.flareOrigin.value.copy(shell.u.origin.value).add(shell.u.rise.value)
     moon.intensity = morning ? 1 + dawn * 3 : 1.4 + flare * 2.6
