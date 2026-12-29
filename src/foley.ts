@@ -1,3 +1,4 @@
+import { limitedHardware } from './renderLimits.ts'
 import { onPhone } from './assets.ts'
 import { clipUrl, effects } from './clips.ts'
 import type { Period } from './routines.ts'
@@ -50,12 +51,15 @@ export class Foley {
     this.filter.connect(ambience)
     this.motor.connect(this.bass).connect(ambience)
     this.wind.gain.value = this.motor.gain.value = this.waves.gain.value = 0
-    // Bound concurrent audio decoding during the first room's GPU upload.
-    const queue = effects.values()
+    // Prioritize short step sounds while wind and engine loops are in flight.
+    // Keep the queue local so the night scene's effect order stays unchanged.
+    const limited = onPhone() || limitedHardware()
+    const first = ['wind', 'engine', 'step1', 'step2', 'step3', 'step4', 'wood']
+    const queue = (limited ? [...first, ...effects.filter((name) => !first.includes(name))] : effects).values()
     const consume = async () => {
       for (const name of queue) await this.load(name)
     }
-    const parallel = onPhone() ? 3 : effects.length
+    const parallel = limited ? 3 : effects.length
     for (let i = 0; i < parallel; i++) void consume()
   }
   async load(name: string) {

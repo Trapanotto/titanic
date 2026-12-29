@@ -93,6 +93,7 @@ const verdict = Number(readLocal('weak')) || 0
 let weak = Date.now() - verdict < 12096e5 && verdict <= Date.now()
 const recovering = onPhone() && recoveryMode()
 let watchingStart = false
+let samplesAfterDraw = false
 const rich = () => !recovering && controls.high && !(controls.adaptive && weak)
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
 // Tests decide for themselves, however busy the machine is.
@@ -1184,7 +1185,10 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
       await new Promise((ok) => requestAnimationFrame(ok))
       while (!(await world.furnish()));
     }
-    audio.loadSamples()
+    // Keep the audio context unlocked, but avoid competing with the first
+    // room's shader compilation and texture upload. The film needs its cues now.
+    samplesAfterDraw = first && !film && (onPhone() || haste.lazyRooms)
+    if (!samplesAfterDraw) audio.loadSamples()
     hasEntered = true
     if (qa) Object.assign(window, { qa: { world, go, places, audio } })
     route = undefined
@@ -2375,6 +2379,10 @@ function loop(now: number) {
     else if (world) {
       const preview = redraw && (active === 'film' ? !world.state.photo : dialog.open)
       world.present(now, preview)
+      if (samplesAfterDraw && !world.fitting && !document.hidden) {
+        samplesAfterDraw = false
+        requestAnimationFrame(() => audio.loadSamples())
+      }
       if (watchingStart && !world.fitting && !document.hidden) {
         watchingStart = false
         if (recovering) notice('Sparmodus · Vereinfachte Grafik und 30 Bilder pro Sekunde')
