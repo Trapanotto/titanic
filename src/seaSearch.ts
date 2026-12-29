@@ -17,6 +17,10 @@ export function seaSearch(open: HTMLButtonElement) {
   const fogButton = dialog.querySelector<HTMLButtonElement>('#seaFog')!
   const listen = dialog.querySelector<HTMLButtonElement>('#seaListen')!
   const chart = dialog.querySelector<HTMLButtonElement>('#seaChart')!
+  const replay = dialog.querySelector<HTMLButtonElement>('#seaReplay')!
+  const time = dialog.querySelector<HTMLInputElement>('#seaTime')!
+  const prev = dialog.querySelector<HTMLButtonElement>('#seaPrev')!
+  const next = dialog.querySelector<HTMLButtonElement>('#seaNext')!
   const title = dialog.querySelector<HTMLElement>('#seaTitle')!
   const arrows = new Map([
     [1, ['→', 'rechts']],
@@ -135,6 +139,12 @@ export function seaSearch(open: HTMLButtonElement) {
       // Keep in-memory undo available.
     }
     signal.stop()
+    time.hidden = true
+    fogButton.hidden = false
+    dialog.querySelector<HTMLElement>('#seaActions')!.hidden = false
+    dialog.querySelector<HTMLElement>('#replayTools')!.hidden = true
+    replay.hidden = !(arrived || !left)
+    hint.hidden = !replay.hidden
     controls.textContent =
       route.current === 'tide'
         ? 'Zahl = offene Züge · × = gesperrt. Boot antippen oder W zum Warten (1 Zug).'
@@ -201,13 +211,17 @@ export function seaSearch(open: HTMLButtonElement) {
             ? 'Lausche den Hilferufen. Warte bei Bedarf, bis sich das Eis öffnet.'
             : 'Rette drei Menschen und erreiche das Schiff. Die Eispassagen wechseln mit jedem Zug.'
     }
+    drawTiles(route)
+  }
+  function drawTiles(route: ReturnType<typeof seaRoute>, trail?: Set<number>) {
     tiles.forEach((tile, i) => {
       const actual = route.kind(i)
-      const kind = fog && actual === 'light' && !route.canRow(i) ? 'water' : actual
+      const kind = !trail && fog && actual === 'light' && !route.canRow(i) ? 'water' : actual
       tile.classList.remove('hint', 'landing')
       tile.removeAttribute('aria-keyshortcuts')
       tile.dataset.kind = kind
-      tile.disabled = !route.canRow(i)
+      tile.disabled = !!trail || !route.canRow(i)
+      tile.classList.toggle('trail', !!trail?.has(i) && kind !== 'boat')
       const turns = route.channel(i)
       if (turns !== undefined && kind !== 'boat') {
         tile.dataset.kind = turns ? 'channel' : 'blocked'
@@ -250,9 +264,71 @@ export function seaSearch(open: HTMLButtonElement) {
       if (wait) tile.setAttribute('aria-keyshortcuts', 'w')
     })
   }
+  // Reconstruct each turn independently so reviewing a voyage never changes its save or undo history.
+  function review() {
+    const n = time.valueAsNumber
+    const frame = seaRoute(route.path.slice(0, n), route.current)
+    const before = seaRoute(route.path.slice(0, Math.max(0, n - 1)), route.current)
+    const trail = new Set([seaRoute([], route.current).boat])
+    for (const index of frame.path) {
+      trail.add(index)
+      trail.add(index + (route.drift(index) ?? 0))
+    }
+    drawTiles(frame, trail)
+    prev.disabled = n === 0
+    next.disabled = n === route.path.length
+    const target = frame.path.at(-1)
+    const position = coordinate(frame.boat)
+    const action =
+      target === undefined
+        ? 'Start auf ' + position
+        : before.boat === frame.boat
+          ? 'Warten auf ' + position
+          : frame.boat !== target
+            ? 'Strömung von ' + coordinate(target) + ' nach ' + position
+            : coordinate(before.boat) + ' → ' + position
+    dialog.querySelector('#seaStats')!.textContent =
+      'Zug ' + n + ' / ' + route.path.length + ' · ' + frame.rescued + ' / 3 gerettet'
+    dialog.querySelector('#seaStory')!.textContent =
+      action +
+      (frame.arrived
+        ? ' · Schiff erreicht.'
+        : frame.rescued > before.rescued
+          ? ' · Person aufgenommen.'
+          : !frame.left
+            ? ' · Keine Kraft mehr.'
+            : '')
+  }
+  replay.onclick = () => {
+    signal.stop()
+    chart.hidden = listen.hidden = fogButton.hidden = true
+    dialog.querySelector<HTMLElement>('#seaLegend')!.hidden = true
+    dialog.querySelector<HTMLElement>('#seaActions')!.hidden = true
+    dialog.querySelector<HTMLElement>('#replayTools')!.hidden = false
+    sea.classList.remove('fog')
+    title.textContent = 'Dein Kurs · Rückblick'
+    time.hidden = false
+    time.max = String(route.path.length)
+    time.value = '0'
+    review()
+    time.focus()
+  }
+  time.oninput = review
+  prev.onclick = () => {
+    time.stepDown()
+    review()
+  }
+  next.onclick = () => {
+    time.stepUp()
+    review()
+  }
+  dialog.querySelector<HTMLButtonElement>('#seaReturn')!.onclick = () => {
+    draw()
+    replay.focus()
+  }
   // An occupied tile becomes disabled and Chromium can move focus to body.
   document.addEventListener('keydown', (event) => {
-    if (!dialog.open || event.altKey || event.metaKey || event.ctrlKey) return
+    if (!dialog.open || !time.hidden || event.altKey || event.metaKey || event.ctrlKey) return
     if (route.current === 'tide' && event.key.toLowerCase() === 'w') {
       event.preventDefault()
       if (!event.repeat) row(route.boat)
