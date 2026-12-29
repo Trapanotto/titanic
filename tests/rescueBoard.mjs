@@ -146,7 +146,7 @@ try {
   await page.locator('#sea button').nth(26).tap()
   assert.ok(await page.locator('#sea button').nth(20).isDisabled())
   await page.tap('#sea [data-kind=boat]')
-  assert.match(await page.innerText('#seaStory'), /wartest/)
+  assert.match(await page.innerText('#seaStory'), /wartest.*C4/)
   assert.ok(await page.locator('#sea button').nth(20).isEnabled())
   await page.reload()
   await page.tap('#launchSearch')
@@ -156,12 +156,20 @@ try {
   await page.keyboard.press('w')
   assert.ok(await page.locator('#sea button').nth(20).isEnabled())
   await page.tap('#seaReset')
+  let waits = 0
   for (let move = 0; move < 19; move++) {
     await page.tap('#seaHint')
+    if ((await page.locator('#sea .hint').getAttribute('data-kind')) === 'boat') {
+      assert.match(await page.innerText('#seaStory'), /Warte im Boot/)
+      assert.match(await page.innerText('#seaControls'), /W zum Warten/)
+      waits++
+    }
     await page.tap('#sea .hint')
   }
+  assert.equal(waits, 1)
   assert.match(await page.innerText('#seaStory'), /Alle drei/)
   await page.tap('#seaChart')
+  assert.match(await page.innerText('#seaControls'), /Nachbarfeld/)
   assert.match(await page.innerText('#seaStats'), /^17 /)
   await page.tap('#seaListen')
   await page.tap('#seaClose')

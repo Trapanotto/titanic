@@ -24,6 +24,8 @@ export function seaSearch(open: HTMLButtonElement) {
     [columns, ['↓', 'unten']],
     [-columns, ['↑', 'oben']],
   ])
+  const controls = dialog.querySelector<HTMLElement>('#seaControls')!
+  const normalControls = controls.textContent
   const signal = seaSignal()
   let fog = false
   fogButton.onclick = () => {
@@ -86,9 +88,14 @@ export function seaSearch(open: HTMLButtonElement) {
     route = seaRoute([...route.path, index], route.current)
     draw(route.rescued > before)
     if (index === start) {
-      if (route.left)
+      if (route.left) {
+        const opened = tiles.flatMap((_, i) =>
+          route.channel(i) === 2 && route.canRow(i) ? [coordinate(i)] : [],
+        )
         dialog.querySelector('#seaStory')!.textContent =
-          'Du wartest einen Zug. Prüfe die neuen Öffnungen im Eis.'
+          'Du wartest einen Zug. ' +
+          (opened.length ? 'Jetzt offen · ' + opened.join(' und ') : 'Prüfe die neuen Öffnungen im Eis.')
+      }
       return
     }
     if (route.boat !== index && route.left && !route.arrived) {
@@ -128,6 +135,10 @@ export function seaSearch(open: HTMLButtonElement) {
       // Keep in-memory undo available.
     }
     signal.stop()
+    controls.textContent =
+      route.current === 'tide'
+        ? 'Zahl = offene Züge · × = gesperrt. Boot antippen oder W zum Warten (1 Zug).'
+        : normalControls
     chart.hidden = !arrived
     dialog.querySelector<HTMLElement>('#seaLegend')!.hidden = arrived
     chart.textContent =
@@ -184,8 +195,11 @@ export function seaSearch(open: HTMLButtonElement) {
     }
     if (route.current === 'tide' && !arrived && left && !saved) {
       dialog.querySelector('#seaStory')!.textContent =
-        (rescued === 3 ? 'Zum Schiff! ' : '') +
-        'Zahl = offene Züge, × = gesperrt. Tippe zum Warten auf dein Boot (1 Zug).'
+        rescued === 3
+          ? 'Alle im Boot! Steuere das Schiff oben rechts an.'
+          : fog
+            ? 'Lausche den Hilferufen. Warte bei Bedarf, bis sich das Eis öffnet.'
+            : 'Rette drei Menschen und erreiche das Schiff. Die Eispassagen wechseln mit jedem Zug.'
     }
     tiles.forEach((tile, i) => {
       const actual = route.kind(i)
