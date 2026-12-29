@@ -1,3 +1,4 @@
+import { SignalSounds } from './nightSignalSound.ts'
 import { claraDrawing } from './nightClara.ts'
 import { soundTrial } from './nightTrial.ts'
 import { rescueClock, rescueProgress, rescueReport, rescueStart, rescueSteps } from './nightRescue.ts'
@@ -133,6 +134,7 @@ let yaw = 0,
 const lastView = { yaw: 0, pitch: 0 }
 let draw: Awaited<ReturnType<typeof nightScene>> | undefined
 let cues = new NightCues(game, time)
+let signals = new SignalSounds(game)
 const ambience: HTMLAudioElement[] = []
 const sounds = new Map<string, HTMLAudioElement>()
 function prepareAudio() {
@@ -169,6 +171,17 @@ function mix(dt: number) {
   if (!sound.checked && !captions.checked) return
   const cue = cues.update(game, time)
   if (cue) play(cue.name, cue.gain, preferences.ambience)
+  const signal = signals.update(game)
+  if (signal) {
+    if (sound.checked) spatial.signal(signal.kind, signal.x, signal.z, lastView.yaw, preferences.effects)
+    if (captions.checked && time >= dialogueUntil) {
+      caption =
+        signal.kind === 'launch'
+          ? 'Eine Notrakete zischt empor'
+          : 'Ein Knall über dem Wasser · Funken knistern'
+      captionUntil = time + (signal.kind === 'launch' ? 1.8 : 2.6)
+    }
+  }
   if (sound.checked) spatial.update(game, lastView.yaw)
   if (!sound.checked || !preferences.ambience) return
   const levels = nightLevels(game, time)
@@ -887,7 +900,8 @@ async function begin(fresh: boolean, late = false) {
   loading = true
   captionUntil = dialogueUntil = 0
   cues = new NightCues(game, time)
-  if (sound.checked) spatial.start(stereo.checked)
+  signals = new SignalSounds(game)
+  if (sound.checked) spatial.start(stereo.checked, preferences.effects > 0)
   if (sound.checked && preferences.ambience) {
     prepareAudio()
     for (const a of ambience) {
@@ -985,6 +999,7 @@ function forward() {
   const at =
     game.aboard >= 0 && jump <= game.minutes ? (game.rowing && !game.afloat ? jump + 3 : game.boatEnd) : jump
   rememberChapter('Vor dem Sprung auf ' + clock(at))
+  spatial.stopSignal()
   game.advanceTo(at)
   if (game.ended) pause()
 }

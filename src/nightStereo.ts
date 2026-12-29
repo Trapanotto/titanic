@@ -1,3 +1,4 @@
+import { signalSamples, type SignalSound } from './nightSignalSound.ts'
 import { clamp, inLibrary, type Night } from './night.ts'
 
 // Positive stereo pan points along the camera's right axis. Give each
@@ -96,10 +97,46 @@ export class NightStereo {
     this.pulse = pulse
     this.nextPulse = ctx.currentTime + cue.interval
   }
-  start(enabled: boolean) {
+  private signals = new Map<SignalSound, AudioBuffer>()
+  private shell?: AudioBufferSourceNode
+  stopSignal() {
+    this.shell?.stop()
+    this.shell = undefined
+  }
+  signal(kind: SignalSound, x: number, z: number, yaw: number, level: number) {
+    const ctx = this.context
+    if (!ctx || ctx.state !== 'running' || !level) return
+    let buffer = this.signals.get(kind)
+    if (!buffer) {
+      const samples = signalSamples(kind, ctx.sampleRate)
+      buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate)
+      buffer.getChannelData(0).set(samples)
+      this.signals.set(kind, buffer)
+    }
+    this.stopSignal()
+    const source = ctx.createBufferSource(),
+      gain = ctx.createGain()
+    source.buffer = buffer
+    gain.gain.value = level * (kind === 'launch' ? 0.55 : 0.68)
+    source.connect(gain)
+    const pan = this.enabled && ctx.createStereoPanner ? ctx.createStereoPanner() : undefined
+    if (pan) {
+      pan.pan.value = 0.85 * bearing(x, z, yaw, kind === 'launch' ? 3 : 34)
+      gain.connect(pan).connect(ctx.destination)
+    } else gain.connect(ctx.destination)
+    source.onended = () => {
+      source.disconnect()
+      gain.disconnect()
+      pan?.disconnect()
+      if (this.shell === source) this.shell = undefined
+    }
+    this.shell = source
+    source.start()
+  }
+  start(enabled: boolean, signals = false) {
     this.enabled = enabled
     this.next = 0
-    if (!enabled && !this.context) return
+    if (!enabled && !signals && !this.context) return
     try {
       const ctx = (this.context ??= new AudioContext())
       void ctx.resume().catch(() => {})
@@ -145,6 +182,7 @@ export class NightStereo {
     }
   }
   pause() {
+    this.stopSignal()
     this.guide(undefined, 0)
     if (this.context?.state === 'running') void this.context.suspend().catch(() => {})
   }
