@@ -1053,8 +1053,20 @@ let menuTime = 0,
   previousFrame = 0,
   menuError = false,
   redraw = false
-window.addEventListener('resize', () => {
+let resizeTimer = 0
+function resizeView() {
+  resizeTimer = 0
+  world?.resize()
   redraw = true
+}
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer)
+  // Keep the last frame stretched by CSS while browser bars slide or a
+  // window is dragged. Rotate immediately and redraw paused views too.
+  const rotated = (innerWidth > innerHeight) !== (canvas.width > canvas.height)
+  if (world && !rotated && (onPhone() || haste.lazyRooms)) {
+    resizeTimer = window.setTimeout(resizeView, 120)
+  } else resizeView()
 })
 function motionButton() {
   actionButtons('motion', motion ? 'pause' : 'play', motion ? 'Animation anhalten' : 'Animation abspielen')

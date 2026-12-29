@@ -388,7 +388,8 @@ export async function init(
   function share(level = state.loadLevel) {
     if (state.high || state.photo) return 1
     const ratio = renderer.getPixelRatio()
-    return sceneRatio(ratio, innerWidth, innerHeight, phone, level) / ratio
+    renderer.getSize(canvasSize)
+    return sceneRatio(ratio, canvasSize.x, canvasSize.y, phone, level) / ratio
   }
   // A canvas of a new size starts out black. When the quality changes, it waits
   // for the new programs together with the last picture.
@@ -2219,7 +2220,6 @@ export async function init(
     await new Promise(requestAnimationFrame)
   }
   await furnish()
-  window.addEventListener('resize', resize)
   resize()
   const ahead = () =>
     state.id && state.id !== 'film' && state.id !== 'orbit' && !fitting && !submitting
