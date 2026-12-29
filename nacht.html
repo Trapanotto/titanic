@@ -142,11 +142,22 @@
             Vom A-Deck zu den Rettungsbooten. Lege die Weste an, warne die Nachbarkabinen und melde dich am
             Sammelpunkt.
           </p>
+        <button id="loadPause" hidden></button>
+        <button id="loadNight" hidden></button>
+        <div id="launch">
+          <button id="start" class="gold">23:40 · Kollision</button
+          ><button id="late">01:50 · Wassereinbruch</button>
+        </div>
+          <details id="shortScenes">
+            <summary>Direkt in eine Szene einsteigen</summary>
+            <p>Diese Einstiege haben eigene Startbedingungen. Die Zusatzaufträge unten gelten für die beiden Kabinenstarts.</p>
+            <div id="sceneList"></div>
+          </details>
           <div class="plan" aria-label="Weg zum Bootsdeck">
             <span>Kabine</span>›<span>Gang</span>›<span>Aufgang</span>›<span>Bootsdeck</span>
           </div>
           <p class="note">
-            Begehbarer Prototyp. Die vier Bereiche, Wasserstände, Neigungen und zwei Bootsplätze sind
+            Begehbarer Prototyp. Räume, Wasserstände, Neigungen und zwei Bootsplätze sind
             vereinfacht. Die Ereigniszeiten sind historische Richtwerte.
           </p>
           <label class="sound"
@@ -297,12 +308,6 @@
           folgen“ übernimmt das Gehen. Mit L oder dem Lampensymbol schaltest du die Handlampe ein und aus. Esc
           pausiert. M öffnet den Fluchtplan, J dein Logbuch. Mit P fotografierst du. An Deck und im Boot öffnet B das Fernglas. Mit G suchst du den Horizont ab, mit Z wechselst du die Vergrößerung. Nach der Dampfersichtung öffnet K die Morsetaste.
         </p>
-        <button id="loadPause" hidden></button>
-        <button id="loadNight" hidden></button>
-        <div id="launch">
-          <button id="start" class="gold">23:40 · Kollision</button
-          ><button id="late">01:50 · Wassereinbruch</button>
-        </div>
         <button id="resume" hidden class="gold">Weitergehen</button>
         <button id="photoOpen" hidden>Fotomodus · P</button>
         <button id="saveNight" hidden>Stand speichern</button>

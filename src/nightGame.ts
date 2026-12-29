@@ -1,3 +1,4 @@
+import { scenes, startScene, type SceneStart } from './nightStarts.ts'
 import { stops, walkableLine, walkRoute } from './nightWalk.ts'
 import { LampSignal, distress } from './nightMorse.ts'
 import { sketchArt } from './nightSketch.ts'
@@ -630,6 +631,27 @@ function forward() {
   rememberChapter('Vor dem Sprung auf ' + clock(at))
   game.advanceTo(at)
   if (game.ended) pause()
+}
+for (const id of Object.keys(scenes) as SceneStart[]) {
+  const scene = scenes[id]
+  const button = document.createElement('button')
+  button.id = 'scene-' + id
+  const heading = document.createElement('strong')
+  heading.textContent = clock(scene.at) + ' · ' + scene.title
+  const description = document.createElement('span')
+  description.textContent = scene.hint
+  button.append(heading, description)
+  button.onclick = async () => {
+    if (running || loading) return
+    applyNight(startScene(id, Number(pace.value)))
+    rememberChapter(scene.title)
+    await begin(false)
+    if (running) {
+      caption = scene.hint
+      captionUntil = dialogueUntil = time + 6
+    }
+  }
+  el('sceneList').append(button)
 }
 el('start').onclick = () => void begin(true)
 el('late').onclick = () => void begin(true, true)

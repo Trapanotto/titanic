@@ -974,3 +974,38 @@ footer {
 #bookEnd svg {
   width: 100%;
 }
+#shortScenes {
+  margin: 14px 0 18px;
+  border: var(--line);
+  border-radius: 9px;
+  background: #051627aa;
+}
+#shortScenes summary {
+  padding: 14px;
+  font-weight: 700;
+}
+#shortScenes p {
+  margin: 0 14px 12px;
+}
+#sceneList {
+  display: grid;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+#sceneList button {
+  text-align: left;
+  background: linear-gradient(105deg,#193748,#0a1c2d);
+  padding: 12px 14px;
+}
+#sceneList strong {
+  display: block;
+  color: var(--gold);
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+}
+#sceneList span {
+  display: block;
+  font-size: 13px;
+  color: #c6d8e5;
+  font-weight: 500;
+}
