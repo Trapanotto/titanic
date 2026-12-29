@@ -5,7 +5,7 @@ import { Night } from '../src/night.ts'
 import { nightSave } from '../src/nightSave.ts'
 const browser = await chromium.launch({
   channel: process.env.BROWSER || 'msedge',
-  args: ['--ignore-gpu-blocklist'],
+  args: ['--ignore-gpu-blocklist', '--mute-audio'],
 })
 try {
   const p = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true })
@@ -21,16 +21,29 @@ try {
   n.act()
   n.advanceTo(68)
   await p.addInitScript(
-    (save) => localStorage.setItem('titanic.1912.night.v1', JSON.stringify(save)),
+    (save) => {
+      localStorage.setItem('titanic.1912.night.v1', JSON.stringify(save))
+      window.clips = {}
+      const Native = window.Audio
+      window.Audio = class extends Native {
+        constructor(src) {
+          super(src)
+          window.clips[src.split('/').at(-1).split('.')[0]] = this
+        }
+      }
+    },
     nightSave(n, { yaw: 0, pitch: 0, lantern: false }),
   )
   await p.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
-  await p.uncheck('#sound')
+  await p.check('#sound')
+  await p.selectOption('#graphics', 'eco')
+  const manual = await p.evaluate(() => localStorage.getItem('titanic.1912.night.v1'))
   await p.tap('#loadNight')
   await p.tap('#skip')
   await p.tap('#dawnOpen')
   await p.waitForSelector('#daybreak:visible')
-  await p.waitForTimeout(700)
+  await p.waitForFunction(() => !clips.ocean1.paused && clips.ocean1.volume > 0.04 && clips.wind.volume > 0)
+  assert.ok(await p.evaluate(() => clips.engine.paused))
   if (process.env.DAWN_FRAME) await p.screenshot({ path: process.env.DAWN_FRAME })
   await p.focus('#daybreak')
   await p.keyboard.press('End')
@@ -49,6 +62,17 @@ try {
   assert.equal(await p.getAttribute('#dawnPlay', 'aria-pressed'), 'false')
   await p.tap('#dawnBack')
   await p.waitForSelector('#summary:visible')
+  assert.ok(await p.evaluate(() => Object.values(clips).every((a) => a.paused)))
+  await p.tap('#dawnOpen')
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('#summary:visible')
+  assert.equal(await p.evaluate(() => localStorage.getItem('titanic.1912.night.v1')), manual)
+  await p.tap('#chapters summary')
+  await p.tap('#replay')
+  await p.waitForSelector('#pause:visible')
+  assert.ok(await p.isHidden('#dawnBar'))
+  await p.tap('#pause')
+  assert.ok(await p.isHidden('#dawnOpen'))
   assert.deepEqual(errors, [])
   console.log('Dawn epilogue, light slider and return OK')
 } finally {

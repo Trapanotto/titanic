@@ -853,7 +853,7 @@ function morningFrame(now: number) {
   }
   animation = requestAnimationFrame(morningFrame)
 }
-function renderMorning(now: number) {
+function renderMorning(now: number, capture = false) {
   if (!morning || !draw) return
   draw(
     game,
@@ -863,7 +863,7 @@ function renderMorning(now: number) {
     0,
     false,
     undefined,
-    undefined,
+    capture ? 1 : undefined,
     undefined,
     daybreak.valueAsNumber / 100,
   )
@@ -881,7 +881,7 @@ el('dawnPlay').onclick = () => setPlayback(!morning?.playback)
 el('dawnCard').onclick = () => {
   if (!morning) return
   setPlayback(false)
-  renderMorning(performance.now())
+  renderMorning(performance.now(), true)
   postcard(canvas, card, game, true)
   downloadImage(card, 'Morgengrauen', 'dawnStatus')
 }
@@ -1005,8 +1005,12 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', pause)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pause()
+  if (document.hidden) {
+    closeMorning()
+    pause()
+  }
 })
+window.addEventListener('pagehide', closeMorning)
 window.addEventListener('pagehide', pause)
 function drag(e: PointerEvent) {
   if (thumb !== e.pointerId) return
