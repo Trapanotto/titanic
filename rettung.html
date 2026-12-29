@@ -43,6 +43,7 @@
       #undo {margin:0}
     }
     small {display:block;color:#b6cad8;margin:10px 0}
+    #toNight:not([hidden]) {display:block;padding:12px 0}
     summary {cursor:pointer;padding:12px 0}
     @media(min-width:680px),(orientation:landscape) {
       main {display:grid;grid-template-columns:1.2fr 1fr;gap:0 18px}
@@ -64,6 +65,7 @@
       <button id="skip" hidden></button>
       <button id="undo">Zug zurücknehmen</button>
       <small>Die Tasten zeigen die Bordzeit nach deinem Zug. Beim Überlegen bleibt die Uhr stehen. Viermal kannst du dich beeilen.</small>
+      <a id="toNight" href="./nacht.html?karte=1" hidden>In 3D weiterspielen →</a>
       <details><summary>Deine Etappen</summary><div id="journal"></div></details>
       <small>Fiktive Rettung auf einem vereinfachten Schiffsplan.</small>
     </section>

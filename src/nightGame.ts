@@ -1,3 +1,4 @@
+import { boardDeparture, boardKey } from './rescueTurns.ts'
 import { limitedHardware } from './renderLimits.ts'
 import { nightVoice } from './nightVoice.ts'
 import { SignalSounds } from './nightSignalSound.ts'
@@ -1185,6 +1186,28 @@ function offerCheckpoints() {
 }
 offerCheckpoints()
 offerNight(saveKey, 'loadNight', 'Gespeicherter Stand')
+if (new URLSearchParams(location.search).get('karte') === '1') {
+  try {
+    const turns = JSON.parse(sessionStorage.getItem(boardKey) ?? 'null')
+    const arrival = boardDeparture(turns, Number(pace.value))
+    if (arrival) {
+      const load = el('fromBoard')
+      load.hidden = false
+      load.textContent = 'Von der Karte übernehmen · ' + clock(arrival.game.minutes)
+      load.onclick = () => {
+        if (loading || running || graphicsLost) return
+        const saved = boardDeparture(turns, Number(pace.value))
+        if (!saved) return
+        replay = new NightReplay()
+        applyNight(saved)
+        rememberChapter('Von der Karte')
+        void begin(false)
+      }
+    }
+  } catch {
+    // Other saved games are still available if this tab cannot read its map.
+  }
+}
 const lastPause = readLocal(pauseKey)
 if (JSON.stringify(lastPause) !== JSON.stringify(readLocal(saveKey))) {
   offerNight(pauseKey, 'loadPause', 'Letzte Pause')

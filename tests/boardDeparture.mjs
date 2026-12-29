@@ -1,0 +1,34 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({
+  channel: process.env.BROWSER || 'msedge',
+  args: ['--ignore-gpu-blocklist'],
+})
+try {
+  const p = await browser.newPage({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true })
+  p.setDefaultTimeout(18000)
+  const errors = [],
+    files = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.on('request', (r) => files.push(r.url()))
+  await p.goto(new URL('rettung.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  assert.equal(await p.isVisible('#toNight'), false)
+  for (let i = 0; i < 4; i++) await p.tap('#rush')
+  const time = (await p.innerText('#clock')).slice(0, 5)
+  await p.tap('#toNight')
+  await p.waitForSelector('#fromBoard:visible')
+  assert.ok((await p.innerText('#fromBoard')).includes(time))
+  assert.ok(!files.some((url) => url.includes('/nightScene-')))
+  await p.uncheck('#sound')
+  await p.selectOption('#pace', '30')
+  await p.tap('#fromBoard')
+  await p.waitForSelector('#clock:text("4/7")')
+  await p.tap('#pause')
+  assert.equal(await p.locator('#rescueReport time').count(), 4)
+  assert.equal(await p.inputValue('#pace'), '30')
+  assert.equal(await p.evaluate(() => localStorage.getItem('titanic.1912.night.v1')), null)
+  assert.deepEqual(errors, [])
+  console.log('Map to 3D with Nora and letter, selected pace and independent save OK')
+} finally {
+  await browser.close()
+}
