@@ -2,14 +2,18 @@ import * as T from 'three'
 
 // A single batch of camera-facing wisps. Each leaves the mouth in world
 // space and keeps drifting independently when the player turns away.
-export function nightBreath(scene: T.Scene) {
+export function nightBreath(scene: T.Scene, people: T.Object3D[] = [], ship?: T.Object3D) {
   const count = 12
+  const capacity = count + people.length * 6
+  const origin = new T.Vector3()
   const geometry = new T.InstancedBufferGeometry()
   const quad = new T.PlaneGeometry()
   geometry.index = quad.index
   geometry.setAttribute('position', quad.attributes.position)
-  const clouds = new T.InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(T.DynamicDrawUsage)
-  const opacity = new T.InstancedBufferAttribute(new Float32Array(count), 1).setUsage(T.DynamicDrawUsage)
+  const clouds = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(
+    T.DynamicDrawUsage,
+  )
+  const opacity = new T.InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('cloud', clouds)
   geometry.setAttribute('density', opacity)
   const mist = new T.Mesh(
@@ -92,6 +96,32 @@ export function nightBreath(scene: T.Scene) {
       )
       opacity.setX(n, (lit ? 0.16 : 0.095) * Math.min(1, age * 6) * (1 - age / 1.32) ** 2)
       n++
+    }
+    // Stagger nearby passengers so they never exhale in unison. Their
+    // plumes are short and follow the local motion of the deck or boat.
+    for (let i = 0; i < people.length; i++) {
+      const person = people[i]
+      if (!person.visible || (person.position.z > -10 && person.parent === ship)) continue
+      const phase = (t + 0.71 + i * 1.47) % (3.4 + (i % 5) * 0.19)
+      if (phase > 1.65) continue
+      person.updateWorldMatrix(true, false)
+      origin.set(0, 1.6, 0.115).applyMatrix4(person.matrixWorld)
+      if (origin.distanceToSquared(mouth) > 100) continue
+      const matrix = person.matrixWorld.elements
+      for (let j = 0; j < 6; j++) {
+        const age = phase - j * 0.13
+        if (age <= 0 || age >= 1) continue
+        const reach = 0.5 * (1 - Math.exp(-2 * age))
+        clouds.setXYZW(
+          n,
+          origin.x + matrix[8] * reach + 0.19 * age * age,
+          origin.y + matrix[9] * reach + 0.08 * age * age + 0.035 * Math.sin(j * 4) * age,
+          origin.z + matrix[10] * reach + 0.05 * age,
+          0.066 + 0.36 * age,
+        )
+        opacity.setX(n, 0.2 * Math.min(1, age * 7) * (1 - age) ** 2)
+        n++
+      }
     }
     mist.visible = n > 0
     geometry.instanceCount = n

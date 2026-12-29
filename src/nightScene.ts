@@ -444,7 +444,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   const waves = ocean(scene)
   const sight = new T.Vector3()
   const subdued = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const breathe = subdued ? undefined : nightBreath(scene)
+  const people: T.Object3D[] = []
   const mouth = new T.Vector3()
   const shell = rocketShell(scene, subdued)
   scene.add(new T.HemisphereLight(0xbad9ff, 0x65554c, 0.78))
@@ -538,9 +538,13 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       passenger.position.set(seat, -0.39, 0)
       passenger.rotation.y = seat < 0 ? half : -half
       boats[i].boat.add(passenger)
+      people.push(passenger)
     }
+    people.push(steward, neighbour)
     return { neighbour, side, steward }
   })
+  people.push(nora, brother)
+  const breathe = subdued ? undefined : nightBreath(scene, people, ship)
   const marker = new T.Mesh(
     new T.RingGeometry(0.39, 0.43, 40).rotateX(-half),
     new T.MeshBasicMaterial({ color: 0xffcc74, side: T.DoubleSide }),
@@ -769,15 +773,6 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       mouth.y -= 0.095
       mouth.x -= 0.11 * Math.sin(yaw)
       mouth.z -= 0.11 * Math.cos(yaw)
-      const exposed = game.aboard >= 0 || z <= -10
-      breathe(
-        t,
-        mouth,
-        yaw,
-        exposed && !morning && !optics && !photoZoom && watchingSince === undefined,
-        lantern,
-        game.rowing && game.strokes > 0,
-      )
     }
     if (passenger) passenger.body.visible = false
     if (follow && game.aboard < 0 && !optics && !photoZoom && watchingSince === undefined) {
@@ -798,6 +793,17 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
         if (along > 0 && along < 1.15 && Math.hypot(nx - along * dx, nz - along * dz) < 0.38)
           nora.visible = false
       }
+    }
+    if (breathe) {
+      const exposed = game.aboard >= 0 || z <= -10
+      breathe(
+        t,
+        mouth,
+        yaw,
+        exposed && !morning && !optics && !photoZoom && watchingSince === undefined,
+        lantern,
+        game.rowing && game.strokes > 0,
+      )
     }
     if (watchingSince !== undefined && game.canWatchSignal) {
       // Mirror the shader's ballistic path, then drift down with the stars.
