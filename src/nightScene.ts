@@ -768,7 +768,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
         passenger.body.visible = false
         ship.add(passenger.body)
       }
-      passenger.follow(game, yaw, pitch, walk, camera, ship)
+      passenger.follow(game, yaw, pitch, walk, camera, ship, t, lantern, subdued)
     }
     if (watchingSince !== undefined && game.canWatchSignal) {
       // Mirror the shader's ballistic path, then drift down with the stars.
@@ -802,10 +802,20 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
         ray.set(camera.position, bearing.normalize())
         optics.aligned = !ray
           .intersectObjects([ship, ...boats.map(({ boat }) => boat)], true)
-          .some((hit) => hit.object.visible)
+          .some((hit) => hit.object.visible && !passenger?.body.getObjectById(hit.object.id))
       }
     }
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    if (passenger?.body.visible && lantern) {
+      passenger.lens.getWorldPosition(torch.position)
+      camera.worldToLocal(torch.position)
+      torch.target.position.copy(torch.position)
+      torch.target.position.z -= 5
+      torch.target.position.x = 0
+    } else {
+      torch.position.set(0.16, -0.24, 0)
+      torch.target.position.set(0, -0.24, -5)
+    }
     torch.intensity = lantern ? 26 : 0
     if (lantern) camera.getWorldDirection(waves.beam.value)
     else waves.beam.value.set(0, 0, 0)

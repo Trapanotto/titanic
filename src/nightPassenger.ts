@@ -58,28 +58,76 @@ export function nightPassenger() {
     body.add(arm, thigh)
     return { arm, thigh, shin, side }
   })
+  const handle = new T.Mesh(
+    new T.CylinderGeometry(0.046, 0.038, 0.22, 12),
+    new T.MeshStandardMaterial({ color: 0x966435, metalness: 0.5 }),
+  )
+  handle.position.set(0, -0.61, -0.08)
+  const lens = new T.Mesh(
+    new T.CylinderGeometry(0.06, 0.045, 0.06, 12),
+    new T.MeshBasicMaterial({ color: 0xffda8a }),
+  )
+  lens.position.y = -0.13
+  handle.add(lens)
+  limbs[1].arm.add(handle)
   let previous = 0,
-    energy = 0
-  function follow(game: Night, yaw: number, pitch: number, step: number, camera: T.Camera, ship: T.Group) {
+    energy = 0,
+    lastTime = -1,
+    boom = 0
+  let forward = 1,
+    lateral = 0
+  const last = new T.Vector2()
+  function follow(
+    game: Night,
+    yaw: number,
+    pitch: number,
+    step: number,
+    camera: T.Camera,
+    ship: T.Group,
+    time: number,
+    lantern: boolean,
+    reduced: boolean,
+  ) {
     const { x, z } = game.player
     const dx = Math.sin(yaw),
       dz = Math.cos(yaw)
-    let distance = 0
-    for (let d = 0.08; d <= 2.65; d += 0.08) {
+    let room = 0
+    for (let d = 0.05; d <= 2.65; d += 0.05) {
       if (!clear(x + d * dx, z + d * dz, game.minutes)) break
-      distance = d
+      room = d
     }
-    if (distance < 0.8) return
+    // Contract immediately near walls. Ease out into open space so the
+    // camera does not jump backwards at each door jamb.
+    const dt = time - lastTime
+    const reset = dt <= 0 || dt > 0.25 || lastTime < 0
+    lastTime = time
+    if (reset || reduced) boom = room
+    else boom = Math.min(room, boom + (room - boom) * (1 - Math.exp(-6 * dt)))
+    const distance = boom
+    const vx = x - last.x,
+      vz = z - last.y,
+      travel = Math.hypot(vx, vz)
+    last.set(x, z)
+    const blend = reset ? 1 : 1 - Math.exp(-14 * dt)
+    const moving = !reset && travel > 0.00001 && step !== previous
+    if (moving) {
+      forward += (-(vx * dx + vz * dz) / travel - forward) * blend
+      lateral += ((vx * dz - vz * dx) / travel - lateral) * blend
+    }
+    energy += (Number(moving) - energy) * blend
+    previous = step
+    if (distance < 0.8 || pitch > 0.62 || pitch < -0.92) return
     body.visible = true
     jacket.visible = game.jacket
-    body.position.set(x, floor(z), z)
+    handle.visible = lantern
+    body.position.set(x, floor(z) + 0.028 * energy * Math.abs(Math.sin(step)), z)
     body.rotation.y = yaw
-    energy = step === previous ? energy * 0.8 : 1
-    previous = step
     for (const { arm, thigh, shin, side } of limbs) {
       const swing = side * Math.sin(step) * energy
-      arm.rotation.x = -0.34 * swing
-      thigh.rotation.x = 0.47 * swing
+      arm.rotation.x = lantern && side === 1 ? 1.27 + pitch * 0.38 : -0.34 * swing * forward
+      arm.rotation.z = lantern && side === 1 ? 0.17 : -0.18 * swing * lateral
+      thigh.rotation.x = 0.47 * swing * forward
+      thigh.rotation.z = 0.32 * swing * lateral
       shin.rotation.x = -0.53 * Math.max(0, side * Math.cos(step)) * energy
     }
     const cx = x + distance * dx,
@@ -91,5 +139,5 @@ export function nightPassenger() {
     )
     camera.position.set(cx, height, cz).applyMatrix4(ship.matrixWorld)
   }
-  return { body, follow }
+  return { body, follow, lens }
 }
