@@ -17,6 +17,18 @@ try {
     await page.goto(new URL('../dist/Titanic-Offline.html', import.meta.url).href)
   } else await page.goto(new URL('bilder.html', process.env.URL || 'http://127.0.0.1:4188/').href)
   await page.tap('#quiz')
+  for (const [width, height] of [
+    [568, 320],
+    [320, 568],
+    [393, 852],
+  ]) {
+    await page.setViewportSize({ width, height })
+    assert.ok(
+      await page
+        .locator('dialog[open]')
+        .evaluate((d) => d.clientHeight >= d.scrollHeight && d.clientWidth >= d.scrollWidth),
+    )
+  }
   await page.evaluate(() => {
     window.cues = []
     window.started = 0
@@ -71,7 +83,13 @@ try {
   assert.match(await page.innerText('#echoStatus'), /geschafft! Ein Fehlversuch/)
   assert.equal(await page.evaluate(() => window.started), started)
   await page.tap('#echoPlay')
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  assert.match(await page.innerText('#echoStatus'), /Pausiert/)
+  assert.equal(await page.locator('#echoPads .flash').count(), 0)
+  await page.tap('#echoPlay')
+  assert.equal(await page.locator('#echoPads .flash').count(), 1)
   await page.tap('#echoClose')
+  assert.equal(await page.locator('#echoPads .flash').count(), 0)
   assert.ok(await page.isVisible('#quizTitle'))
   assert.deepEqual(errors, [])
   console.log('Bordecho, playback, retry, direction, silent play, four stages and return OK')

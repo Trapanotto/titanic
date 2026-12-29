@@ -193,7 +193,12 @@
       #echoPads button {font-size:14px}
       #echoPads button:last-child {grid-column:auto}
       #echoStatus {margin:6px 0;min-height:2.6em}
-      #echoOpen {min-height:36px;padding:4px}
+      #echoOpen {min-height:44px;padding:4px}
+      #quizTitle {margin:0 0 5px;font-size:19px}
+      #answers {margin-bottom:6px}
+      dialog[aria-labelledby="quizTitle"] {max-height:98dvh;padding:7px}
+      dialog[aria-labelledby="quizTitle"] button {min-height:44px}
+      #answers:empty {margin:0}
     }
     #practice {width:100%;margin:0 0 12px;color:#ebcc93}
     @media(max-height:450px) {
