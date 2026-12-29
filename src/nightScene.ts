@@ -301,6 +301,42 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
   })
   const models = passengerModels()
   const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })
+  const nora = new T.Mesh(models[4], cloth)
+  const brother = new T.Mesh(models[2], cloth)
+  const scarf = new T.Mesh(
+    new T.TorusGeometry(0.147, 0.052, 6, 16),
+    new T.MeshStandardMaterial({ color: 0xd22e24 }),
+  )
+  scarf.rotation.x = half
+  scarf.position.y = 1.47
+  brother.add(scarf)
+  brother.position.set(0.55, deck, -17)
+  ship.add(nora, brother)
+  const trail: T.Vector3[] = []
+  function escort(game: Night, walk: number) {
+    if (game.escort === 'off') {
+      nora.visible = brother.visible = false
+      return
+    }
+    const { x, z } = game.player
+    const together = game.escort === 'together'
+    const met = game.escort === 'reunited'
+    brother.visible = Math.hypot(x - 0.55, z + 17) > 0.55
+    brother.rotation.y = met ? -half : Math.atan2(x - 0.55, z + 17)
+    if (together) {
+      const last = trail.at(-1)
+      if (!last || Math.hypot(last.x - x, last.z - z) > 0.085) trail.push(new T.Vector3(x, floor(z), z))
+      if (trail.length > 16) trail.shift()
+      if (trail.length === 16) {
+        nora.position.copy(trail[0])
+        nora.position.y += 0.026 * Math.abs(Math.sin(walk))
+      }
+    } else if (met) nora.position.set(-0.32, deck, -17)
+    else nora.position.set(-1.42, 0, 2)
+    nora.rotation.y = met ? half : Math.atan2(x - nora.position.x, z - nora.position.z)
+    nora.visible = Math.hypot(x - nora.position.x, z - nora.position.z) > 0.55
+  }
+  nora.position.set(-1.42, 0, 2)
   const neighbours = sides.map((side, i) => {
     const steward = new T.Mesh(models[1], cloth)
     steward.position.set(side * 8, deck, -17.8)
@@ -364,6 +400,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       if (age > 0 && !subdued) flare = clamp(age / 0.23) * clamp((4 - age) / 3)
     }
     moon.intensity = 1.4 + flare * 2.6
+    escort(game, walk)
     neighbours.forEach(({ neighbour, side, steward }, i) => {
       steward.rotation.y = -side * (game.minutes < launches[i] ? 0.55 : 1.9)
       if (!game.bell) {

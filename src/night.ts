@@ -77,6 +77,8 @@ export const memories = {
   resumed: 'Logbuch ab diesem Spielstand geführt',
   jacket: 'Schwimmweste angelegt',
   letter: 'Claras Brief eingesteckt',
+  nora: 'Nora vor Kabine A 20 abgeholt',
+  reunion: 'Nora am Sammelpunkt zu ihrem Bruder gebracht',
   bell: 'Die Nachbarn mit der Glocke gewarnt',
   deck: 'Das Bootsdeck erreicht',
   rowed: 'Gemeinsam vom Schiff weggerudert',
@@ -98,6 +100,7 @@ export class Night {
   player = { x: 0, z: 11.2 }
   letter: 'off' | 'desk' | 'carried' | 'delivered' = 'off'
   postscript: 'none' | 'song' | 'garden' = 'none'
+  escort: 'off' | 'waiting' | 'together' | 'reunited' = 'off'
   jacket = false
   bell = false
   alarmAge = 0
@@ -227,7 +230,8 @@ export class Night {
           : 'Das Boot wird gefiert',
       )
     if (this.boat < 0) return goal(0, -16, 'Alle Boote abgelegt · Chronik ansehen')
-    if (!this.jacket || this.letter === 'desk') {
+    const collect = this.escort === 'waiting' && this.jacket && this.letter !== 'desk'
+    if (!this.jacket || this.letter === 'desk' || (collect && z <= -2.7)) {
       if (z <= -10.3) return goal(-1, -10, 'Zurück zum Aufgang')
       if (z <= -2.7 && x > 0 && this.minutes >= closedAt && z < -4)
         return goal(1, -11, 'Über das Bootsdeck zur linken Treppe')
@@ -238,7 +242,9 @@ export class Night {
       return goal(-1.86, 10.2, 'Schwimmweste am Bett', near(-1.86, 10.2, 2.45) ? 'Weste anlegen' : '')
     }
     if (z > 6.8) return goal(0, 6.3, 'Durch die Kabinentür')
-    if (!this.bell && z > -1.2)
+    if (collect && this.bell)
+      return goal(-1.4, 2, 'Nora wartet vor A 20', near(-1.4, 2, 1.5) ? 'Nora begleiten' : '')
+    if (!this.bell && (z > -1.2 || collect))
       return goal(1.67, 2, 'Nachbarkabinen warnen', near(1.67, 2, 2.35) ? 'Glocke läuten' : '')
     if (z > -2.7) {
       const side = x > 0.3 && this.minutes < closedAt ? 1 : -1
@@ -248,7 +254,15 @@ export class Night {
       if (x > 0 && z > -4 && this.minutes >= closedAt) return goal(1, -2.2, 'Zurück · linke Treppe nehmen')
       return goal(Math.sign(x), -10.8, 'Hinauf zum Bootsdeck')
     }
-    if (!this.mustered) return goal(0, -16, 'Am Sammelpunkt melden', near(0, -16) ? 'Gruppe anmelden' : '')
+    if (!this.mustered) {
+      const together = this.escort === 'together'
+      return goal(
+        0,
+        -16,
+        together ? 'Mit Nora zum Sammelpunkt' : 'Am Sammelpunkt melden',
+        near(0, -16) ? (together ? 'Nora zum Bruder bringen' : 'Gruppe anmelden') : '',
+      )
+    }
     if (this.letter === 'carried')
       return goal(-8, -17.8, 'Steward an Backbord', near(-8, -17.8, 1.8) ? 'Brief übergeben' : '')
     const side = this.boatSide
@@ -272,10 +286,17 @@ export class Night {
     } else if (this.letter === 'desk') {
       this.letter = 'carried'
       this.remember('letter')
-    } else if (this.player.z > -1.2) {
+    } else if (this.escort === 'waiting' && this.bell) {
+      this.escort = 'together'
+      this.remember('nora')
+    } else if (!this.bell && this.player.z > -1.2) {
       this.bell = true
       this.remember('bell')
     } else if (!this.mustered) {
+      if (this.escort === 'together') {
+        this.escort = 'reunited'
+        this.remember('reunion')
+      }
       this.mustered = true
       this.remember('muster')
     } else if (this.letter === 'carried') {

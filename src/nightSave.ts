@@ -17,6 +17,7 @@ export function nightSave(game: Night, view: View) {
   } = game
   return {
     version: 1,
+    escort: game.escort,
     rowing: game.rowing,
     strokes: game.strokes,
     strokeAge: game.strokeAge,
@@ -41,6 +42,7 @@ export function restoreNight(raw: unknown) {
   if (!raw || typeof raw !== 'object') return
   const {
     version,
+    escort = 'off',
     rowing = false,
     strokes = 0,
     strokeAge = strokeSeconds,
@@ -93,7 +95,12 @@ export function restoreNight(raw: unknown) {
   if (!strokes && strokeAge !== strokeSeconds) return
   if (strokes && (!rowing || aboard < 0 || minutes < launches[aboard] + 3)) return
   if (strokes === strokeCount && strokeAge === strokeSeconds) return
+  if (!['off', 'waiting', 'together', 'reunited'].includes(escort)) return
+  if (escort === 'waiting' && mustered) return
+  if (escort === 'together' && (!bell || mustered)) return
+  if (escort === 'reunited' && (!bell || !mustered)) return
   const game = Object.assign(new Night(duration), {
+    escort,
     rowing,
     letter,
     postscript,

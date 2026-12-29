@@ -126,3 +126,30 @@ test('Rowing waits for release, resumes mid-stroke and finishes on either side',
   assert.equal(restoreNight({ ...old, rowing: true, strokes: 2 }), undefined)
   assert.equal(restoreNight({ ...old, strokeAge: -1 }), undefined)
 })
+
+test('Nora can be collected and reunited on both routes with the letter mission', async () => {
+  const { traceRoute } = await import('../src/nightMap.ts')
+  for (const late of [true, false]) {
+    let n = new Night(30, late)
+    n.letter = 'desk'
+    n.escort = 'waiting'
+    for (const action of [
+      'Weste anlegen',
+      'Brief mitnehmen',
+      'Glocke läuten',
+      'Nora begleiten',
+      'Nora zum Bruder bringen',
+      'Brief übergeben',
+      'Ins Boot steigen',
+    ]) {
+      const route = traceRoute(n)
+      assert.equal(route.goal.action, action)
+      n.player = route.points.at(-1)
+      n.act()
+      n = restoreNight(nightSave(n, view)).game
+    }
+    assert.equal(n.escort, 'reunited')
+    assert.equal(n.aboard, Number(late))
+    assert.equal(restoreNight({ ...nightSave(n, view), escort: 'together' }), undefined)
+  }
+})

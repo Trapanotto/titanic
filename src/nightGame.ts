@@ -286,6 +286,17 @@ function pause() {
         : 'Die anderen übernehmen die Ruder. Ruderschläge · ' + game.strokes + ' / ' + strokeCount
     log.append(result)
   }
+  if (game.escort !== 'off') {
+    const note = document.createElement('p')
+    note.id = 'escortNote'
+    note.textContent =
+      game.escort === 'waiting'
+        ? 'Nora wartet vor A 20 auf Hilfe. Läute zuerst die Glocke.'
+        : game.escort === 'together'
+          ? 'Nora folgt dir. Ihr Bruder wartet am Sammelpunkt.'
+          : 'Am Sammelpunkt erkennt Nora den roten Schal ihres Bruders. „Da bist du ja!“ Sie nimmt ihn in den Arm. Die Gruppe ist angemeldet.'
+    log.append(note)
+  }
   if (game.letter !== 'off') {
     const note = document.createElement('p')
     note.textContent =
@@ -315,6 +326,7 @@ async function begin(fresh: boolean, late = false) {
   if (loading || running) return
   if (fresh) {
     game = new Night(Number(pace.value), late)
+    if ((el('escort') as HTMLInputElement).checked) game.escort = 'waiting'
     game.rowing = (el('rowing') as HTMLInputElement).checked
     if ((el('letterMission') as HTMLInputElement).checked) game.letter = 'desk'
     lantern = false
