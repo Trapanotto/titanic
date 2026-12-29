@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { Night } from '../src/night.ts'
@@ -70,8 +71,17 @@ try {
     await page.locator('#claraDrawing').screenshot({ path: process.env.CLARA_FRAME })
   await page.tap('#photoAlbum summary')
   await page.waitForSelector('#albumStatus:text("Unser Meer")')
+  await page.reload()
+  await page.tap('#photoAlbum summary')
+  await page.waitForSelector('#albumStatus:text("Unser Meer")')
+  const download = page.waitForEvent('download')
+  await page.tap('#albumDownload')
+  const png = await readFile(await (await download).path())
+  assert.equal(png.toString('ascii', 1, 4), 'PNG')
+  assert.equal(png.readUInt32BE(16), 1080)
+  assert.equal(png.readUInt32BE(20), 648)
   assert.deepEqual(errors, [])
-  console.log('Clara drawing, touch, undo and album OK')
+  console.log('Clara drawing, touch, undo, redo, album reload and PNG export OK')
 } finally {
   await browser.close()
 }

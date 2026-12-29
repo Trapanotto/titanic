@@ -77,6 +77,8 @@ Wähle **Nora aus A 20 begleiten** für eine fiktive Begegnung. Läute die Glock
 
 Für den optionalen Auftrag **Ein Brief für meine Schwester** setzt du vor dem Start das Häkchen. Nimm nach der Weste den Brief vom Schreibtisch. Beim Lesen ruht die Bordzeit. Du kannst einen Nachsatz über das Klavier oder den Garten wählen oder den Text unverändert lassen. Übergib den Brief nach der Anmeldung am Sammelpunkt dem Steward an Backbord. Der fiktive Epilog erzählt, wie Clara auf den Brief reagiert.
 
+Öffne nach der Übergabe im Epilog **Mit Clara das Meer fertig zeichnen**. Ergänze Emilies drei blaue Linien mit fünf Buntstiften per Finger oder Maus. Wähle für eine Möwe, ein Segelboot oder die Sonne das Motiv im Menü und tippe auf das Papier. Mit **Einsetzen** landet es automatisch an einem passenden Platz. **Rückgängig** und **Wiederholen** helfen beim Ausprobieren. Wähle vor dem Verlassen **Ins Album**, um das Bild in diesem Browser zu behalten. Im Fotoalbum kannst du es als PNG herunterladen.
+
 Unter **Steuerung und Blicktempo** kannst du **Zum Gehen auf den Boden tippen** einschalten. Tippe oder klicke kurz auf eine freie Bodenfläche. Der türkisfarbene Ring zeigt die nächste Etappe. Durch Ziehen siehst du dich weiter um. Mit **Anhalten**, dem Steuerkreis oder den Bewegungstasten übernimmst du wieder selbst.
 
 Im **Fluchtplan** kannst du statt „Nächste Aufgabe“ eines von sieben Zielen auswählen. Die türkise Linie zeigt den Weg. **Zum Ziel gehen** startet den Gang dorthin. Wenn eine Treppe gesperrt wird, sucht die Spielfigur einen Umweg. Am Ziel bestimmst du selbst, ob du etwas aufhebst oder ins Boot steigst. Die Bootsplätze bleiben auch nach der jeweiligen Abfahrt als Orte auf dem Plan erkennbar.
