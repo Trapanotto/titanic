@@ -51,6 +51,7 @@
     #search footer {display:flex;gap:6px}
     #search footer button {font-size:14px;padding:4px}
     #search footer[hidden] {display:none}
+    #seaPlay {color:#91e6df}
     #seaReplay {color:#93e0d6}
     #seaTime {width:100%;margin:0;accent-color:#edc588;height:44px}
     #sea button.trail {background:#31ab9940;border-color:#75bfb6}
@@ -141,7 +142,7 @@
     <button id="seaChart" hidden></button>
     <small id="seaLegend"><svg aria-hidden="true"><use href="#icon-boat"/></svg> Boot · ✦ Hilferuf · ▲ Eis · <svg aria-hidden="true"><use href="#icon-ship"/></svg> Schiff<br><span id="seaControls">Tippe auf ein Nachbarfeld oder nutze die Pfeiltasten. „Kurs“ gibt einen Tipp.</span></small>
     <input id="seaTime" hidden type="range" min="0" value="0" aria-label="Zug im Rückblick">
-    <footer id="replayTools" hidden><button id="seaPrev">Zurück</button><button id="seaNext">Vor</button><button id="seaReturn">Zum Spiel</button></footer>
+    <footer id="replayTools" hidden><button id="seaPrev">Zurück</button><button id="seaPlay">Abspielen</button><button id="seaNext">Vor</button><button id="seaReturn">Zum Spiel</button></footer>
     <footer id="seaActions"><button id="seaUndo">Zurück</button><button id="seaHint">Kurs</button><button id="seaReplay" hidden>Rückblick</button><button id="seaReset">Neustart</button><button id="seaClose">Schließen</button></footer>
   </dialog>
   <script type="module" src="./src/rescueBoard.ts"></script>

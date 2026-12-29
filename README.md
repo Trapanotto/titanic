@@ -54,6 +54,8 @@ Am Schiff kannst du **Zweite Suche · In der Strömung** starten. Diesmal hast d
 
 Auf der dritten Seekarte **Treibeis** bleiben dir 23 Züge. Die Zahlen 1 und 2 zeigen, wie viele Züge eine Passage noch offen ist. Ein × sperrt die Einfahrt für einen Zug. Befindest du dich bereits in der Passage, kannst du sie jederzeit verlassen. Tippe auf dein Boot oder drücke **W**, um einen Zug zu warten. Die Kurshilfe plant solche Pausen mit ein. Am Schiff kannst du wieder zur ersten Karte wechseln.
 
+Nach der Ankunft oder wenn dir die Kraft ausgeht, öffnet **Rückblick** deine gefahrene Route ohne Nebel. **Abspielen** zeigt die Fahrt automatisch. Mit dem Schieberegler oder **Zurück** und **Vor** untersuchst du einzelne Züge, Strömungen, Wartezeiten und Rettungen. **Zum Spiel** bringt dich unverändert zum letzten Zug zurück.
+
 Schalte auf der Seekarte **Nebel** ein. Nur Lichter auf direkt benachbarten Feldern bleiben sichtbar. **Lauschen** kostet keinen Ruderschlag. Zwei kurze Pfiffe weisen zum nächsten Hilferuf, nach der letzten Rettung hörst du das tiefe Nebelhorn des Schiffs. Links und rechts hörst du in Stereo. Die Richtungsangabe in Feldern funktioniert auch ohne Ton. Sie beschreibt die direkte Lage des Signals. Um Eis musst du selbst herumrudern.
 
 Nach dem ersten Zug kannst du mit **In 3D weiterspielen** ins Nachtmenü wechseln. Wähle dort die Spieldauer und tippe auf **Von der Karte übernehmen**. Bordzeit, Position und erledigte Aufgaben bleiben erhalten. Wenn du einen Zusatzauftrag übersprungen hast, geht es als normale Nacht weiter. **Zurück zur Kartenpartie** führt zum letzten Kartenzug, auch wenn die 3D-Ansicht nicht lädt. Spätere 3D-Aktionen verändern die Kartenpartie nicht.

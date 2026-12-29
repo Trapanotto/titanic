@@ -42,9 +42,23 @@ export function seaSearch(open: HTMLButtonElement) {
     dialog.querySelector('#seaStory')!.textContent = signalCaption(bearing)
     signal.play(bearing)
   }
-  dialog.onclose = signal.close
+  const play = dialog.querySelector<HTMLButtonElement>('#seaPlay')!
+  let playback: number | undefined
+  function pause() {
+    window.clearInterval(playback)
+    playback = undefined
+    play.textContent = 'Abspielen'
+  }
+  dialog.onclose = () => {
+    pause()
+    signal.close()
+  }
+  window.addEventListener('pagehide', pause)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) signal.stop()
+    if (document.hidden) {
+      pause()
+      signal.stop()
+    }
   })
   const storageKey = 'titanic.seaSearch.v1'
   let route = seaRoute([])
@@ -112,11 +126,14 @@ export function seaSearch(open: HTMLButtonElement) {
         '.' +
         (route.rescued > before ? ' Eine Person steigt zu.' : '')
     }
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const destination = tiles[route.boat]
+    animateBoat(start, index, route.boat)
+  }
+  function animateBoat(start: number, index: number, end: number) {
+    if (start === end || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const destination = tiles[end]
     const icon = destination.querySelector('svg')
     if (!icon?.animate) return
-    const steps = route.boat === index ? [start, index] : [start, index, route.boat]
+    const steps = end === index ? [start, index] : [start, index, end]
     const frames = steps.map((i) => ({
       transform:
         'translate(' +
@@ -139,6 +156,7 @@ export function seaSearch(open: HTMLButtonElement) {
       // Keep in-memory undo available.
     }
     signal.stop()
+    pause()
     time.hidden = true
     fogButton.hidden = false
     dialog.querySelector<HTMLElement>('#seaActions')!.hidden = false
@@ -265,7 +283,7 @@ export function seaSearch(open: HTMLButtonElement) {
     })
   }
   // Reconstruct each turn independently so reviewing a voyage never changes its save or undo history.
-  function review() {
+  function review(animate = false) {
     const n = time.valueAsNumber
     const frame = seaRoute(route.path.slice(0, n), route.current)
     const before = seaRoute(route.path.slice(0, Math.max(0, n - 1)), route.current)
@@ -278,6 +296,9 @@ export function seaSearch(open: HTMLButtonElement) {
     prev.disabled = n === 0
     next.disabled = n === route.path.length
     const target = frame.path.at(-1)
+    if (animate && target !== undefined) animateBoat(before.boat, target, frame.boat)
+    if (next.disabled) pause()
+    time.setAttribute('aria-valuetext', 'Zug ' + n + ' von ' + route.path.length)
     const position = coordinate(frame.boat)
     const action =
       target === undefined
@@ -313,14 +334,33 @@ export function seaSearch(open: HTMLButtonElement) {
     review()
     time.focus()
   }
-  time.oninput = review
+  play.onclick = () => {
+    if (playback !== undefined) return pause()
+    if (next.disabled) {
+      time.value = '0'
+      review()
+    }
+    play.textContent = 'Pause'
+    playback = window.setInterval(() => {
+      if (!dialog.open || time.hidden || document.hidden) return pause()
+      time.stepUp()
+      review(true)
+    }, 900)
+  }
+  time.onpointerdown = pause
+  time.oninput = () => {
+    pause()
+    review()
+  }
   prev.onclick = () => {
+    pause()
     time.stepDown()
     review()
   }
   next.onclick = () => {
+    pause()
     time.stepUp()
-    review()
+    review(true)
   }
   dialog.querySelector<HTMLButtonElement>('#seaReturn')!.onclick = () => {
     draw()
