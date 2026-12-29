@@ -24,6 +24,21 @@ try {
   await p.tap('#photoAlbum summary')
   await p.waitForSelector('#albumStatus:text("1 / 2")')
   assert.match(await p.innerText('#albumStatus'), /Postkarte/)
+  await p.tap('#albumImage')
+  await p.waitForSelector('#albumLarge[open]')
+  const touch = await p.context().newCDPSession(p)
+  for (const [type, x] of [
+    ['touchStart', 285],
+    ['touchMove', 155],
+    ['touchMove', 45],
+    ['touchEnd', 0],
+  ])
+    await touch.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 300 }] : [] })
+  await p.waitForSelector('#albumStatus:text("2 / 2")')
+  await p.keyboard.press('ArrowLeft')
+  await p.waitForSelector('#albumStatus:text("1 / 2")')
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('#albumLarge', { state: 'hidden' })
   await p.tap('#albumNext')
   await p.waitForSelector('#albumStatus:text("2 / 2")')
   await p.waitForFunction(() => document.querySelector('#albumImage').naturalWidth === 360)

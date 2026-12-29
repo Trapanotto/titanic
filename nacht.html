@@ -22,6 +22,7 @@
       <div class="dawnActions">
         <button id="dawnPlay" aria-pressed="false">Abspielen</button>
         <button id="dawnCard">Postkarte</button>
+        <button id="dawnKeep">Ins Album</button>
         <button id="dawnBack">Zurück</button>
       </div>
       <span id="dawnStatus" role="status"></span>
@@ -374,7 +375,15 @@
           <summary>Mein Fotoalbum · Auf diesem Gerät</summary>
           <p id="albumStatus" role="status"></p>
           <div id="albumView" hidden>
-            <img id="albumImage" alt="" />
+            <button id="albumExpand" aria-label="Bild vergrößern"><img id="albumImage" alt="" /></button>
+            <dialog id="albumLarge" aria-label="Großansicht">
+              <img id="albumFull" alt="" />
+              <div>
+                <button id="fullPrev" aria-label="Neueres Foto">‹</button>
+                <button id="fullClose">Schließen</button>
+                <button id="fullNext" aria-label="Älteres Foto">›</button>
+              </div>
+            </dialog>
             <div>
               <button id="albumPrev" aria-label="Neueres Foto">‹</button>
               <a id="albumDownload">PNG speichern</a>

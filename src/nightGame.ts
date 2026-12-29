@@ -1282,12 +1282,31 @@ function setPlayback(playback: boolean) {
 }
 daybreak.oninput = () => setPlayback(false)
 el('dawnPlay').onclick = () => setPlayback(!morning?.playback)
-el('dawnCard').onclick = () => {
-  if (!morning) return
+function composeDawn() {
   setPlayback(false)
   renderMorning(performance.now(), true)
   postcard(canvas, card, game, true)
+}
+el('dawnCard').onclick = () => {
+  if (!morning) return
+  composeDawn()
   downloadImage(card, 'Morgengrauen', 'dawnStatus')
+}
+const dawnKeep = el('dawnKeep') as HTMLButtonElement
+dawnKeep.onclick = async () => {
+  if (!morning || dawnKeep.disabled) return
+  const session = morning
+  dawnKeep.disabled = true
+  label('dawnStatus', 'Bild wird gespeichert …')
+  try {
+    composeDawn()
+    await photoAlbum.store(card, 'Rettungsboot · Morgengrauen · Postkarte')
+    if (morning === session) label('dawnStatus', 'Im Fotoalbum gespeichert')
+  } catch {
+    if (morning === session) label('dawnStatus', 'Album nicht verfügbar. Nutze „Postkarte“ für den Download.')
+  } finally {
+    dawnKeep.disabled = false
+  }
 }
 function closeMorning() {
   if (!morning) return
@@ -1331,6 +1350,7 @@ el('dawnOpen').onclick = () => {
 el('dawnBack').onclick = closeMorning
 window.addEventListener('blur', closeMorning)
 window.addEventListener('keydown', (e) => {
+  if (photoAlbum.expanded()) return
   if (morning) {
     if (e.code === 'Escape') closeMorning()
     else if (mirror.active && e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)

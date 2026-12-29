@@ -1227,3 +1227,21 @@ footer {
 #albumView button:disabled { opacity: .4; }
 #albumDownload { color: var(--gold); padding: 10px 0; }
 #albumDelete { font-size: 13px; }
+
+#albumView #albumExpand { width: 100%; padding: 0; cursor: zoom-in; }
+#albumImage, #albumFull { touch-action: pan-y pinch-zoom; user-select: none; }
+#albumLarge {
+  background: #030b14;
+  border: none;
+  padding: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+}
+#albumLarge[open] { display: flex; flex-direction: column; }
+#albumFull { object-fit: contain; min-height: 0; flex: 1; width: 100%; }
+#albumLarge > div { display: flex; gap: 16px; justify-content: center; padding: 8px 0 max(8px,env(safe-area-inset-bottom)); }
+@media (max-width: 415px) {
+  .dawnActions { display: grid; grid-template-columns: 1fr 1fr; }
+}

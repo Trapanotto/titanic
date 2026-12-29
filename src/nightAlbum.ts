@@ -28,17 +28,70 @@ export function nightAlbum() {
   const status = el('albumStatus')
   const prev = el('albumPrev') as HTMLButtonElement
   const next = el('albumNext') as HTMLButtonElement
+  const large = el('albumLarge') as HTMLDialogElement
+  const full = el('albumFull') as HTMLImageElement
+  const fullPrev = el('fullPrev') as HTMLButtonElement
+  const fullNext = el('fullNext') as HTMLButtonElement
+  const expand = el('albumExpand')
+  function enlarge() {
+    full.src = image.src
+    full.alt = image.alt
+    fullPrev.disabled = prev.disabled
+    fullNext.disabled = next.disabled
+  }
+  expand.onclick = () => {
+    if (!url) return
+    enlarge()
+    large.showModal()
+    el('fullClose').focus()
+  }
+  large.onclose = () => full.removeAttribute('src')
+  el('fullClose').onclick = () => large.close()
+  fullPrev.onclick = () => prev.click()
+  fullNext.onclick = () => next.click()
+  large.onkeydown = (event) => {
+    if (event.key === 'ArrowLeft') prev.click()
+    if (event.key === 'ArrowRight') next.click()
+  }
+  for (const target of [full, image]) {
+    let start: { id: number; x: number; y: number } | undefined
+    target.draggable = false
+    let swiped = false
+    target.onclick = (e) => {
+      if (swiped) e.stopPropagation()
+    }
+    target.onpointerdown = (e) => {
+      if (!e.isPrimary) return
+      swiped = false
+      target.setPointerCapture(e.pointerId)
+      start = { id: e.pointerId, x: e.clientX, y: e.clientY }
+    }
+    target.onpointercancel = () => {
+      start = undefined
+    }
+    target.onpointerup = (e) => {
+      if (!start || start.id !== e.pointerId) return
+      const dx = e.clientX - start.x,
+        dy = e.clientY - start.y
+      start = undefined
+      if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+      swiped = true
+      if (dx < 0) next.click()
+      else prev.click()
+    }
+  }
   let keys: IDBValidKey[] = []
   let index = 0,
     revision = 0,
     url = ''
   function clear() {
     revision++
+    if (!album.open && large.open) large.close()
     if (url) URL.revokeObjectURL(url)
     url = ''
     image.removeAttribute('src')
     download.removeAttribute('href')
-    el('albumView').hidden = true
+    if (!large.open) el('albumView').hidden = true
   }
   async function show(position: number, reload = false) {
     clear()
@@ -63,9 +116,11 @@ export function nightAlbum() {
       download.download = 'Titanic-Album-' + keys[index] + '.png'
       prev.disabled = index === 0
       next.disabled = index === keys.length - 1
+      if (large.open) enlarge()
       status.textContent = index + 1 + ' / ' + keys.length + ' · ' + picture.title
       el('albumView').hidden = false
     } catch {
+      if (current === revision && large.open) large.close()
       if (current === revision)
         status.textContent = 'Auf das lokale Album kann gerade nicht zugegriffen werden.'
     }
@@ -82,11 +137,13 @@ export function nightAlbum() {
       await albumRequest('readwrite', (s) => s.delete(key))
       if (current === revision) await show(index, true)
     } catch {
+      if (current === revision && large.open) large.close()
       if (current === revision)
         status.textContent = 'Bild konnte nicht gelöscht werden. Öffne das Album erneut.'
     }
   }
   return {
+    expanded: () => large.open,
     close() {
       album.open = false
       clear()
