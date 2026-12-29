@@ -386,7 +386,7 @@ details.journey[open] > summary::before {
   letter-spacing: normal;
   text-underline-offset: 4px;
 }
-#entryPreview button + a {
+#entryPreview :is(button, a) + a {
   margin-top: 8px;
   background: transparent;
   color: var(--gold);

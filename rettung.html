@@ -23,6 +23,25 @@
     #undo {background:transparent;border:0;color:#bad7e4;text-decoration:underline;text-underline-offset:4px}
     #undo:disabled {opacity:.5}
     @media(max-height:690px) {h1 {font-size:22px;margin:3px 0} p {margin:4px 0} button{margin:2px 0}}
+    @media(max-width:679px) and (orientation:portrait) {
+      main {padding:4px}
+      #map {padding:2px}
+      #map svg {max-height:min(38dvh,320px)}
+      #map p {margin:2px}
+      #story {margin:5px 0}
+      h1 {margin:4px 0}
+      #skip,#undo {font-size:14px}
+      #skip:not([hidden]),#skip:not([hidden]) + #undo {width:49%;vertical-align:middle}
+    }
+    @media(max-height:440px) and (orientation:landscape) {
+      main {padding:3px;gap:0 10px}
+      #map {align-self:start}
+      #map svg {max-height:59dvh}
+      body {font-size:14px}
+      header {min-height:38px}
+      button {min-height:44px;padding:5px}
+      #undo {margin:0}
+    }
     small {display:block;color:#b6cad8;margin:10px 0}
     summary {cursor:pointer;padding:12px 0}
     @media(min-width:680px),(orientation:landscape) {

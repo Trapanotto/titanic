@@ -1,6 +1,8 @@
-import { webkit } from 'playwright-core'
+import { chromium, webkit } from 'playwright-core'
 import assert from 'node:assert/strict'
-const browser = await webkit.launch()
+const browser = process.env.BROWSER
+  ? await chromium.launch({ channel: process.env.BROWSER })
+  : await webkit.launch()
 try {
   const page = await browser.newPage({
     hasTouch: true,
@@ -10,14 +12,28 @@ try {
   page.setDefaultTimeout(6000)
   const files = []
   page.on('request', (r) => files.push(r.url()))
-  await page.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  const base = process.env.URL || 'http://127.0.0.1:4188/'
+  await page.goto(base)
+  await page.tap('#entryHelp')
+  await page.tap('[data-interest=night]')
+  await page.tap('#entryPreview a[href="./rettung.html"]')
+  await page.waitForSelector('#map svg')
+  const bytes = await page.evaluate(() =>
+    performance.getEntriesByType('resource').reduce((total, entry) => total + entry.decodedBodySize, 0),
+  )
+  assert.ok(bytes > 0 && bytes < 60000, 'Map resource bytes: ' + bytes)
+  console.log('Map game resources', bytes)
+  await page.tap('header a')
+  await page.waitForSelector('#late')
   await page.tap('a[href="./rettung.html"]')
   await page.waitForSelector('#map svg')
   assert.equal(await page.innerText('#clock'), '01:50:00')
+  await page.setViewportSize({ width: 852, height: 393 })
   const arrival = (await page.innerText('#rush')).split(' · ').at(-1)
   await page.tap('#rush')
   assert.equal(await page.innerText('#clock'), arrival)
   await page.tap('#skip')
+  await page.setViewportSize({ width: 393, height: 852 })
   await page.reload()
   assert.match(await page.innerText('#act'), /Glocke/)
   await page.tap('#undo')
@@ -42,7 +58,7 @@ try {
   await page.tap('#act')
   assert.equal(await page.innerText('#story'), 'Du bist im Boot.')
   assert.ok(!files.some((path) => /assets\/(nightScene|rockets|voyage|main)-/.test(path)))
-  console.log('WebKit map game, full rescue, failure and short route without 3D OK')
+  console.log('Mobile map game, full rescue, failure and short route without 3D OK')
 } finally {
   await browser.close()
 }

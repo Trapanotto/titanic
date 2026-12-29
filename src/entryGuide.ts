@@ -70,6 +70,12 @@ function selectEntry(key: string) {
     key === 'night'
       ? `<a href="./nacht.html">${mode.start} →</a>`
       : `<button data-action="${mode.key}">${mode.start} →</button>`
+  const compact =
+    key === 'tour'
+      ? '<a href="./bilder.html">Bilderrundgang · Ohne 3D →</a>'
+      : key === 'night'
+        ? '<a href="./rettung.html">Auf der Karte spielen · Ohne 3D →</a>'
+        : ''
   document.getElementById('entryPreview')!.innerHTML =
-    `<small>${mode.tag}</small><h3>${mode.name}</h3><p>${mode.description}</p>${action}${key === 'tour' ? '<a href="./bilder.html">Bilderrundgang · Ohne 3D →</a>' : ''}`
+    `<small>${mode.tag}</small><h3>${mode.name}</h3><p>${mode.description}</p>${action}${compact}`
 }

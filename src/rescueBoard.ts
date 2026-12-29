@@ -11,7 +11,8 @@ let { game } = rescueStart(6)
 let boosts = 4
 let reason = ''
 function precise(at: number) {
-  return clock(at) + ':' + String(Math.floor((at % 1) * 60)).padStart(2, '0')
+  const seconds = Math.floor(at * 60 + 1e-7)
+  return clock(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 function preview(fast: boolean) {
   return rehearseRoute(game, game.duration, fast ? 1 : 2.7, 1)
@@ -30,8 +31,9 @@ function show() {
   get('timeLeft').textContent = doneLabel()
   get('timeLeft').hidden = game.aboard >= 0 || !!reason
   const done = game.aboard >= 0 || !!reason
-  const action = traceRoute(game)?.goal.action
+  const action = done ? '' : traceRoute(game)?.goal.action
   get('clock').textContent = precise(game.minutes)
+  get('clock').setAttribute('datetime', precise(game.minutes))
   get('map').innerHTML = nightMap(game, 0).markup
   get('journal').replaceChildren(
     ...game.logbook.map((row) => {
@@ -64,7 +66,7 @@ function show() {
   }
 }
 function doneLabel() {
-  const remaining = Math.ceil((launches[1] - game.minutes) * 60)
+  const remaining = launches[1] * 60 - Math.floor(game.minutes * 60 + 1e-7)
   return 'Bis 02:05 Uhr · ' + Math.floor(remaining / 60) + ' min ' + (remaining % 60) + ' s'
 }
 function apply(move: Move) {
