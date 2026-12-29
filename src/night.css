@@ -633,3 +633,14 @@ footer {
     left: 4%;
   }
 }
+#stick.ready i {
+  background: linear-gradient(130deg, #fff0c4, #ecb660);
+  box-shadow: 0 0 12px #ffc76670;
+  display: grid;
+  place-items: center;
+}
+#stick.ready i::after {
+  content: '✓';
+  color: #122133;
+  font: 700 23px Manrope, sans-serif;
+}

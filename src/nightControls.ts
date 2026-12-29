@@ -5,6 +5,7 @@ export function nightControls(raw: unknown) {
     right: stored?.right === true,
     turn: stored?.turn === true,
     large: stored?.large === true,
+    tap: stored?.tap === true,
     speed: typeof speed === 'number' && speed >= 0.5 && speed <= 2 ? speed : 1,
   }
 }

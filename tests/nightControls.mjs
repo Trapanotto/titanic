@@ -8,7 +8,7 @@ try {
   const p = await browser.newPage({ viewport: { width: 320, height: 640 }, hasTouch: true })
   await p.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
   await p.tap('#nightControls summary')
-  for (const id of ['rightStick', 'turnStick', 'largeStick']) await p.check('#' + id)
+  for (const id of ['rightStick', 'turnStick', 'largeStick', 'tapStick']) await p.check('#' + id)
   await p.focus('#lookSpeed')
   await p.keyboard.press('End')
   await p.reload()
@@ -31,6 +31,20 @@ try {
   assert.ok(save.yaw < -0.1)
   assert.equal(save.x, 0)
   assert.ok(Math.abs(save.z - 11.2) < 0.05)
+  await p.tap('#resume')
+  await p.waitForSelector('#stick.ready')
+  const centre = { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [centre] })
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: centre.x + 26, y: centre.y }],
+  })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  assert.equal(await p.innerText('#use'), 'Weste anlegen')
+  await p.tap('#stick i')
+  await p.waitForSelector('#use', { state: 'hidden' })
+  await p.tap('#pause')
+  assert.match(await p.innerText('#summary'), /✓ Schwimmweste/)
   console.log('Mirrored controls, large stick, persisted sensitivity and touch turning OK')
 } finally {
   await browser.close()

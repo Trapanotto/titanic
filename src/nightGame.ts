@@ -111,7 +111,7 @@ function mix(dt: number) {
 }
 const controlKey = 'night.controls.v1'
 const controls = nightControls(readLocal(controlKey))
-for (const key of ['right', 'large', 'turn'] as const) {
+for (const key of ['right', 'large', 'turn', 'tap'] as const) {
   const input = el(key + 'Stick') as HTMLInputElement
   input.checked = controls[key]
   el('instruments').classList.toggle(key + 'Stick', controls[key])
@@ -130,6 +130,7 @@ lookSpeed.oninput = () => {
 }
 lookSpeed.onchange = () => saveLocal(controlKey, controls)
 const stick = el('stick')
+let tap: { x: number; y: number; at: number; action: string } | undefined
 let xStick = 0,
   yStick = 0,
   thumb = -1,
@@ -143,6 +144,7 @@ function auto(on: boolean) {
   el('assist').textContent = on ? 'Anhalten' : 'Weg folgen'
 }
 function resetStick() {
+  tap = undefined
   thumb = -1
   xStick = yStick = 0
   stick.firstElementChild!.setAttribute('style', '')
@@ -634,6 +636,10 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', pause)
 function drag(e: PointerEvent) {
   if (thumb !== e.pointerId) return
+  if (tap) {
+    if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 9) return
+    tap = undefined
+  }
   const rect = stick.getBoundingClientRect(),
     a = e.clientX - rect.left - rect.width / 2,
     b = e.clientY - rect.top - rect.height / 2
@@ -650,13 +656,35 @@ stick.onpointerdown = (e) => {
   watchingSince = undefined
   thumb = e.pointerId
   stick.setPointerCapture(thumb)
+  if (controls.tap && game.target.action && e.button === 0 && look === -1) {
+    const rect = stick.firstElementChild!.getBoundingClientRect()
+    if (
+      Math.hypot(e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2) <=
+      rect.width / 2
+    )
+      tap = { x: e.clientX, y: e.clientY, at: e.timeStamp, action: game.target.action }
+  }
   drag(e)
 }
 stick.onpointermove = drag
-stick.onlostpointercapture = resetStick
+stick.onpointerup = (e) => {
+  if (thumb !== e.pointerId) return
+  const activate =
+    tap &&
+    e.timeStamp - tap.at < 400 &&
+    Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 9 &&
+    tap.action === game.target.action
+  resetStick()
+  if (activate) interact()
+}
+stick.onpointercancel = stick.onlostpointercapture = (e) => {
+  if (e.pointerId === thumb) resetStick()
+}
+window.addEventListener('resize', resetStick)
 canvas.onpointerdown = (e) => {
   if (look !== -1) return
   watchingSince = undefined
+  tap = undefined
   look = e.pointerId
   canvas.setPointerCapture(look)
   lastX = e.clientX
@@ -753,6 +781,7 @@ function hud() {
           : Math.ceil(Math.hypot(p.x - goal.x, p.z - goal.z)) + ' m · Wegweiser',
   )
   label('objective', goal.text)
+  stick.classList.toggle('ready', controls.tap && !!goal.action && game.aboard < 0)
   const recovering = game.rowing && game.afloat && !goal.action
   const use = el('use') as HTMLButtonElement
   use.hidden = !goal.action && !recovering
