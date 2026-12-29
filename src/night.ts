@@ -71,6 +71,7 @@ export function clear(x: number, z: number, t: number) {
 }
 export const memories = {
   start: 'In der Kabine aufgewacht',
+  resumed: 'Logbuch ab diesem Spielstand geführt',
   jacket: 'Schwimmweste angelegt',
   letter: 'Claras Brief eingesteckt',
   bell: 'Die Nachbarn mit der Glocke gewarnt',

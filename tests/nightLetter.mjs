@@ -55,6 +55,9 @@ try {
   await page.tap('#skip')
   await page.waitForSelector('#letterEnding:visible')
   assert.match(await page.innerText('#letterEnding'), /Emilies Kornblumen/)
+  const journal = page.locator('#memories')
+  assert.match(await journal.innerText(), /Brief eingesteckt[\s\S]*Steward anvertraut[\s\S]*Im Rettungsboot/)
+  assert.ok(await journal.evaluate((node) => node.scrollWidth <= node.clientWidth))
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

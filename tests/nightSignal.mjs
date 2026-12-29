@@ -89,6 +89,7 @@ try {
   await page.tap('#skip')
   await page.waitForSelector('#summary:visible')
   assert.match(await page.textContent('#summary'), /Im Rettungsboot/)
+  assert.match(await page.innerText('#memories'), /Notrakete beobachtet[\s\S]*Im Rettungsboot/)
   assert.deepEqual(errors, [])
   console.log('Signal visible, original view preserved, repeated jumps and touch cancellation OK')
 } finally {

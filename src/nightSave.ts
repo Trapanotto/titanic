@@ -103,6 +103,7 @@ export function restoreNight(raw: unknown) {
   }
   game.advanceTo(minutes)
   if (game.ended) return
+  if (!game.journal.length) game.remember('resumed')
   game.signalAge =
     typeof signalAge === 'number' && signalAge >= 0 && signalAge < signalDuration && minutes >= signalTimes[0]
       ? signalAge

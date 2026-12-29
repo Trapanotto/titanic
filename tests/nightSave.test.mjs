@@ -89,6 +89,9 @@ test('Personal journal keeps ship times over midnight and survives a checkpoint'
   save.journal.push(null, { key: 'constructor', at: 19 }, { key: 'bell', at: 60 })
   assert.deepEqual(restoreNight(save).game.journal, n.journal.slice(0, 2))
   delete save.journal
-  assert.deepEqual(restoreNight(save).game.journal, [])
+  const resumed = restoreNight(save).game
+  assert.deepEqual(resumed.journal, [{ key: 'resumed', at: 19 }])
+  resumed.advanceTo(24)
+  assert.deepEqual(restoreNight(nightSave(resumed, view)).game.journal, resumed.journal)
   assert.deepEqual(new Night(10, true).journal, [{ key: 'start', at: 130 }])
 })
