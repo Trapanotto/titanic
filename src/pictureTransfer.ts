@@ -85,17 +85,22 @@ export function setupTransfer(current: () => number[], merge: (values: number[])
   }
   // Opening a shared link only previews the merge. Keep this tab's progress
   // untouched until the player confirms, and never copy query parameters.
-  if (web && /^#reise=[0-9]{6}$/.test(location.hash)) {
+  function previewLink() {
+    if (!/^#reise=[0-9]{6}$/.test(location.hash)) return
     const incoming = location.hash.slice(7)
     draw()
     field.value = incoming
     preview()
-    panel.showModal()
+    if (!panel.open) panel.showModal()
     try {
       history.replaceState(history.state, '', location.pathname + location.search)
     } catch {
       // Preview still works if history changes are unavailable.
     }
+  }
+  if (web) {
+    previewLink()
+    window.addEventListener('hashchange', previewLink)
   }
   apply.onclick = () => {
     const values = readTravelCode(field.value)
