@@ -21,15 +21,17 @@
     <link rel="stylesheet" href="./src/screen.css" />
     <link rel="preload" as="image" media="(orientation:portrait)" href="./arrival-touch.jpg" fetchpriority="high" />
     <link rel="preload" as="image" media="(orientation:landscape)" href="./arrival.jpg" fetchpriority="high" />
-    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./sky-small.webp" />
-    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./atelier.webp" />
-    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./yard.webp" />
-    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./cast.webp" />
-    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./backs.webp" />
-    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./portraits.webp" />
-    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./coats.webp" />
-    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./trims.webp" />
-    <link rel="preload" as="fetch" crossorigin media="not all and (hover: none) and (pointer: coarse)" href="./cabinet.webp" />
+    <template id="coverTextures">
+      <link rel="preload" as="fetch" crossorigin href="./sky-small.webp" />
+      <link rel="preload" as="fetch" crossorigin href="./atelier.webp" />
+      <link rel="preload" as="fetch" crossorigin href="./yard.webp" />
+      <link rel="preload" as="fetch" crossorigin href="./cast.webp" />
+      <link rel="preload" as="fetch" crossorigin href="./backs.webp" />
+      <link rel="preload" as="fetch" crossorigin href="./portraits.webp" />
+      <link rel="preload" as="fetch" crossorigin href="./coats.webp" />
+      <link rel="preload" as="fetch" crossorigin href="./trims.webp" />
+      <link rel="preload" as="fetch" crossorigin href="./cabinet.webp" />
+    </template>
   </head>
   <body>
     <canvas id="world" aria-label="Begehbares Schiffsmodell"></canvas>

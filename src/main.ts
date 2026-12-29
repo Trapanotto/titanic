@@ -1046,7 +1046,7 @@ async function loadShip() {
     starting = undefined
   }
 }
-let motion = !onPhone(),
+let motion = !onPhone() && !limitedHardware(),
   resting = false
 let menuTime = 0,
   previousFrame = 0,
@@ -1059,7 +1059,7 @@ function motionButton() {
   actionButtons('motion', motion ? 'pause' : 'play', motion ? 'Animation anhalten' : 'Animation abspielen')
 }
 function menuFrame(now: number) {
-  // The static mobile cover works without a WebGL context or the 3D bundle.
+  // The static cover works without a WebGL context or the 3D bundle.
   if (!motion && !world && !starting && !loading && !menuError) {
     if (!$('home').classList.contains('sailing')) $('home').classList.add('preparing', 'sailing')
     return

@@ -1,3 +1,4 @@
+import { limitedHardware } from './renderLimits.ts'
 import { recoveryMode } from './mobileRecovery.ts'
 import './travel.css'
 import './life.css'
@@ -68,6 +69,11 @@ function refreshQuickGames() {
   }
 }
 const mobile = matchMedia('(hover: none) and (pointer: coarse)').matches
+const staticCover = mobile || limitedHardware()
+if (!staticCover) {
+  const textures = document.querySelector<HTMLTemplateElement>('#coverTextures')!
+  document.head.append(textures.content.cloneNode(true))
+}
 if (mobile) {
   if (recoveryMode()) {
     home.querySelector('[data-action="tour"]')!.textContent = 'Rundgang · Sparmodus'
@@ -81,6 +87,8 @@ if (mobile) {
   refreshQuickGames()
   window.addEventListener('pageshow', refreshQuickGames)
   window.addEventListener('storage', refreshQuickGames)
+}
+if (staticCover) {
   const motion = home.querySelector<HTMLButtonElement>('[data-action="motion"]')!
   motion.dataset.icon = 'play'
   motion.setAttribute('aria-label', 'Animation abspielen')
@@ -101,7 +109,11 @@ function hasTourData() {
     return false
   }
 }
-if (!mobile || location.search || hasTourData()) startTourCode()
+const params = new URLSearchParams(location.search)
+const directEntry = ['reise', 'weg', 'raum', 'treppe', 'rundgang', 'blick', 'ziel', 'test'].some((key) =>
+  params.has(key),
+)
+if (!staticCover || directEntry || hasTourData()) startTourCode()
 else home.classList.add('sailing')
 
 function startTourCode() {
