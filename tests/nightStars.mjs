@@ -1,0 +1,33 @@
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({
+  channel: process.env.BROWSER || 'msedge',
+  args: ['--ignore-gpu-blocklist', '--mute-audio'],
+})
+try {
+  const p = await browser.newPage({ viewport: { width: 390, height: 740 }, hasTouch: true })
+  p.setDefaultTimeout(6500)
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.goto(new URL('nacht.html', process.env.URL || 'http://127.0.0.1:4188/').href)
+  await p.uncheck('#sound')
+  await p.tap('#shortScenes summary')
+  await p.tap('#scene-deck')
+  await p.tap('#glasses')
+  await p.tap('#starMode')
+  for (let i = 2; i <= 5; i++) {
+    await p.waitForSelector('#sighting:text("' + i + ' / 5")')
+    await p.tap('#horizon')
+  }
+  await p.waitForSelector('#sighting:text("Papierdrachen")')
+  if (process.env.KITE_FRAME) await p.screenshot({ path: process.env.KITE_FRAME })
+  await p.keyboard.press('n')
+  await p.waitForSelector('#morseStart:visible')
+  await p.tap('#lower')
+  await p.keyboard.press('j')
+  await p.waitForSelector('#memories li:text("Papierdrachen")')
+  assert.deepEqual(errors, [])
+  console.log('Five star sightings, return to ship and journal OK')
+} finally {
+  await browser.close()
+}

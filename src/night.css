@@ -1245,3 +1245,14 @@ footer {
 @media (max-width: 415px) {
   .dawnActions { display: grid; grid-template-columns: 1fr 1fr; }
 }
+#starMode {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: 3%;
+  color: var(--gold);
+  z-index: 2;
+}
+#starMode[aria-pressed="true"] { border-color: var(--gold); }
+#instruments:has(#starMode[aria-pressed="true"]) #event { display: none; }
+#lens:has(#starMode[aria-pressed="true"]) #sighting { top: max(16%, 60px); }
+#lens:has(#starMode[aria-pressed="true"]) > div:first-child { visibility: visible; }

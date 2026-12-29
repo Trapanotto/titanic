@@ -1,3 +1,4 @@
+import { kiteSky } from './nightStars.ts'
 import { FootWake } from './nightWake.ts'
 import { nightBreath } from './nightBreath.ts'
 import { nightPassenger } from './nightPassenger.ts'
@@ -500,6 +501,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     return { page, item }
   })
   const waves = ocean(scene)
+  const kite = kiteSky(scene)
   const sight = new T.Vector3()
   const subdued = matchMedia('(prefers-reduced-motion: reduce)').matches
   const people: T.Object3D[] = []
@@ -650,7 +652,14 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     lantern: boolean,
     watchingSince?: number,
     photoZoom?: number,
-    optics?: { zoom: number; aim: boolean; aligned: boolean; check: boolean; replyAge?: number },
+    optics?: {
+      zoom: number
+      aim: boolean
+      aligned: boolean
+      check: boolean
+      replyAge?: number
+      star?: number
+    },
     dawn = -1,
     destination?: { x: number; z: number },
     follow = false,
@@ -895,10 +904,13 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
       pitch += blend * (tilt - pitch)
     }
     steamer.position.y = 0.05 * Math.sin(t * 0.6)
+    kite(camera, optics?.star, bearing)
     if (optics && !reply.visible) {
-      bearing.copy(steamer.position).sub(camera.position)
       if (morning) reply.getWorldPosition(bearing).sub(camera.position)
-      else bearing.y += 1.5
+      else if (optics.star === undefined) {
+        bearing.copy(steamer.position).sub(camera.position)
+        bearing.y += 1.5
+      }
       if (optics.aim) {
         yaw = Math.atan2(-bearing.x, -bearing.z)
         pitch = Math.atan2(bearing.y, Math.hypot(bearing.x, bearing.z))

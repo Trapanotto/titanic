@@ -1,3 +1,4 @@
+import { starCount } from './nightStars.ts'
 import { nightAlbum } from './nightAlbum.ts'
 import { harbourNotes, harbourPrint } from './nightHarbour.ts'
 import { NightPad } from './nightPad.ts'
@@ -956,7 +957,16 @@ el('saveNight').onclick = () => {
   } else status.textContent = 'Speichern nicht möglich. Prüfe die Speichereinstellungen deines Browsers.'
 }
 let optics:
-  | { yaw: number; pitch: number; zoom: number; aim: boolean; aligned: boolean; check: boolean; held: number }
+  | {
+      yaw: number
+      pitch: number
+      zoom: number
+      aim: boolean
+      aligned: boolean
+      check: boolean
+      held: number
+      star?: number
+    }
   | undefined
 let message: LampSignal | undefined
 let pulse = false
@@ -1030,9 +1040,25 @@ el('cancelMark').onclick = () => {
   closeMessage()
   el('morseStart').hidden = false
 }
+function starMode(active: boolean) {
+  if (!optics || message) return
+  optics.star = active ? 0 : undefined
+  optics.zoom = 3
+  optics.held = 0
+  optics.check = false
+  optics.aim = true
+  el('morseStart').hidden = true
+  el('starMode').setAttribute('aria-pressed', String(active))
+  label('starMode', active ? 'Zum Meer · N' : 'Sterne · N')
+  label('horizon', active ? 'Stern · G' : 'Horizont · G')
+  label('magnify', '3×')
+  label('sighting', '')
+}
+el('starMode').onclick = () => starMode(optics?.star === undefined)
 function lowerGlasses() {
   if (!optics) return
   closeMessage()
+  if (optics.star !== undefined) starMode(false)
   optics = undefined
   keys.clear()
   el('instruments').classList.remove('scanning')
@@ -1399,6 +1425,7 @@ window.addEventListener('keydown', (e) => {
         if (!e.repeat && e.code === 'Digit2') message.enter('-')
         return
       }
+      if (e.code === 'KeyN' && !e.repeat) return el('starMode').click()
       if (e.code === 'KeyK' && !e.repeat) return el('morseStart').click()
       if (e.code === 'Escape' && !e.repeat) return lowerGlasses()
       if (e.code === 'KeyG' && !e.repeat) return el('horizon').click()
@@ -1658,6 +1685,7 @@ function controller() {
   if (pad.hit(5)) return toggleGlasses()
   if (optics) {
     if (pad.hit(1)) lowerGlasses()
+    else if (pad.hit(4)) el('starMode').click()
     else if (pad.hit(0)) optics.aim = true
     else if (pad.hit(2)) el('magnify').click()
     else if (pad.hit(3) && !el('morseStart').hidden) el('morseStart').click()
@@ -1907,6 +1935,42 @@ function frame(now: number) {
 }
 
 function updateSighting(scope: NonNullable<typeof optics>, dt: number) {
+  if (scope.star !== undefined) {
+    if (scope.star === starCount) return
+    if (scope.check && scope.aligned) {
+      scope.star++
+      scope.check = false
+      scope.held = 0
+      if (scope.star === starCount) {
+        game.remember('kite')
+        scope.aim = true
+        scope.zoom = 3
+        label('magnify', '3×')
+        label('sighting', 'Linas Papierdrachen · Im Logbuch')
+        return
+      }
+      scope.aligned = false
+    } else if (scope.check) {
+      label('sighting', 'Sicht versperrt · Standort wechseln')
+      scope.held = -1
+      scope.check = false
+      return
+    }
+    if (!scope.aligned) scope.held = 0
+    else if (scope.held < 0) return
+    else scope.held += dt
+    scope.check = scope.held >= 0.75
+    label(
+      'sighting',
+      scope.star +
+        1 +
+        ' / ' +
+        starCount +
+        ' · ' +
+        (scope.aligned ? 'Ruhig halten …' : 'Goldenen Ring anvisieren'),
+    )
+    return
+  }
   if (scope.check) {
     if (scope.aligned) {
       game.remember('steamer')

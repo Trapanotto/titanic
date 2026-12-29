@@ -135,6 +135,7 @@ export const memories = {
   deck: 'Das Bootsdeck erreicht',
   rowed: 'Gemeinsam vom Schiff weggerudert',
   sos: 'Mit der Handlampe SOS zum unbekannten Dampfer gesendet',
+  kite: 'Linas Papierdrachen aus fünf Sternen nachgezeichnet',
   steamer: 'Im Fernglas die Lichter eines unbekannten Dampfers entdeckt',
   signal: 'Eine weiße Notrakete beobachtet',
   muster: 'Die Gruppe am Sammelpunkt angemeldet',
