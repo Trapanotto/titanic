@@ -477,3 +477,17 @@ footer {
     top: 110px;
   }
 }
+#memories {
+  padding: 0;
+  list-style: none;
+}
+#memories li {
+  display: grid;
+  grid-template-columns: 4em 1fr;
+  padding: 7px 0;
+  border-bottom: var(--line);
+}
+#memories time {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}

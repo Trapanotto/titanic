@@ -69,7 +69,19 @@ export function clear(x: number, z: number, t: number) {
   }
   return width < 9.18 && !(width < 2.55 && z < -20.1)
 }
+export const memories = {
+  start: 'In der Kabine aufgewacht',
+  jacket: 'Schwimmweste angelegt',
+  letter: 'Claras Brief eingesteckt',
+  bell: 'Die Nachbarn mit der Glocke gewarnt',
+  muster: 'Die Gruppe am Sammelpunkt angemeldet',
+  delivery: 'Den Brief dem Steward anvertraut',
+  port: 'An Backbord ins Rettungsboot gestiegen',
+  starboard: 'An Steuerbord ins Rettungsboot gestiegen',
+}
+export type Memory = { at: number; key: keyof typeof memories }
 export class Night {
+  journal: Memory[] = []
   minutes = 0
   signalAge = Infinity
   get canWatchSignal() {
@@ -88,6 +100,10 @@ export class Night {
   constructor(duration = 10, late = false) {
     this.duration = duration
     if (late) this.minutes = 130
+    this.remember('start')
+  }
+  remember(key: Memory['key']) {
+    if (!this.journal.some((entry) => entry.key === key)) this.journal.push({ at: this.minutes, key })
   }
   get event() {
     return events.findLast((e) => e.at <= this.minutes)!
@@ -205,11 +221,24 @@ export class Night {
   }
   act() {
     if (!this.target.action || this.ended) return
-    if (!this.jacket) this.jacket = true
-    else if (this.letter === 'desk') this.letter = 'carried'
-    else if (this.player.z > -1.2) this.bell = true
-    else if (!this.mustered) this.mustered = true
-    else if (this.letter === 'carried') this.letter = 'delivered'
-    else this.aboard = this.boat
+    if (!this.jacket) {
+      this.jacket = true
+      this.remember('jacket')
+    } else if (this.letter === 'desk') {
+      this.letter = 'carried'
+      this.remember('letter')
+    } else if (this.player.z > -1.2) {
+      this.bell = true
+      this.remember('bell')
+    } else if (!this.mustered) {
+      this.mustered = true
+      this.remember('muster')
+    } else if (this.letter === 'carried') {
+      this.letter = 'delivered'
+      this.remember('delivery')
+    } else {
+      this.aboard = this.boat
+      this.remember(this.aboard === 0 ? 'port' : 'starboard')
+    }
   }
 }

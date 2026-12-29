@@ -1,7 +1,7 @@
 import { nightSave, restoreNight } from './nightSave.ts'
 import { nightMap } from './nightMap.ts'
 import { clipUrl } from './clips.ts'
-import { Night, area, clamp, clock, events, launches } from './night.ts'
+import { Night, area, clamp, clock, events, launches, memories } from './night.ts'
 import { nightScene } from './nightScene.ts'
 import { readLocal, saveLocal } from './preferences.ts'
 
@@ -153,6 +153,18 @@ function pause() {
   el('resume').hidden = !!game.ended
   el('options').hidden = el('controls').hidden = !!game.ended
   el('summary').hidden = false
+  const journal = el('journal') as HTMLDetailsElement
+  journal.hidden = !game.journal.length
+  journal.open = !!game.ended
+  el('memories').replaceChildren(
+    ...game.journal.map(({ at, key }) => {
+      const row = document.createElement('li')
+      const time = document.createElement('time')
+      time.textContent = clock(at)
+      row.append(time, memories[key])
+      return row
+    }),
+  )
   const log = el('summary')
   const check = (done: boolean, label: string) => (done ? '✓ ' : '– ') + label
   log.innerHTML =

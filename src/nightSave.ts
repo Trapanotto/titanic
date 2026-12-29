@@ -1,5 +1,5 @@
 import { signalDuration } from './signalTiming.ts'
-import { clear, launches, Night, signalTimes } from './night.ts'
+import { clear, launches, memories, Night, signalTimes } from './night.ts'
 
 type View = { yaw: number; pitch: number; lantern: boolean }
 export function nightSave(game: Night, view: View) {
@@ -17,6 +17,7 @@ export function nightSave(game: Night, view: View) {
   } = game
   return {
     version: 1,
+    journal: game.journal.map(({ at, key }) => ({ at, key })),
     signalAge: game.signalAge < signalDuration ? game.signalAge : null,
     letter,
     postscript,
@@ -37,6 +38,7 @@ export function restoreNight(raw: unknown) {
   if (!raw || typeof raw !== 'object') return
   const {
     version,
+    journal,
     signalAge,
     letter = 'off',
     postscript = 'none',
@@ -89,6 +91,16 @@ export function restoreNight(raw: unknown) {
     mustered,
     aboard,
   })
+  // Old checkpoints have no record of when actions happened.
+  if (journal !== undefined || minutes > 0) game.journal = []
+  if (Array.isArray(journal) && journal.length <= Object.keys(memories).length) {
+    for (const entry of journal) {
+      if (!entry || typeof entry.key !== 'string' || !Object.hasOwn(memories, entry.key)) continue
+      const { at, key } = entry
+      if (!Number.isFinite(at) || at < (game.journal.at(-1)?.at ?? 0) || at > minutes) continue
+      if (!game.journal.some((item) => item.key === key)) game.journal.push({ at, key })
+    }
+  }
   game.advanceTo(minutes)
   if (game.ended) return
   game.signalAge =

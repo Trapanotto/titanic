@@ -70,3 +70,25 @@ test('Letter states round-trip, older saves start without a mission and malforme
     assert.equal(restoreNight({ ...snapshot, ...change }), undefined)
   }
 })
+
+test('Personal journal keeps ship times over midnight and survives a checkpoint', () => {
+  const n = new Night()
+  n.advanceTo(19)
+  n.act()
+  n.act()
+  const save = nightSave(n, view)
+  n.advanceTo(21)
+  n.player = { x: 1, z: 2 }
+  n.act()
+  assert.deepEqual(n.journal, [
+    { key: 'start', at: 0 },
+    { key: 'jacket', at: 19 },
+    { key: 'bell', at: 21 },
+  ])
+  assert.equal(save.journal.length, 2)
+  save.journal.push(null, { key: 'constructor', at: 19 }, { key: 'bell', at: 60 })
+  assert.deepEqual(restoreNight(save).game.journal, n.journal.slice(0, 2))
+  delete save.journal
+  assert.deepEqual(restoreNight(save).game.journal, [])
+  assert.deepEqual(new Night(10, true).journal, [{ key: 'start', at: 130 }])
+})
