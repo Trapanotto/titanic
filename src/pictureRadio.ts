@@ -16,6 +16,8 @@ const messages = [
 ]
 const printed = (code: string) => code.replaceAll('.', '•').replaceAll('-', '━')
 
+const spoken = (code: string) => [...code].map((m) => (m === '.' ? 'kurz' : 'lang')).join(' ')
+
 export function pictureRadio(open: HTMLElement) {
   const panel = document.querySelector<HTMLDialogElement>('#radio')!
   const keys = panel.querySelector<HTMLElement>('#radioKeys')!
@@ -23,6 +25,12 @@ export function pictureRadio(open: HTMLElement) {
   const status = panel.querySelector<HTMLElement>('#radioStatus')!
   const repeat = panel.querySelector<HTMLButtonElement>('#repeatSignal')!
   const next = panel.querySelector<HTMLButtonElement>('#nextSignal')!
+  const ear = panel.querySelector<HTMLButtonElement>('#ear')!
+  const quiet = panel.querySelector<HTMLButtonElement>('#quiet')!
+  let listening = false
+  let muted = false
+  let firstTry = 0
+  let mistaken = false
   let round = 0
   let decoded = ''
   let audio: AudioContext | undefined
@@ -34,9 +42,13 @@ export function pictureRadio(open: HTMLElement) {
   }
   function play() {
     silence()
+    if (muted) return
     try {
       audio ??= new AudioContext()
-      void audio.resume().catch(silence)
+      const context = audio
+      void context.resume().catch(() => {
+        if (audio === context) fallback()
+      })
       const gain = audio.createGain()
       gain.connect(audio.destination)
       tone = audio.createOscillator()
@@ -56,14 +68,25 @@ export function pictureRadio(open: HTMLElement) {
       }
       tone.stop(start)
     } catch {
-      silence() // The printed signal remains playable without Web Audio.
+      fallback()
     }
+  }
+  function fallback() {
+    silence()
+    listening = false
+    muted = true
+    show()
+    status.textContent = 'Ton nicht verfügbar. Lies die Zeichen auf dem Streifen.'
   }
   function show() {
     const [word, result] = messages[round]
     const complete = decoded === word
     panel.querySelector('h2')!.textContent = 'Funkdienst · ' + (round + 1) + ' / 3'
-    repeat.hidden = complete
+    ear.setAttribute('aria-pressed', String(listening))
+    quiet.setAttribute('aria-pressed', String(muted))
+    ear.disabled = complete
+    quiet.disabled = complete
+    repeat.hidden = complete || muted
     next.hidden = !complete
     next.textContent = round === messages.length - 1 ? 'Noch mal' : 'Weiter'
     for (const key of keys.querySelectorAll('button')) key.disabled = complete
@@ -71,35 +94,50 @@ export function pictureRadio(open: HTMLElement) {
       silence()
       tape.textContent = decoded
       tape.removeAttribute('aria-label')
-      status.textContent = result
+      status.textContent =
+        result + (round === messages.length - 1 ? ' ' + firstTry + ' von 9 Zeichen auf Anhieb erkannt.' : '')
       next.focus()
       return
     }
     const code = codes[word[decoded.length]]
-    tape.textContent = decoded.padEnd(word.length, '_') + '  ' + printed(code)
-    tape.setAttribute(
-      'aria-label',
-      decoded + ' ' + [...code].map((m) => (m === '.' ? 'kurz' : 'lang')).join(' '),
-    )
-    status.textContent = 'Welcher Buchstabe passt zum Signal? Vergleiche Punkte und Striche.'
+    tape.textContent = decoded.padEnd(word.length, '_') + '  ' + (listening ? '?' : printed(code))
+    tape.setAttribute('aria-label', decoded + ' ' + (listening ? 'Signal anhören' : spoken(code)))
+    status.textContent = listening
+      ? 'Erkennst du den Buchstaben am Klang? Schalte „Nur hören“ aus, um die Zeichen zu sehen.'
+      : 'Welcher Buchstabe passt zum Signal? Vergleiche Punkte und Striche.'
     play()
   }
   for (const letter of Object.keys(codes)) {
     const key = document.createElement('button')
     key.textContent = letter + ' ' + printed(codes[letter])
+    key.setAttribute('aria-label', letter + ' · ' + spoken(codes[letter]))
     key.onclick = () => {
       if (letter !== messages[round][0][decoded.length]) {
+        mistaken = true
         status.textContent = letter + ' passt nicht. Ein Punkt klingt kurz, ein Strich dreimal so lang.'
         return
       }
+      if (!mistaken) firstTry++
+      mistaken = false
       decoded += letter
       show()
     }
     keys.append(key)
   }
+  ear.onclick = () => {
+    listening = !listening
+    muted = false
+    show()
+  }
+  quiet.onclick = () => {
+    muted = !muted
+    listening = false
+    show()
+  }
   repeat.onclick = play
   next.onclick = () => {
     round = (round + 1) % messages.length
+    if (!round) firstTry = 0
     decoded = ''
     show()
     keys.querySelector('button')!.focus()
@@ -109,6 +147,7 @@ export function pictureRadio(open: HTMLElement) {
     show()
   }
   panel.onclose = () => {
+    if (panel.open) return
     silence()
     void audio?.close().catch(() => {})
     audio = undefined
