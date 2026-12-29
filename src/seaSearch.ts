@@ -26,7 +26,7 @@ export function seaSearch(open: HTMLButtonElement) {
     const bearing = seaBearing(route)
     if (!bearing) return
     dialog.querySelector('#seaStory')!.textContent = signalCaption(bearing)
-    signal.play(bearing.dx, bearing.distance)
+    signal.play(bearing)
   }
   dialog.onclose = signal.close
   document.addEventListener('visibilitychange', () => {
@@ -35,6 +35,7 @@ export function seaSearch(open: HTMLButtonElement) {
   const storageKey = 'titanic.seaSearch.v1'
   let route = seaRoute([])
   try {
+    fog = sessionStorage.getItem(storageKey + '.fog') === 'on'
     const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]')
     if (Array.isArray(saved)) route = seaRoute(saved)
   } catch {
@@ -42,6 +43,7 @@ export function seaSearch(open: HTMLButtonElement) {
   }
   const coordinate = (i: number) => String.fromCharCode(65 + (i % columns)) + (1 + Math.floor(i / columns))
   hint.onclick = () => {
+    signal.stop()
     const advice = seaHint(route)
     const story = dialog.querySelector('#seaStory')!
     if (!advice) {
@@ -75,6 +77,7 @@ export function seaSearch(open: HTMLButtonElement) {
     const { left, arrived, rescued, path } = route
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(path))
+      sessionStorage.setItem(storageKey + '.fog', fog ? 'on' : 'off')
     } catch {
       // Keep in-memory undo available.
     }
@@ -106,7 +109,9 @@ export function seaSearch(open: HTMLButtonElement) {
                 ? 'Lausche erneut.'
                 : 'Weitere Lichter blinken im Eis.')
           : fog
-            ? 'Im Nebel siehst du nur nahe Lichter. „Lauschen“ zeigt die Richtung zum nächsten Signal.'
+            ? rescued === 3
+              ? 'Alle sind im Boot. Lausche dem Nebelhorn des Schiffs.'
+              : 'Im Nebel siehst du nur nahe Lichter. „Lauschen“ zeigt die Richtung zum nächsten Signal.'
             : 'Rette möglichst viele Menschen und erreiche das Schiff, bevor deine Kraft nachlässt.'
     tiles.forEach((tile, i) => {
       const actual = route.kind(i)

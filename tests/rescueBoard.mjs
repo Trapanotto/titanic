@@ -11,6 +11,20 @@ try {
   })
   page.setDefaultTimeout(6000)
   const files = []
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript(() => {
+    const create = AudioContext.prototype.createStereoPanner
+    const oscillator = AudioContext.prototype.createOscillator
+    AudioContext.prototype.createStereoPanner = function () {
+      window.lastPan = create.call(this)
+      return window.lastPan
+    }
+    AudioContext.prototype.createOscillator = function () {
+      window.lastSignal = oscillator.call(this)
+      return window.lastSignal
+    }
+  })
   page.on('request', (r) => files.push(r.url()))
   const base = process.env.URL || 'http://127.0.0.1:4188/'
   await page.goto(base)
@@ -44,6 +58,12 @@ try {
   for (let i = 0; i < 7; i++) await page.tap(i < 4 ? '#rush' : '#act')
   assert.match(await page.innerText('#story'), /Boot.*Nora.*Brief/)
   await page.tap('#launchSearch')
+  assert.equal(await page.locator('#sea [data-kind=light]').count(), 3)
+  await page.tap('#seaFog')
+  assert.equal(await page.locator('#sea [data-kind=light]').count(), 0)
+  await page.tap('#seaListen')
+  assert.match(await page.innerText('#seaStory'), /4 nach oben/)
+  assert.equal(await page.evaluate(() => window.lastPan.pan.value), 0)
   for (const [width, height] of [
     [320, 568],
     [568, 320],
@@ -60,7 +80,12 @@ try {
       String(width),
     )
   }
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp')
+  assert.equal(await page.locator('#sea [data-kind=light]').count(), 1)
+  await page.keyboard.press('ArrowUp')
+  await page.tap('#seaListen')
+  assert.match(await page.innerText('#seaStory'), /3 nach rechts/)
+  assert.ok(await page.evaluate(() => window.lastPan.pan.value > 0.8 && window.lastSignal.type === 'sine'))
   assert.match(await page.innerText('#seaStats'), /^13 .*1 \/ 3/)
   await page.tap('#seaReset')
   await page.tap('#seaHint')
@@ -70,9 +95,15 @@ try {
   await page.reload()
   await page.tap('#launchSearch')
   assert.match(await page.innerText('#seaStats'), /^16 /)
+  assert.equal(await page.getAttribute('#seaFog', 'aria-pressed'), 'true')
   await page.tap('#seaReset')
   for (const index of [18, 12, 6, 0, 1, 2, 8, 14, 15, 21, 15, 16, 17, 11, 5]) {
     await page.locator('#sea button').nth(index).tap()
+    if (index === 17) {
+      await page.tap('#seaListen')
+      assert.match(await page.innerText('#seaStory'), /Nebelhorn.*2 nach oben/)
+      assert.equal(await page.evaluate(() => window.lastSignal.type), 'triangle')
+    }
   }
   assert.match(await page.innerText('#seaStory'), /Alle drei/)
   await page.tap('#seaUndo')
@@ -95,6 +126,7 @@ try {
   await page.tap('#act')
   assert.equal(await page.innerText('#story'), 'Du bist im Boot.')
   assert.ok(!files.some((path) => /assets\/(nightScene|rockets|voyage|main)-/.test(path)))
+  assert.deepEqual(errors, [])
   console.log('Mobile map game, full rescue, failure and short route without 3D OK')
 } finally {
   await browser.close()
