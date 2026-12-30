@@ -308,7 +308,7 @@ export async function init(
   report?.(45, lazyRooms && !onTitle && !haste.film ? 'Innenbeleuchtung' : 'Schiff und Decks')
   if (report) await new Promise(requestAnimationFrame)
   const waves = splash(scene),
-    water = atmosphere(scene, panorama),
+    water = atmosphere(scene, panorama, lazyRooms),
     fx = effects(scene),
     ship = group(scene),
     board = new T.Group(),
@@ -317,6 +317,7 @@ export async function init(
   let exterior: ReturnType<typeof buildExterior> | undefined
   function ensureExterior() {
     if (!exterior) {
+      water.prepareSea()
       probes.paint(panorama, daylight, lazyRooms && !high)
       exterior = buildExterior(scene, ship, board, shipTicks, camera)
     }

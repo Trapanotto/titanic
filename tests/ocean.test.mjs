@@ -48,3 +48,23 @@ test('Swimmer follows day and night wave elevations on either side', () => {
       }
     }
 })
+
+test('indoor starts keep window reflections but wait for the exterior to build the sea once', () => {
+  const ocean = atmosphere(new T.Scene(), new T.Texture(), true)
+  const { sea } = ocean
+  assert.equal(sea.visible, false)
+  assert.equal(sea.geometry.index, null)
+  assert.equal(sea.children.length, 0)
+  const normals = sea.material.uniforms.normalSampler.value
+  assert.ok(normals.isTexture)
+  ocean.update(9, false, 0)
+  ocean.prepareSea()
+  const grid = sea.geometry
+  assert.ok(grid.index.count > 0)
+  const spray = sea.getObjectByName('Bow spray')
+  assert.equal(spray.material.uniforms.time.value, 9)
+  ocean.prepareSea()
+  assert.equal(sea.geometry, grid)
+  assert.equal(sea.children.length, 1)
+  assert.equal(sea.material.uniforms.normalSampler.value, normals)
+})

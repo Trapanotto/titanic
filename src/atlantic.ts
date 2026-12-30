@@ -104,7 +104,7 @@ function ripples() {
   t.generateMipmaps = t.needsUpdate = true
   return t
 }
-export function atmosphere(scene: T.Scene, panorama: T.Texture) {
+export function atmosphere(scene: T.Scene, panorama: T.Texture, lazy = false) {
   const shared = {
     twilight: { value: 0 },
     marine: { value: panorama },
@@ -129,7 +129,7 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   // A phone shows the sea on a few centimetres of glass.
   const compact = onPhone()
   const fine = compact ? 0.5 : 1
-  const sea = new Water(oceanGrid(compact), {
+  const sea = new Water(new T.BufferGeometry(), {
     textureWidth: 1280 * fine,
     textureHeight: 768 * fine,
     waterNormals: ripples(),
@@ -179,11 +179,20 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
     if (!onDeck) reflect.apply(this, args)
   }
   sea.rotation.x = -half
-  sea.add(bowSpray(u))
+  // Cabin glass uses the water normals immediately. The surface and spray
+  // only need geometry when the exterior first comes into view.
+  function prepareSea() {
+    if (sea.geometry.index) return
+    sea.geometry = oceanGrid(compact)
+    sea.add(bowSpray(u))
+  }
+  if (!lazy) prepareSea()
+  else sea.visible = false
   scene.add(sky, sea)
   const fog = (scene.fog = new T.FogExp2(0xaccddd))
   return {
     sea,
+    prepareSea,
     // Draws the mirror image before the picture instead of in the middle of it.
     // Nested, it would hold lights of its own, and three.js would look up the
     // program of every material again, twice per picture.
