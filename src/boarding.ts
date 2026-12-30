@@ -1,6 +1,6 @@
 import { preloadDesktopTextures } from './preloadTextures.ts'
 import { limitedHardware } from './renderLimits.ts'
-import { markWalk, recoveryOnLoad } from './mobileRecovery.ts'
+import { entersScene, markWalk, recoveryOnLoad } from './mobileRecovery.ts'
 import './travel.css'
 import './life.css'
 import './backup.css'
@@ -40,7 +40,7 @@ function choose(event: MouseEvent) {
     document.getElementById('progress')!.removeAttribute('value')
     document.getElementById('percent')!.hidden = true
     // iOS can discard the page while parsing the main module itself.
-    if (mobile && action === 'tour') markWalk(true)
+    if (mobile && entersScene(action)) markWalk(true)
     startTourCode()
   }
 }

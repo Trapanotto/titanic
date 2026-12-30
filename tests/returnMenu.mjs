@@ -74,14 +74,51 @@ try {
       performance.getEntriesByType('resource').reduce((sum, e) => sum + e.encodedBodySize, 0),
     ),
   )
-  await p.click('#continue')
-  await p.waitForSelector('#hud:visible')
+  const movie = process.argv.includes('--movie')
+  const button = movie ? '#home [data-action=movie]' : '#continue'
+  if (phone) {
+    // Simulate a reload before main.ts has even evaluated.
+    const main = '**/assets/main-*.js'
+    await p.route(main, () => {})
+    const started = p.waitForRequest(main)
+    await p.click(button)
+    await started
+    await p.unroute(main)
+    await p.reload()
+    await p.waitForSelector('#continue:visible')
+    assert.match(await p.innerText('#home [data-action=tour]'), /Sparmodus/)
+    files.length = 0
+  }
+  // The initial textures must not wait for renderer completion.
+  let release
+  const held = new Promise((resolve) => (release = resolve))
+  await p.route('**/assets/voyage-*.js', async (route) => {
+    await held
+    await route.continue()
+  })
+  const sky = p.waitForRequest(phone ? '**/mobile/sky.webp' : '**/sky-small.webp', { timeout: 15000 })
+  try {
+    await p.click(button)
+    await sky
+  } finally {
+    release()
+  }
+  await p.waitForSelector(movie ? '#cinema:visible' : '#hud:visible')
   await p.waitForSelector('#fitting.show', { state: 'hidden' })
   await p.waitForFunction(() => !sessionStorage.getItem('titanic.1912.startingWalk'))
-  assert.equal(await p.innerText('#location'), 'Marconi-Funkraum')
+  if (!movie) assert.equal(await p.innerText('#location'), 'Marconi-Funkraum')
+  const textures = files.filter((url) =>
+    /\/(atelier|yard|trims|cabinet|backs|cast|coats|portraits)\.webp$/.test(url),
+  )
+  assert.equal(textures.length, 8)
+  assert.equal(new Set(textures).size, 8)
+  assert.equal(files.filter((url) => url.endsWith(phone ? '/mobile/sky.webp' : '/sky-small.webp')).length, 1)
   assert.ok(!files.some((url) => url.endsWith('.mp3')))
   assert.deepEqual(errors, [])
-  console.log('Resumed in the radio room with sound off')
+  console.log(
+    movie ? 'Film with sound off' : 'Resumed in the radio room with sound off',
+    '9 unique initial textures',
+  )
 } finally {
   await browser.close()
 }

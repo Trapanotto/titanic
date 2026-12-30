@@ -1,6 +1,12 @@
 // A killed tab cannot run an error handler. Leave a short-lived marker until
 // the first walk has rendered, and never restart the walk automatically.
 const key = 'titanic.1912.startingWalk'
+// Only these menu choices enter the walk or film directly. Settings and
+// help must neither start texture transfers nor mark the visit as interrupted.
+export function entersScene(action?: string) {
+  return action === 'tour' || action === 'continue' || action === 'movie'
+}
+
 export function interruptedWalk() {
   try {
     const age = Date.now() - Number(sessionStorage.getItem(key))
