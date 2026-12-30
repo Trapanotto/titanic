@@ -1,5 +1,6 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
+const slow = process.argv.includes('--slow')
 const browser = await chromium.launch({ channel: 'msedge' })
 try {
   for (const phone of process.argv.includes('--laptop') ? [false] : [false, true]) {
@@ -16,14 +17,14 @@ try {
     p.on('pageerror', (e) => errors.push(e.message))
     const urls = []
     p.on('request', (r) => urls.push(r.url()))
-    p.setDefaultTimeout(90000)
-    if (process.argv.includes('--throttle')) {
+    p.setDefaultTimeout(slow ? 160000 : 90000)
+    if (slow || process.argv.includes('--throttle')) {
       const client = await p.context().newCDPSession(p)
       await client.send('Network.enable')
       await client.send('Network.emulateNetworkConditions', {
         offline: false,
         latency: 80,
-        downloadThroughput: 625000,
+        downloadThroughput: slow ? 125000 : 625000,
         uploadThroughput: 200000,
       })
     }
@@ -64,7 +65,8 @@ try {
         window.walkStart = performance.now()
       })
       await p.click('#home [data-action=tour]')
-      await p.waitForSelector('#hud:visible')
+      await p.waitForSelector('#hud:visible, #err:visible')
+      if (await p.locator('#err').isVisible()) assert.fail(await p.innerText('#err'))
       await p.waitForSelector('#fitting.show', { state: 'hidden' })
       await p.waitForFunction(() => window.firstOnscreen && document.querySelector('#busy').hidden)
       console.log(

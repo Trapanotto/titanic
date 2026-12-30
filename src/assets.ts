@@ -11,6 +11,7 @@ const sizes = {
   'mobile/trims.webp': 200822,
   'mobile/yard.webp': 83454,
 
+  'sky-small.webp': 1263606,
   'atelier.webp': 831208,
   'yard.webp': 568354,
   'cast.webp': 216990,
@@ -24,7 +25,6 @@ const sizes = {
   'emigrant.jpg': 142952,
   'landscape.jpg': 128698,
   'sky.webp': 4791918,
-  'sky-small.webp': 1263606,
   'heads/skin0.webp': 103278,
   'heads/relief0.webp': 61564,
   'heads/skin1.webp': 108748,
@@ -66,10 +66,15 @@ export const deltaHead = (name: File) => name in deltas
 export const onPhone = () =>
   typeof matchMedia !== 'undefined' && matchMedia('(hover: none) and (pointer: coarse)').matches
 
-// Start the compact texture requests alongside the 3D code, only once a
-// visitor actually requests a ship view. asset() shares the in-flight promises.
-export function requestMobileTextures() {
-  for (const name of Object.keys(sizes) as File[]) if (name.startsWith('mobile/')) void asset(name)
+function textureGroup(name: File) {
+  if (name.startsWith('mobile/')) return 'mobile'
+  if (name.endsWith('.webp') && !name.includes('/') && name !== 'sky.webp') return 'desktop'
+}
+
+// Share the requests with the decoders even when a browser cannot cache
+// preload links. The full outdoor sky and optional portraits come later.
+export function requestTextures(group: 'mobile' | 'desktop') {
+  for (const name of Object.keys(sizes) as File[]) if (textureGroup(name) === group) void asset(name)
 }
 
 const pending = new Map<File, Promise<Blob>>()
@@ -119,18 +124,18 @@ async function download(name: File) {
     else active--
   }
 }
-// A mobile texture can still be waiting for a connection while its siblings
+// A ship texture can still be waiting for a connection while its siblings
 // are streaming. Only extend the wait before its first byte, never mid-file.
-let lastMobileByte = -Infinity
+const lastTextureByte = { mobile: -Infinity, desktop: -Infinity }
 async function timedDownload(name: File) {
   const stop = new AbortController()
-  const mobile = name.startsWith('mobile/')
-  let waiting = mobile
+  const group = textureGroup(name)
+  let waiting = true
   let last = performance.now()
   const alive = () => {
     last = performance.now()
     waiting = false
-    if (mobile) lastMobileByte = last
+    if (group) lastTextureByte[group] = last
   }
   // Check the deadline when it expires instead of replacing a timer per chunk.
   let clock: ReturnType<typeof setTimeout>
@@ -138,7 +143,7 @@ async function timedDownload(name: File) {
     const now = performance.now()
     const remaining = last + patience - now
     if (remaining > 0) clock = setTimeout(check, remaining)
-    else if (waiting && now - lastMobileByte < 2000) clock = setTimeout(check, 2000)
+    else if (waiting && group && now - lastTextureByte[group] < 2000) clock = setTimeout(check, 2000)
     else stop.abort()
   }
   clock = setTimeout(check, patience)

@@ -62,7 +62,7 @@ import { decks, places, place, adjacent } from './catalog.ts'
 import { duration } from './sequence.ts'
 import type { init } from './voyage.ts'
 import { audio } from './shipAudio.ts'
-import { onPhone, requestMobileTextures } from './assets.ts'
+import { onPhone, requestTextures } from './assets.ts'
 import { doorkeeper } from './doorkeeper.ts'
 import { touchControls, touchHelp } from './touch.ts'
 import { graphicsTime, weakGraphics } from './strength.ts'
@@ -1040,7 +1040,7 @@ async function loadShip() {
     starting = loadVoyage().then(({ init }) =>
       init(canvas, () => back(true), progress, initialQuality, title, haste),
     )
-    if (mobile) requestMobileTextures()
+    if (mobile) requestTextures('mobile')
   }
   try {
     const ready = await starting
