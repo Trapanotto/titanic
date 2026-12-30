@@ -1,3 +1,4 @@
+import { preloadDesktopTextures } from './preloadTextures.ts'
 import { limitedHardware } from './renderLimits.ts'
 import { recoveryMode } from './mobileRecovery.ts'
 import './travel.css'
@@ -72,10 +73,7 @@ function refreshQuickGames() {
 }
 const mobile = matchMedia('(hover: none) and (pointer: coarse)').matches
 const staticCover = mobile || limitedHardware()
-if (!staticCover) {
-  const textures = document.querySelector<HTMLTemplateElement>('#coverTextures')!
-  document.head.append(textures.content.cloneNode(true))
-}
+if (!staticCover) preloadDesktopTextures()
 if (mobile) {
   if (recoveryMode()) {
     home.querySelector('[data-action="tour"]')!.textContent = 'Rundgang · Sparmodus'

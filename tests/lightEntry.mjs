@@ -77,6 +77,14 @@ try {
       )
       assert.match(await p.innerText('#location'), /Freitreppe/)
       if (!phone) {
+        const desktop = await p.evaluate(() =>
+          Array.from(document.querySelector('#coverTextures').content.querySelectorAll('link'), (link) =>
+            new URL(link.getAttribute('href'), location.href).href,
+          ),
+        )
+        assert.equal(desktop.length, 9)
+        for (const file of desktop) assert.equal(urls.filter((url) => url === file).length, 1, file)
+        assert.ok(!urls.some((url) => url.includes('/mobile/')))
         await p.keyboard.press('f')
         await p.waitForSelector('#hud.outside')
         await p.waitForSelector('#fitting.show', { state: 'hidden' })
