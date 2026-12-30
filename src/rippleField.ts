@@ -16,19 +16,25 @@ export function rippleField() {
     for (let i = 0; i < n; i++) slope[i] = Math.cos((i * 2 * Math.PI) / n + phase) / length
     return { a, b, slope }
   })
-  for (let v = 0; v < n; v++)
-    for (let u = 0; u < n; u++) {
-      let x = 0,
-        z = 0
-      for (const { a, b, slope } of waves) {
+  // Accumulate one row at a time, visiting each wave only once per row.
+  const x = new Float64Array(n),
+    z = new Float64Array(n)
+  for (let v = 0; v < n; v++) {
+    x.fill(0)
+    z.fill(0)
+    for (const { a, b, slope } of waves) {
+      for (let u = 0; u < n; u++) {
         const d = slope[(u * a + v * b) & (n - 1)]
-        x += a * d
-        z += b * d
+        x[u] += a * d
+        z[u] += b * d
       }
-      const at = (v * n + u) * 4
-      data[at] = clamp(128 + 7 * x, 0, 255)
-      data[at + 1] = clamp(128 + 10 * z, 0, 255)
     }
+    for (let u = 0; u < n; u++) {
+      const at = (v * n + u) * 4
+      data[at] = clamp(128 + 7 * x[u], 0, 255)
+      data[at + 1] = clamp(128 + 10 * z[u], 0, 255)
+    }
+  }
   // Wrapped Worley cell walls in A make the wake filamentary at short range.
   // R/G remain the paired slope field. B also feeds the contact foam in the film.
   // Cells of one size would show as a net of scales. Three sizes of them are bent
@@ -96,11 +102,40 @@ export function rippleField() {
       veil[i + j * n] = rim + 1e-4 * rand()
     }
   // Keep the share of dense and open water that the foam elsewhere counts on.
-  const order = Uint32Array.from(veil.keys()).sort((a, b) => veil[a] - veil[b])
+  const order = foamOrder(veil)
   order.forEach((at, rank) => {
     const rim = (rank / order.length) ** 3
     data[at * 4 + 2] = Math.round(219 + rim * 35)
     data[at * 4 + 3] = Math.round(33 + rim * 184 + rand() * 37)
   })
   return data
+}
+
+// All foam values are finite and nonnegative, so their float bits sort in
+// numeric order. Four stable byte passes preserve the order of equal values.
+// The 256 × 256 tile fits exactly in 16-bit indices.
+function foamOrder(veil: Float32Array) {
+  const bits = new Uint32Array(veil.buffer)
+  const counts = new Uint32Array(256)
+  let order = new Uint16Array(bits.length),
+    next = new Uint16Array(bits.length)
+  for (let i = 0; i < order.length; i++) order[i] = i
+  for (let shift = 0; shift < 32; shift += 8) {
+    counts.fill(0)
+    for (let i = 0; i < bits.length; i++) counts[(bits[i] >>> shift) & 255]++
+    let start = 0
+    for (let i = 0; i < counts.length; i++) {
+      const size = counts[i]
+      counts[i] = start
+      start += size
+    }
+    for (let i = 0; i < order.length; i++) {
+      const at = order[i]
+      next[counts[(bits[at] >>> shift) & 255]++] = at
+    }
+    const swap = order
+    order = next
+    next = swap
+  }
+  return order
 }
