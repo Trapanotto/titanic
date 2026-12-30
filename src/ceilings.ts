@@ -7,10 +7,6 @@ import { boarded, panelled, plaster, strapwork } from './relief.ts'
 // and carries the light its lamps throw upwards as a small light map: dozens of
 // soft pools for the price of one texture.
 type Relief = ReturnType<typeof plaster>
-let drawn: Relief | undefined
-export async function drawAhead() {
-  drawn = await aside<Relief>('strapwork')
-}
 function textures({ paint, normals }: Relief) {
   const n = Math.sqrt(paint.length / 4)
   return [paint, normals].map((data, i) => {
@@ -27,6 +23,14 @@ function textures({ paint, normals }: Relief) {
   })
 }
 const reliefs = new Map<string, T.DataTexture[]>()
+let drawing: Promise<void> | undefined
+export function drawAhead() {
+  if (reliefs.has('strapwork')) return
+  return (drawing ??= aside<Relief>('strapwork').then((result) => {
+    // An immediate jump may already have made the same relief synchronously.
+    if (result && !reliefs.has('strapwork')) reliefs.set('strapwork', textures(result))
+  }))
+}
 
 export type Lamps = { at: [x: number, z: number][]; drop?: number; power?: number; base?: number }
 // Irradiance on the ceiling. `base` is what tablecloths, walls and floor send
@@ -85,7 +89,7 @@ export function plasterCeiling(
     reliefs.set(
       drawing,
       kind === 'strapwork'
-        ? textures(drawn ?? strapwork())
+        ? textures(strapwork())
         : kind === 'panels'
           ? textures(plaster(panelled(fw, fd), 512, fw, fd, 0.02))
           : textures(plaster(boarded, 256, 0.16, 0.16, 0.006)),

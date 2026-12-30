@@ -1012,7 +1012,7 @@ function progress(value: number, stage: string, detail = '') {
 }
 let starting: ReturnType<typeof init> | undefined
 // The film does without the rooms, see voyage.ts.
-const haste = { film: false, recovering, lazyRooms: limitedHardware() }
+const haste = { film: false, recovering, lazyRooms: limitedHardware(), dining: false }
 // Ship and sea are drawn: show them with the menu, and let a slim bar count
 // the rooms. Whoever has already chosen a tour keeps the full screen.
 function titleReady() {
@@ -1197,6 +1197,12 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
   const first = !hasEntered,
     film = id === 'film'
   haste.film = film
+  const gate = key ? roomByKey.get(key) : undefined
+  haste.dining =
+    id === 'restaurant' ||
+    id === 'dining' ||
+    id === 'reception' ||
+    (id === 'stairs' && (gate?.deck === 4 || deckOnStairs(stop?.tier ?? 0) === 4))
   if (!world || !(film || world.furnished)) $('busy').hidden = false
   try {
     if (!world) {
@@ -1219,7 +1225,7 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
     hasEntered = true
     if (qa) Object.assign(window, { qa: { world, go, places, audio } })
     route = undefined
-    world.start(id, key ? roomByKey.get(key) : undefined)
+    world.start(id, gate)
     const floor = stop?.id === id && resumeFloor(world.state.floor, stop)
     if (stop && floor) {
       world.state.floor = floor

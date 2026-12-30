@@ -201,7 +201,7 @@ export async function init(
   onTitle?: () => void,
   // Set as soon as the visitor asks for the film. It shows no rooms, so it does
   // not wait for them. They follow when somebody wants to walk.
-  haste: { film: boolean; recovering?: boolean; lazyRooms?: boolean } = { film: false },
+  haste: { film: boolean; recovering?: boolean; lazyRooms?: boolean; dining?: boolean } = { film: false },
 ) {
   const mb = (bytes: number) => (bytes / 1e6).toFixed(1).replace('.', ',')
   watchDownload((share, bytes, total) =>
@@ -210,7 +210,8 @@ export async function init(
   // Cabin windows need the sea normals before the first room. Queue them
   // ahead of the slower ceiling and statue work on the same worker.
   const ripples = aside<{ data: Uint8Array<ArrayBuffer> }>('ripples')
-  const carved = Promise.all([carveAhead(), modelAhead(), drawAhead()])
+  const wood = carveAhead(),
+    bronze = modelAhead()
   const compact = onPhone()
   const required = Promise.all([skyPicture(compact ? 'mobile' : 'small'), materials(compact)])
   // Start the shared textures before measuring the GPU. Only the head
@@ -222,6 +223,10 @@ export async function init(
   // Keep desktop textures and quality settings on modest laptops, but build
   // unseen rooms and the exterior only when visitors approach them.
   const lazyRooms = fast || haste.lazyRooms
+  // Only the two dining rooms use the ornate ceiling. Keep it off the
+  // initial staircase and film paths until the visitor approaches deck B.
+  let ceilingPending = lazyRooms && !haste.dining
+  const carved = Promise.all([wood, bronze, ceilingPending ? undefined : drawAhead()])
   if (!lazyRooms || haste.film) void freezeAhead()
   const faces = fast ? undefined : likenesses(!high || compact, required)
   const [[small]] = await Promise.all([required, faces]).finally(() => watchDownload(undefined))
@@ -1667,6 +1672,14 @@ export async function init(
     windows.hide()
     const eyeHeight = camera.position.y - state.floor.height(state.view.x, state.view.z)
     active.tank?.present(camera, dt)
+    if (ceilingPending) {
+      const stairs = id === 'stairs'
+      const deck = stairs ? deckOnStairs(state.floor.tier) : -1
+      if (id === 'hall2' || deck === 2 || deck === 3 || (stairs && state.climbing)) {
+        ceilingPending = false
+        void drawAhead()
+      }
+    }
     if (salons?.present(id, camera, dt)) audio.samples?.play('door-01', 0.21)
     // A mirror shows the shadows of the previous picture, one frame old. Under
     // load the main view renews them every other frame.
