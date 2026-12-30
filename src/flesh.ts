@@ -20,22 +20,30 @@ function cheek(face: number) {
   if (measured.has(face)) return measured.get(face)!
   const image = costumes[2].image as HTMLImageElement | undefined
   // Without the pictures, as in the model tests, an estimate has to do.
-  if (!image?.naturalWidth && !(image as unknown as ImageBitmap)?.width) return new T.Color(fallback[face])
+  if (!image || !(image.naturalWidth || image.width) || !(image.naturalHeight || image.height))
+    return new T.Color(fallback[face])
+  // The coordinates refer to the full 1536 × 1024 portrait sheet. Map
+  // pixel centres to the compact sheet before reading both cheeks at once.
+  const sx = (image.naturalWidth || image.width) / 1536
+  const sy = (image.naturalHeight || image.height) / 1024
+  const [left, right, y] = sideSkin[face]
   const c = document.createElement('canvas')
-  c.width = c.height = 1
+  c.width = 62
+  c.height = 41
   const g = c.getContext('2d', { willReadFrequently: true })!
+  g.imageSmoothingEnabled = false
+  for (const [i, x] of [left, right].entries())
+    g.drawImage(image, (x - 15) * sx, (y - 20) * sy, 31 * sx, 41 * sy, i * 31, 0, 31, 41)
+  const seen = g.getImageData(0, 0, c.width, c.height).data
+  if (!seen?.length) return new T.Color(fallback[face])
   const sum = new T.Color(0),
     one = new T.Color()
-  const [left, right, y] = sideSkin[face]
   let n = 0
-  for (const x of [left, right])
-    for (let j = -20; j <= 20; j += 5)
-      for (let i = -15; i <= 15; i += 5) {
-        g.drawImage(image as CanvasImageSource, x + i, y + j, 1, 1, 0, 0, 1, 1)
-        const seen = g.getImageData(0, 0, 1, 1).data
-        if (!seen?.length) return new T.Color(fallback[face])
-        const [r, k, b] = seen
-        sum.add(one.setRGB(r / 255, k / 255, b / 255, T.SRGBColorSpace))
+  for (const start of [0, 31])
+    for (let j = 0; j < 41; j += 5)
+      for (let i = 0; i < 31; i += 5) {
+        const at = (j * c.width + start + i) * 4
+        sum.add(one.setRGB(seen[at] / 255, seen[at + 1] / 255, seen[at + 2] / 255, T.SRGBColorSpace))
         n++
       }
   sum.multiplyScalar(1 / n)
