@@ -6,22 +6,45 @@ import { Craft, brass, pi, type Finish } from './craft.ts'
 const registered = new Map<number, T.BufferGeometry>()
 function projection(g: T.BufferGeometry, id: number) {
   const p = g.attributes.position,
-    uv = g.attributes.uv,
-    idx = g.getIndex()!
+    uv = g.attributes.uv.array,
+    idx = g.getIndex()!.array
   const target = new T.Vector3(),
     a = new T.Vector3(),
     b = new T.Vector3(),
     c = new T.Vector3(),
     q = new T.Vector3()
+  let previous = NaN
+  const row: number[] = []
   return (u: number, v: number, raise = 0.002) => {
     target.set(2 + ((id % 3) * 512 + u) / 1536, 1 - (Math.floor(id / 3) * 512 + v) / 1024, 0)
-    for (let i = 0; i < idx.count; i += 3) {
-      const ia = idx.getX(i),
-        ib = idx.getX(i + 1),
-        ic = idx.getX(i + 2)
-      a.set(uv.getX(ia), uv.getY(ia), 0)
-      b.set(uv.getX(ib), uv.getY(ib), 0)
-      c.set(uv.getX(ic), uv.getY(ic), 0)
+    // Nearly all triangles miss the stitch. Reject them before computing
+    // barycentric weights, leaving room for the tolerance at shared edges.
+    const x = target.x,
+      y = target.y,
+      margin = 0.00002
+    // Stitches run in horizontal rows. Preserve triangle order where the
+    // print overlaps so a shared edge still selects the same surface.
+    if (previous !== y) {
+      previous = y
+      row.length = 0
+      for (let i = 0; i < idx.length; i += 3) {
+        const ay = uv[2 * idx[i] + 1],
+          by = uv[2 * idx[i + 1] + 1],
+          cy = uv[2 * idx[i + 2] + 1]
+        if (y >= Math.min(ay, by, cy) - margin && y <= Math.max(ay, by, cy) + margin) row.push(i)
+      }
+    }
+    for (const i of row) {
+      const ia = idx[i],
+        ib = idx[i + 1],
+        ic = idx[i + 2]
+      const ax = uv[2 * ia],
+        bx = uv[2 * ib],
+        cx = uv[2 * ic]
+      if (x < Math.min(ax, bx, cx) - margin || x > Math.max(ax, bx, cx) + margin) continue
+      a.set(ax, uv[2 * ia + 1], 0)
+      b.set(bx, uv[2 * ib + 1], 0)
+      c.set(cx, uv[2 * ic + 1], 0)
       if (!T.Triangle.getBarycoord(target, a, b, c, q) || Math.min(q.x, q.y, q.z) < -0.00001) continue
       const point = a
         .fromBufferAttribute(p, ia)
