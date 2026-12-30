@@ -14,7 +14,7 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
     t.texture.name = name
     return t
   }
-  const neutral = pmrem.fromScene(studio, 0.04)
+  const neutral = pmrem.fromScene(studio, 0.04, 0.1, 100, { size })
   const dome = new T.Mesh(
     new T.SphereGeometry(40, 32, 24),
     new T.ShaderMaterial({
@@ -84,11 +84,27 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
   // A little studio light on top keeps polished steel from going black where
   // the panorama, taken from a single point, saw only a dark corner.
   type Source = { texture: T.Texture; gain: number; lift?: number; pale?: number }
+  // blend writes every face of every mip. Match the filtered studio's layout
+  // without rendering and filtering two more copies that would be overwritten.
+  function blendTarget() {
+    const source = neutral.texture
+    const target = new T.WebGLCubeRenderTarget(neutral.width, {
+      type: source.type,
+      minFilter: source.minFilter,
+      generateMipmaps: false,
+      depthBuffer: false,
+    })
+    target.texture.colorSpace = source.colorSpace
+    target.texture.mipmaps = source.mipmaps!.slice()
+    target.texture.isPMREMTexture = true
+    target.texture.name = source.name
+    return target
+  }
   // The studio light is far brighter than any cabin. Bring it to scale once.
   const general: Source = { texture: neutral.texture, gain: 0.14 }
-  const room = pmrem.fromScene(studio, 0.04)
+  const room = blendTarget()
   blend(room, general, general, 1)
-  const live = pmrem.fromScene(studio, 0.04)
+  const live = blendTarget()
   blend(live, general, general, 1)
   // Live reflections only run on high quality. Allocate their two buffers
   // from actual captures instead of rendering the studio twice at startup.
