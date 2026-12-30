@@ -332,7 +332,17 @@ export function optics(renderer: T.WebGLRenderer) {
     rehearsing = on
   }
   present.release = () => {
+    // The simple picture uses none of these passes. Keep the tiny exposure
+    // history so returning to full quality starts at the same brightness.
     frame.setSize(1, 1)
+    motion.target.setSize(1, 1)
+    shade.target.setSize(1, 1)
+    mirror.target.setSize(1, 1)
+    light.target.setSize(1, 1)
+    beams.release()
+    history.release()
+    shutter.release()
+    halo.release()
     first = true
   }
   const tiny = new T.Vector2(8, 8)

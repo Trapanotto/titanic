@@ -42,6 +42,9 @@ export function glow(renderer: T.WebGLRenderer) {
   mat.blendSrc = T.SrcAlphaFactor
   mat.blendDst = T.OneMinusSrcAlphaFactor
   return {
+    release() {
+      for (const level of levels) level.setSize(1, 1)
+    },
     get texture() {
       return levels[0].texture
     },

@@ -56,6 +56,7 @@ export function scattering() {
   )
   return {
     texture: target.texture,
+    release: () => target.setSize(1, 1),
     draw(
       renderer: T.WebGLRenderer,
       frame: T.WebGLRenderTarget,

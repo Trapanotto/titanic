@@ -13,6 +13,13 @@ export function cycleFrames() {
   const grade = optics(renderer)
   const simple = simpleOutput(renderer, 2)
   const render = renderer.render.bind(renderer)
+  const passes = new Set()
+  const setTarget = renderer.setRenderTarget.bind(renderer)
+  renderer.setRenderTarget = (target, ...args) => {
+    setTarget(target, ...args)
+    if (target && target.width * target.height > 1)
+      passes.add(renderer.properties.get(target.texture).__webglTexture)
+  }
   const colors = new Set()
   const depths = new Set()
   let samples
@@ -27,7 +34,7 @@ export function cycleFrames() {
   }
   const live = (handles) => [...handles].filter((h) => gl.isTexture(h)).length
   const results = []
-  for (const level of [0, 1, 2, 0, 'simple', 1, 0]) {
+  for (const level of [0, 1, 2, 0, 'simple', 1, 0, 'simple', 0]) {
     if (level === 'simple') {
       grade.release()
       simple(scene, eye)
@@ -35,7 +42,14 @@ export function cycleFrames() {
       simple.release()
       grade(scene, eye, false, undefined, undefined, false, level)
     }
-    results.push({ level, samples, colors: live(colors), depths: live(depths), error: gl.getError() })
+    results.push({
+      level,
+      samples,
+      passes: live(passes),
+      colors: live(colors),
+      depths: live(depths),
+      error: gl.getError(),
+    })
   }
   renderer.dispose()
   return results

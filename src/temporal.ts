@@ -537,6 +537,10 @@ export function temporalResolve(renderer: T.WebGLRenderer) {
     get texture() {
       return output.texture
     },
+    release() {
+      output.setSize(1, 1)
+      history.setSize(1, 1)
+    },
     get target() {
       return output
     },
@@ -646,6 +650,10 @@ export function motionBlur(renderer: T.WebGLRenderer) {
     }`,
   )
   return {
+    release() {
+      output.setSize(1, 1)
+      tiles.setSize(1, 1)
+    },
     draw(
       picture: T.WebGLRenderTarget,
       velocity: T.Texture,
