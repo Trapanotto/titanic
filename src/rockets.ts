@@ -41,7 +41,7 @@ export function flashAt(t: number) {
 const sparks = 200,
   stars = 34,
   tail = 24
-export function rocketShell(scene: T.Scene, subdued = false) {
+export function rocketShell(scene: T.Object3D, subdued = false) {
   const plane = new T.PlaneGeometry(1, 1),
     g = new T.InstancedBufferGeometry(),
     random = rng(1912)
@@ -159,7 +159,7 @@ void main(){
   return { mesh, u, random }
 }
 
-export function distress(scene: T.Scene, smoke: { visible: boolean }[] & { show(): void }) {
+export function distress(scene: T.Object3D, smoke: { visible: boolean }[] & { show(): void }) {
   const { mesh, u, random } = rocketShell(scene)
   const puffs = smoke as unknown as {
     position: T.Vector3

@@ -117,11 +117,14 @@ function suspendHidden(root: T.Object3D) {
 // Build both together when a deck, its windows or the film first needs them.
 function buildExterior(
   scene: T.Scene,
+  air: T.Group,
   ship: T.Group,
   board: T.Group,
   shipTicks: Tick[],
   camera: T.PerspectiveCamera,
 ) {
+  const fx = effects(air)
+  fx(0, false, 0)
   const s = makeVessel(scene, ship)
   const phone = onPhone()
   ship.add(board)
@@ -186,7 +189,7 @@ function buildExterior(
   for (const person of board.children) suspendHidden(person)
   const halves = shipHalves([s.fore, s.aft])
   const launched = [...s.boats, ...s.collapsibles].map((b) => b.g)
-  return { ...s, filmLayers, airedale, top, halves, launched }
+  return { ...s, fx, filmLayers, airedale, top, halves, launched }
 }
 
 export async function init(
@@ -309,17 +312,23 @@ export async function init(
   if (report) await new Promise(requestAnimationFrame)
   const waves = splash(scene),
     water = atmosphere(scene, panorama, lazyRooms),
-    fx = effects(scene),
+    air = group(scene),
     ship = group(scene),
     board = new T.Group(),
     shipTicks: Tick[] = []
   dayglass.uniforms.normalSampler.value = water.sea.material.uniforms.normalSampler.value
+  // Smoke, signals and ice move in world space. Keep them with the sea
+  // for visibility, including temporary exterior views through doorways.
+  function showExterior(visible: boolean) {
+    air.visible = water.sea.visible = ship.visible = visible
+  }
+  air.visible = water.sea.visible
   let exterior: ReturnType<typeof buildExterior> | undefined
   function ensureExterior() {
     if (!exterior) {
       water.prepareSea()
       probes.paint(panorama, daylight, lazyRooms && !high)
-      exterior = buildExterior(scene, ship, board, shipTicks, camera)
+      exterior = buildExterior(scene, air, ship, board, shipTicks, camera)
     }
     return exterior
   }
@@ -564,7 +573,7 @@ export async function init(
     Object.assign(p, across(link.here, link.there, p))
     to.floor.threshold = link.there
     activate(to, link.to, to.floor)
-    water.sea.visible = ship.visible = outdoor.has(link.to)
+    showExterior(outdoor.has(link.to))
     audio.samples?.play('door-01', 0.29)
   }
   function start(id: string, gate?: Room) {
@@ -628,7 +637,7 @@ export async function init(
     state.paused = false
     fitting = 'submit'
     state.fade = film ? 1 : 0
-    water.sea.visible = ship.visible = !inside
+    showExterior(!inside)
     board.visible = !film
     board.rotation.set(0, 0, 0)
     board.position.set(0, 0, 0)
@@ -641,7 +650,7 @@ export async function init(
     if (!film) lamps()
     // The film has batches of its own.
     if (film) for (const root of [ship, board]) pieces.release(root)
-    fx(0, false, 0)
+    exterior?.fx(0, false, 0)
   }
   function resetExterior(s: ReturnType<typeof buildExterior>) {
     s.wires.visible = true
@@ -1173,8 +1182,9 @@ export async function init(
     approachAtSea(camera, reducedMotion ? 0 : t)
     moveCrowd(t, 0.0333)
     for (const person of board.children) if (person.userData.role) person.visible = true
-    afar = ensureExterior().filmLayers.crowd()
-    fx(t, false, 0)
+    const view = ensureExterior()
+    afar = view.filmLayers.crowd()
+    view.fx(t, false, 0)
     waves(t, false)
     water.update(t, true, 0, null, true)
     water.sea.material.uniforms.wake.value = 1
@@ -1559,7 +1569,7 @@ export async function init(
     }
     pieces.update(film ? [board] : scene.children, !state.high)
     waves(t, film, film ? ensureExterior().fore.children[0].matrixWorld : undefined)
-    if (!inside) fx(t, film, frame?.ice ?? watch.ice ?? 0, frame ? frame.iceZ : 9, dusk)
+    if (!inside) ensureExterior().fx(t, film, frame?.ice ?? watch.ice ?? 0, frame ? frame.iceZ : 9, dusk)
     water.sea.material.uniforms.wake.value = film ? 1 - fadeAt(15, 23, t) : 1
     water.update(t, night, mist, frame, false, dusk)
     // Seen from the water, the windows have to hold their own against the sunset.
@@ -1722,7 +1732,7 @@ export async function init(
             : connected(to)
               ? levels[6]
               : levels[place(to).deck]
-          water.sea.visible = ship.visible = sea
+          showExterior(sea)
           fill.intensity = next.network ? 1.12 : sea ? (night ? 0.52 : 0.93) : 0.84
           if (sea || !inside || shaftLight) {
             fill.color.set(sea ? (night ? 0x99bbee : 0x9dc2ef) : 0xffedcf)
@@ -1786,7 +1796,7 @@ export async function init(
             undo()
           }
         } finally {
-          water.sea.visible = ship.visible = !inside
+          showExterior(!inside)
           if (sea || !inside || shaftLight) {
             water.update(t, night, mist, null, false, dusk)
             fill.color.setHex(sky)
@@ -1990,7 +2000,7 @@ export async function init(
     try {
       renderer.setRenderTarget(scratch)
       const opening = weatherDeck('boat').spawn
-      ship.visible = water.sea.visible = true
+      showExterior(true)
       const submit = (root: T.Object3D, low = true, title = false) => {
         if (!submitting) return
         pieces.fit(root)
@@ -2060,7 +2070,7 @@ export async function init(
         renderer.render(scene, eye)
       }
       windows.hide()
-      ship.visible = water.sea.visible = false
+      showExterior(false)
       await stage(85, 'Licht in den Gängen')
       halls.root.visible = true
       submit(halls.root)
@@ -2176,7 +2186,7 @@ export async function init(
       renderer.render(scene, eye)
     } finally {
       camera.position.copy(originalEye)
-      water.sea.visible = ocean
+      air.visible = water.sea.visible = ocean
       ship.visible = vessel
       for (const area of part === 'rooms' ? [halls, bridge, publicRooms] : []) area.root.visible = false
       renderer.setRenderTarget(previous)

@@ -12,6 +12,17 @@ try {
     viewport: { width: 393, height: 852 },
   })
   p.setDefaultTimeout(60000)
+  // The four funnels are outside. Their smoke shader should only be
+  // submitted when the visitor first needs a view of the ship.
+  await p.addInitScript(() => {
+    window.smokeSubmitted = false
+    const gl = WebGL2RenderingContext.prototype
+    const source = gl.shaderSource
+    gl.shaderSource = function (shader, code) {
+      if (code.includes('puffHash')) window.smokeSubmitted = true
+      return source.call(this, shader, code)
+    }
+  })
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
   p.on('crash', () => errors.push('WebKit crashed'))
@@ -34,10 +45,12 @@ try {
   await p.waitForFunction(() => !sessionStorage.getItem('titanic.1912.startingWalk'))
   assert.match(await p.innerText('#location'), /Freitreppe/)
   assert.equal(await p.locator('#world').evaluate((c) => c.width), 393)
+  assert.equal(await p.evaluate(() => window.smokeSubmitted), false)
   await p.tap('#more')
   await p.tap('#sheet [data-action=orbit]')
   await p.waitForSelector('#aboard:visible')
   await p.waitForSelector('#fitting.show', { state: 'hidden' })
+  assert.equal(await p.evaluate(() => window.smokeSubmitted), true)
   await p.tap('#aboard')
   await p.waitForSelector('#stick:visible')
   await p.waitForSelector('#fitting.show', { state: 'hidden' })

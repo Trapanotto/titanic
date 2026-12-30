@@ -294,7 +294,7 @@ export type Puff = {
   rotation: number
   visible: boolean
 }
-export function puffs(scene: T.Scene, map: T.Texture, n: number, color: number) {
+export function puffs(scene: T.Object3D, map: T.Texture, n: number, color: number) {
   const plane = new T.PlaneGeometry(1, 1),
     g = new T.InstancedBufferGeometry()
   g.index = plane.index
@@ -374,7 +374,7 @@ export function puffs(scene: T.Scene, map: T.Texture, n: number, color: number) 
     },
   })
 }
-export function effects(scene: T.Scene) {
+export function effects(scene: T.Object3D) {
   const tex = puffMap(),
     random = rng(199)
   function plume(n: number, color: number) {
