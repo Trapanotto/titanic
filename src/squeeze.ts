@@ -27,14 +27,14 @@ const worthwhile = 128 * 128
 
 const shared = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D picture; uniform int level;
+uniform sampler2D picture; uniform int level, firstRow;
 out uvec4 sheet;
 uvec4 block;
 vec4 pixel[16];
 vec4 low,high; bool opaque;
 vec3 encode(vec3 c){ return mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,c)); }
 void gather(){
-  ivec2 size=textureSize(picture,level), at=ivec2(gl_FragCoord.xy)*4;
+  ivec2 size=textureSize(picture,level), at=(ivec2(gl_FragCoord.xy)+ivec2(0,firstRow))*4;
   opaque=true;
   for(int i=0;i<16;i++){
     vec4 c=texelFetch(picture,min(at+ivec2(i&3,i>>2),size-1),level);
@@ -240,7 +240,8 @@ export function squeeze(renderer: WebGLRenderer) {
   }
 
   let program: WebGLProgram | undefined,
-    tools: { level: WebGLUniformLocation; vao: WebGLVertexArrayObject } | undefined
+    tools:
+      { level: WebGLUniformLocation; firstRow: WebGLUniformLocation; vao: WebGLVertexArrayObject } | undefined
   const parallel = gl.getExtension('KHR_parallel_shader_compile')
   // Building the program takes the driver most of a second. Nobody waits for it.
   function build() {
@@ -271,11 +272,15 @@ void main(){ gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.); }
       useless = true
       return false
     }
-    tools = { level: gl.getUniformLocation(program, 'level')!, vao: gl.createVertexArray() }
+    tools = {
+      level: gl.getUniformLocation(program, 'level')!,
+      firstRow: gl.getUniformLocation(program, 'firstRow')!,
+      vao: gl.createVertexArray(),
+    }
     return true
   }
   function pack(batch: Entry[], wide: number, tall: number, bytes: number) {
-    const { level, vao } = tools!,
+    const { level, firstRow, vao } = tools!,
       format = formats[kind!]
     // Each draw and read covers just its own rectangle at the origin.
     // Reuse the sheet and transfer buffer until this frame's work is done.
@@ -312,18 +317,34 @@ void main(){ gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.); }
           h = Math.max(1, height >> n),
           bw = Math.ceil(w / 4),
           bh = Math.ceil(h / 4)
-        raw.bindTexture(gl.TEXTURE_2D, entry.real)
         gl.uniform1i(level, n)
-        gl.viewport(0, 0, bw, bh)
-        gl.drawArrays(gl.TRIANGLES, 0, 3)
-        // From the chip to the chip, the page never sees the blocks.
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer)
-        gl.readPixels(0, 0, bw, bh, gl.RGBA_INTEGER, gl.UNSIGNED_INT, 0)
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
-        gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, buffer)
-        raw.bindTexture(gl.TEXTURE_2D, packed)
-        gl.compressedTexSubImage2D(gl.TEXTURE_2D, n, 0, 0, w, h, format, bw * bh * 16, 0)
-        gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null)
+        // Copy whole four-pixel block rows, clipping only the final strip
+        // at the mip edge. This keeps even a large painting within budget.
+        for (let row = 0; row < bh; row += tall) {
+          const rows = Math.min(tall, bh - row)
+          raw.bindTexture(gl.TEXTURE_2D, entry.real)
+          gl.uniform1i(firstRow, row)
+          gl.viewport(0, 0, bw, rows)
+          gl.drawArrays(gl.TRIANGLES, 0, 3)
+          // From the chip to the chip, the page never sees the blocks.
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer)
+          gl.readPixels(0, 0, bw, rows, gl.RGBA_INTEGER, gl.UNSIGNED_INT, 0)
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+          gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, buffer)
+          raw.bindTexture(gl.TEXTURE_2D, packed)
+          gl.compressedTexSubImage2D(
+            gl.TEXTURE_2D,
+            n,
+            0,
+            row * 4,
+            w,
+            Math.min(rows * 4, h - row * 4),
+            format,
+            bw * rows * 16,
+            0,
+          )
+          gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null)
+        }
       }
       raw.deleteTexture(entry.real)
       entry.real = packed
@@ -339,7 +360,9 @@ void main(){ gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.); }
     raw.deleteTexture(sheet)
   }
   // Packs what has arrived, up to `budget` pixels at a time. True while more waits.
-  function work(budget = 3e6) {
+  // Each block costs 16 bytes on the sheet and another 16 for transfer.
+  // Limit the two scratch allocations to a combined 1 MiB.
+  function work(budget = 3e6, maxBlocks = 32768) {
     if (!queue.size || gl.isContextLost() || !ready()) return false
     const target = renderer.getRenderTarget()
     const batch: Entry[] = []
@@ -358,7 +381,8 @@ void main(){ gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.); }
       queue.delete(entry)
       if ((budget -= entry.width * entry.height) <= 0) break
     }
-    pack(batch, wide, tall, bytes)
+    tall = Math.min(tall, Math.max(1, Math.floor(maxBlocks / wide)))
+    pack(batch, wide, tall, Math.min(bytes, wide * tall * 16))
     raw.activeTexture(unit)
     renderer.resetState()
     renderer.setRenderTarget(target)
