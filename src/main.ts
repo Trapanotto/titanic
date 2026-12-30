@@ -1,6 +1,6 @@
 import { coverSound, notice, toggleFullscreen } from './menuControls.ts'
 import { loadVoyage, recovering } from './earlyTour.ts'
-import { markWalk } from './mobileRecovery.ts'
+import { interruptedWalk, markWalk } from './mobileRecovery.ts'
 import { limitedHardware } from './renderLimits.ts'
 import { entryGuide, mountEntryGuide } from './entryGuide.ts'
 import { restoreTravels, TravelRoute, destinationFor } from './travel.ts'
@@ -94,6 +94,7 @@ let wet = false
 const verdict = Number(readLocal('weak')) || 0
 let weak = Date.now() - verdict < 12096e5 && verdict <= Date.now()
 let watchingStart = false
+let stableWalkTimer = 0
 let samplesAfterDraw = false
 const rich = () => !recovering && controls.high && !(controls.adaptive && weak)
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
@@ -973,12 +974,15 @@ function settings() {
     apply()
   }
 }
-function screenError(err: unknown) {
+function screenError(err: unknown, recover = false) {
   console.error(err)
   showPanel(
     'error',
     heading('R.M.S. Titanic', 'Ansicht nicht verfügbar') +
-      '<p id="err"></p><button class="inline" data-action="reload">Erneut laden</button>',
+      '<p id="err"></p>' +
+      (recover
+        ? '<button class="inline" data-action="recover">Im Sparmodus neu laden</button>'
+        : '<button class="inline" data-action="reload">Erneut laden</button>'),
   )
   $('err').textContent = String(err).includes('WebGL')
     ? 'Für das 3D-Modell wird WebGL 2 benötigt. Bitte prüfe die Hardwarebeschleunigung im Browser.'
@@ -1601,6 +1605,18 @@ const desk = travelDesk(travels, {
   },
 })
 export function act(action: string) {
+  // Context loss can interrupt loading itself. Keep recovery available
+  // even when the renderer is still waiting for the driver.
+  if (action === 'recover') {
+    markWalk(true)
+    if (interruptedWalk()) location.reload()
+    else {
+      const retry = new URL(location.href)
+      retry.searchParams.set('sparmodus', '1')
+      location.replace(retry.href)
+    }
+    return
+  }
   if (loading) return
   if (world?.state.photo && action !== 'photo' && action !== 'full') return
   switch (action) {
@@ -2368,8 +2384,14 @@ function seek(time: number) {
 $('cinema').onpointermove = reveal
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault()
+  const mobile = onPhone()
+  if (mobile) {
+    clearTimeout(stableWalkTimer)
+    watchingStart = false
+    markWalk(true)
+  }
   back()
-  screenError('Die Grafikverbindung wurde unterbrochen.')
+  screenError('Die Grafikverbindung wurde unterbrochen.', mobile)
 })
 // Setting hidden=true again still mutates the attribute on every frame.
 function setHidden(element: HTMLElement, hidden: boolean) {
@@ -2411,7 +2433,7 @@ function loop(now: number) {
       if (watchingStart && !world.fitting && !document.hidden) {
         watchingStart = false
         if (recovering) notice('Sparmodus · Vereinfachte Grafik und 30 Bilder pro Sekunde')
-        window.setTimeout(() => markWalk(false), 4000)
+        stableWalkTimer = window.setTimeout(() => markWalk(false), 4000)
       }
       // A quality change can defer the canvas resize until shaders are
       // ready. A paused view then needs its preview on that final frame.
