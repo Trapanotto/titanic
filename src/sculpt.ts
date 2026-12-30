@@ -40,7 +40,7 @@ export function casting(field: Field, lo: P, hi: P, cell: number, deep: P, high:
   const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / cell / 4) * 4 + 1),
     [nx, ny, nz] = n
   const at = (i: number, j: number, k: number) => i + nx * (j + ny * k)
-  const d = new Float32Array(nx * ny * nz).fill(1)
+  const d = new Float32Array(nx * ny * nz)
   // Whole blocks far from the surface are settled by a single sample.
   for (let k = 0; k < nz; k += 4)
     for (let j = 0; j < ny; j += 4)
@@ -52,12 +52,15 @@ export function casting(field: Field, lo: P, hi: P, cell: number, deep: P, high:
             for (let a = i; a < min(nx, i + 4); a++)
               d[at(a, b, c)] = far ? mid : field(lo[0] + a * cell, lo[1] + b * cell, lo[2] + c * cell)
       }
-  const id = new Int32Array(d.length).fill(-1),
+  // Each cell reads only forward neighbours. After its last distance read,
+  // reuse that slot for the vertex ID needed by subsequent cells.
+  const id = new Int32Array(d.buffer),
     pos: number[] = [],
     normal: number[] = [],
     color: number[] = [],
     index: number[] = []
   const e = cell * 0.5
+  const step = [1, nx, nx * ny]
   for (let k = 0; k < nz - 1; k++)
     for (let j = 0; j < ny - 1; j++)
       for (let i = 0; i < nx - 1; i++) {
@@ -65,7 +68,8 @@ export function casting(field: Field, lo: P, hi: P, cell: number, deep: P, high:
           x = 0,
           y = 0,
           z = 0
-        const inside = d[at(i, j, k)] < 0
+        const o = at(i, j, k)
+        const inside = d[o] < 0
         let mixed = false
         for (let c = 1; c < 8 && !mixed; c++)
           mixed = d[at(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2))] < 0 !== inside
@@ -93,20 +97,16 @@ export function casting(field: Field, lo: P, hi: P, cell: number, deep: P, high:
         u /= l
         v /= l
         w /= l
-        id[at(i, j, k)] = pos.length / 3
+        id[o] = pos.length / 3
         pos.push(x, y, z)
         normal.push(u, v, w)
         // Verdigris and wax gather in the hollows, hands polish what stands out.
         const open = field(x + u * 0.012, y + v * 0.012, z + w * 0.012) / 0.012
         const tone = max(0.16, min(1, open * 1.25 - 0.25))
         for (let c = 0; c < 3; c++) color.push(deep[c] + (high[c] - deep[c]) * tone)
-      }
-  const step = [at(1, 0, 0), at(0, 1, 0), at(0, 0, 1)]
-  for (let k = 1; k < nz - 1; k++)
-    for (let j = 1; j < ny - 1; j++)
-      for (let i = 1; i < nx - 1; i++) {
-        const o = at(i, j, k),
-          inside = d[o] < 0
+        // A crossing edge belongs to four mixed cells. The other three
+        // already have IDs, and its far endpoint is still a distance.
+        if (!i || !j || !k) continue
         for (let a = 0; a < 3; a++) {
           if (d[o + step[a]] < 0 === inside) continue
           const b = step[(a + 1) % 3],
@@ -120,6 +120,6 @@ export function casting(field: Field, lo: P, hi: P, cell: number, deep: P, high:
     position: new Float32Array(pos),
     normal: new Float32Array(normal),
     color: new Float32Array(color),
-    index: new Uint32Array(index),
+    index: pos.length / 3 <= 65535 ? new Uint16Array(index) : new Uint32Array(index),
   }
 }
