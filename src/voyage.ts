@@ -1558,8 +1558,7 @@ export async function init(
       }
     }
     pieces.update(film ? [board] : scene.children, !state.high)
-    if (film) waves.rubble.matrix.copy(ensureExterior().fore.children[0].matrixWorld)
-    waves(t, film)
+    waves(t, film, film ? ensureExterior().fore.children[0].matrixWorld : undefined)
     if (!inside) fx(t, film, frame?.ice ?? watch.ice ?? 0, frame ? frame.iceZ : 9, dusk)
     water.sea.material.uniforms.wake.value = film ? 1 - fadeAt(15, 23, t) : 1
     water.update(t, night, mist, frame, false, dusk)

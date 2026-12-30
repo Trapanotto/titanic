@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene } from 'three'
+import { Matrix4, Scene } from 'three'
 import { stations, boatId, launch } from '../src/evacuation.ts'
 import { filmFrame } from '../src/sequence.ts'
 import { makeVessel, split } from '../src/hull.ts'
@@ -86,4 +86,27 @@ test('breakup morph, falls, rowboats, debris and returning from film are seekabl
     assert.equal(g.children[0].visible, false)
   }
   for (const mesh of hull) assert.equal(mesh.morphTargetInfluences[0], 0)
+})
+
+test('only the film creates debris, tracks the bow and hides the effects on return', () => {
+  const scene = new Scene()
+  const update = splash(scene)
+  update(0, false)
+  assert.equal(scene.children.length, 1)
+  const lamp = scene.children[0]
+  assert.equal(lamp.isPointLight, true)
+  assert.equal(lamp.intensity, 0)
+  const bow = new Matrix4().makeTranslation(7, 2, -9)
+  update(16, true, bow)
+  const children = scene.children.slice()
+  const debris = children.find((item) => item.isInstancedMesh && !item.matrixAutoUpdate)
+  assert.ok(debris.visible && debris.matrix.equals(bow))
+  update(56, true)
+  update(0, false)
+  assert.equal(lamp.intensity, 0)
+  assert.ok(children.every((item) => item === lamp || !item.visible))
+  update(17, true, bow)
+  assert.ok(debris.visible)
+  assert.equal(scene.children.length, children.length)
+  assert.ok(scene.children.every((item, i) => item === children[i]))
 })

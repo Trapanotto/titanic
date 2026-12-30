@@ -41,6 +41,22 @@ function shard() {
 }
 // Rebuild trajectories analytically at the chosen film time, including reverse seeks.
 export function splash(scene: T.Scene) {
+  // Keep the light count stable for compiled shaders. Debris, foam and
+  // their trajectories are only needed if the film is actually played.
+  const flare = lamp(new T.PointLight(0xffb369, 0, 55))
+  scene.add(flare)
+  let effects: ReturnType<typeof filmSpray> | undefined
+  let playing = false
+  return (t: number, film: boolean, bow?: T.Matrix4) => {
+    if (!film && !playing) return
+    effects ??= filmSpray(scene, flare)
+    playing = film
+    if (bow) effects.rubble.matrix.copy(bow)
+    effects(t, film)
+  }
+}
+
+function filmSpray(scene: T.Scene, flare: T.PointLight) {
   const rand = rng(1912)
   const spray = whitewater(scene)
   const paths = Array.from({ length: 3100 }, () => ({
@@ -117,8 +133,6 @@ export function splash(scene: T.Scene) {
   sparks.frustumCulled = false
   sparks.visible = false
   scene.add(sparks)
-  const flare = lamp(new T.PointLight(0xffb369, 0, 55))
-  scene.add(flare)
   const burst = new T.Vector3()
   const update = (t: number, film: boolean) => {
     spray(t, film)
