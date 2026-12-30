@@ -1,7 +1,6 @@
 import { coverSound, notice, toggleFullscreen } from './menuControls.ts'
-import { loadVoyage, recovering } from './earlyTour.ts'
+import { compactStart, controls, loadVoyage, modest, recovering, reducedMotion } from './earlyTour.ts'
 import { interruptedWalk, markWalk } from './mobileRecovery.ts'
-import { limitedHardware } from './renderLimits.ts'
 import { entryGuide, mountEntryGuide } from './entryGuide.ts'
 import { restoreTravels, TravelRoute, destinationFor } from './travel.ts'
 import { travelDesk, travelJournal, downloadCard } from './travelPanel.ts'
@@ -67,7 +66,6 @@ import { doorkeeper } from './doorkeeper.ts'
 import { touchControls, touchHelp } from './touch.ts'
 import { graphicsTime, weakGraphics } from './strength.ts'
 import {
-  preferences,
   readLocal,
   saveLocal,
   checkpoint,
@@ -81,9 +79,7 @@ const canvas = $<HTMLCanvasElement>('world'),
   dialog = document.querySelector('dialog')!,
   scrub = $<HTMLInputElement>('scrub')
 const drawMap = minimap($<HTMLButtonElement>('minimap'))
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 let travelLight: { night: boolean; evening: boolean } | undefined
-const controls = preferences(readLocal('settings'), reducedMotion.matches, onPhone(), limitedHardware())
 const light = () => travelLight ?? controls
 audio.enabled = controls.sound = coverSound ?? controls.sound
 const transcript: { name: string; opening: string }[] = []
@@ -97,7 +93,8 @@ let watchingStart = false
 let stableWalkTimer = 0
 let samplesAfterDraw = false
 const effectiveRate = () => recovering ? 30 : controls.rate
-const rich = () => !recovering && controls.high && !(controls.adaptive && weak)
+const modestLaptop = modest && !onPhone()
+const rich = () => !recovering && controls.high && !(controls.adaptive && (weak || modestLaptop))
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
 // Tests decide for themselves, however busy the machine is.
 const judging = !qa || new URLSearchParams(location.search).has('weak')
@@ -888,6 +885,7 @@ function settings() {
       (audio.enabled ? 'checked' : '') +
       '></label>' +
       '<label>Bildqualität<select id="quality"><option value="auto">Automatisch</option><option value="0">Niedrig</option><option value="1">Mittel</option><option value="2">Hoch</option><option value="3">Ultra</option></select></label>' +
+      (modestLaptop ? '<p>Automatisch lädt kompakte Texturen. Für volle Details wähle Hoch und lade die Seite neu.</p>' : '') +
       '<label>Bildrate<select id="rate"><option value="0">Unbegrenzt</option><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label>' +
       '<label>Tageszeit<select id="light"><option>Tag</option><option>Abend</option><option>Nacht</option></select></label>' +
       '<label>Sicht auf See<select id="mist"><option>Klar</option><option>Dunst</option><option>Nebel</option></select></label>' +
@@ -1012,7 +1010,7 @@ function progress(value: number, stage: string, detail = '') {
 }
 let starting: ReturnType<typeof init> | undefined
 // The film does without the rooms, see voyage.ts.
-const haste = { film: false, recovering, lazyRooms: limitedHardware(), dining: false }
+const haste = { film: false, recovering, lazyRooms: modest, compact: false, dining: false }
 // Ship and sea are drawn: show them with the menu, and let a slim bar count
 // the rooms. Whoever has already chosen a tour keeps the full screen.
 function titleReady() {
@@ -1037,10 +1035,11 @@ async function loadShip() {
     progress(2, 'Bilder und Himmel')
     const mobile = onPhone()
     const title = (mobile || haste.lazyRooms) && loading ? undefined : titleReady
+    haste.compact = compactStart()
     starting = loadVoyage().then(({ init }) =>
       init(canvas, () => back(true), progress, initialQuality, title, haste),
     )
-    if (mobile) requestTextures('mobile')
+    if (haste.compact) requestTextures('mobile')
   }
   try {
     const ready = await starting
@@ -1055,7 +1054,7 @@ async function loadShip() {
     starting = undefined
   }
 }
-let motion = !onPhone() && !limitedHardware(),
+let motion = !onPhone() && !modest,
   resting = false
 let menuTime = 0,
   previousFrame = 0,

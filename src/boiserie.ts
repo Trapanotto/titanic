@@ -4,12 +4,13 @@ import * as T from 'three'
 import { carvePanel } from './carving.ts'
 
 const wide = typeof window !== 'undefined' && window.innerWidth * window.devicePixelRatio >= 1366
-const detail = onPhone() ? 1 : wide ? 2 : 1.5
+let detail = onPhone() ? 1 : wide ? 2 : 1.5
 let panel: ReturnType<typeof carvePanel> | undefined
 // Carve beside the downloads. If a browser refuses the worker, the first
 // panel that is needed carves it on the spot.
 const run = background(() => new Worker(new URL('./carving.worker.ts', import.meta.url), { type: 'module' }))
-export async function carveAhead() {
+export async function carveAhead(compact = onPhone()) {
+  detail = compact ? 1 : wide ? 2 : 1.5
   panel = await run<ReturnType<typeof carvePanel>>(detail)
 }
 

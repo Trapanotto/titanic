@@ -1,5 +1,6 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
+const manual = process.argv.includes('--manual')
 const slow = process.argv.includes('--slow')
 const browser = await chromium.launch({ channel: 'msedge' })
 try {
@@ -13,6 +14,10 @@ try {
       Object.defineProperty(navigator, 'hardwareConcurrency', { value: 4 })
       Object.defineProperty(navigator, 'deviceMemory', { value: 4 })
     })
+    if (manual && !phone)
+      await p.addInitScript(() =>
+        localStorage.setItem('titanic.1912.settings', JSON.stringify({ high: true, adaptive: false })),
+      )
     const errors = []
     p.on('pageerror', (e) => errors.push(e.message))
     const urls = []
@@ -80,13 +85,25 @@ try {
       assert.match(await p.innerText('#location'), /Freitreppe/)
       if (!phone) {
         const desktop = await p.evaluate(() =>
-          Array.from(document.querySelector('#coverTextures').content.querySelectorAll('link'), (link) =>
-            new URL(link.getAttribute('href'), location.href).href,
+          Array.from(
+            document.querySelector('#coverTextures').content.querySelectorAll('link'),
+            (link) => new URL(link.getAttribute('href'), location.href).href,
           ),
         )
         assert.equal(desktop.length, 9)
-        for (const file of desktop) assert.equal(urls.filter((url) => url === file).length, 1, file)
-        assert.ok(!urls.some((url) => url.includes('/mobile/')))
+        for (const file of desktop) {
+          const compact = file.replace(
+            /(sky-small|[^/]+)\.webp$/,
+            (_, name) => 'mobile/' + (name === 'sky-small' ? 'sky' : name) + '.webp',
+          )
+          assert.equal(urls.filter((url) => url === file).length, Number(manual), file)
+          assert.equal(urls.filter((url) => url === compact).length, Number(!manual), compact)
+        }
+        assert.equal(
+          urls.some((url) => url.includes('/heads/')),
+          manual,
+        )
+        assert.equal(await p.locator('#stick').isVisible(), false)
         await p.keyboard.press('f')
         await p.waitForSelector('#hud.outside')
         await p.waitForSelector('#fitting.show', { state: 'hidden' })

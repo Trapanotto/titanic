@@ -201,7 +201,7 @@ export async function init(
   onTitle?: () => void,
   // Set as soon as the visitor asks for the film. It shows no rooms, so it does
   // not wait for them. They follow when somebody wants to walk.
-  haste: { film: boolean; recovering?: boolean; lazyRooms?: boolean; dining?: boolean } = { film: false },
+  haste: { film: boolean; recovering?: boolean; lazyRooms?: boolean; compact?: boolean; dining?: boolean } = { film: false },
 ) {
   const mb = (bytes: number) => (bytes / 1e6).toFixed(1).replace('.', ',')
   watchDownload((share, bytes, total) =>
@@ -210,18 +210,17 @@ export async function init(
   // Cabin windows need the sea normals before the first room. Queue them
   // ahead of the slower ceiling and statue work on the same worker.
   const ripples = aside<{ data: Uint8Array<ArrayBuffer> }>('ripples')
-  const wood = carveAhead(),
+  const compact = haste.compact || onPhone()
+  const wood = carveAhead(compact),
     bronze = modelAhead()
-  const compact = onPhone()
   const required = Promise.all([skyPicture(compact ? 'mobile' : 'small'), materials(compact)])
   // Start the shared textures before measuring the GPU. Only the head
   // geometry and later stages depend on the selected quality.
   const high = initialQuality()
   // The compact cast already has textured portraits. Skip the optional
-  // sculpted heads entirely on the mobile low preset.
+  // sculpted heads on the light preset, keeping desktop input independent.
   const fast = compact && !high
-  // Keep desktop textures and quality settings on modest laptops, but build
-  // unseen rooms and the exterior only when visitors approach them.
+  // Defer unseen rooms even if a laptop user selected full textures.
   const lazyRooms = fast || haste.lazyRooms
   // Only the two dining rooms use the ornate ceiling. Keep it off the
   // initial staircase and film paths until the visitor approaches deck B.
@@ -290,11 +289,12 @@ export async function init(
     camera = new T.PerspectiveCamera(64, 1, 0.055, 5400)
   evenLamps(renderer, scene)
   const studio = new RoomEnvironment()
-  const probes = lightProbes(renderer, scene, studio)
+  const probes = lightProbes(renderer, scene, studio, fast)
   studio.dispose()
   scene.environment = probes.live
   // Views through a doorway bring light of their own.
-  const shade = roomShade(renderer, scene, () => scene.environment === probes.live)
+  let doorwayLight = false
+  const shade = roomShade(renderer, scene, () => !doorwayLight && scene.environment === probes.live)
   const reflect = lookingGlass(renderer, scene)
   const door = doorView(renderer, scene, () => share())
   const sun = new T.DirectionalLight(0xffe9c6, 3.4),
@@ -1753,6 +1753,7 @@ export async function init(
           if (sea || !inside || shaftLight) {
             fill.color.set(sea ? (night ? 0x99bbee : 0x9dc2ef) : 0xffedcf)
             fill.groundColor.set(sea ? (night ? 0x374967 : 0x978982) : 0x97705a)
+            doorwayLight = true
             scene.environment = sea ? probes.sky(night, dusk) : probes.room
             scene.environmentIntensity = sea ? (dusk ? 1.3 : night ? 0.5 : 1.35) : 1.5
             sun.intensity = 0
@@ -1817,6 +1818,7 @@ export async function init(
             water.update(t, night, mist, null, false, dusk)
             fill.color.setHex(sky)
             fill.groundColor.setHex(ground)
+            doorwayLight = false
             scene.environment = probes.live
             scene.environmentIntensity = oldEnv
             restoreSun()

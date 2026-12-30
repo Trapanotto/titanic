@@ -96,7 +96,7 @@ try {
     await held
     await route.continue()
   })
-  const sky = p.waitForRequest(phone ? '**/mobile/sky.webp' : '**/sky-small.webp', { timeout: 15000 })
+  const sky = p.waitForRequest('**/mobile/sky.webp', { timeout: 15000 })
   try {
     await p.click(button)
     await sky
@@ -112,7 +112,7 @@ try {
   )
   assert.equal(textures.length, 8)
   assert.equal(new Set(textures).size, 8)
-  assert.equal(files.filter((url) => url.endsWith(phone ? '/mobile/sky.webp' : '/sky-small.webp')).length, 1)
+  assert.equal(files.filter((url) => url.endsWith('/mobile/sky.webp')).length, 1)
   assert.ok(!files.some((url) => url.endsWith('.mp3')))
   assert.deepEqual(errors, [])
   console.log(

@@ -6,15 +6,30 @@ import { boardedDusk, probeShader } from './waterView.ts'
 // sea below it, by day or by night. In every room and on every deck a small
 // panorama of the actual surroundings takes over: brass shows the lamps that
 // hang there, and a white wall is tinted by the carpet in front of it.
-export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T.Scene) {
+export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T.Scene, compact = false) {
   const size = 256
-  const pmrem = new T.PMREMGenerator(renderer)
+  // Compact tours use static lighting. Release the temporary source cube
+  // and its depth buffers between the studio and the first outdoor view.
+  // If the user enables live reflections, keep the generator for recaptures.
+  let pmrem: T.PMREMGenerator | undefined
+  function filterScene(source: T.Scene, blur: number) {
+    const filter = (pmrem ??= new T.PMREMGenerator(renderer))
+    try {
+      return filter.fromScene(source, blur, 0.1, 100, { size })
+    } finally {
+      if (compact && !held.length) {
+        filter.dispose()
+        pmrem = undefined
+      }
+    }
+  }
+  const held: T.WebGLCubeRenderTarget[] = []
   const cube = (name: string) => {
     const t = new T.WebGLCubeRenderTarget(size, { type: T.HalfFloatType, generateMipmaps: false })
     t.texture.name = name
     return t
   }
-  const neutral = pmrem.fromScene(studio, 0.04, 0.1, 100, { size })
+  const neutral = filterScene(studio, 0.04)
   const dome = new T.Mesh(
     new T.SphereGeometry(40, 32, 24),
     new T.ShaderMaterial({
@@ -43,7 +58,7 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
       const v = dome.material.uniforms
       v.night.value = Number(time > 0)
       v.twilight.value = time === 2 ? boardedDusk : 0
-      skies[time] = pmrem.fromScene(outside, 0, 0.1, 100, { size })
+      skies[time] = filterScene(outside, 0)
     }
     return skies[time].texture
   }
@@ -114,11 +129,18 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
   const general: Source = { texture: neutral.texture, gain: 0.14 }
   const room = blendTarget()
   blend(room, general, general, 1)
-  const live = blendTarget()
-  blend(live, general, general, 1)
+  // Until an exterior or a live capture changes the light, the two maps
+  // are identical. Never write into the shared room map during a transition.
+  let live = room
+  function mixLive(a: Source, b: Source, weight: number) {
+    if (live === room) {
+      live = blendTarget()
+      if (scene.environment === room.texture) scene.environment = live.texture
+    }
+    blend(live, a, b, weight)
+  }
   // Live reflections only run on high quality. Allocate their two buffers
   // from actual captures instead of rendering the studio twice at startup.
-  const held: T.WebGLCubeRenderTarget[] = []
   const base: Source = { texture: room.texture, gain: 1 }
   let from: Source = base,
     to: Source = base,
@@ -148,7 +170,7 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
         return
       from = to = source
       share = 1
-      blend(live, from, to, 1)
+      mixLive(from, to, 1)
     } else {
       from = to
       to = source
@@ -159,7 +181,9 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
     // For views into another place through a doorway.
     room: room.texture as T.Texture,
     studio: neutral.texture as T.Texture,
-    live: live.texture as T.Texture,
+    get live(): T.Texture {
+      return live.texture
+    },
     sky,
     // On limited devices, defer each sky until a deck or window needs it.
     paint(panorama: T.Texture, solar: T.Vector3, lazy = false) {
@@ -195,7 +219,7 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
       }
       if (share < 1) {
         share = Math.min(1, share + dt * 1.6)
-        blend(live, from, to, share * share * (3 - 2 * share))
+        mixLive(from, to, share * share * (3 - 2 * share))
       }
       if (face < 0) {
         if (share < 1 || (place === key && at.distanceTo(origin) < spacing)) return
@@ -224,6 +248,7 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
           face = -1
           key = place
           slot = 1 - slot
+          pmrem ??= new T.PMREMGenerator(renderer)
           held[slot] = pmrem.fromCubemap(shot.texture, held[slot])
           // Taken close under a deck of red pine, one picture would dye everything
           // white along the whole promenade.
