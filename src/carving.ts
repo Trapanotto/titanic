@@ -12,7 +12,10 @@ const sides = [-1, 1]
 type Point = [number, number]
 
 class Carving {
-  height = new Float32Array(stride * H)
+  // The half-width height field fits in the back half of the final RGBA
+  // buffer. Packing consumes it from the top before those bytes are reused.
+  pixels = new Uint8Array(W * H * 4)
+  height = new Float32Array(this.pixels.buffer, this.pixels.byteLength / 2)
   gold = new Uint8Array(stride * H)
   lift = 0
 
@@ -325,14 +328,18 @@ class Carving {
   pack() {
     // R/G = tangent normal. B = recessed shadows & grain. A = gold leaf.
     // Cavity at three scales keeps small mouldings legible in the mip chain.
-    const pixels = new Uint8Array(W * H * 4)
+    // Output row j ends at height row 2*j+1-H. While the 12-row shadow
+    // kernel is active, the 16-row border keeps every sample ahead of writes.
+    // In the border we only read the current row. Only the last one overlaps.
+    const last = new Uint8Array(W * 4)
     const z = this.height,
       step = 4 * stride,
       far = 12 * stride
     let rand = 124875
     let pos = 0
     for (let j = 0; j < H; j++) {
-      let lo = j * W * 4,
+      const pixels = j === H - 1 ? last : this.pixels
+      let lo = j === H - 1 ? 0 : j * W * 4,
         hi = lo + 4 * (W - 1)
       const inside = j > 15 && j < H - 16
       for (let i = 0; i < stride; i++, pos++, lo += 4, hi -= 4) {
@@ -369,7 +376,8 @@ class Carving {
         pixels[lo + 3] = pixels[hi + 3] = this.gold[pos]
       }
     }
-    return pixels
+    this.pixels.set(last, this.pixels.length - last.length)
+    return this.pixels
   }
 }
 
