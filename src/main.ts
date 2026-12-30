@@ -2356,12 +2356,20 @@ window.addEventListener('blur', () => {
   mouse.release()
 })
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && !active) requestFrame()
   audio.samples?.pauseLoading(document.hidden || !audio.enabled)
   if (document.hidden) {
+    // A background tab has not demonstrated that the walk renders reliably.
+    if (active && stableWalkTimer) {
+      clearTimeout(stableWalkTimer)
+      stableWalkTimer = 0
+      watchingStart = true
+    }
     stopMovement()
     mouse.release()
     audio.update('', 0, false, true)
+  } else {
+    if (active) world?.resumeClock()
+    requestFrame()
   }
 })
 canvas.onpointerdown = canvas.onpointermove = reveal
@@ -2404,6 +2412,7 @@ canvas.addEventListener('webglcontextlost', (e) => {
   const mobile = onPhone()
   if (mobile) {
     clearTimeout(stableWalkTimer)
+    stableWalkTimer = 0
     watchingStart = false
     markWalk(true)
   }
@@ -2424,6 +2433,8 @@ function requestFrame() {
 }
 function loop(now: number) {
   framePending = false
+  // Some web views continue delivering frames to a hidden document.
+  if (active && document.hidden) return
   if (active && !pace.ready(now, effectiveRate())) {
     requestFrame()
     return
@@ -2450,7 +2461,10 @@ function loop(now: number) {
       if (watchingStart && !world.fitting && !document.hidden) {
         watchingStart = false
         if (recovering) notice('Sparmodus · Vereinfachte Grafik und 30 Bilder pro Sekunde')
-        stableWalkTimer = window.setTimeout(() => markWalk(false), 4000)
+        stableWalkTimer = window.setTimeout(() => {
+          stableWalkTimer = 0
+          markWalk(false)
+        }, 4000)
       }
       // A quality change can defer the canvas resize until shaders are
       // ready. A paused view then needs its preview on that final frame.
