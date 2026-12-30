@@ -17,7 +17,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(new URL('?test&raum=promenade', process.env.URL || 'http://127.0.0.1:5188/').href)
   await page.tap('#home.sailing [data-action=tour]')
-  await page.waitForFunction(() => qa.world?.state.id === 'promenade' && !qa.world.fitting)
+  await page.waitForFunction(() => window.qa?.world?.state.id === 'promenade' && !qa.world.fitting)
   await page.keyboard.press('p')
   await page.waitForFunction(() => !!qa.world.state.photo)
   const samples = await page.evaluate(async () => {

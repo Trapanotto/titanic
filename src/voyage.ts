@@ -408,6 +408,9 @@ export async function init(
   }
   const canvasSize = new T.Vector2()
   function resize() {
+    // Release the inactive picture before allocating the new canvas size.
+    if (state.high) simple.release()
+    else grade.release()
     renderer.shadowMap.enabled = state.high
     shadows()
     seatDetail(state.high)

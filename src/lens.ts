@@ -29,6 +29,14 @@ export const filmTone = {
   // White paint alone against the night: how far its mirror image is held back.
   pale: { value: 0 },
 }
+// Dispose before changing samples so Three also releases the old multisample
+// buffers. Colour and depth are overwritten every frame. History lives separately.
+function setSamples(target: T.WebGLRenderTarget, samples: number) {
+  if (target.samples === samples) return
+  target.dispose()
+  target.samples = samples
+}
+
 export function simpleOutput(renderer: T.WebGLRenderer, samples = 0) {
   const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples })
   const size = new T.Vector2()
@@ -51,13 +59,7 @@ export function simpleOutput(renderer: T.WebGLRenderer, samples = 0) {
   let rehearsing = false
   const present = (scene: T.Scene, camera: T.PerspectiveCamera, scale = 1) => {
     renderer.getDrawingBufferSize(size).multiplyScalar(scale).round()
-    // Drop multisampling under sustained load. Dispose before changing samples
-    // so Three releases the old multisampled renderbuffers as well.
-    const nextSamples = scale <= 0.75 ? 0 : samples
-    if (target.samples !== nextSamples) {
-      target.dispose()
-      target.samples = nextSamples
-    }
+    setSamples(target, scale <= 0.75 ? 0 : samples)
     target.setSize(Math.max(1, size.x), Math.max(1, size.y))
     renderer.setRenderTarget(target)
     renderer.render(scene, camera)
@@ -65,6 +67,7 @@ export function simpleOutput(renderer: T.WebGLRenderer, samples = 0) {
     renderer.setRenderTarget(null)
     pass.render(renderer)
   }
+  present.release = () => target.setSize(1, 1)
   // Draw everything except the canvas itself.
   present.rehearse = (on: boolean) => {
     rehearsing = on
@@ -78,20 +81,14 @@ export function simpleOutput(renderer: T.WebGLRenderer, samples = 0) {
 //   > lens glow > eye > lens, colour, film.
 export function optics(renderer: T.WebGLRenderer) {
   const phone = onPhone()
-  function sheet(samples: number) {
-    const frame = new T.WebGLRenderTarget(1, 1, {
-      type: T.HalfFloatType,
-      samples,
-      depthTexture: new T.DepthTexture(1, 1),
-    })
-    frame.texture.name = 'Light'
-    // Its alpha is a record made of whole numbers and must not be blended.
-    frame.texture.minFilter = frame.texture.magFilter = T.NearestFilter
-    return frame
-  }
-  // Four samples keep shrouds and railings whole in every single picture, the
-  // history then smooths what is left. Under load the history works alone.
-  const frames = [sheet(4), sheet(0)]
+  const frame = new T.WebGLRenderTarget(1, 1, {
+    type: T.HalfFloatType,
+    samples: 4,
+    depthTexture: new T.DepthTexture(1, 1),
+  })
+  frame.texture.name = 'Light'
+  // Its alpha is a record made of whole numbers and must not be blended.
+  frame.texture.minFilter = frame.texture.magFilter = T.NearestFilter
   const shared: ScreenState = {
     depthFrame: { value: null },
     colorFrame: { value: null },
@@ -226,7 +223,8 @@ export function optics(renderer: T.WebGLRenderer) {
     const scale = fixed ? 1 : sharpShare(renderer.getPixelRatio(), level, true, phone)
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale))
-    const frame = frames[level ? 1 : 0]
+    // Under load the temporal history smooths edges on its own.
+    setSamples(frame, level ? 0 : 4)
     if (w !== frame.width || h !== frame.height) frame.setSize(w, h)
     shared.depthFrame.value = frame.depthTexture
     shared.colorFrame.value = frame.texture
@@ -332,6 +330,10 @@ export function optics(renderer: T.WebGLRenderer) {
   }
   present.rehearse = (on: boolean) => {
     rehearsing = on
+  }
+  present.release = () => {
+    frame.setSize(1, 1)
+    first = true
   }
   const tiny = new T.Vector2(8, 8)
   // Compile every pass and the surface receivers against a tiny picture

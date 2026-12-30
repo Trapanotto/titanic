@@ -31,6 +31,7 @@ const suites = [
   'filmSeek',
   'photoIdle',
   'resizePreview',
+  'lensFrames',
   'photoLift',
   'touchStick',
   'touchSpeech',
