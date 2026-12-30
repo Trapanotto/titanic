@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { onPhone } from './assets.ts'
 import { daylight } from './stableShadow.ts'
+import { oceanGrid } from './oceanGrid.ts'
 import { bowSpray } from './oceanSpray.ts'
 import { boardedDusk, functions, skyShader, displacement, shading } from './waterView.ts'
 export { oceanY } from './waterView.ts'
@@ -126,20 +127,15 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture) {
   sky.frustumCulled = false
   sky.renderOrder = -10
   // A phone shows the sea on a few centimetres of glass.
-  const fine = onPhone() ? 0.5 : 1
-  const sea = new Water(new T.PlaneGeometry(8200, 8200, 386 * fine, 282 * fine), {
+  const compact = onPhone()
+  const fine = compact ? 0.5 : 1
+  const sea = new Water(oceanGrid(compact), {
     textureWidth: 1280 * fine,
     textureHeight: 768 * fine,
     waterNormals: ripples(),
     fog: true,
     sunDirection: daylight,
   })
-  const v = sea.geometry.getAttribute('position')
-  for (let i = 0; i < v.count; i++) {
-    const x = v.getX(i) / 4100,
-      z = v.getY(i) / 4100
-    v.setXY(i, x * (175 + 3925 * x ** 6), z * (98 + 4002 * z ** 6))
-  }
   const mat = sea.material,
     u = mat.uniforms
   Object.assign(u, shared, {
