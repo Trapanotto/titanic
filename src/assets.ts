@@ -119,14 +119,29 @@ async function download(name: File) {
     else active--
   }
 }
+// A mobile texture can still be waiting for a connection while its siblings
+// are streaming. Only extend the wait before its first byte, never mid-file.
+let lastMobileByte = -Infinity
 async function timedDownload(name: File) {
   const stop = new AbortController()
-  let clock = 0
+  const mobile = name.startsWith('mobile/')
+  let waiting = mobile
+  let last = performance.now()
   const alive = () => {
-    clearTimeout(clock)
-    clock = setTimeout(() => stop.abort(), patience) as unknown as number
+    last = performance.now()
+    waiting = false
+    if (mobile) lastMobileByte = last
   }
-  alive()
+  // Check the deadline when it expires instead of replacing a timer per chunk.
+  let clock: ReturnType<typeof setTimeout>
+  const check = () => {
+    const now = performance.now()
+    const remaining = last + patience - now
+    if (remaining > 0) clock = setTimeout(check, remaining)
+    else if (waiting && now - lastMobileByte < 2000) clock = setTimeout(check, 2000)
+    else stop.abort()
+  }
+  clock = setTimeout(check, patience)
   try {
     return await receive(name, stop.signal, alive)
   } finally {

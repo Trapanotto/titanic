@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
+// At 250 kbit/s the last textures can spend over 12 s in the browser queue.
+const slow = process.argv.includes('--slow')
 const browser = await chromium.launch({
   channel: process.env.BROWSER || 'msedge',
   args: ['--ignore-gpu-blocklist', '--mute-audio'],
@@ -20,7 +22,7 @@ async function measure(outDir, baseline) {
     isMobile: true,
   })
   try {
-    page.setDefaultTimeout(95000)
+    page.setDefaultTimeout(slow ? 150000 : 95000)
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     const cdp = await page.context().newCDPSession(page)
@@ -28,7 +30,7 @@ async function measure(outDir, baseline) {
     await cdp.send('Network.emulateNetworkConditions', {
       offline: false,
       latency: 80,
-      downloadThroughput: 625000,
+      downloadThroughput: slow ? 31250 : 625000,
       uploadThroughput: 200000,
     })
     await page.addInitScript(() => {
