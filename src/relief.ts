@@ -2,7 +2,9 @@
 // do the largest of them.
 // Math.hypot guards against overflow and takes several times as long.
 const hypot = (x: number, y: number, z = 0) => Math.sqrt(x * x + y * y + z * z)
-type Field = (x: number, y: number) => number
+// For plain panels the height stops changing beyond each moulded edge.
+// The two extents are fractions of the full tile, measured from its border.
+type Field = ((x: number, y: number) => number) & { edge?: [number, number] }
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
@@ -45,29 +47,43 @@ const jacobean: Field = (x, y) => {
   return Math.max(strap(ribs, 0.034, 0.012), boss * 0.95)
 }
 // A field framed by battens with a cyma moulding inside. Sizes in metres.
+const moulding = 0.106
 export const panelled = (w: number, d: number): Field => {
-  return (x, y) => {
+  const field: Field = (x, y) => {
     const e = Math.min(((1 - x) * w) / 2, ((1 - y) * d) / 2)
-    return Math.max(smooth(0.05, 0.035, e), 0.62 * smooth(0.088, 0.066, e), 0.24 * smooth(0.106, 0.094, e))
+    return Math.max(smooth(0.05, 0.035, e), 0.62 * smooth(0.088, 0.066, e), 0.24 * smooth(moulding, 0.094, e))
   }
+  field.edge = [moulding / w, moulding / d]
+  return field
 }
-export const boarded: Field = (x) => 1 - 0.8 * smooth(0.04, 0.012, 1 - x)
+const groove = 0.04
+export const boarded: Field = (x) => 1 - 0.8 * smooth(groove, 0.012, 1 - x)
+boarded.edge = [groove / 2, 0]
 
 export function plaster(field: Field, n: number, width: number, depth: number, rise: number) {
   // The absolute coordinates mirror both axes. Sample just one quadrant,
   // reflecting neighbours at the centre and at the repeating tile boundary.
   const side = Math.ceil(n / 2)
-  const height = new Float32Array(side * side)
-  for (let j = 0; j < side; j++)
-    for (let i = 0; i < side; i++)
-      height[j * side + i] = field(Math.abs(((i + 0.5) / n) * 2 - 1), Math.abs(((j + 0.5) / n) * 2 - 1))
-  const fold = (i: number) => (i < 0 ? -1 - i : i < side ? i : Math.abs(n - i - 0.5) - 0.5)
-  const at = (i: number, j: number) => height[fold(j) * side + fold(i)]
+  const reach = [2, 5, 10].map((r) => Math.max(1, Math.round((r * n) / 512)))
+  // Keep one uniform sample beyond the furthest shadow tap.
+  const extent = (edge: number) => Math.min(side, Math.ceil(edge * n) + reach[2] + 1)
+  const cols = field.edge ? extent(field.edge[0]) : side
+  const rows = field.edge ? extent(field.edge[1]) : side
+  const height = new Float32Array(cols * rows)
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++)
+      height[j * cols + i] = field(Math.abs(((i + 0.5) / n) * 2 - 1), Math.abs(((j + 0.5) / n) * 2 - 1))
+  // A shortened axis ends in a flat strip wider than the shadow reach,
+  // so reflecting there gives the same neighbours as the full tile.
+  const nx = cols < side ? cols * 2 : n,
+    ny = rows < side ? rows * 2 : n
+  const fold = (i: number, limit: number, size: number) =>
+    i < 0 ? -1 - i : i < limit ? i : Math.abs(size - i - 0.5) - 0.5
+  const at = (i: number, j: number) => height[fold(j, rows, ny) * cols + fold(i, cols, nx)]
   const normals = new Uint8Array(n * n * 4),
     paint = new Uint8Array(n * n * 4)
-  const reach = [2, 5, 10].map((r) => Math.max(1, Math.round((r * n) / 512)))
-  for (let j = 0; j < side; j++)
-    for (let i = 0; i < side; i++) {
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++) {
       const h = at(i, j)
       const dx = ((at(i + 1, j) - at(i - 1, j)) * rise * n) / (2 * width),
         dy = ((at(i, j + 1) - at(i, j - 1)) * rise * n) / (2 * depth),
@@ -96,6 +112,22 @@ export function plaster(field: Field, n: number, width: number, depth: number, r
       paint[a + 2] = paint[b + 2] = paint[c + 2] = paint[d + 2] = 230 * tone ** 1.16
       paint[a + 3] = paint[b + 3] = paint[c + 3] = paint[d + 3] = 255
     }
+  // Repeat complete RGBA pixels through the flat area. The last sampled
+  // column has zero horizontal slope and the last row zero vertical slope.
+  if (cols < side || rows < side) {
+    for (const data of [paint, normals]) {
+      const pixels = new Uint32Array(data.buffer)
+      if (cols < side) {
+        for (let j = 0; j < rows; j++) {
+          const top = j * n,
+            bottom = (n - 1 - j) * n
+          pixels.fill(pixels[top + cols - 1], top + cols, top + n - cols)
+          pixels.fill(pixels[bottom + cols - 1], bottom + cols, bottom + n - cols)
+        }
+      }
+      for (let j = rows; j < n - rows; j++) pixels.copyWithin(j * n, (rows - 1) * n, rows * n)
+    }
+  }
   return { paint, normals }
 }
 export const strapwork = () => plaster(jacobean, 1024, 2.6, 2.6, 0.026)

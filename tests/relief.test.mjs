@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { plaster } from '../src/relief.ts'
+import { boarded, panelled, plaster } from '../src/relief.ts'
 
 test('plaster mirrors slopes and wraps shading across every edge with one sample per quadrant cell', () => {
   // Different slopes in X and Y expose transposed or reversed normals.
@@ -42,6 +42,25 @@ test('plaster mirrors slopes and wraps shading across every edge with one sample
           pixel(paint),
           [249 * tone, 243 * tone ** 1.05, 230 * tone ** 1.16, 255].map(Math.floor),
         )
+      }
+    }
+  }
+})
+
+test('flat ceiling spans match full sampling even at the last shadow tap', () => {
+  for (const [n, w, d] of [
+    [512, 2, 1.75],
+    [255, 1.25, 0.25],
+    [128, 0.25, 2.5],
+    [32, 0.2, 0.2],
+    [15, 2, 3],
+    [1, 1, 1],
+  ]) {
+    for (const field of [panelled(w, d), boarded]) {
+      const full = plaster((x, y) => field(x, y), n, w, d, 0.02)
+      const fast = plaster(field, n, w, d, 0.02)
+      for (const key of ['paint', 'normals']) {
+        assert.ok(Buffer.from(full[key]).equals(Buffer.from(fast[key])), [n, w, d, key].join('/'))
       }
     }
   }
