@@ -1,5 +1,5 @@
 import { preloadDesktopTextures } from './preloadTextures.ts'
-import { limitedHardware } from './renderLimits.ts'
+import { modest, warmTour } from './earlyTour.ts'
 import { entersScene, markWalk, recoveryOnLoad } from './mobileRecovery.ts'
 import './travel.css'
 import './life.css'
@@ -42,6 +42,7 @@ function choose(event: MouseEvent) {
     // iOS can discard the page while parsing the main module itself.
     if (mobile && entersScene(action)) markWalk(true)
     startTourCode()
+    warmTour(action)
   }
 }
 function refreshQuickGames() {
@@ -74,7 +75,7 @@ function refreshQuickGames() {
   }
 }
 const mobile = matchMedia('(hover: none) and (pointer: coarse)').matches
-const staticCover = mobile || limitedHardware()
+const staticCover = mobile || modest
 if (!staticCover) preloadDesktopTextures()
 if (mobile) {
   if (recoveryOnLoad) {

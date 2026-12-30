@@ -15,3 +15,17 @@ export function limitedHardware() {
   const device = navigator as Navigator & { deviceMemory?: number }
   return modestDevice(device.hardwareConcurrency, device.deviceMemory)
 }
+
+// A Linux laptop with integrated graphics can report
+// eight threads and plenty of RAM while sharing its GPU with the desktop.
+// Decide before preloading any desktop textures or creating a WebGL context.
+export function lightTour(threads: number, platform: string, search: string) {
+  return (
+    new URLSearchParams(search).get('schnell') === '1' ||
+    (threads > 0 && threads <= 8 && /^Linux (x86_64|i[3-6]86)$/i.test(platform))
+  )
+}
+
+export function limitedTour() {
+  return limitedHardware() || lightTour(navigator.hardwareConcurrency, navigator.platform, location.search)
+}

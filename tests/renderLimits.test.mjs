@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { modestDevice, sceneRatio } from '../src/renderLimits.ts'
+import { lightTour, modestDevice, sceneRatio } from '../src/renderLimits.ts'
 import { NightQuality, nightRatio } from '../src/nightQuality.ts'
 import { preferences } from '../src/preferences.ts'
 
@@ -40,4 +40,13 @@ test('A 30 FPS target does not trigger artificial overload, real pressure still 
     for (let i = 0; i < 2400; i++) q.present(14400 + (i * 1000) / 120)
     assert.equal(q.level, 0)
   }
+})
+
+test('Linux laptops can start light before any graphics context is created', () => {
+  assert.equal(lightTour(8, 'Linux x86_64', ''), true)
+  assert.equal(lightTour(12, 'Linux x86_64', ''), false)
+  assert.equal(lightTour(8, 'Win32', ''), false)
+  assert.equal(lightTour(8, 'Linux armv8l', ''), false)
+  assert.equal(lightTour(16, 'Win32', '?schnell=1'), true)
+  assert.equal(lightTour(16, 'Win32', '?schnell=0'), false)
 })

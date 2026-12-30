@@ -1,4 +1,4 @@
-import { limitedHardware } from './renderLimits.ts'
+import { limitedTour } from './renderLimits.ts'
 import { onPhone } from './assets.ts'
 import { clipUrl, effects } from './clips.ts'
 import type { Period } from './routines.ts'
@@ -66,7 +66,7 @@ export class Foley {
     this.wind.gain.value = this.motor.gain.value = this.waves.gain.value = 0
     this.pauseLoading(document.hidden)
   }
-  private limited = onPhone() || limitedHardware()
+  private limited = onPhone() || limitedTour()
   private remaining = new Set(effects)
   private queue: string[] = []
   private pending = 0

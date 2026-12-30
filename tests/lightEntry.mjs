@@ -10,10 +10,15 @@ try {
       hasTouch: phone,
       viewport: phone ? { width: 393, height: 852 } : { width: 1366, height: 768 },
     })
-    await p.addInitScript(() => {
-      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 4 })
-      Object.defineProperty(navigator, 'deviceMemory', { value: 4 })
-    })
+    await p.addInitScript((linux) => {
+      Object.defineProperty(navigator, 'hardwareConcurrency', {
+        value: linux ? 8 : 4,
+      })
+      Object.defineProperty(navigator, 'deviceMemory', {
+        value: linux ? 8 : 4,
+      })
+      if (linux) Object.defineProperty(navigator, 'platform', { value: 'Linux x86_64' })
+    }, process.argv.includes('--linux'))
     if (manual && !phone)
       await p.addInitScript(() =>
         localStorage.setItem('titanic.1912.settings', JSON.stringify({ high: true, adaptive: false })),

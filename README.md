@@ -481,6 +481,8 @@ Auf dem Handy bremst vor allem der Prozessor: Jeder einzelne Zeichenaufruf koste
 
 ### Start auf Smartphones und schwächeren Laptops
 
+Für den Rundgang greift der [Schnellstart](https://trapanotto.github.io/titanic/?schnell=1) auch automatisch unter x86-Linux mit bis zu acht gemeldeten Threads. Der Link aktiviert das Standbild und das Laden nach Bedarf auch bei abweichenden Browserangaben. Für das kleine Datenpaket wähle unter **L → Bildqualität** die Einstellung **Automatisch** und lade die Seite neu. Manuelle Qualitätsstufen bleiben erhalten. Auf diesen Geräten gilt ohne gespeicherte Bildrate ein Startwert von 30 FPS.
+
 Auf Touchgeräten ohne Mauszeiger und auf Geräten, deren Browser höchstens vier logische Prozessorkerne oder höchstens 4 GB Arbeitsspeicher meldet, startet das Menü mit einem Standbild. **Einstieg** und **Die letzte Nacht** sind bereits ohne das 3D-Modell verfügbar. Mit der Wiedergabetaste lässt sich die animierte Außenansicht einschalten. Auf leistungsstärkeren Desktops beginnt die Animation automatisch, sobald Schiff und Meer bereit sind.
 
 Beim ersten Start über **Rundgang starten** laden auf den sparsameren Geräten neun Texturen gemeinsam mit dem 3D-Code. Die Geräusche folgen nach dem ersten Bild des Rundgangs, höchstens drei Dateien gleichzeitig. Ein Wechsel zum Film ergänzt die fehlenden Geräusche. Auf dem Handy in **Niedrig** und auf schwächeren Laptops entstehen weitere Räume erst bei Bedarf. Auf diesen Laptops verwendet **Automatisch** die kompakten Texturen, die leichteren Porträts und die vereinfachte Beleuchtung. Maus und Tastatur bleiben unverändert. Für volle Details wähle **Hoch** und lade die Seite neu. Beim ersten Betreten kann die Vorbereitung kurz dauern. Das vorige Bild bleibt stehen, bis sich die Tür öffnet.
@@ -505,7 +507,7 @@ Nach `npm run build` misst `node tests/mobileStart.mjs` den mobilen Kaltstart in
 
 Die folgenden Tests verwenden die lokale Vorschau auf Port 4188 (`npm run preview` in einem zweiten Terminal).
 
-* `node tests/lightEntry.mjs --laptop --throttle` simuliert vier logische Kerne und 4 GB Speicher bei 5 Mbit/s. Mit `--slow` statt `--throttle` sind es 1 Mbit/s.
+* `node tests/lightEntry.mjs --laptop --throttle` simuliert vier logische Kerne und 4 GB Speicher bei 5 Mbit/s. Mit `--linux` simuliert der Test acht Threads unter Linux x86_64 und 8 GB gemeldeten Speicher. Mit `--slow` statt `--throttle` sind es 1 Mbit/s.
 * `node tests/mobileRecovery.mjs` unterbricht in WebKit zuerst das Laden des Hauptprogramms und dann das Laden des Himmels. Der Test startet anschließend den Rundgang im Sparmodus.
 * `node tests/mobileContextLoss.mjs` prüft den Verlust der Grafikverbindung mit und ohne Sitzungsspeicher.
 * `BROWSER=webkit node tests/idleHidden.mjs` simuliert einen Browser, der auch einem ausgeblendeten Tab weiter Bilder anbietet. Der Test prüft die Pause und den Neustart der Bildschleife.
