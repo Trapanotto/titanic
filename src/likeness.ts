@@ -82,11 +82,16 @@ async function carve(face: number, light: boolean) {
       uv = new Float32Array(count * 2)
     for (let i = 0; i < uv.length; i++) uv[i] = l.uvlo[i % 2] + (flat[i] / 65535) * l.uvspan
     g.setAttribute('position', new T.BufferAttribute(position, 3))
-    g.setAttribute('normal', new T.BufferAttribute(new Int8Array(file, from + l.n, count * 4), 4, true))
+    // Keep only the packed attributes that Three uses directly. Even one
+    // view into the file would retain all the converted positions and poses.
+    const normals = new Int8Array(file, from + l.n, count * 4).slice()
+    g.setAttribute('normal', new T.BufferAttribute(normals, 4, true))
     g.setAttribute('uv', new T.BufferAttribute(uv, 2))
-    g.setIndex(new T.BufferAttribute(new Uint16Array(file, from + l.i, indices), 1))
-    if (l.t !== undefined)
-      g.setAttribute('strand', new T.BufferAttribute(new Int8Array(file, from + l.t, count * 4), 4, true))
+    g.setIndex(new T.BufferAttribute(new Uint16Array(file, from + l.i, indices).slice(), 1))
+    if (l.t !== undefined) {
+      const strand = new Int8Array(file, from + l.t, count * 4).slice()
+      g.setAttribute('strand', new T.BufferAttribute(strand, 4, true))
+    }
     if (l.morph) {
       g.morphTargetsRelative = true
       g.morphAttributes.position = Object.values(l.morph).map((at) => {
