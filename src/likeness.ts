@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { asset, deltaHead, portraitBytes } from './assets.ts'
+import { takeAsset, deltaHead, portraitBytes } from './assets.ts'
 import { transformHead } from './headDelta.ts'
 import { cast, type Member } from './cast.ts'
 import { expression } from './expression.ts'
@@ -47,7 +47,7 @@ const size = [1.06, 1.03, 1.06, 1.06, 1.06, 1.085, 1.04]
 
 async function image(name: string, colour = true) {
   const t = new T.Texture(
-    await createImageBitmap(await asset(`heads/${name}.webp` as Parameters<typeof asset>[0]), {
+    await createImageBitmap(await takeAsset(`heads/${name}.webp` as Parameters<typeof takeAsset>[0]), {
       imageOrientation: 'flipY',
       colorSpaceConversion: 'none',
     }),
@@ -59,8 +59,8 @@ async function image(name: string, colour = true) {
   return t
 }
 async function carve(face: number, light: boolean) {
-  const path = `heads/${light ? 'light' : 'head'}${face}.bin` as Parameters<typeof asset>[0]
-  const packed = await asset(path)
+  const path = `heads/${light ? 'light' : 'head'}${face}.bin` as Parameters<typeof takeAsset>[0]
+  const packed = await takeAsset(path)
   const file = await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const long = new DataView(file).getUint32(0, true)
   const layout = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long))) as {

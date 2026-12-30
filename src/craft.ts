@@ -1,7 +1,7 @@
 import type {Period} from './routines.ts'
 import * as T from 'three'
 import { lamp } from './lampList.ts'
-import { asset, picture } from './assets.ts'
+import { takeAsset, picture } from './assets.ts'
 import { thinnable } from './thinning.ts'
 import { windowShader } from './waterView.ts'
 import { boiserie } from './boiserie.ts'
@@ -121,9 +121,9 @@ export async function materials(compact = false) {
   let decoding = Promise.resolve()
   const jobs = atlases.map(async (name, index) => {
     const src = file(name)
-    const blob = bitmaps ? await asset(src) : undefined
+    const blob = bitmaps ? await takeAsset(src) : undefined
     decoding = decoding.then(async () => {
-      const img = blob ? await createImageBitmap(blob).catch(() => picture(src)) : await picture(src)
+      const img = blob ? await createImageBitmap(blob).catch(() => picture(src, blob)) : await picture(src)
       try {
         if (name === 'coats') {
           coat = watchCoat(img)

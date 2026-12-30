@@ -192,13 +192,22 @@ export function asset(name: File) {
   }
   return pending.get(name)!
 }
+// Preloads and concurrent consumers share the same transfer. Once a decoder
+// owns the file, keep only its progress counters, not the compressed payload.
+// A fallback decoder receives the same Blob directly.
+export async function takeAsset(name: File) {
+  const request = asset(name)
+  const blob = await request
+  if (pending.get(name) === request) pending.delete(name)
+  return blob
+}
 export function watchDownload(tell: typeof listener) {
   // A delayed frame must never overwrite the following loading stage.
   if (progressFrame !== undefined) cancelAnimationFrame(progressFrame)
   progressFrame = undefined
   listener = tell
 }
-export async function picture(name: File) {
+export async function picture(name: File, source?: Blob) {
   const image = new Image()
   // The model tests build rooms without a page. There is nothing to count.
   if (typeof location === 'undefined') {
@@ -206,7 +215,7 @@ export async function picture(name: File) {
     await image.decode()
     return image
   }
-  const url = URL.createObjectURL(await asset(name))
+  const url = URL.createObjectURL(source ?? (await takeAsset(name)))
   try {
     image.src = url
     await image.decode()
@@ -221,6 +230,8 @@ export async function picture(name: File) {
 // graphics card multiplies them out in one draw. Doing it there is quick, and
 // browsers that blur canvas read-outs for privacy cannot damage the exponents.
 export async function skyPicture(size: 'mobile' | 'small' | 'full') {
-  const blob = await asset(size === 'mobile' ? 'mobile/sky.webp' : size === 'small' ? 'sky-small.webp' : 'sky.webp')
+  const blob = await takeAsset(
+    size === 'mobile' ? 'mobile/sky.webp' : size === 'small' ? 'sky-small.webp' : 'sky.webp',
+  )
   return createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
 }

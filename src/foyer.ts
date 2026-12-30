@@ -3,7 +3,7 @@ import { panels } from './ceilings.ts'
 import { torch } from './torch.ts'
 import { tracery } from './stairCarving.ts'
 import * as T from 'three'
-import { asset, onPhone, picture } from './assets.ts'
+import { takeAsset, onPhone, picture } from './assets.ts'
 import { recoveryOnLoad } from './mobileRecovery.ts'
 import { floorLight, type Glow } from './floorLight.ts'
 import { Craft, brass, dark, light, pi, sides, type Finish } from './craft.ts'
@@ -30,7 +30,7 @@ async function paintingImage(name: Painting) {
   const aspect = works.find(([key]) => key === name)![1]
   const width = 768,
     height = 4 * Math.round(width / aspect / 4)
-  const blob = await asset(file)
+  const blob = await takeAsset(file)
   const bitmap =
     typeof createImageBitmap === 'function'
       ? await createImageBitmap(blob, {
@@ -52,8 +52,8 @@ async function paintingImage(name: Painting) {
       }
     }
     const context = canvas.getContext('2d')
-    if (!context) return picture(file)
-    const source = bitmap ?? (await picture(file))
+    if (!context) return picture(file, blob)
+    const source = bitmap ?? (await picture(file, blob))
     context.drawImage(source, 0, 0, width, height)
     if ('removeAttribute' in source) source.removeAttribute('src')
     return canvas
