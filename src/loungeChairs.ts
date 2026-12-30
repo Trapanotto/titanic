@@ -244,10 +244,13 @@ function print(s: string) {
   if (cached) return cached
   const c = document.createElement('canvas'),
     g = c.getContext('2d')!
+  // One extra paper row at each end aligns the print with four-pixel
+  // texture blocks. Keep all lettering on its original pixel grid.
   c.width = 384
-  c.height = 566
+  c.height = 568
   g.fillStyle = '#fff4da'
-  g.fillRect(0, 0, 384, 566)
+  g.fillRect(0, 0, c.width, c.height)
+  g.translate(0, 1)
   g.fillStyle = '#1a1a18'
   g.textAlign = 'center'
   if (s === 'paper') {
