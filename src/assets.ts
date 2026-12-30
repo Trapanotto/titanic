@@ -57,6 +57,11 @@ const sizes = {
 }
 type File = keyof typeof sizes
 
+declare const __HEAD_DELTA_SIZES__: Partial<Record<File, number>>
+const deltas = typeof __HEAD_DELTA_SIZES__ === 'undefined' ? {} : __HEAD_DELTA_SIZES__
+Object.assign(sizes, deltas)
+export const deltaHead = (name: File) => name in deltas
+
 // Phones and tablets: a finger is the main pointer and nothing can hover.
 export const onPhone = () =>
   typeof matchMedia !== 'undefined' && matchMedia('(hover: none) and (pointer: coarse)').matches
@@ -107,7 +112,8 @@ async function download(name: File) {
   }
 }
 async function receive(name: File, signal: AbortSignal, alive: () => void) {
-  const response = await fetch('./' + name, { signal })
+  const path = deltaHead(name) ? name.replace('heads/', 'heads/delta/') : name
+  const response = await fetch('./' + path, { signal })
   if (!response.ok) {
     const text = name + ' konnte nicht geladen werden (' + response.status + ')'
     // What is not there will not be there in a moment either.

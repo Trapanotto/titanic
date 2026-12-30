@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { asset } from './assets.ts'
+import { asset, deltaHead } from './assets.ts'
+import { transformHead } from './headDelta.ts'
 import { cast, type Member } from './cast.ts'
 import { expression } from './expression.ts'
 import { headwear } from './portrait.ts'
@@ -58,7 +59,8 @@ async function image(name: string, colour = true) {
   return t
 }
 async function carve(face: number, light: boolean) {
-  const packed = await asset(`heads/${light ? 'light' : 'head'}${face}.bin` as Parameters<typeof asset>[0])
+  const path = `heads/${light ? 'light' : 'head'}${face}.bin` as Parameters<typeof asset>[0]
+  const packed = await asset(path)
   const file = await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const long = new DataView(file).getUint32(0, true)
   const layout = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long))) as {
@@ -66,6 +68,7 @@ async function carve(face: number, light: boolean) {
   }
   const from = 4 + long,
     parts: Parts = {}
+  if (deltaHead(path)) transformHead(file, from, layout.parts, false)
   for (const name of pieces) {
     const l = layout.parts[name]
     if (!l) continue
