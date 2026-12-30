@@ -1,5 +1,5 @@
 import { coverSound, notice, toggleFullscreen } from './menuControls.ts'
-import { recovering } from './earlyTour.ts'
+import { loadVoyage, recovering } from './earlyTour.ts'
 import { markWalk } from './mobileRecovery.ts'
 import { limitedHardware } from './renderLimits.ts'
 import { entryGuide, mountEntryGuide } from './entryGuide.ts'
@@ -1026,7 +1026,7 @@ async function loadShip() {
     progress(2, 'Bilder und Himmel')
     const mobile = onPhone()
     const title = (mobile || haste.lazyRooms) && loading ? undefined : titleReady
-    starting = import('./voyage.ts').then(({ init }) =>
+    starting = loadVoyage().then(({ init }) =>
       init(canvas, () => back(true), progress, initialQuality, title, haste),
     )
     if (mobile) requestMobileTextures()

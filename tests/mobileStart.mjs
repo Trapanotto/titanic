@@ -77,8 +77,12 @@ async function measure(outDir, baseline) {
     const timing = await page.evaluate(() => {
       const files = performance.getEntriesByType('resource')
       const textures = files.filter((r) => r.name.includes('/mobile/') && r.name.endsWith('.webp'))
+      const renderer = files.filter((r) => r.name.includes('/voyage-'))
       const main = files.find((r) => r.name.includes('/main-'))
       return {
+        rendererRequests: renderer.length,
+        rendererStart: Math.round(renderer[0]?.startTime - window.tapped),
+        rendererDownloaded: Math.round(renderer[0]?.responseEnd - window.tapped),
         firstTexture: Math.round(Math.min(...textures.map((r) => r.startTime)) - window.tapped),
         mainToTexture: Math.round(Math.min(...textures.map((r) => r.startTime)) - main.responseEnd),
         lastTexture: Math.round(Math.max(...textures.map((r) => r.responseEnd)) - window.tapped),
@@ -92,6 +96,8 @@ async function measure(outDir, baseline) {
     assert.match(await page.innerText('#location'), /Freitreppe/)
     if (!baseline) {
       assert.equal(walk.faces, 0)
+      assert.equal(timing.rendererRequests, 1)
+      assert.ok(timing.rendererStart >= 0 && timing.rendererStart <= timing.firstTexture)
       assert.equal(timing.textures, 9)
       assert.equal(timing.unique, timing.textures)
       assert.ok(timing.firstTexture >= 0 && timing.lastTexture <= timing.firstDraw + 1)
