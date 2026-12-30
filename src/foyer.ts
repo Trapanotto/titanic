@@ -3,7 +3,8 @@ import { panels } from './ceilings.ts'
 import { torch } from './torch.ts'
 import { tracery } from './stairCarving.ts'
 import * as T from 'three'
-import { picture } from './assets.ts'
+import { asset, onPhone, picture } from './assets.ts'
+import { recoveryOnLoad } from './mobileRecovery.ts'
 import { floorLight, type Glow } from './floorLight.ts'
 import { Craft, brass, dark, light, pi, sides, type Finish } from './craft.ts'
 import { enamel } from './yard.ts'
@@ -19,7 +20,48 @@ const works = [
 ] as const
 const pictures = new Map<string, T.MeshStandardMaterial>()
 const waiting = new Map<string, () => void>()
-function painting(name: (typeof works)[number][0], defer = false) {
+type Painting = (typeof works)[number][0]
+
+// Recovery renders at one device pixel per CSS pixel. Decode the artwork
+// near that size and keep dimensions aligned for four-pixel GPU blocks.
+async function paintingImage(name: Painting) {
+  const file = `${name}.jpg` as const
+  if (!recoveryOnLoad || !onPhone()) return picture(file)
+  const aspect = works.find(([key]) => key === name)![1]
+  const width = 768,
+    height = 4 * Math.round(width / aspect / 4)
+  const blob = await asset(file)
+  const bitmap =
+    typeof createImageBitmap === 'function'
+      ? await createImageBitmap(blob, {
+          resizeWidth: width,
+          resizeHeight: height,
+          resizeQuality: 'high',
+        }).catch(() => undefined)
+      : undefined
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  try {
+    // A canvas keeps the same texture orientation as the normal image path.
+    if (bitmap && bitmap.width === width && bitmap.height === height) {
+      const target = canvas.getContext('bitmaprenderer')
+      if (target) {
+        target.transferFromImageBitmap(bitmap)
+        return canvas
+      }
+    }
+    const context = canvas.getContext('2d')
+    if (!context) return picture(file)
+    const source = bitmap ?? (await picture(file))
+    context.drawImage(source, 0, 0, width, height)
+    if ('removeAttribute' in source) source.removeAttribute('src')
+    return canvas
+  } finally {
+    bitmap?.close()
+  }
+}
+function painting(name: Painting, defer = false) {
   if (!pictures.has(name)) {
     const map = new T.Texture()
     map.colorSpace = T.SRGBColorSpace
@@ -38,7 +80,7 @@ function painting(name: (typeof works)[number][0], defer = false) {
       const load = () => {
         if (!waiting.delete(name)) return
         material.onBeforeRender = T.Material.prototype.onBeforeRender
-        void picture(`${name}.jpg`).then(
+        void paintingImage(name).then(
           (image) => {
             // WebGL's immutable storage cannot grow from 4x4 to the real size.
             // Drop the allocation, keeping the shared texture in every frame.

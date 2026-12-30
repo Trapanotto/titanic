@@ -6,6 +6,8 @@ import { chromium, webkit } from 'playwright-core'
 const browser =
   process.env.BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ channel: 'msedge' })
 try {
+  const recovery = process.argv.includes('--recovery')
+  const fallback = process.argv.includes('--fallback')
   const laptop = process.argv.includes('--laptop')
   const p = await browser.newPage({
     isMobile: !laptop,
@@ -26,25 +28,50 @@ try {
     const file = new URL(r.url()).pathname.split('/').pop()
     if (/^(bangor|longbridge|emigrant|landscape)\.jpg$/.test(file)) requests.push(file)
   })
-  await p.addInitScript(() => {
-    window.uploads = []
-    const gl = WebGL2RenderingContext.prototype
-    for (const key of ['texImage2D', 'texSubImage2D']) {
-      const original = gl[key]
-      gl[key] = function (...args) {
-        const result = original.apply(this, args)
-        const image = args.at(-1)
-        if (image instanceof HTMLImageElement && [1920, 1200].includes(image.naturalWidth))
-          uploads.push(image.naturalHeight)
-        return result
+  await p.addInitScript(
+    ({ fallback }) => {
+      if (fallback) {
+        const decode = window.createImageBitmap
+        window.createImageBitmap = (...args) =>
+          args[1]?.resizeWidth === 768 ? Promise.reject(new Error('Resize unavailable')) : decode(...args)
       }
-    }
-  })
-  await p.goto(process.env.URL || 'http://127.0.0.1:4188/')
+      window.uploads = []
+      const gl = WebGL2RenderingContext.prototype
+      for (const key of ['texImage2D', 'texSubImage2D']) {
+        const original = gl[key]
+        gl[key] = function (...args) {
+          const result = original.apply(this, args)
+          const image = args.at(-1)
+          if (image instanceof HTMLImageElement && [1920, 1200].includes(image.naturalWidth))
+            uploads.push(image.naturalHeight)
+          if (
+            image instanceof HTMLCanvasElement &&
+            image.width === 768 &&
+            [496, 408, 596, 592].includes(image.height)
+          ) {
+            const sample = document.createElement('canvas').getContext('2d')
+            sample.drawImage(image, 0, 0, 12, 12)
+            const pixels = sample.getImageData(0, 0, 12, 12).data
+            if (new Set(pixels).size < 10) throw new Error('Blank painting at ' + image.height)
+            uploads.push(image.height)
+          }
+          return result
+        }
+      }
+    },
+    { fallback },
+  )
+  const url = new URL(process.env.URL || 'http://127.0.0.1:4188/')
+  if (recovery) url.searchParams.set('sparmodus', '1')
+  await p.goto(url.href)
   await p.click('#home.preparing [data-action=tour]')
   await p.waitForSelector(laptop ? '#hud:visible' : '#stick:visible')
   const upper = ['bangor.jpg', 'longbridge.jpg']
-  await p.waitForFunction(() => uploads.includes(1236) && uploads.includes(636))
+  const [bangor, longbridge, emigrant, landscape] =
+    recovery && !laptop ? [496, 408, 596, 592] : [1236, 636, 931, 928]
+  const uploaded = (height) => p.waitForFunction((h) => uploads.includes(h), height)
+  await uploaded(bangor)
+  await uploaded(longbridge)
   assert.deepEqual(requests.slice().sort(), upper)
   const jump = async (deck) => {
     await p.keyboard.press('m')
@@ -60,15 +87,19 @@ try {
   await p.route('**/emigrant.jpg', (route) => held.then(() => route.continue()))
   try {
     await jump(4)
-    await p.waitForFunction(() => uploads.includes(928))
-    assert.equal(await p.evaluate(() => uploads.includes(931)), false)
+    await uploaded(landscape)
+    assert.equal(await p.evaluate((h) => uploads.includes(h), emigrant), false)
   } finally {
     release()
   }
-  await p.waitForFunction(() => uploads.includes(931))
+  await uploaded(emigrant)
   await jump(1)
   await jump(4)
   assert.deepEqual(requests.slice().sort(), [...upper, 'emigrant.jpg', 'landscape.jpg'].sort())
+  assert.deepEqual(
+    await p.evaluate(() => [...new Set(uploads)].sort()),
+    [bangor, longbridge, emigrant, landscape].sort(),
+  )
   assert.deepEqual(errors, [])
   console.log({ requests, uploads: await p.evaluate(() => uploads) })
 } finally {
