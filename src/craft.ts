@@ -107,6 +107,24 @@ function watchCoat(img: ImageBitmap | HTMLImageElement) {
   }
   return c
 }
+function cutTile(img: ImageBitmap | HTMLImageElement, n: number, i: number) {
+  const size = img.width / n
+  const c = document.createElement('canvas')
+  // Whole blocks of four pixels, see squeeze.ts.
+  c.width = c.height = Math.floor((size - 4) / 4) * 4
+  c.getContext('2d')!.drawImage(
+    img,
+    (i % n) * size + 2,
+    Math.floor(i / n) * size + 2,
+    size - 4,
+    size - 4,
+    0,
+    0,
+    c.width,
+    c.height,
+  )
+  return c
+}
 export async function materials(compact = false) {
   const atlases = ['coats', 'atelier', 'yard', 'trims', 'cabinet'] as const
   const file = (name: (typeof atlases)[number] | 'cast' | 'backs' | 'portraits') =>
@@ -129,27 +147,13 @@ export async function materials(compact = false) {
           coat = watchCoat(img)
           return
         }
-        const n = name === 'atelier' ? 4 : name === 'trims' ? 2 : 3,
-          size = img.width / n
+        const n = name === 'atelier' ? 4 : name === 'trims' ? 2 : 3
         for (let i = 0; i < n * n; i++) {
           // Material 3 is procedural boiserie. The ship has no finishes
           // using 17 (yard cell 1) or 27 (trims cell 2).
           if ((name === 'atelier' && i === 3) || (name === 'yard' && i === 1) || (name === 'trims' && i === 2))
             continue
-          const c = document.createElement('canvas')
-          // Whole blocks of four pixels, see squeeze.ts.
-          c.width = c.height = Math.floor((size - 4) / 4) * 4
-          c.getContext('2d')!.drawImage(
-            img,
-            (i % n) * size + 2,
-            Math.floor(i / n) * size + 2,
-            size - 4,
-            size - 4,
-            0,
-            0,
-            c.width,
-            c.height,
-          )
+          const c = cutTile(img, n, i)
           const t = new T.CanvasTexture(c)
           t.colorSpace = T.SRGBColorSpace
           t.wrapS = t.wrapT = T.RepeatWrapping
@@ -178,6 +182,63 @@ export async function materials(compact = false) {
     t.needsUpdate = true
   }
 }
+// Keep the texture objects used by uniforms, including each repeat variant.
+// WebGL's immutable storage cannot be resized. Detach the old source from
+// every variant before attaching a single, larger shared source.
+function replacePicture(base: T.Texture, image: HTMLCanvasElement | HTMLImageElement) {
+  const variants = new Set([base])
+  for (const material of mats.values()) {
+    const map = (material as T.MeshStandardMaterial).map
+    if (map?.source === base.source) variants.add(map)
+  }
+  const source = new T.Source(image)
+  for (const texture of variants) {
+    texture.dispose()
+    texture.source = source
+    texture.needsUpdate = true
+  }
+}
+
+// A turn is granted only after a real walking frame. Keep at most one
+// decoded atlas in flight, cutting just one cell per turn. Unseen materials
+// acquire their GPU storage on first use, exactly like the original tiles.
+export async function refineMaterials(turn: () => Promise<void>) {
+  for (const [name, offset, n] of [
+    ['yard', 16, 3],
+    ['atelier', 0, 4],
+    ['trims', 25, 2],
+    ['cabinet', 29, 3],
+  ] as const) {
+    await turn()
+    let img: ImageBitmap | undefined
+    try {
+      const blob = await takeAsset(`${name}.webp`)
+      await turn()
+      img = await createImageBitmap(blob)
+      for (let i = 0; i < n * n; i++) {
+        const tile = tiles[offset + i]
+        if (!tile) continue
+        await turn()
+        replacePicture(tile, cutTile(img, n, i))
+      }
+    } catch {
+      // Missing detail must never prevent walking or upgrading other sheets.
+    } finally {
+      img?.close()
+    }
+  }
+  for (const [index, name] of (['cast', 'backs', 'portraits', 'coats'] as const).entries()) {
+    await turn()
+    try {
+      const img = await picture(`${name}.webp`)
+      await turn()
+      replacePicture(costumes[index], name === 'coats' ? watchCoat(img) : img)
+    } catch {
+      // Keep the initial portrait if its larger file is unavailable.
+    }
+  }
+}
+
 export function finish(f: Finish) {
   if (typeof f === 'object') return f
   const key = String(f)

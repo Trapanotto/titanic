@@ -396,7 +396,7 @@ Der Browser-Test startet einen eigenen Vorschau-Server für `dist/` unter `/tita
 | Leertaste im Film | Pause und Wiedergabe |
 | ← und → im Film | Fünf Sekunden zurück oder vor |
 
-Der erste Rundgang beginnt unter der Glaskuppel der Großen Freitreppe. Ein Wegpfeil führt die Treppe hinab und durch den Empfangssalon zum Speisesaal. Im Deckplan lässt er sich beenden oder durch ein anderes Ziel ersetzen. Dieselbe Taste, die ein Fenster öffnet, schließt es auch wieder.
+Der Rundgang beginnt auf dem Bootsdeck bei den Rettungsbooten. Beim ersten Besuch führt ein Wegpfeil zur Großen Freitreppe. Über **Fortsetzen** kehrst du zu deiner gespeicherten Position zurück. Im Deckplan lässt er sich beenden oder durch ein anderes Ziel ersetzen. Dieselbe Taste, die ein Fenster öffnet, schließt es auch wieder.
 
 Beim Start des Rundgangs fängt der Browser die Maus ein. **Esc** gibt sie für die Schaltflächen frei. In Browsern ohne Mausfang lässt sich der Blick durch Ziehen bewegen. Bei Gesprächen erscheint der Text für einige Sekunden am unteren Bildrand. Du kannst dabei weitergehen.
 
@@ -486,6 +486,8 @@ Für den Rundgang greift der [Schnellstart](https://trapanotto.github.io/titanic
 Auf Touchgeräten ohne Mauszeiger und auf Geräten, deren Browser höchstens vier logische Prozessorkerne oder höchstens 4 GB Arbeitsspeicher meldet, startet das Menü mit einem Standbild. **Einstieg** und **Die letzte Nacht** sind bereits ohne das 3D-Modell verfügbar. Mit der Wiedergabetaste lässt sich die animierte Außenansicht einschalten. Auf leistungsstärkeren Desktops beginnt die Animation automatisch, sobald Schiff und Meer bereit sind.
 
 Beim ersten Start über **Rundgang starten** laden auf den sparsameren Geräten neun Texturen gemeinsam mit dem 3D-Code. Die Geräusche folgen nach dem ersten Bild des Rundgangs, höchstens drei Dateien gleichzeitig. Ein Wechsel zum Film ergänzt die fehlenden Geräusche. Auf dem Handy in **Niedrig** und auf schwächeren Laptops entstehen weitere Räume erst bei Bedarf. Auf diesen Laptops verwendet **Automatisch** die kompakten Texturen, die leichteren Porträts und die vereinfachte Beleuchtung. Maus und Tastatur bleiben unverändert. Für volle Details wähle **Hoch** und lade die Seite neu. Beim ersten Betreten kann die Vorbereitung kurz dauern. Das vorige Bild bleibt stehen, bis sich die Tür öffnet.
+
+Während du gehst, lädt **Automatisch** im Schnellstart die acht größeren Material- und Personenbilder nacheinander nach (zusammen rund 4,65 MB). Zuerst werden die Deckflächen schärfer. Bei hoher Last dauern die einzelnen Schritte länger. Hat das Gerät noch Reserven, folgt draußen der 2K-Himmel (1,26 MB). Aufwendige 3D-Köpfe und Beleuchtung bleiben im leichten Profil deaktiviert. Bei **Niedrig** auf dem Handy, im mobilen **Sparmodus** oder wenn der Browser Datensparen meldet, bleiben die kompakten Texturen erhalten.
 
 Lädt der Browser die Seite beim Start auf dem Handy neu, bietet das Menü den **Sparmodus** an. Er begrenzt die Bildrate auf 30 Bilder pro Sekunde und verwendet kleinere Gemälde an der Treppe. Die gespeicherten Grafikeinstellungen bleiben erhalten. Der Link mit `?sparmodus=1` funktioniert auch ohne Sitzungsspeicher. Wer keine 3D-Grafik verwenden kann, findet unter `bilder.html` einen Rundgang ohne WebGL.
 

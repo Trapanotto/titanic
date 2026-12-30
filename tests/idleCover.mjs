@@ -69,7 +69,7 @@ try {
   await p.waitForSelector('#hud:visible')
   await p.waitForSelector('#fitting.show', { state: 'hidden' })
   await p.waitForFunction(() => !sessionStorage.getItem('titanic.1912.startingWalk'))
-  assert.match(await p.innerText('#location'), /Freitreppe/)
+  assert.match(await p.innerText('#location'), /Bootsdeck/)
   if (phone) await p.click('#hud [data-action=back]')
   else {
     if (await p.evaluate(() => !!document.pointerLockElement)) {

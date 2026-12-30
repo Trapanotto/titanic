@@ -62,6 +62,7 @@ try {
     { fallback },
   )
   const url = new URL(process.env.URL || 'http://127.0.0.1:4188/')
+  url.searchParams.set('treppe', 'A')
   if (recovery) url.searchParams.set('sparmodus', '1')
   await p.goto(url.href)
   await p.click('#home.preparing [data-action=tour]')

@@ -34,7 +34,7 @@ try {
     await p.waitForSelector('#fitting.show', { state: 'hidden' })
   }
   const result = () => p.evaluate(() => window.ceilings)
-  await tour('', 'Freitreppe')
+  await tour('?treppe=A', 'Freitreppe')
   assert.deepEqual(await result(), [])
   for (const deck of [2, 4]) {
     await p.keyboard.press('m')

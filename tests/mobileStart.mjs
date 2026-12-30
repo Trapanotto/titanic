@@ -95,7 +95,7 @@ async function measure(outDir, baseline) {
     })
     console.log(outDir, { menu, walk, timing })
     assert.deepEqual(errors, [])
-    assert.match(await page.innerText('#location'), /Freitreppe/)
+    assert.match(await page.innerText('#location'), /Bootsdeck/)
     if (!baseline) {
       assert.equal(walk.faces, 0)
       assert.equal(timing.rendererRequests, 1)

@@ -885,7 +885,9 @@ function settings() {
       (audio.enabled ? 'checked' : '') +
       '></label>' +
       '<label>Bildqualität<select id="quality"><option value="auto">Automatisch</option><option value="0">Niedrig</option><option value="1">Mittel</option><option value="2">Hoch</option><option value="3">Ultra</option></select></label>' +
-      (modestLaptop ? '<p>Automatisch lädt kompakte Texturen. Für volle Details wähle Hoch und lade die Seite neu.</p>' : '') +
+      (!recovering && (onPhone() || modestLaptop)
+        ? '<p>Automatisch startet mit kleinen Bildern und lädt beim Gehen schärfere Texturen nach (bis zu 6 MB).</p>'
+        : '') +
       '<label>Bildrate<select id="rate"><option value="0">Unbegrenzt</option><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label>' +
       '<label>Tageszeit<select id="light"><option>Tag</option><option>Abend</option><option>Nacht</option></select></label>' +
       '<label>Sicht auf See<select id="mist"><option>Klar</option><option>Dunst</option><option>Nebel</option></select></label>' +
@@ -1390,11 +1392,10 @@ async function beginTour() {
     const point = tourStops.find(
       (stop) => stop.id === direct && (!boilerEntry || stop.goal === boilerEntry) && token(stop.name) === aim,
     )
-    await go(direct ?? 'stairs', boilerEntry?.key, point)
-    // A first visit starts beneath the dome, with somewhere to go: down the
-    // Grand Staircase and through the reception room to dinner.
-    if (!direct && !lastPosition && !query.get('ziel') && world && active === 'stairs') {
-      const goal = wayTo('dining')
+    await go(direct ?? 'boat', boilerEntry?.key, point)
+    // Lead new visitors from the lifeboats to the nearest staircase entrance.
+    if (!direct && !lastPosition && !query.get('ziel') && world && active === 'boat') {
+      const goal = wayTo('stairs')
       if (goal) route = new Navigator(goal)
     }
   }

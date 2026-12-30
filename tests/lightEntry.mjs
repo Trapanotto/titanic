@@ -87,7 +87,7 @@ try {
           heads: performance.getEntriesByType('resource').filter((r) => r.name.includes('/heads/')).length,
         })),
       )
-      assert.match(await p.innerText('#location'), /Freitreppe/)
+      assert.match(await p.innerText('#location'), /Bootsdeck/)
       if (!phone) {
         const desktop = await p.evaluate(() =>
           Array.from(
@@ -115,7 +115,7 @@ try {
         await p.keyboard.press('f')
         await p.waitForSelector('#hud.outside', { state: 'hidden' })
         await p.waitForSelector('#fitting.show', { state: 'hidden' })
-        assert.match(await p.innerText('#location'), /Freitreppe/)
+        assert.match(await p.innerText('#location'), /Bootsdeck/)
       }
       assert.deepEqual(errors, [])
     }

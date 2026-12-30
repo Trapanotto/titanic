@@ -34,7 +34,7 @@ import {
 import { FrameBudget } from './frameBudget.ts'
 import { filmDetail } from './filmDetail.ts'
 import { passageSun, windowSun } from './daylight.ts'
-import { group, half, clamp, dayglass, ports, release, materials, pi, type Tick } from './craft.ts'
+import { group, half, clamp, dayglass, ports, release, materials, refineMaterials, pi, type Tick } from './craft.ts'
 import { makeVessel, weatherDeck, B } from './hull.ts'
 import { liftAt, type lifts } from './lifts.ts'
 import { aSuite } from './aDeck.ts'
@@ -260,11 +260,41 @@ export async function init(
   renderer.shadowMap.type = T.PCFShadowMap
   const skyTarget = unpackSky(renderer, small),
     panorama = skyTarget.texture
-  // Between two pictures the full sky takes the place of the small one.
+  // No background timer. A completed walking frame releases one detail job.
+  // Hold the queue through menus, door fitting, photography and tab changes.
+  const networkInfo = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  let releaseDetail: (() => void) | undefined
+  let nextDetail = 0
+  let refined = false
+  const turn = () =>
+    new Promise<void>((resolve) => {
+      releaseDetail = resolve
+    })
+  function refine(now: number) {
+    if (
+      !compact || haste.recovering || refined || now < nextDetail ||
+      fitting || submitting || door.moving() || networkInfo?.saveData ||
+      (!state.adaptive && !state.high)
+    ) return
+    if (!nextDetail) {
+      nextDetail = now + 2200
+      void refineMaterials(turn).then(() => {
+        refined = true
+      })
+      return
+    }
+    if (!releaseDetail || renderer.getContext().isContextLost()) return
+    nextDetail = now + (state.loadLevel >= 2 ? 450 : state.loadLevel ? 200 : 100)
+    const resume = releaseDetail
+    releaseDetail = undefined
+    resume()
+  }
   function clearSky() {
     // A menu or a cabin does not need a second panorama. Wait until the
     // visitor actually goes outside or watches the film in high quality.
-    if (!skyRequested && !submitting && state.high && (state.id === 'film' || outdoor.has(state.id))) {
+    const detailed = state.high || (refined && state.adaptive && state.loadLevel < 2 &&
+      !networkInfo?.saveData && !state.paused && !fitting && !document.hidden && state.id !== 'orbit')
+    if (!skyRequested && !submitting && detailed && (state.id === 'film' || outdoor.has(state.id))) {
       skyRequested = true
       skyPicture(compact ? 'small' : 'full').then(
         (image) => void (fullSky = image),
@@ -1886,6 +1916,7 @@ export async function init(
     // and settings previews must stay silent.
     if (preview && (!film || submitting)) return
     if (photo || paused) return audio.update(id, t, false, true)
+    if (tour) refine(now)
     audio.update(id, t, walking && !pool && !stride.airborne, false, {
       ...state.view,
       period,
