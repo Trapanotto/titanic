@@ -17,11 +17,19 @@ const faces = new Map<number, T.BufferGeometry>()
 // The tailor only samples a few horizontal seams. Keep their cloth masks
 // instead of retaining two complete RGBA copies of the costume photographs.
 const atlasWidth = 1254
-const seams = new WeakMap<HTMLImageElement, Map<number, Uint8Array>>()
+class Cloth {
+  readonly rows = new Map<number, Uint8Array>()
+  readonly pixels = new Uint16Array(atlasWidth)
+  readonly width: number
+  constructor(width: number) {
+    this.width = width
+    const scale = width / atlasWidth
+    for (let i = 0; i < atlasWidth; i++) this.pixels[i] = (i + 0.5) * scale
+  }
+}
+const seams = new WeakMap<HTMLImageElement, Cloth>()
 let scan: CanvasRenderingContext2D | undefined
-function clothRow(img: HTMLImageElement, y: number) {
-  let rows = seams.get(img)
-  if (!rows) seams.set(img, (rows = new Map()))
+function clothRow(img: HTMLImageElement, { rows, width }: Cloth, y: number) {
   const cached = rows.get(y)
   if (cached) return cached
   if (!scan) {
@@ -30,11 +38,11 @@ function clothRow(img: HTMLImageElement, y: number) {
     c.height = 1
     scan = c.getContext('2d', { willReadFrequently: true })!
   }
-  scan.clearRect(0, 0, atlasWidth, 1)
+  scan.clearRect(0, 0, width, 1)
   scan.drawImage(img, 0, -y)
-  const data = scan.getImageData(0, 0, atlasWidth, 1).data
-  const mask = new Uint8Array(atlasWidth)
-  for (let x = 0; x < atlasWidth; x++) {
+  const data = scan.getImageData(0, 0, width, 1).data
+  const mask = new Uint8Array(width)
+  for (let x = 0; x < width; x++) {
     const i = x * 4
     mask[x] = Number(data[i + 1] < Math.max(data[i], data[i + 2]) * 1.137 + 4)
   }
@@ -43,14 +51,23 @@ function clothRow(img: HTMLImageElement, y: number) {
 }
 export function coordinate(side: number, center: number, v: number, offset: number) {
   const img = costumes[side].image as HTMLImageElement
-  if (!img?.naturalWidth) return center + offset
-  const row = clothRow(img, Math.round(v))
+  let cloth = seams.get(img)
+  if (!cloth) {
+    if (!img?.naturalWidth) return center + offset
+    seams.set(img, (cloth = new Cloth(img.naturalWidth)))
+  }
+  // The mobile atlas is smaller. Sample its native pixels but return the
+  // original design coordinates used by the mesh and its seam clearance.
+  const pixel = cloth.pixels
+  const y = pixel[Math.round(v)]
+  if (y === undefined) return center + offset
+  const row = clothRow(img, cloth, y)
   // Restrict texture coordinates to the cloth. Keep space for the mip footprint.
   const x = Math.round(center + offset)
-  const test = (u: number) => row[u] && row[u - 3] && row[u + 3]
+  const test = (u: number) => row[pixel[u]] && row[pixel[u - 3]] && row[pixel[u + 3]]
   for (let j = 0; j < 56; j++) {
     if (test(x - j)) return x - j
-    if (test(x + j)) return x + j
+    if (j && test(x + j)) return x + j
   }
   return center + offset
 }
