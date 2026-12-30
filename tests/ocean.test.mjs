@@ -57,6 +57,19 @@ test('indoor starts keep window reflections but wait for the exterior to build t
   assert.equal(sea.children.length, 0)
   const normals = sea.material.uniforms.normalSampler.value
   assert.ok(normals.isTexture)
+  // Reference slope, contact foam and wake samples across the repeating tile.
+  const { data, width } = normals.image
+  for (const [x, y, ...channels] of [
+    [0, 0, 119, 132, 223, 85],
+    [255, 0, 129, 134, 220, 69],
+    [0, 255, 121, 138, 226, 99],
+    [255, 255, 130, 140, 221, 78],
+    [131, 99, 141, 112, 220, 60],
+    [91, 208, 138, 104, 245, 192],
+  ]) {
+    const offset = (y * width + x) * 4
+    assert.deepEqual([...data.subarray(offset, offset + 4)], channels)
+  }
   ocean.update(9, false, 0)
   ocean.prepareSea()
   const grid = sea.geometry
