@@ -31,6 +31,21 @@ try {
   const tour = p.locator('#home [data-action=tour]')
   await p.waitForSelector('#home.preparing')
   assert.match(await tour.innerText(), /Rundgang starten/i)
+  // Simulate a reload before any main-module code can run, then start
+  // fresh to test a separate interruption while the sky downloads.
+  const script = '**/assets/main-*.js'
+  await p.route(script, () => {})
+  const loadingCode = p.waitForRequest(script)
+  await tour.tap()
+  await loadingCode
+  await p.unroute(script)
+  await p.reload()
+  await p.waitForSelector('#home.preparing')
+  assert.match(await tour.innerText(), /Sparmodus/i)
+  await p.evaluate(() => sessionStorage.removeItem('titanic.1912.startingWalk'))
+  await p.reload()
+  await p.waitForSelector('#home.preparing')
+  assert.match(await tour.innerText(), /Rundgang starten/i)
   const block = '**/mobile/sky.webp'
   await p.route(block, () => {})
   const request = p.waitForRequest(block)

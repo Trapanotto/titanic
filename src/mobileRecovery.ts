@@ -19,6 +19,7 @@ export function markWalk(starting: boolean) {
   }
 }
 
-export function recoveryMode() {
-  return new URLSearchParams(location.search).get('sparmodus') === '1' || interruptedWalk()
-}
+// Remember the previous visit before the first tap marks this one.
+export const recoveryOnLoad =
+  typeof location !== 'undefined' &&
+  (new URLSearchParams(location.search).get('sparmodus') === '1' || interruptedWalk())

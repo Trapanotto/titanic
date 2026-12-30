@@ -1,6 +1,6 @@
 import { preloadDesktopTextures } from './preloadTextures.ts'
 import { limitedHardware } from './renderLimits.ts'
-import { recoveryMode } from './mobileRecovery.ts'
+import { markWalk, recoveryOnLoad } from './mobileRecovery.ts'
 import './travel.css'
 import './life.css'
 import './backup.css'
@@ -39,6 +39,8 @@ function choose(event: MouseEvent) {
     document.getElementById('loadingStage')!.textContent = 'Auswahl wird geöffnet …'
     document.getElementById('progress')!.removeAttribute('value')
     document.getElementById('percent')!.hidden = true
+    // iOS can discard the page while parsing the main module itself.
+    if (mobile && action === 'tour') markWalk(true)
     startTourCode()
   }
 }
@@ -75,7 +77,7 @@ const mobile = matchMedia('(hover: none) and (pointer: coarse)').matches
 const staticCover = mobile || limitedHardware()
 if (!staticCover) preloadDesktopTextures()
 if (mobile) {
-  if (recoveryMode()) {
+  if (recoveryOnLoad) {
     home.querySelector('[data-action="tour"]')!.textContent = 'Rundgang · Sparmodus'
   }
   const quick = home.querySelector<HTMLElement>('.route')!
