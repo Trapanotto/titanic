@@ -22,8 +22,10 @@ test('Ivory panels share one mipmapped relief, without using the gilding channel
   assert.deepEqual(b.map.repeat.toArray(), [5, 1])
   assert.deepEqual(c.map.repeat.toArray(), [2, 0.24])
   const { data, width, height } = a.map.image
-  assert.equal(height, 2 * width)
-  assert.ok(width >= 1536)
+  assert.equal(a.map.wrapS, T.MirroredRepeatWrapping)
+  assert.equal(a.map.wrapT, T.RepeatWrapping)
+  assert.equal(height, 4 * width)
+  assert.ok(width >= 768)
   assert.equal(data.length, width * height * 4)
   let metal = 0
   for (let i = 3; i < data.length; i += 4) if (data[i]) metal++

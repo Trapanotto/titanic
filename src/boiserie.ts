@@ -20,7 +20,8 @@ function panelMap() {
     panel = undefined
     carved = new T.DataTexture(pixels, width, height)
     carved.name = 'Louis XVI • Gilt laurel and ivory'
-    carved.wrapS = carved.wrapT = T.RepeatWrapping
+    carved.wrapS = T.MirroredRepeatWrapping
+    carved.wrapT = T.RepeatWrapping
     carved.magFilter = T.LinearFilter
     carved.minFilter = T.LinearMipmapLinearFilter
     carved.anisotropy = 16
@@ -37,14 +38,19 @@ export function boiserie(horizontal: number, vertical: number) {
   map.repeat.set(horizontal, vertical)
   const mat = new T.MeshStandardMaterial({ map, normalMap: map })
   mat.name = 'Boiserie Louis XVI'
-  mat.customProgramCacheKey = () => 'boiserie-1'
+  mat.customProgramCacheKey = () => 'boiserie-2'
   mat.userData.finish = 'boiserie'
   mat.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <map_fragment>',
         `
-        vec4 panel = texture2D( map, vMapUv );
+        vec4 panel = texture2D( map, vec2(2.0 * vMapUv.x, vMapUv.y) );
+        // Reflect the tangent slope about the encoded neutral byte 128.
+        if (fract(vMapUv.x) >= .5) panel.r = 256.0 / 255.0 - panel.r;
+        #ifdef PLAIN_PANEL
+          panel.a = 0.;
+        #endif
         vec3 paint = vec3( .943, .883, .776 );
         vec3 gilding = vec3( .871, .439, .101 );
         diffuseColor.rgb *= mix( paint, gilding, panel.a ) * panel.b;

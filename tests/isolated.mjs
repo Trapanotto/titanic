@@ -33,6 +33,7 @@ const suites = [
   'photoIdle',
   'resizePreview',
   'lensFrames',
+  'panelMirror',
   'texturePacking',
   'rippleWorker',
   'photoLift',

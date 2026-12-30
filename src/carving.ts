@@ -3,7 +3,6 @@
 // A vertical 1024 × 2048 design grid, at ~1.3–1.7 texels/mm for a passage bay.
 // Relief is symmetric, so only the left half has to be carved and lit.
 let density = 2,
-  W = 2048,
   H = 4096,
   stride = 1024
 const sq = (x: number) => x * x
@@ -12,10 +11,10 @@ const sides = [-1, 1]
 type Point = [number, number]
 
 class Carving {
-  // The half-width height field fits in the back half of the final RGBA
-  // buffer. Packing consumes it from the top before those bytes are reused.
-  pixels = new Uint8Array(W * H * 4)
-  height = new Float32Array(this.pixels.buffer, this.pixels.byteLength / 2)
+  // The shader mirrors this half-panel. Reuse each float height for its
+  // four finished channels once it is outside the shadow filter.
+  pixels = new Uint8Array(stride * H * 4)
+  height = new Float32Array(this.pixels.buffer)
   gold = new Uint8Array(stride * H)
   lift = 0
 
@@ -328,21 +327,23 @@ class Carving {
   pack() {
     // R/G = tangent normal. B = recessed shadows & grain. A = gold leaf.
     // Cavity at three scales keeps small mouldings legible in the mip chain.
-    // Output row j ends at height row 2*j+1-H. While the 12-row shadow
-    // kernel is active, the 16-row border keeps every sample ahead of writes.
-    // In the border we only read the current row. Only the last one overlaps.
-    const last = new Uint8Array(W * 4)
+    // Keep 12 preceding rows of heights intact. The offset shadow tap
+    // only runs beyond column 12, so it never crosses into an older row.
+    const rowBytes = stride * 4
+    const pixels = new Uint8Array(13 * rowBytes)
+    const publish = (row: number) => {
+      const start = (row % 13) * rowBytes
+      this.pixels.set(pixels.subarray(start, start + rowBytes), row * rowBytes)
+    }
     const z = this.height,
       step = 4 * stride,
       far = 12 * stride
     let rand = 124875
     let pos = 0
     for (let j = 0; j < H; j++) {
-      const pixels = j === H - 1 ? last : this.pixels
-      let lo = j === H - 1 ? 0 : j * W * 4,
-        hi = lo + 4 * (W - 1)
+      let lo = (j % 13) * rowBytes
       const inside = j > 15 && j < H - 16
-      for (let i = 0; i < stride; i++, pos++, lo += 4, hi -= 4) {
+      for (let i = 0; i < stride; i++, pos++, lo += 4) {
         const h = z[pos]
         const n = i > 0 && i < stride - 1 ? (z[pos - 1] - z[pos + 1]) * 0.428 : 0
         const up = inside ? (z[pos + stride] - z[pos - stride]) * 0.428 : 0
@@ -370,23 +371,22 @@ class Carving {
         const shade = (217 + 26 * up * length + grain) / (1 + cavity)
         const dx = Math.round(n * length * 126.7)
         pixels[lo] = 128 + dx
-        pixels[hi] = 128 - dx
-        pixels[lo + 1] = pixels[hi + 1] = Math.round(128 + up * length * 126.7)
-        pixels[lo + 2] = pixels[hi + 2] = shade
-        pixels[lo + 3] = pixels[hi + 3] = this.gold[pos]
+        pixels[lo + 1] = Math.round(128 + up * length * 126.7)
+        pixels[lo + 2] = shade
+        pixels[lo + 3] = this.gold[pos]
       }
+      if (j >= 12) publish(j - 12)
     }
-    this.pixels.set(last, this.pixels.length - last.length)
+    for (let j = H - 12; j < H; j++) publish(j)
     return this.pixels
   }
 }
 
 export function carvePanel(detail: number) {
   density = detail
-  W = 1024 * density
   H = 2048 * density
-  stride = W / 2
+  stride = 512 * density
   const carving = new Carving()
   carving.carve()
-  return { pixels: carving.pack(), width: W, height: H }
+  return { pixels: carving.pack(), width: stride, height: H }
 }

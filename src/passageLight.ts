@@ -69,11 +69,7 @@ function fixedLight(source: T.MeshStandardMaterial, deck: number) {
   m.customProgramCacheKey = () => source.customProgramCacheKey() + '-corridor-v5' + (plain ? '-plain' : '')
   m.onBeforeCompile = (shader, renderer) => {
     hook.call(m, shader, renderer)
-    if (plain)
-      shader.fragmentShader = shader.fragmentShader.replace(
-        'vec4 panel = texture2D( map, vMapUv );',
-        '$& panel.a = 0.;',
-      )
+    if (plain) shader.fragmentShader = '#define PLAIN_PANEL\n' + shader.fragmentShader
     shader.uniforms.lampPositions = { value: lamps.get(deck) }
     shader.vertexShader =
       'varying vec3 passagePoint;\n' +
