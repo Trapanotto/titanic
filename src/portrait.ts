@@ -12,25 +12,40 @@ import { brass, costumes, Craft, pi, sides } from './craft.ts'
 // MediaPipe canonical topology (Apache 2.0). Coordinates are in cm.
 // Each vertex is registered to a separate set of measured portrait coordinates.
 const faces = new Map<number, T.BufferGeometry>()
-const pixels: Uint8ClampedArray[] = []
-export function coordinate(side: number, center: number, v: number, offset: number) {
-  if (!pixels[side]) {
-    const img = costumes[side].image as HTMLImageElement
-    if (!img?.naturalWidth) return center + offset
+// The tailor only samples a few horizontal seams. Keep their cloth masks
+// instead of retaining two complete RGBA copies of the costume photographs.
+const atlasWidth = 1254
+const seams = new WeakMap<HTMLImageElement, Map<number, Uint8Array>>()
+let scan: CanvasRenderingContext2D | undefined
+function clothRow(img: HTMLImageElement, y: number) {
+  let rows = seams.get(img)
+  if (!rows) seams.set(img, (rows = new Map()))
+  const cached = rows.get(y)
+  if (cached) return cached
+  if (!scan) {
     const c = document.createElement('canvas')
-    c.width = c.height = 1254
-    const g = c.getContext('2d', { willReadFrequently: true })!
-    g.drawImage(img, 0, 0)
-    pixels[side] = g.getImageData(0, 0, 1254, 1254).data
+    c.width = atlasWidth
+    c.height = 1
+    scan = c.getContext('2d', { willReadFrequently: true })!
   }
-  const data = pixels[side]
+  scan.clearRect(0, 0, atlasWidth, 1)
+  scan.drawImage(img, 0, -y)
+  const data = scan.getImageData(0, 0, atlasWidth, 1).data
+  const mask = new Uint8Array(atlasWidth)
+  for (let x = 0; x < atlasWidth; x++) {
+    const i = x * 4
+    mask[x] = Number(data[i + 1] < Math.max(data[i], data[i + 2]) * 1.137 + 4)
+  }
+  rows.set(y, mask)
+  return mask
+}
+export function coordinate(side: number, center: number, v: number, offset: number) {
+  const img = costumes[side].image as HTMLImageElement
+  if (!img?.naturalWidth) return center + offset
+  const row = clothRow(img, Math.round(v))
   // Restrict texture coordinates to the cloth. Keep space for the mip footprint.
-  const inside = (x: number) => {
-    const i = (Math.round(v) * 1254 + x) * 4
-    return data[i + 1] < Math.max(data[i], data[i + 2]) * 1.137 + 4
-  }
   const x = Math.round(center + offset)
-  const test = (u: number) => inside(u) && inside(u - 3) && inside(u + 3)
+  const test = (u: number) => row[u] && row[u - 3] && row[u + 3]
   for (let j = 0; j < 56; j++) {
     if (test(x - j)) return x - j
     if (test(x + j)) return x + j
