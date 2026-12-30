@@ -6,11 +6,13 @@ import { roundProfile } from './jaw.ts'
 import { onPhone } from './assets.ts'
 import { spectacles, hat } from './outfitter.ts'
 import { bonnet } from './millinery.ts'
-import landmarks from './landmarks.json' with { type: 'json' }
+import { portraitData } from './portraitData.ts'
+import source from './landmarks.json' with { type: 'json' }
 import { brass, costumes, Craft, pi, sides } from './craft.ts'
 
 // MediaPipe canonical topology (Apache 2.0). Coordinates are in cm.
 // Each vertex is registered to a separate set of measured portrait coordinates.
+const landmarks = portraitData(source)
 const faces = new Map<number, T.BufferGeometry>()
 // The tailor only samples a few horizontal seams. Keep their cloth masks
 // instead of retaining two complete RGBA copies of the costume photographs.
@@ -61,7 +63,9 @@ function face(identity: number, distant: boolean) {
   const pos: number[] = [],
     uv: number[] = [],
     secondary: number[] = [],
-    indices = landmarks.f.flat()
+    indices = landmarks.f.slice()
+  const primary = landmarks.uv[id]
+  const donor = landmarks.uv[member.donor ?? id]
   // The outer jaw and the more local changes to cheek, lower lip and
   // bridge use independent falloffs. Preserve central eye and lip seams.
   const length = 1 + 0.061 * Math.cos(identity * 2.13 + 0.29)
@@ -70,9 +74,14 @@ function face(identity: number, distant: boolean) {
   const flare = Math.sin(identity * 3.717 + 1.5)
   const cheekWidth = 1 + (id === 1 ? 0.039 : 0.018) * cheekbone
   const forehead = Math.sin(identity * 4.793)
-  for (const [i, [x, y, z]] of landmarks.v.entries()) {
-    const [u, v] = landmarks.uv[id][i]
-    const [u2, v2] = landmarks.uv[member.donor ?? id][i]
+  for (let i = 0; i < landmarks.v.length / 3; i++) {
+    const x = landmarks.v[3 * i],
+      y = landmarks.v[3 * i + 1],
+      z = landmarks.v[3 * i + 2]
+    const u = primary[2 * i],
+      v = primary[2 * i + 1]
+    const u2 = donor[2 * i],
+      v2 = donor[2 * i + 1]
     const scale = id === 1 ? 0.968 : id === 5 ? 1.037 : 1
     const f = (center: number, width: number) => Math.exp(-(((y - center) / width) ** 2))
     const jaw = f(-6.64, 2.89),
@@ -144,8 +153,8 @@ function face(identity: number, distant: boolean) {
       pos.push(x * c * (1 - 0.14 * jaw * s), py, z * c - d * s)
       const nearEar = Math.abs(x) > 0.052
       const shift = nearEar ? Math.min(38, s * 53) : s * 13
-      const v = landmarks.uv[id][i][1]
-      const u = landmarks.uv[id][i][0]
+      const v = primary[2 * i + 1]
+      const u = primary[2 * i]
       uv.push((u - Math.sign(x) * shift) / 1536, 1 - (v + Math.min(13, s * 19)) / 1024)
       secondary.push(secondary[i * 3], secondary[i * 3 + 1], secondary[i * 3 + 2] * Math.max(0, 1 - s * 2.72))
       return idx
