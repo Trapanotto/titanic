@@ -6,6 +6,7 @@ import { filmFrame } from '../src/sequence.ts'
 import { makeVessel, split } from '../src/hull.ts'
 import { materials } from '../src/craft.ts'
 import { splash } from '../src/spray.ts'
+import { effects } from '../src/atlantic.ts'
 
 globalThis.Image = class {
   width = 1254
@@ -109,4 +110,34 @@ test('only the film creates debris, tracks the bow and hides the effects on retu
   assert.ok(debris.visible)
   assert.equal(scene.children.length, children.length)
   assert.ok(scene.children.every((item, i) => item === children[i]))
+})
+
+test('only funnel smoke is built on deck until the film starts, then its effects reset and replay', () => {
+  const air = new Scene()
+  const update = effects(air)
+  const clouds = () => air.children.filter((m) => m.geometry.attributes.spot)
+  const shell = () => air.children.find((m) => m.geometry.attributes.way)
+  update(0, false, 0)
+  assert.equal(clouds().length, 1)
+  assert.ok(clouds()[0].visible)
+  assert.equal(shell(), undefined)
+  function breakup() {
+    update(49.8, true, 0)
+    assert.equal(clouds().length, 4)
+    assert.ok(shell().visible)
+    return clouds()
+      .filter((m) => m.visible)
+      .map(({ geometry: g }) => g.attributes.spot.array.slice(0, g.instanceCount * 4))
+  }
+  const first = breakup()
+  assert.ok(first.length >= 2)
+  const rocket = shell()
+  update(0, false, 0)
+  assert.equal(rocket.visible, false)
+  assert.deepEqual(
+    clouds().map((m) => m.visible),
+    [true, false, false, false],
+  )
+  assert.deepEqual(breakup(), first)
+  assert.equal(shell(), rocket)
 })

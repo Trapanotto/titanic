@@ -389,26 +389,33 @@ export function effects(scene: T.Object3D) {
     }))
     return Object.assign(list, { show: cloud.show })
   }
-  const smoke = plume(144, 0x36332f),
-    steam = plume(132, 0xbfe1ef)
+  const smoke = plume(144, 0x36332f)
   const berg = new T.Mesh(ice, iceMaterial())
   berg.castShadow = berg.receiveShadow = true
   // Hidden until the film: the tour prepares its shaders for every room's lamps.
   berg.visible = false
   scene.add(berg)
-  const smokeTone = new T.Color(),
-    signals = distress(scene, puffs(scene, tex, 14, 0x20262e)),
-    ventCloud = puffs(scene, tex, 46, 0x20262e),
-    vent = ventCloud.map((p, i) => ({
-      p,
-      a: random(),
-      b: random() * 2 - 1,
-      c: random() * 2 - 1,
-      turn: (i + random()) / 46,
-    }))
+  const smokeTone = new T.Color()
+  // Only the film uses the distress signals, boiler steam and breakup debris.
+  // Keep the original random sequence by preparing all three together.
+  function filmClouds() {
+    const steam = plume(132, 0xbfe1ef),
+      signals = distress(scene, puffs(scene, tex, 14, 0x20262e)),
+      ventCloud = puffs(scene, tex, 46, 0x20262e),
+      vent = ventCloud.map((p, i) => ({
+        p,
+        a: random(),
+        b: random() * 2 - 1,
+        c: random() * 2 - 1,
+        turn: (i + random()) / 46,
+      }))
+    return { steam, signals, ventCloud, vent }
+  }
+  let clouds: ReturnType<typeof filmClouds> | undefined
+  let playing = false
   // What breaks out where the ship comes apart: soot from the foot of the first
   // funnel, then steam and dust from the boiler casing in the tear.
-  function breath(t: number, film: boolean) {
+  function breath(t: number, film: boolean, { vent, ventCloud }: ReturnType<typeof filmClouds>) {
     const soot = film && t > 48.6 && t < 52.6,
       steam = film && t > 55 && t < 61
     for (const { p, a, b, c, turn } of vent) {
@@ -460,8 +467,6 @@ export function effects(scene: T.Object3D) {
     if (berg.visible) freezeNow()
     berg.position.set(iceX, 0, iceZ)
     berg.material.userData.film.set(film ? fadeAt(13.3, 14, t) : 0, film && t >= 16 ? 1 : 0)
-    signals(t, film)
-    breath(t, film)
     smokeTone.setHex(film ? 0x0d1119 : dusk ? 0x5f5159 : 0x5d5751)
     const stop = film ? clamp((t - 15) / 9) : 0
     smoke.forEach(({ p, phase, off }, i) => {
@@ -484,6 +489,12 @@ export function effects(scene: T.Object3D) {
       p.visible = p.opacity > 0.003
     })
     smoke.show()
+    // Clear the last frame once when returning to the tour.
+    if (!film && !playing) return
+    playing = film
+    const { signals, steam } = (clouds ??= filmClouds())
+    signals(t, film)
+    breath(t, film, clouds)
     // A compact, wind-sheared plume at each actual water contact. Opacity
     // decays before the cycle wraps, avoiding strings of stationary sprites.
     const collision = t < 21
