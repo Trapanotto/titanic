@@ -85,7 +85,7 @@ try {
   await p.tap('#home.preparing [data-action=tour]')
   try {
     await p.waitForFunction(() => window.atlas.closed === 4)
-    assert.equal(await p.evaluate(() => window.atlas.tiles), 29)
+    assert.equal(await p.evaluate(() => window.atlas.tiles), 26)
     if (fallback)
       await p.evaluate(() => {
         window.failCabinet = true
@@ -98,8 +98,8 @@ try {
   const m = await p.evaluate(() => window.atlas)
   console.log(m)
   // Nominal decoded RGBA source pixels, not browser process memory.
-  assert.equal(m.tiles, 38)
-  assert.equal(m.pixels, 3400480)
+  assert.equal(m.tiles, 35)
+  assert.equal(m.pixels, 3400480 - 228 ** 2 - 308 ** 2 - 464 ** 2)
   assert.equal(cabinetRequests, 1)
   assert.equal(m.closed, fallback ? 4 : 5)
   assert.equal(m.released, fallback ? 1 : 0)

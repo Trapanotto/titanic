@@ -85,7 +85,8 @@ export const dayglass = new T.ShaderMaterial({
 })
 const mats = new Map<string, T.Material>()
 export const costumes = [new T.Texture(), new T.Texture(), new T.Texture(), new T.Texture()]
-export const tiles: T.CanvasTexture[] = []
+// Keep the original material numbers even for unused cells in a sheet.
+export const tiles: (T.CanvasTexture | undefined)[] = []
 // The officer's jacket was painted with a captain's four gold rows. On watch the
 // lace was black and the officers of the watch had one row: lay plain cloth from
 // higher up the sleeve over each cuff and draw a single dark band on it.
@@ -131,6 +132,10 @@ export async function materials(compact = false) {
         const n = name === 'atelier' ? 4 : name === 'trims' ? 2 : 3,
           size = img.width / n
         for (let i = 0; i < n * n; i++) {
+          // Material 3 is procedural boiserie. The ship has no finishes
+          // using 17 (yard cell 1) or 27 (trims cell 2).
+          if ((name === 'atelier' && i === 3) || (name === 'yard' && i === 1) || (name === 'trims' && i === 2))
+            continue
           const c = document.createElement('canvas')
           // Whole blocks of four pixels, see squeeze.ts.
           c.width = c.height = Math.floor((size - 4) / 4) * 4
@@ -149,7 +154,7 @@ export async function materials(compact = false) {
           t.colorSpace = T.SRGBColorSpace
           t.wrapS = t.wrapT = T.RepeatWrapping
           t.anisotropy = 8
-          sheets[index].push(t)
+          sheets[index][i] = t
         }
       } finally {
         if ('close' in img) img.close()
