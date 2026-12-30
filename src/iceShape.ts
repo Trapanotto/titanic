@@ -225,7 +225,9 @@ export function shapeIce(cell = 0.62) {
                 ? iceField(low[0] + i * cell, low[1] + j * cell, low[2] + k * cell)
                 : rough
       }
-  const lookup = new Int32Array(field.length).fill(-1)
+  // After the last edge test at a cell origin, later cells only sample
+  // higher addresses. Reuse the spent distance for its vertex index.
+  const lookup = new Int32Array(field.buffer)
   const pos: number[] = [],
     index: number[] = []
   for (let k = 0; k < nz - 1; k++)
@@ -252,17 +254,19 @@ export function shapeIce(cell = 0.62) {
             edge(a, b, 0, 2)
           }
         if (!n) continue
-        lookup[id(i, j, k)] = pos.length / 3
+        const origin = id(i, j, k)
+        const f = field[origin] < 0
+        lookup[origin] = pos.length / 3
         pos.push(low[0] + (i + x / n) * cell, low[1] + (j + y / n) * cell, low[2] + (k + z / n) * cell)
-      }
-  for (let k = 1; k < nz - 1; k++)
-    for (let j = 1; j < ny - 1; j++)
-      for (let i = 1; i < nx - 1; i++) {
-        const f = field[id(i, j, k)] < 0
+        if (!i || !j || !k) continue
+        // Every crossed edge belongs to four crossed cells. The other
+        // three precede this one, so their vertex indices are already set.
         const quad = (g: number, a: number, b: number, c: number, d: number) => {
           if (f === field[g] < 0) return
-          const [p, q, r, s] = [a, b, c, d].map((v) => lookup[v])
-          if (Math.min(p, q, r, s) < 0) return
+          const p = lookup[a],
+            q = lookup[b],
+            r = lookup[c],
+            s = lookup[d]
           if (f) index.push(p, q, r, p, r, s)
           else index.push(p, r, q, p, s, r)
         }
@@ -270,8 +274,8 @@ export function shapeIce(cell = 0.62) {
         quad(id(i, j + 1, k), id(i - 1, j, k - 1), id(i - 1, j, k), id(i, j, k), id(i, j, k - 1))
         quad(id(i, j, k + 1), id(i - 1, j - 1, k), id(i, j - 1, k), id(i, j, k), id(i - 1, j, k))
       }
-  const normals: number[] = [],
-    hollow: number[] = []
+  const normal = new Float32Array(pos.length),
+    hollow = new Float32Array(pos.length / 3)
   for (let v = 0; v < pos.length; v += 3) {
     let [x, y, z] = [pos[v], pos[v + 1], pos[v + 2]]
     // Four samples at the corners of a tetrahedron give value and gradient.
@@ -294,16 +298,18 @@ export function shapeIce(cell = 0.62) {
     pos[v] = x
     pos[v + 1] = y
     pos[v + 2] = z
-    normals.push(nx, ny, nz)
+    normal[v] = nx
+    normal[v + 1] = ny
+    normal[v + 2] = nz
     // How enclosed the point is: light has travelled further through the ice
     // that reaches the eye from a hollow, which absorbs the red.
-    hollow.push(clamp(0.5 - (solid(x + nx * 2.4, y + ny * 2.4, z + nz * 2.4) - 2.0) * 0.42))
+    hollow[v / 3] = clamp(0.5 - (solid(x + nx * 2.4, y + ny * 2.4, z + nz * 2.4) - 2.0) * 0.42)
   }
   return {
-    index: new Uint32Array(index),
+    index: hollow.length <= 65535 ? new Uint16Array(index) : new Uint32Array(index),
     position: new Float32Array(pos),
-    normal: new Float32Array(normals),
-    hollow: new Float32Array(hollow),
+    normal,
+    hollow,
   }
 }
 
