@@ -274,26 +274,21 @@ void main(){ gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.); }
     tools = { level: gl.getUniformLocation(program, 'level')!, vao: gl.createVertexArray() }
     return true
   }
-  function pack(entry: Entry) {
-    const { width, height, levels } = entry,
-      { level, vao } = tools!,
+  function pack(batch: Entry[], wide: number, tall: number, bytes: number) {
+    const { level, vao } = tools!,
       format = formats[kind!]
-    const wide = Math.ceil(width / 4),
-      tall = Math.ceil(height / 4)
+    // Each draw and read covers just its own rectangle at the origin.
+    // Reuse the sheet and transfer buffer until this frame's work is done.
     const sheet = gl.createTexture(),
       frame = gl.createFramebuffer(),
-      buffer = gl.createBuffer(),
-      packed = gl.createTexture()
+      buffer = gl.createBuffer()
     raw.activeTexture(gl.TEXTURE0)
-    raw.bindTexture(gl.TEXTURE_2D, packed)
-    raw.texStorage2D(gl.TEXTURE_2D, levels, format, width, height)
-    dress(entry)
     raw.bindTexture(gl.TEXTURE_2D, sheet)
     raw.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32UI, wide, tall)
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sheet, 0)
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer)
-    gl.bufferData(gl.PIXEL_PACK_BUFFER, wide * tall * 16, gl.STREAM_COPY)
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_COPY)
     gl.useProgram(program!)
     gl.bindVertexArray(vao)
     for (const s of [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.SCISSOR_TEST, gl.STENCIL_TEST]) gl.disable(s)
@@ -306,45 +301,64 @@ void main(){ gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.); }
       [gl.UNPACK_SKIP_PIXELS, 0],
     ])
       gl.pixelStorei(name, value)
-    for (let n = 0; n < levels; n++) {
-      const w = Math.max(1, width >> n),
-        h = Math.max(1, height >> n),
-        bw = Math.ceil(w / 4),
-        bh = Math.ceil(h / 4)
-      raw.bindTexture(gl.TEXTURE_2D, entry.real)
-      gl.uniform1i(level, n)
-      gl.viewport(0, 0, bw, bh)
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
-      // From the chip to the chip, the page never sees the blocks.
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer)
-      gl.readPixels(0, 0, bw, bh, gl.RGBA_INTEGER, gl.UNSIGNED_INT, 0)
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
-      gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, buffer)
+    for (const entry of batch) {
+      const { width, height, levels } = entry
+      const packed = gl.createTexture()
       raw.bindTexture(gl.TEXTURE_2D, packed)
-      gl.compressedTexSubImage2D(gl.TEXTURE_2D, n, 0, 0, w, h, format, bw * bh * 16, 0)
-      gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null)
+      raw.texStorage2D(gl.TEXTURE_2D, levels, format, width, height)
+      dress(entry)
+      for (let n = 0; n < levels; n++) {
+        const w = Math.max(1, width >> n),
+          h = Math.max(1, height >> n),
+          bw = Math.ceil(w / 4),
+          bh = Math.ceil(h / 4)
+        raw.bindTexture(gl.TEXTURE_2D, entry.real)
+        gl.uniform1i(level, n)
+        gl.viewport(0, 0, bw, bh)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+        // From the chip to the chip, the page never sees the blocks.
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer)
+        gl.readPixels(0, 0, bw, bh, gl.RGBA_INTEGER, gl.UNSIGNED_INT, 0)
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+        gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, buffer)
+        raw.bindTexture(gl.TEXTURE_2D, packed)
+        gl.compressedTexSubImage2D(gl.TEXTURE_2D, n, 0, 0, w, h, format, bw * bh * 16, 0)
+        gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null)
+      }
+      raw.deleteTexture(entry.real)
+      entry.real = packed
+      entry.packed = true
+      const texels = (width * height * (levels > 1 ? 4 : 3)) / 3
+      tally.pictures++
+      tally.before += texels * 4
+      tally.after += texels
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.deleteFramebuffer(frame)
     gl.deleteBuffer(buffer)
     raw.deleteTexture(sheet)
-    raw.deleteTexture(entry.real)
-    entry.real = packed
-    entry.packed = true
-    const texels = (width * height * (levels > 1 ? 4 : 3)) / 3
-    tally.pictures++
-    tally.before += texels * 4
-    tally.after += texels
   }
   // Packs what has arrived, up to `budget` pixels at a time. True while more waits.
   function work(budget = 3e6) {
     if (!queue.size || gl.isContextLost() || !ready()) return false
     const target = renderer.getRenderTarget()
+    const batch: Entry[] = []
+    let wide = 0,
+      tall = 0,
+      bytes = 0
     for (const entry of queue) {
+      const w = Math.ceil(entry.width / 4),
+        h = Math.ceil(entry.height / 4)
+      // Do not combine a panorama and a tall strip into a huge square.
+      if (Math.max(wide, w) * Math.max(tall, h) > wide * tall + w * h) break
+      wide = Math.max(wide, w)
+      tall = Math.max(tall, h)
+      bytes = Math.max(bytes, w * h * 16)
+      batch.push(entry)
       queue.delete(entry)
-      pack(entry)
       if ((budget -= entry.width * entry.height) <= 0) break
     }
+    pack(batch, wide, tall, bytes)
     raw.activeTexture(unit)
     renderer.resetState()
     renderer.setRenderTarget(target)

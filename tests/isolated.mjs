@@ -32,6 +32,7 @@ const suites = [
   'photoIdle',
   'resizePreview',
   'lensFrames',
+  'texturePacking',
   'photoLift',
   'touchStick',
   'touchSpeech',
