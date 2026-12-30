@@ -2,6 +2,7 @@ import { crystal } from './crystal.ts'
 import { Craft, pi, rng } from './craft.ts'
 import type { Matrix4 } from 'three'
 import { props } from './clutterProps.ts'
+import { unpackRoom, type RoomSpots } from './spotColumns.ts'
 import spots from './clutterSpots.json' with { type: 'json' }
 
 // Somebody was here a moment ago: small things lie where hands leave them, thick
@@ -232,15 +233,15 @@ const variants: Record<string, string[]> = {
   shawl: ['shawl', 'shawlGreen', 'shawlGrey'],
   letters: ['letters', 'bundle'],
 }
-type Spot = number[]
+// Production keeps each room as a string until its furniture is built.
+const placements: Record<string, RoomSpots | string> = spots
 const word = (text: string) => [...text].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7) >>> 0
 
 export function clutter(id: string, k: Craft) {
-  const menu = menus[id],
-    found = (
-      spots as unknown as Record<string, { used: Spot[]; tops: Spot[]; floors: Spot[]; seats: Spot[] }>
-    )[id]
-  if (!menu || !found) return
+  const menu = menus[id]
+  const room = placements[id]
+  if (!menu || !room) return
+  const found = typeof room === 'string' ? unpackRoom(room) : room
   const random = rng(word(id))
   random()
   const laid: [number, number, string][] = []
