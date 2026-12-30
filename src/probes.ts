@@ -126,6 +126,16 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
     wait = 0
   function show(source: Source, instant: boolean) {
     if (instant) {
+      // Both targets start with the same studio light. A room change still
+      // resets the capture camera, but a settled, identical mix needs no draw.
+      if (
+        share === 1 &&
+        to.texture === source.texture &&
+        to.gain === source.gain &&
+        to.lift === source.lift &&
+        to.pale === source.pale
+      )
+        return
       from = to = source
       share = 1
       blend(live, from, to, 1)
@@ -168,7 +178,7 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
       only?: T.Texture,
     ) {
       if (only) {
-        if (to.texture !== only) show({ texture: only, gain: 1 }, true)
+        if (to.texture !== only || share < 1) show({ texture: only, gain: 1 }, true)
         face = -1
         key = ''
         return

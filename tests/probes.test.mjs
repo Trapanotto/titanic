@@ -40,9 +40,12 @@ test('room and live reflections populate all faces from a single filtered studio
       writes.get(texture).push(lod * 6 + face)
     },
   }
-  const { room, live, studio: source } = lightProbes(renderer, new T.Scene(), studio)
+  const probes = lightProbes(renderer, new T.Scene(), studio)
+  const { room, live, studio: source } = probes
   assert.equal(capture.mock.callCount(), 1)
   assert.equal(current, null)
+  probes.enter(false, false)
+  probes.enter(false, true)
   assert.equal(writes.size, 2)
   assert.ok(!writes.has(source))
   assert.notEqual(room, live)
@@ -58,4 +61,13 @@ test('room and live reflections populate all faces from a single filtered studio
       Array.from({ length: source.mipmaps.length * 6 }, (_, i) => i),
     )
   }
+  // A different environment must still replace every mip. Returning to
+  // another room with the same light should reuse that finished result.
+  const faceCount = source.mipmaps.length * 6
+  probes.update(new T.Vector3(), 'arrival', 0, 0, 0, true, source)
+  assert.equal(writes.get(live).length, 2 * faceCount)
+  probes.enter(false, false)
+  assert.equal(writes.get(live).length, 3 * faceCount)
+  probes.enter(false, false)
+  assert.equal(writes.get(live).length, 3 * faceCount)
 })
