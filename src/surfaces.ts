@@ -6,28 +6,36 @@ import { lampFragmentParts, lampLight, lampUniforms, lampVertex, lampVertexParts
 // gain the same surface relief and hand the same facts to the screen passes.
 
 const size = 256
-const wrap = (v: number, n: number) => ((v % n) + n) % n
-function lattice(seed: number, nx: number, ny: number) {
+function addLattice(field: Float32Array, amount: number, seed: number, nx: number, ny: number) {
   const values = new Float32Array(nx * ny)
   let s = seed >>> 0
   for (let i = 0; i < values.length; i++) {
     s = (Math.imul(1664525, s) + 1013904223) >>> 0
     values[i] = s / 0xffffffff - 0.5
   }
-  // u, v in 0..1. Smooth and periodic, so the tile has no seam.
-  return (u: number, v: number) => {
-    const x = u * nx,
-      y = v * ny,
-      i = Math.floor(x),
-      j = Math.floor(y)
-    let a = x - i,
-      b = y - j
-    a = a * a * (3 - 2 * a)
-    b = b * b * (3 - 2 * b)
-    const at = (p: number, q: number) => values[wrap(q, ny) * nx + wrap(p, nx)]
-    const top = at(i, j) + (at(i + 1, j) - at(i, j)) * a
-    const low = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * a
-    return top + (low - top) * b
+  // Every row shares the same horizontal coordinates and smooth weights.
+  const columns = new Uint16Array(size)
+  const weights = new Float64Array(size)
+  for (let x = 0; x < size; x++) {
+    const u = (x * nx) / size
+    columns[x] = Math.floor(u)
+    const a = u - columns[x]
+    weights[x] = a * a * (3 - 2 * a)
+  }
+  for (let y = 0; y < size; y++) {
+    const v = (y * ny) / size
+    const j = Math.floor(v)
+    const t = v - j
+    const b = t * t * (3 - 2 * t)
+    const row = j * nx
+    const next = ((j + 1) % ny) * nx
+    for (let x = 0; x < size; x++) {
+      const i = columns[x],
+        right = i + 1 === nx ? 0 : i + 1
+      const top = values[row + i] + (values[row + right] - values[row + i]) * weights[x]
+      const low = values[next + i] + (values[next + right] - values[next + i]) * weights[x]
+      field[y * size + x] += amount * (top + (low - top) * b)
+    }
   }
 }
 type Layer = { relief: [amount: number, nx: number, ny: number][]; wear: [number, number, number][] }
@@ -77,26 +85,24 @@ const layers: Layer[] = [
 // B: roughness variation. The mip chain flattens all three with distance.
 function reliefMaps() {
   const data = new Uint8Array(size * size * 4 * layers.length)
+  // The final texture owns the packed bytes. Reuse the working fields for
+  // each layer, keeping the original Float32 rounding after each addition.
+  const height = new Float32Array(size * size)
+  const rough = new Float32Array(size * size)
+  const slope = new Float32Array(size * size * 2)
   for (const [k, { relief, wear }] of layers.entries()) {
-    const sum = (list: [number, number, number][], salt: number) => {
-      const waves = list.map(([amount, nx, ny], i) => ({ amount, at: lattice(salt + i * 97, nx, ny) }))
-      const field = new Float32Array(size * size)
-      for (let y = 0; y < size; y++)
-        for (let x = 0; x < size; x++)
-          for (const { amount, at } of waves) field[y * size + x] += amount * at(x / size, y / size)
-      return field
-    }
-    const height = sum(relief, 1912 + k * 31),
-      rough = sum(wear, 415 + k * 53)
-    const slope = new Float32Array(size * size * 2)
+    height.fill(0)
+    rough.fill(0)
+    relief.forEach(([amount, nx, ny], i) => addLattice(height, amount, 1912 + k * 31 + i * 97, nx, ny))
+    wear.forEach(([amount, nx, ny], i) => addLattice(rough, amount, 415 + k * 53 + i * 97, nx, ny))
     let power = 0,
       spread = 0
     for (let y = 0; y < size; y++)
       for (let x = 0; x < size; x++) {
         const i = y * size + x
-        const h = (p: number, q: number) => height[wrap(q, size) * size + wrap(p, size)]
-        slope[i * 2] = h(x + 1, y) - h(x - 1, y)
-        slope[i * 2 + 1] = h(x, y + 1) - h(x, y - 1)
+        const row = y * size
+        slope[i * 2] = height[row + ((x + 1) % size)] - height[row + ((x + size - 1) % size)]
+        slope[i * 2 + 1] = height[((y + 1) % size) * size + x] - height[((y + size - 1) % size) * size + x]
         power += slope[i * 2] ** 2 + slope[i * 2 + 1] ** 2
         spread += rough[i] ** 2
       }
