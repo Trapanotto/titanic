@@ -125,10 +125,9 @@ try {
     await shot('film' + t)
   }
   await page.evaluate(() => {
-    const s = qa.world.state
-    s.paused = false
-    s.filmTime = 73.99
+    qa.world.state.filmTime = 73.99
   })
+  await page.keyboard.press('Space')
   await page.waitForSelector('#end:visible')
   await page.click('#end [data-action=tour]')
   await wait(250)

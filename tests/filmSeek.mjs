@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright-core'
+import { chromium, webkit } from 'playwright-core'
 
-const browser = await chromium.launch({
-  channel: process.env.BROWSER || 'msedge',
-  args: ['--ignore-gpu-blocklist'],
-})
+const browser =
+  process.env.BROWSER === 'webkit'
+    ? await webkit.launch()
+    : await chromium.launch({
+        channel: process.env.BROWSER || 'msedge',
+        args: ['--ignore-gpu-blocklist'],
+      })
 try {
   const page = await browser.newPage({
     viewport: { width: 780, height: 440 },
@@ -25,6 +28,22 @@ try {
   })
   await page.waitForFunction(() => !qa.world.fitting)
   assert.equal(await page.evaluate(() => qa.world.state.filmTime), 7.25)
+  const idle = await page.evaluate(async () => {
+    const world = qa.world
+    const present = world.present
+    let calls = 0
+    world.present = (...args) => {
+      calls++
+      return present(...args)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    calls = 0
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    world.present = present
+    return calls
+  })
+  console.log('Paused film presentations in two seconds', idle)
+  assert.equal(idle, 0)
   const sample = await page.evaluate(async () => {
     const w = qa.world,
       bar = document.querySelector('#scrub')

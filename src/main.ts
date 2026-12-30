@@ -1532,6 +1532,7 @@ function enterPhoto() {
   stopMovement()
   stood = world.state.paused
   world.photograph(true)
+  requestFrame()
   document.body.classList.add('photographing')
   canvas.style.cursor = 'grab'
   if (stick) $('hud').hidden = false
@@ -2112,6 +2113,8 @@ export function act(action: string) {
       if (world && active === 'film') {
         const s = world.state
         s.paused = !s.paused
+        if (!s.paused) world.resumeClock()
+        requestFrame()
         actionButtons('pause', s.paused ? 'play' : 'pause', s.paused ? 'Weiter' : 'Pause')
         reveal()
       }
@@ -2386,6 +2389,7 @@ function seek(time: number) {
   world.state.filmTime = Math.max(0, Math.min(duration - 0.5, time))
   displayFilmTime(world.state.filmTime)
   redraw = true
+  requestFrame()
   reveal()
 }
 $('cinema').onpointermove = reveal
@@ -2645,13 +2649,17 @@ function loop(now: number) {
         savedAt = now
         storePosition()
       }
-      // A stationary panel only needs another frame for a preview, a resize
-      // or when it closes. Finish any outstanding GPU work before resting.
+      // Finish outstanding GPU work before resting. A preview, seek,
+      // resize, photo or resume action requests the next frame explicitly.
       if (
-        dialog.open && onTour() && world.state.paused && !world.state.photo &&
-        !redraw && !world.fitting && !world.packing.pending
+        world.state.paused &&
+        (active === 'film' || dialog.open) &&
+        !world.state.photo &&
+        !redraw &&
+        !world.fitting &&
+        !world.packing.pending
       ) {
-        storePosition()
+        if (onTour()) storePosition()
         return
       }
     }
