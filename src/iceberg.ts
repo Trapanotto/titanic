@@ -36,10 +36,10 @@ function grain() {
     fine = 4,
     n = cells * fine,
     data = new Uint8Array(n ** 3 * 4)
-  const wave = (i: number) => {
-    const f = (i % fine) / fine
+  const phases = Array.from({ length: fine }, (_, i) => {
+    const f = i / fine
     return [f * f * (3 - 2 * f), 6 * f * (1 - f)]
-  }
+  })
   const lattice = Float32Array.from({ length: cells ** 3 }, (_, i) => hash(i, 71, 5))
   const at = (a: number, b: number, c: number) =>
     lattice[(a % cells) + cells * ((b % cells) + cells * (c % cells))]
@@ -49,9 +49,9 @@ function grain() {
         const a = Math.floor(i / fine),
           b = Math.floor(j / fine),
           c = Math.floor(k / fine)
-        const [u, du] = wave(i),
-          [v, dv] = wave(j),
-          [w, dw] = wave(k)
+        const [u, du] = phases[i % fine],
+          [v, dv] = phases[j % fine],
+          [w, dw] = phases[k % fine]
         let h = 0,
           x = 0,
           y = 0,
@@ -67,7 +67,9 @@ function grain() {
           z += l * p * r * (q & 4 ? dw : -dw)
         }
         const m = 4 * (i + n * (j + n * k))
-        for (const [e, d] of [x, y, z].entries()) data[m + e] = Math.round(127.5 + d * 80)
+        data[m] = Math.round(127.5 + x * 80)
+        data[m + 1] = Math.round(127.5 + y * 80)
+        data[m + 2] = Math.round(127.5 + z * 80)
         data[m + 3] = Math.round(h * 255)
       }
   const t = new T.Data3DTexture(data, n, n, n)
@@ -120,10 +122,13 @@ vec3 iceRelief(vec3 p,float px,float worn){
 `
 export function iceMaterial() {
   const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0 })
-  const texture = { value: grain() }
+  const texture = { value: null as T.Data3DTexture | null }
   const film = { value: new T.Vector2() }
   mat.userData.film = film.value
   mat.onBeforeCompile = (shader) => {
+    // Indoor tours never compile this material. Reuse the volume when
+    // different lighting or shadow variants compile for the same iceberg.
+    texture.value ??= grain()
     shader.uniforms.iceGrain = texture
     shader.uniforms.iceFilm = film
     shader.vertexShader =
