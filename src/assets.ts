@@ -97,7 +97,29 @@ function reportDownload() {
 // How long a line may stay silent before the file is asked for again.
 const patience = 12000
 class Final extends Error {}
+// Optional portraits share the connection with the ship. Wait outside the
+// inactivity timer so queued requests cannot time out before they even start.
+export function portraitBytes() {
+  let total = 0
+  for (const [name, bytes] of received) if (name.startsWith('heads/')) total += bytes
+  return total
+}
+const portraitLimit = 4
+const portraits: (() => void)[] = []
+let active = 0
 async function download(name: File) {
+  if (name.startsWith('heads/') && active >= portraitLimit) {
+    await new Promise<void>((resume) => portraits.push(resume))
+  } else active++
+  try {
+    return await timedDownload(name)
+  } finally {
+    const next = active <= portraitLimit && portraits.shift()
+    if (next) next()
+    else active--
+  }
+}
+async function timedDownload(name: File) {
   const stop = new AbortController()
   let clock = 0
   const alive = () => {

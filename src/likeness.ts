@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { asset, deltaHead } from './assets.ts'
+import { asset, deltaHead, portraitBytes } from './assets.ts'
 import { transformHead } from './headDelta.ts'
 import { cast, type Member } from './cast.ts'
 import { expression } from './expression.ts'
@@ -122,7 +122,13 @@ export async function likenesses(light = false, required: Promise<unknown> = Pro
   const stalled = new Promise<void>((resolve) => (finish = resolve))
   const extend = () => {
     clearTimeout(timer)
-    timer = setTimeout(finish, 2000)
+    // A large model can still be streaming while all four transfers are
+    // occupied. Allow one extra interval only if new bytes have arrived.
+    const before = portraitBytes()
+    timer = setTimeout(() => {
+      if (portraitBytes() > before) timer = setTimeout(finish, 2000)
+      else finish()
+    }, 2000)
   }
   const collect = async <T>(work: Promise<T>, keep: (value: T) => void) => {
     try {
@@ -134,12 +140,14 @@ export async function likenesses(light = false, required: Promise<unknown> = Pro
   }
   const load = (name: string, colour = false) => collect(image(name, colour), (t) => textures.set(name, t))
   const each = [0, 1, 2, 3, 4, 5]
+  const model = (i: number) => collect(carve(i, light), (parts) => models.set(i, parts))
   const ready = Promise.all([
     load('strands'),
     load('eye', true),
     ...(light ? [] : [load('lashes')]),
-    ...each.flatMap((i) => [load('skin' + i, true), load('relief' + i)]),
-    ...[...each, kid].map((i) => collect(carve(i, light), (parts) => models.set(i, parts))),
+    // Finish usable sets progressively rather than queuing every mesh last.
+    ...each.flatMap((i) => [load('skin' + i, true), load('relief' + i), model(i)]),
+    model(kid),
   ])
   await required
   extend()
