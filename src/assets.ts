@@ -112,12 +112,14 @@ export function portraitBytes() {
 const portraitLimit = 4
 const portraits: (() => void)[] = []
 let active = 0
-async function download(name: File) {
+async function download(name: File, batch?: AbortSignal) {
   if (name.startsWith('heads/') && active >= portraitLimit) {
     await new Promise<void>((resume) => portraits.push(resume))
   } else active++
   try {
-    return await timedDownload(name)
+    // Always return the slot, even if the portrait timed out in the queue.
+    if (batch?.aborted) throw new Final(name)
+    return await timedDownload(name, batch)
   } finally {
     const next = active <= portraitLimit && portraits.shift()
     if (next) next()
@@ -127,7 +129,7 @@ async function download(name: File) {
 // A ship texture can still be waiting for a connection while its siblings
 // are streaming. Only extend the wait before its first byte, never mid-file.
 const lastTextureByte = { mobile: -Infinity, desktop: -Infinity }
-async function timedDownload(name: File) {
+async function timedDownload(name: File, batch?: AbortSignal) {
   const stop = new AbortController()
   const group = textureGroup(name)
   let waiting = true
@@ -146,10 +148,13 @@ async function timedDownload(name: File) {
     else if (waiting && group && now - lastTextureByte[group] < 2000) clock = setTimeout(check, 2000)
     else stop.abort()
   }
+  const cancel = () => stop.abort()
+  batch?.addEventListener('abort', cancel)
   clock = setTimeout(check, patience)
   try {
     return await receive(name, stop.signal, alive)
   } finally {
+    batch?.removeEventListener('abort', cancel)
     clearTimeout(clock)
   }
 }
@@ -175,14 +180,18 @@ async function receive(name: File, signal: AbortSignal, alive: () => void) {
   return new Blob(parts, { type: name.endsWith('jpg') ? 'image/jpeg' : 'image/webp' })
 }
 export function asset(name: File) {
+  return request(name)
+}
+function request(name: File, batch?: AbortSignal) {
   if (!pending.has(name)) {
     if (!received.has(name)) received.set(name, 0)
     let silent = 0
     const again = (wait: number) => (reason: Error) => {
-      if (reason instanceof Final || (reason.name === 'AbortError' && ++silent > 1)) throw reason
-      return new Promise((done) => setTimeout(done, wait)).then(() => download(name))
+      if (batch?.aborted || reason instanceof Final || (reason.name === 'AbortError' && ++silent > 1))
+        throw reason
+      return new Promise((done) => setTimeout(done, wait)).then(() => download(name, batch))
     }
-    const file = download(name)
+    const file = download(name, batch)
       // A short gap in a mobile connection should not end the voyage.
       .catch(again(900))
       .catch(again(3000))
@@ -200,10 +209,11 @@ export function asset(name: File) {
 // Preloads and concurrent consumers share the same transfer. Once a decoder
 // owns the file, keep only its progress counters, not the compressed payload.
 // A fallback decoder receives the same Blob directly.
-export async function takeAsset(name: File) {
-  const request = asset(name)
-  const blob = await request
-  if (pending.get(name) === request) pending.delete(name)
+export async function takeAsset(name: File, batch?: AbortSignal) {
+  const file = request(name, batch)
+  const blob = await file
+  if (pending.get(name) === file) pending.delete(name)
+  if (batch?.aborted) throw new Final(name)
   return blob
 }
 export function watchDownload(tell: typeof listener) {

@@ -45,9 +45,9 @@ const kid = 6,
 const pivot = new T.Vector3(0, 1.504, 0.063)
 const size = [1.06, 1.03, 1.06, 1.06, 1.06, 1.085, 1.04]
 
-async function image(name: string, colour = true) {
+async function image(name: string, colour: boolean, batch: AbortSignal) {
   const t = new T.Texture(
-    await createImageBitmap(await takeAsset(`heads/${name}.webp` as Parameters<typeof takeAsset>[0]), {
+    await createImageBitmap(await takeAsset(`heads/${name}.webp` as Parameters<typeof takeAsset>[0], batch), {
       imageOrientation: 'flipY',
       colorSpaceConversion: 'none',
     }),
@@ -58,10 +58,11 @@ async function image(name: string, colour = true) {
   t.needsUpdate = true
   return t
 }
-async function carve(face: number, light: boolean) {
+async function carve(face: number, light: boolean, batch: AbortSignal) {
   const path = `heads/${light ? 'light' : 'head'}${face}.bin` as Parameters<typeof takeAsset>[0]
-  const packed = await takeAsset(path)
+  const packed = await takeAsset(path, batch)
   const file = await new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  if (batch.aborted) throw batch.reason
   const long = new DataView(file).getUint32(0, true)
   const layout = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long))) as {
     parts: Record<Name, Layout>
@@ -115,6 +116,7 @@ let sparse = false
 // them two more seconds after each completed file. A broken connection to one
 // portrait should not keep the whole ship waiting through every network retry.
 export async function likenesses(light = false, required: Promise<unknown> = Promise.resolve()) {
+  const batch = new AbortController()
   const models = new Map<number, Parts>()
   const textures = new Map<string, T.Texture>()
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -138,9 +140,10 @@ export async function likenesses(light = false, required: Promise<unknown> = Pro
     }
     if (timer !== undefined) extend()
   }
-  const load = (name: string, colour = false) => collect(image(name, colour), (t) => textures.set(name, t))
+  const load = (name: string, colour = false) =>
+    collect(image(name, colour, batch.signal), (t) => textures.set(name, t))
   const each = [0, 1, 2, 3, 4, 5]
-  const model = (i: number) => collect(carve(i, light), (parts) => models.set(i, parts))
+  const model = (i: number) => collect(carve(i, light, batch.signal), (parts) => models.set(i, parts))
   const ready = Promise.all([
     load('strands'),
     load('eye', true),
@@ -149,11 +152,17 @@ export async function likenesses(light = false, required: Promise<unknown> = Pro
     ...each.flatMap((i) => [load('skin' + i, true), load('relief' + i), model(i)]),
     model(kid),
   ])
-  await required
-  extend()
-  await Promise.race([ready, stalled])
-  clearTimeout(timer)
-  timer = undefined
+  try {
+    await required
+    extend()
+    await Promise.race([ready, stalled])
+  } finally {
+    clearTimeout(timer)
+    timer = undefined
+    // No later file can enter the snapshot. Stop transfers and queued retries
+    // before room art and footsteps start using the connection.
+    batch.abort()
+  }
 
   // Publish one snapshot. Late arrivals must not change a character between
   // near and distant views, which cache geometry and materials independently.

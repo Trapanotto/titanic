@@ -33,7 +33,7 @@ test('each tour shares exactly its nine initial files across preload and decodin
     requestTextures(group)
     await tick()
     requestTextures(group)
-    await Promise.all(expected.map(takeAsset))
+    await Promise.all(expected.map((file) => takeAsset(file)))
     assert.deepEqual(seen.splice(0).sort(), expected.sort())
   }
 })
