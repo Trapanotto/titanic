@@ -54,41 +54,47 @@ export const panelled = (w: number, d: number): Field => {
 export const boarded: Field = (x) => 1 - 0.8 * smooth(0.04, 0.012, 1 - x)
 
 export function plaster(field: Field, n: number, width: number, depth: number, rise: number) {
-  const height = new Float32Array(n * n)
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++)
-      height[j * n + i] = field(Math.abs(((i + 0.5) / n) * 2 - 1), Math.abs(((j + 0.5) / n) * 2 - 1))
-  const at = (i: number, j: number) => height[((j + n) % n) * n + ((i + n) % n)]
+  // The absolute coordinates mirror both axes. Sample just one quadrant,
+  // reflecting neighbours at the centre and at the repeating tile boundary.
+  const side = Math.ceil(n / 2)
+  const height = new Float32Array(side * side)
+  for (let j = 0; j < side; j++)
+    for (let i = 0; i < side; i++)
+      height[j * side + i] = field(Math.abs(((i + 0.5) / n) * 2 - 1), Math.abs(((j + 0.5) / n) * 2 - 1))
+  const fold = (i: number) => (i < 0 ? -1 - i : i < side ? i : Math.abs(n - i - 0.5) - 0.5)
+  const at = (i: number, j: number) => height[fold(j) * side + fold(i)]
   const normals = new Uint8Array(n * n * 4),
     paint = new Uint8Array(n * n * 4)
   const reach = [2, 5, 10].map((r) => Math.max(1, Math.round((r * n) / 512)))
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++) {
-      const o = (j * n + i) * 4,
-        h = at(i, j)
+  for (let j = 0; j < side; j++)
+    for (let i = 0; i < side; i++) {
+      const h = at(i, j)
       const dx = ((at(i + 1, j) - at(i - 1, j)) * rise * n) / (2 * width),
         dy = ((at(i, j + 1) - at(i, j - 1)) * rise * n) / (2 * depth),
         s = 1 / hypot(dx, dy, 1)
-      normals[o] = 127.5 - dx * s * 127
-      normals[o + 1] = 127.5 - dy * s * 127
-      normals[o + 2] = 127.5 + s * 127
-      normals[o + 3] = 255
-      // Light from every side leaves only the inner corners dim. No shadow
-      // points in a direction that the lamps in the room would contradict.
       let shade = 0
-      for (const r of reach)
-        for (const [u, v] of [
-          [r, 0],
-          [-r, 0],
-          [0, r],
-          [0, -r],
-        ])
-          shade += Math.max(0, at(i + u, j + v) - h)
+      for (const r of reach) {
+        shade += Math.max(0, at(i + r, j) - h)
+        shade += Math.max(0, at(i - r, j) - h)
+        shade += Math.max(0, at(i, j + r) - h)
+        shade += Math.max(0, at(i, j - r) - h)
+      }
       const tone = 1 - 0.36 * Math.min(1, shade / 4.4) - 0.045 * (1 - h)
-      paint[o] = 249 * tone
-      paint[o + 1] = 243 * tone ** 1.05
-      paint[o + 2] = 230 * tone ** 1.16
-      paint[o + 3] = 255
+      const a = (j * n + i) * 4,
+        b = (j * n + n - 1 - i) * 4,
+        c = ((n - 1 - j) * n + i) * 4,
+        d = ((n - 1 - j) * n + n - 1 - i) * 4
+      // Mirroring reverses the corresponding tangent-space slope.
+      normals[a] = normals[c] = 127.5 - dx * s * 127
+      normals[b] = normals[d] = 127.5 + dx * s * 127
+      normals[a + 1] = normals[b + 1] = 127.5 - dy * s * 127
+      normals[c + 1] = normals[d + 1] = 127.5 + dy * s * 127
+      normals[a + 2] = normals[b + 2] = normals[c + 2] = normals[d + 2] = 127.5 + s * 127
+      normals[a + 3] = normals[b + 3] = normals[c + 3] = normals[d + 3] = 255
+      paint[a] = paint[b] = paint[c] = paint[d] = 249 * tone
+      paint[a + 1] = paint[b + 1] = paint[c + 1] = paint[d + 1] = 243 * tone ** 1.05
+      paint[a + 2] = paint[b + 2] = paint[c + 2] = paint[d + 2] = 230 * tone ** 1.16
+      paint[a + 3] = paint[b + 3] = paint[c + 3] = paint[d + 3] = 255
     }
   return { paint, normals }
 }
