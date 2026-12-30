@@ -96,6 +96,7 @@ let weak = Date.now() - verdict < 12096e5 && verdict <= Date.now()
 let watchingStart = false
 let stableWalkTimer = 0
 let samplesAfterDraw = false
+const effectiveRate = () => recovering ? 30 : controls.rate
 const rich = () => !recovering && controls.high && !(controls.adaptive && weak)
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
 // Tests decide for themselves, however busy the machine is.
@@ -294,7 +295,7 @@ function apply() {
     redraw = true
     requestFrame()
     const resize = world.state.high !== rich() || world.state.tier !== controls.tier
-    Object.assign(world.state, controls, travelLight, { high: rich() })
+    Object.assign(world.state, controls, travelLight, { high: rich(), rate: effectiveRate() })
     if (resize) world.resize()
   }
   timeButton()
@@ -2407,7 +2408,7 @@ function requestFrame() {
 }
 function loop(now: number) {
   framePending = false
-  if (active && !pace.ready(now, recovering ? 30 : controls.rate)) {
+  if (active && !pace.ready(now, effectiveRate())) {
     requestFrame()
     return
   }

@@ -19,6 +19,7 @@ const suites = [
   'latePainting',
   'partialHeads',
   'graphicsStartup',
+  'recoveryPace',
   'cabin',
   'cabinSwitch',
   'guidance',
