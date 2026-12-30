@@ -1193,9 +1193,9 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
     watchingStart = true
     markWalk(true)
   }
-  audio.wake(!world && (onPhone() || haste.lazyRooms))
   const first = !hasEntered,
     film = id === 'film'
+  audio.wake(!world && (onPhone() || haste.lazyRooms), film)
   haste.film = film
   const gate = key ? roomByKey.get(key) : undefined
   haste.dining =

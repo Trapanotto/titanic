@@ -64,21 +64,39 @@ export class Foley {
     this.filter.connect(ambience)
     this.motor.connect(this.bass).connect(ambience)
     this.wind.gain.value = this.motor.gain.value = this.waves.gain.value = 0
-    // Prioritize short step sounds while wind and engine loops are in flight.
-    // Keep the queue local so the night scene's effect order stays unchanged.
-    const limited = onPhone() || limitedHardware()
-    const first = ['wind', 'engine', 'step1', 'step2', 'step3', 'step4', 'wood']
-    const queue = (limited ? [...first, ...effects.filter((name) => !first.includes(name))] : effects).values()
-    const consume = async () => {
-      for (const name of queue) {
-        // Let active transfers finish. Resume the same queue without refetching.
-        while (this.blocked) await this.blocked
-        await this.load(name)
-      }
-    }
     this.pauseLoading(document.hidden)
-    const parallel = limited ? 3 : effects.length
-    for (let i = 0; i < parallel; i++) void consume()
+  }
+  private limited = onPhone() || limitedHardware()
+  private remaining = new Set(effects)
+  private queue: string[] = []
+  private pending = 0
+  private prepared?: boolean
+  prepare(film: boolean) {
+    // Only FilmSound plays the impact. In turn, the film uses no footsteps,
+    // doors or room noises. Both modes share the same sea and engine loops.
+    if (this.prepared === film || !this.remaining.size) return
+    this.prepared = film
+    const first = ['wind', 'engine', 'step1', 'step2', 'step3', 'step4', 'wood']
+    const names = !this.limited
+      ? effects
+      : film
+        ? ['wind', 'engine', 'bell', 'impact', 'splash', ...effects.filter((n) => /^(wave|ocean)/.test(n))]
+        : [...first, ...effects.filter((n) => n !== 'impact')]
+    // Promote new cues ahead of the previous mode's backlog.
+    this.queue.unshift(...names.filter((name) => this.remaining.delete(name)))
+    // A quick switch can happen while the other mode is still downloading.
+    // Reuse active consumers and keep the same concurrency budget.
+    const parallel = this.limited ? 3 : effects.length
+    while (this.queue.length && this.pending < parallel) void this.consume()
+  }
+  private async consume() {
+    this.pending++
+    while (this.queue.length) {
+      const name = this.queue.shift()!
+      while (this.blocked) await this.blocked
+      await this.load(name)
+    }
+    this.pending--
   }
   async load(name: string) {
     try {

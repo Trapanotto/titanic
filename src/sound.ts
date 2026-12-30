@@ -32,11 +32,14 @@ export class Sound {
   flue?: StereoPannerNode
   lastFoot = 0
   film?: FilmSound
+  private forFilm = false
   loadSamples() {
-    if (this.enabled && !this.samples && this.ctx && this.effectBus && this.ambientBus)
-      this.samples = new Foley(this.ctx, this.effectBus, this.ambientBus)
+    if (!this.enabled || !this.ctx || !this.effectBus || !this.ambientBus) return
+    this.samples ??= new Foley(this.ctx, this.effectBus, this.ambientBus)
+    this.samples.prepare(this.forFilm)
   }
-  wake(deferSamples = false) {
+  wake(deferSamples = false, film = this.forFilm) {
+    this.forFilm = film
     if (!this.enabled) return
     if (this.ctx) {
       if (!deferSamples) this.loadSamples()
