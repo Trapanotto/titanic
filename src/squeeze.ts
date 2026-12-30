@@ -137,9 +137,9 @@ export function squeeze(renderer: WebGLRenderer) {
       ? 'astc'
       : undefined
   const tally = { pictures: 0, before: 0, after: 0 }
-  if (!kind) return { work: () => false, tally, kind }
+  if (!kind) return { work: () => false, pending: false, tally, kind }
   // For comparisons: `?test&plain` leaves every picture as it came.
-  if (new URLSearchParams(location.search).has('plain')) return { work: () => false, tally, kind: undefined }
+  if (new URLSearchParams(location.search).has('plain')) return { work: () => false, pending: false, tally, kind: undefined }
   const entries = new Map<WebGLTexture, Entry>()
   const queue = new Set<Entry>()
   // Three.js chooses filters and edges before it asks for the memory, so they
@@ -395,5 +395,12 @@ void main(){ gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0.,1.); }
     tools = undefined
   })
   renderer.domElement.addEventListener('webglcontextrestored', build)
-  return { work, tally, kind }
+  return {
+    work,
+    tally,
+    kind,
+    get pending() {
+      return !useless && queue.size > 0
+    },
+  }
 }

@@ -521,9 +521,15 @@ function showPanel(key: string, html: string) {
 }
 dialog.addEventListener('close', () => {
   if (!dialog.open) {
-    if (!active) requestFrame()
+    requestFrame()
     if (panel === 'radio-drill') audio.stopMorse()
-    if (world && active !== 'film') world.state.paused = false
+    if (world && active !== 'film') {
+      if (world.state.paused) {
+        world.resumeClock()
+        if (active === 'wireless') listened = performance.now()
+      }
+      world.state.paused = false
+    }
     if (restoreMouse) mouse.capture()
     restoreMouse = false
   }
@@ -2638,6 +2644,15 @@ function loop(now: number) {
       } else if (now - savedAt > 3500) {
         savedAt = now
         storePosition()
+      }
+      // A stationary panel only needs another frame for a preview, a resize
+      // or when it closes. Finish any outstanding GPU work before resting.
+      if (
+        dialog.open && onTour() && world.state.paused && !world.state.photo &&
+        !redraw && !world.fitting && !world.packing.pending
+      ) {
+        storePosition()
+        return
       }
     }
   } catch (err) {

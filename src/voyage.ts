@@ -2275,6 +2275,10 @@ export async function init(
     resize,
     render,
     present,
+    resumeClock() {
+      last = performance.now()
+      budget.idle(last)
+    },
     photograph,
     arrival,
     renderer,
