@@ -19,6 +19,7 @@ import { band } from './band.ts'
 import { PhotoCamera } from './photo.ts'
 import { deckOnStairs } from './landings.ts'
 import { splash } from './spray.ts'
+import { aside } from './aside.ts'
 import { atmosphere, effects } from './atlantic.ts'
 import {
   deckSun,
@@ -206,7 +207,9 @@ export async function init(
   watchDownload((share, bytes, total) =>
     report?.(2 + share * 38, 'Bilder und Himmel', mb(bytes) + ' von ' + mb(total) + ' MB'),
   )
-  // Carving, castings, stucco and ice are worked out beside the page.
+  // Cabin windows need the sea normals before the first room. Queue them
+  // ahead of the slower ceiling and statue work on the same worker.
+  const ripples = aside<{ data: Uint8Array<ArrayBuffer> }>('ripples')
   const carved = Promise.all([carveAhead(), modelAhead(), drawAhead()])
   const compact = onPhone()
   const required = Promise.all([skyPicture(compact ? 'mobile' : 'small'), materials(compact)])
@@ -311,7 +314,7 @@ export async function init(
   report?.(45, lazyRooms && !onTitle && !haste.film ? 'Innenbeleuchtung' : 'Schiff und Decks')
   if (report) await new Promise(requestAnimationFrame)
   const waves = splash(scene),
-    water = atmosphere(scene, panorama, lazyRooms),
+    water = atmosphere(scene, panorama, lazyRooms, (await ripples)?.data),
     air = group(scene),
     ship = group(scene),
     board = new T.Group(),

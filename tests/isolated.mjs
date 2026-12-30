@@ -34,6 +34,7 @@ const suites = [
   'resizePreview',
   'lensFrames',
   'texturePacking',
+  'rippleWorker',
   'photoLift',
   'touchStick',
   'touchSpeech',

@@ -13,9 +13,7 @@ export const V = T.Vector3,
   half = pi / 2
 export type XYZ = [number, number, number]
 export const sides = [-1, 1]
-export function rng(seed: number) {
-  return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
-}
+export { rng, clamp } from './scalars.ts'
 const shapes = new Map<string, T.BufferGeometry>()
 function shape(key: string, build: () => T.BufferGeometry) {
   if (!shapes.has(key)) shapes.set(key, build())
@@ -452,6 +450,3 @@ export function lit(
   return l
 }
 export type Tick = (seconds: number, dt: number, period?:Period) => void
-export function clamp(x: number, l = 0, h = 1) {
-  return Math.min(h, Math.max(l, x))
-}
