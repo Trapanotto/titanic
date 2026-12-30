@@ -15,7 +15,12 @@ export interface Root {
 export function scalp(geometry: T.BufferGeometry, identity: number, count: number) {
   const { position: p, uv, secondary } = geometry.attributes
   const index = geometry.index!.array
-  const zones: number[][] = Array.from({ length: 24 }, () => [])
+  const bands = 24
+  const zones: number[][] = Array.from({ length: bands * 4 }, () => [])
+  // A radial plane crosses two opposite sectors. A triangle entirely on
+  // the same side of both boundary planes cannot intersect any ray between.
+  const side = (a: number, b: number, c: number) =>
+    a < 0 && b < 0 && c < 0 ? -1 : a > 0 && b > 0 && c > 0 ? 1 : 0
   // Short horizontal bands limit the number of triangle tests during
   // construction. Neither the ray tests nor the root tables run per frame.
   for (let i = 0; i < index.length; i += 3) {
@@ -27,8 +32,25 @@ export function scalp(geometry: T.BufferGeometry, identity: number, count: numbe
       yb = p.getY(b) * 100,
       yc = p.getY(c) * 100
     const lo = Math.max(0, Math.floor(Math.min(ya, yb, yc)))
-    const hi = Math.min(zones.length - 1, Math.floor(Math.max(ya, yb, yc)))
-    for (let k = lo; k <= hi; k++) zones[k].push(i)
+    const hi = Math.min(bands - 1, Math.floor(Math.max(ya, yb, yc)))
+    const xa = p.getX(a),
+      xb = p.getX(b),
+      xc = p.getX(c)
+    const za = p.getZ(a) + 0.005,
+      zb = p.getZ(b) + 0.005,
+      zc = p.getZ(c) + 0.005
+    // Signs of x cos(angle) - z sin(angle) at 45-degree intervals.
+    // At 180 degrees the first plane returns with the opposite sign.
+    const d0 = side(xa, xb, xc)
+    const d45 = side(xa - za, xb - zb, xc - zc)
+    const d90 = -side(za, zb, zc)
+    const d135 = -side(xa + za, xb + zb, xc + zc)
+    for (let k = lo; k <= hi; k++) {
+      if (!d0 || d0 !== d45) zones[k].push(i)
+      if (!d45 || d45 !== d90) zones[k + bands].push(i)
+      if (!d90 || d90 !== d135) zones[k + 2 * bands].push(i)
+      if (!d135 || d135 !== -d0) zones[k + 3 * bands].push(i)
+    }
   }
   const member = cast[identity]
   const high = member.face === 5 ? 2 : member.face === 1 ? -6 : -3
@@ -63,7 +85,9 @@ export function scalp(geometry: T.BufferGeometry, identity: number, count: numbe
       sz = cs * (cs > 0 ? 0.109 : 0.101)
     const root = { x: 0, y: hairline, z: 0, u: 0, v: 0 }
     let furthest = -Infinity
-    for (const i of zones[Math.floor(100 * y)]) {
+    const steep = Math.abs(sx) > Math.abs(sz)
+    const sector = sx * sz >= 0 ? (steep ? 1 : 0) : steep ? 2 : 3
+    for (const i of zones[Math.floor(100 * y) + sector * bands]) {
       // Signed distances to the horizontal and radial planes. Their
       // crossing gives barycentric coordinates on the triangle.
       const a = index[i],
