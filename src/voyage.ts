@@ -317,7 +317,7 @@ export async function init(
   let exterior: ReturnType<typeof buildExterior> | undefined
   function ensureExterior() {
     if (!exterior) {
-      probes.paint(panorama, daylight)
+      probes.paint(panorama, daylight, lazyRooms && !high)
       exterior = buildExterior(scene, ship, board, shipTicks, camera)
     }
     return exterior

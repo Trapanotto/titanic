@@ -3,10 +3,15 @@ import test from 'node:test'
 import * as T from 'three'
 import { lightProbes } from '../src/probes.ts'
 
-test('room and live reflections populate all faces from a single filtered studio', (t) => {
+function setup(t) {
   const studio = new T.Scene()
+  const captures = []
   const capture = t.mock.method(T.PMREMGenerator.prototype, 'fromScene', (scene) => {
-    assert.equal(scene, studio)
+    if (scene === studio) captures.push('studio')
+    else {
+      const { night, twilight } = scene.children[0].material.uniforms
+      captures.push([night.value, twilight.value])
+    }
     const target = new T.WebGLCubeRenderTarget(256, {
       type: T.HalfFloatType,
       colorSpace: T.LinearSRGBColorSpace,
@@ -41,8 +46,14 @@ test('room and live reflections populate all faces from a single filtered studio
     },
   }
   const probes = lightProbes(renderer, new T.Scene(), studio)
+  return { probes, capture, captures, writes, current, studio }
+}
+
+test('room and live reflections populate all faces from a single filtered studio', (t) => {
+  const { probes, capture, writes, current, studio } = setup(t)
   const { room, live, studio: source } = probes
   assert.equal(capture.mock.callCount(), 1)
+  assert.equal(capture.mock.calls[0].arguments[0], studio)
   assert.equal(current, null)
   probes.enter(false, false)
   probes.enter(false, true)
@@ -70,4 +81,35 @@ test('room and live reflections populate all faces from a single filtered studio
   assert.equal(writes.get(live).length, 3 * faceCount)
   probes.enter(false, false)
   assert.equal(writes.get(live).length, 3 * faceCount)
+})
+
+test('limited devices filter each sky once on first use by a doorway or deck', (t) => {
+  const { probes, captures } = setup(t)
+  probes.paint(new T.Texture(), new T.Vector3(1, 0, 0), true)
+  probes.enter(false, false)
+  assert.deepEqual(captures, ['studio'])
+  probes.enter(true, true, true)
+  const dusk = probes.sky(true, true)
+  assert.equal(captures.length, 2)
+  assert.equal(captures[1][0], 1)
+  assert.ok(captures[1][1] > 0)
+  const day = probes.sky(false)
+  probes.enter(true, false)
+  const night = probes.sky(true)
+  assert.equal(new Set([day, dusk, night]).size, 3)
+  assert.equal(probes.sky(true, true), dusk)
+  assert.deepEqual(captures.slice(2), [
+    [0, 0],
+    [1, 0],
+  ])
+})
+
+test('eager sky preparation still warms all three environments', (t) => {
+  const { probes, captures } = setup(t)
+  probes.paint(new T.Texture(), new T.Vector3(1, 0, 0))
+  assert.equal(captures.length, 4)
+  probes.enter(true, false)
+  probes.sky(true, true)
+  probes.sky(true)
+  assert.equal(captures.length, 4)
 })

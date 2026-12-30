@@ -37,6 +37,16 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
   const outside = new T.Scene()
   outside.add(dome)
   const skies: T.WebGLCubeRenderTarget[] = []
+  function sky(night: boolean, dusk = false): T.Texture {
+    const time = dusk ? 2 : +night
+    if (!skies[time]) {
+      const v = dome.material.uniforms
+      v.night.value = Number(time > 0)
+      v.twilight.value = time === 2 ? boardedDusk : 0
+      skies[time] = pmrem.fromScene(outside, 0, 0.1, 100, { size })
+    }
+    return skies[time].texture
+  }
   const u = {
     from: { value: null as T.Texture | null },
     to: { value: null as T.Texture | null },
@@ -150,23 +160,23 @@ export function lightProbes(renderer: T.WebGLRenderer, scene: T.Scene, studio: T
     room: room.texture as T.Texture,
     studio: neutral.texture as T.Texture,
     live: live.texture as T.Texture,
-    sky: (night: boolean, dusk = false) => skies[dusk ? 2 : +night].texture as T.Texture,
-    // All three skies are filtered once, while the ship is being fitted out.
-    paint(panorama: T.Texture, solar: T.Vector3) {
+    sky,
+    // On limited devices, defer each sky until a deck or window needs it.
+    paint(panorama: T.Texture, solar: T.Vector3, lazy = false) {
       const v = dome.material.uniforms
       v.marine.value = panorama
       v.solar.value.copy(solar).normalize()
-      for (const time of [0, 1, 2]) {
-        v.night.value = Number(time > 0)
-        v.twilight.value = time === 2 ? boardedDusk : 0
-        skies[time] = pmrem.fromScene(outside, 0, 0.1, 100, { size })
+      if (!lazy) {
+        sky(false)
+        sky(true)
+        sky(true, true)
       }
     },
     // A new place. What the doorway showed is what the visitor steps into.
     enter(sea: boolean, night: boolean, dusk = false) {
       face = -1
       key = ''
-      show(sea ? { texture: skies[dusk ? 2 : +night].texture, gain: 1 } : base, true)
+      show(sea ? { texture: sky(night, dusk), gain: 1 } : base, true)
     },
     update(
       at: T.Vector3,
