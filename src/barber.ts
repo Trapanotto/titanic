@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { cast } from './cast.ts'
-import { clamp, costumes, pi, rng, sides, type XYZ } from './craft.ts'
+import { clamp, costumes, pi, rng, sides } from './craft.ts'
 import { flesh } from './flesh.ts'
 import { scalp } from './scalp.ts'
 
@@ -305,11 +305,12 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
     }
   // Sample the newly fitted surface for loose hairs. Their tips remain
   // tapered even in profile; no disconnected ribbons or straight fringe.
-  function at(j: number, row: number, offset: number): XYZ {
+  const outward = new T.Vector3()
+  function at(p: T.Vector3, j: number, row: number, offset: number) {
     const i = Math.floor(row)
     const col = Math.floor(j)
     const alpha = j - col
-    const p = new T.Vector3()
+    p.set(0, 0, 0)
     for (let a = 0; a < 2; a++)
       for (let b = 0; b < 2; b++) {
         const k = 3 * ((i + a) * (n + 1) + ((col + n + b) % n))
@@ -318,8 +319,8 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
         p.y += f * pos[k + 1]
         p.z += f * pos[k + 2]
       }
-    const outward = new T.Vector3(p.x, p.y - 103, p.z + 6).normalize()
-    return p.addScaledVector(outward, offset).toArray() as XYZ
+    outward.set(p.x, p.y - 103, p.z + 6).normalize()
+    p.addScaledVector(outward, offset)
   }
   // Round under the nape and fill the rolled chignon. Each strand is
   // anchored to a solid mass, including when seen from behind.
@@ -341,23 +342,30 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
         join(42, i, j)
       }
   }
-  function lock(nodes: XYZ[], width: number, depth: number, light: number, steps = 11) {
-    const curve = new T.CatmullRomCurve3(nodes.map((p) => new T.Vector3(...p)))
+  // Only point samples are used. Each strand can overwrite the previous
+  // control points without rebuilding a curve or caching its arc lengths.
+  const strand = (length: number) => new T.CatmullRomCurve3(Array.from({ length }, () => new T.Vector3()))
+  const center = new T.Vector3(),
+    along = new T.Vector3(),
+    up = new T.Vector3(),
+    across = new T.Vector3(),
+    pointAt = new T.Vector3()
+  function lock(curve: T.CatmullRomCurve3, width: number, depth: number, light: number, steps = 11) {
     const shift = random() * 93
     const count = width < 1 ? 1 : width < 4 ? 2 : 4
     for (let i = 0; i <= steps; i++) {
       const t = i / steps
-      const p = curve.getPoint(t),
-        along = curve.getTangent(t)
-      const up = new T.Vector3(p.x, p.y - 117, p.z + 12).normalize()
-      const across = new T.Vector3().crossVectors(along, up).normalize()
+      curve.getPoint(t, center)
+      curve.getTangent(t, along)
+      up.set(center.x, center.y - 117, center.z + 12).normalize()
+      across.crossVectors(along, up).normalize()
       up.crossVectors(across, along).normalize()
       const w = 0.016 + 0.984 * Math.sin(pi * t) ** (width > 4 ? 1.02 : 0.69)
       for (let j = 0; j <= count; j++) {
         const q = (j / count) * 2 - 1,
           h = 1 - 1.37 * q * q
-        const pointAt = p
-          .clone()
+        pointAt
+          .copy(center)
           .addScaledVector(across, q * w * width)
           .addScaledVector(up, w * depth * h)
         point(
@@ -375,6 +383,7 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
   }
 
   // Single hairs along a short, brushed front would only flicker.
+  const fringe = strand(6)
   for (let i = 0; i < (cropped ? 46 : bare ? 120 : 202); i++) {
     const j = i < 166 ? n * 0.25 + random() * n * 0.5 : random() * n
     const a = (2 * pi * j) / n - pi
@@ -384,16 +393,16 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
     const y = 0.38 + random() * 2.51
     const rise = 0.72 + random() * 1.26
     const shift = 0.93 + random() * 1.45
-    const nodes: XYZ[] = []
-    for (let k = 0; k <= 5; k++) {
+    for (let k = 0; k < fringe.points.length; k++) {
       const t = k / 5
-      const [x, h, z] = at(j + wave * t, y + span * t * t, Math.sin(t * pi) * rise - 1.11 * (1 - t) ** 4)
-      nodes.push([x, h - shift * (1 - t) ** 3, z])
+      at(fringe.points[k], j + wave * t, y + span * t * t, Math.sin(t * pi) * rise - 1.11 * (1 - t) ** 4)
+      fringe.points[k].y -= shift * (1 - t) ** 3
     }
-    lock(nodes, 0.072 + random() * 0.087, 0.104, 0.69 + random() * 0.37, 6)
+    lock(fringe, 0.072 + random() * 0.087, 0.104, 0.69 + random() * 0.37, 6)
   }
   // Smaller raised waves lie directly on the combed head underneath.
   // A restrained amount of lift avoids a stack of disconnected sections.
+  const ridge = strand(8)
   for (let j = 0; j < (lady ? 37 : bare ? 26 : 18); j++) {
     const a = (random() - 0.5) * 2.65
     const col = n * (0.5 + a / (2 * pi))
@@ -402,44 +411,44 @@ export function coiffure(identity: number, skin: T.BufferGeometry) {
     const turn = Math.tanh((a - part) * 4.6)
     const rise = (lady ? 1.98 : 1.25) * (0.76 + random() * 0.52)
     const sweep = (5.74 + random() * 4.7) * turn
-    const nodes: XYZ[] = []
     for (let k = 0; k <= 7; k++) {
       const t = k / 7
       const v = y + length * t
-      nodes.push(at(col + sweep * (t + 0.13 * Math.sin(t * 5.7)), v, rise * Math.sin(t * pi) - 1.54))
+      at(ridge.points[k], col + sweep * (t + 0.13 * Math.sin(t * 5.7)), v, rise * Math.sin(t * pi) - 1.54)
     }
-    lock(nodes, 0.19 + random() * 0.28, 0.141, 0.64 + random() * 0.34, 12)
+    lock(ridge, 0.19 + random() * 0.28, 0.141, 0.64 + random() * 0.34, 12)
   }
-  if (lady)
+  if (lady) {
+    const roll = strand(12),
+      bun = strand(9)
     for (const s of sides) {
       for (let j = 0; j < 35; j++) {
         const h = j * 0.18 + random() * 0.65
         const start = 0.89 + random() * 0.26
         const rise = 1.08 + 0.82 * random()
-        const points: XYZ[] = []
         for (let k = 0; k <= 11; k++) {
           const t = k / 11
           const angle = start + t * 1.45
           const row = 3.98 + h + 2.95 * t - 0.88 * Math.sin(7 * t)
-          points.push(at(n * (0.5 + (s * angle) / (2 * pi)), row, rise * Math.sin(t * pi) - 1.15))
+          at(roll.points[k], n * (0.5 + (s * angle) / (2 * pi)), row, rise * Math.sin(t * pi) - 1.15)
         }
-        lock(points, 0.16 + 0.26 * random(), 0.162, 0.62 + 0.37 * random(), 17)
+        lock(roll, 0.16 + 0.26 * random(), 0.162, 0.62 + 0.37 * random(), 17)
       }
       for (let j = 0; j < 10; j++) {
         const a = (j * pi) / 5
-        const p: XYZ[] = []
         for (let k = 0; k <= 8; k++) {
           const t = k / 8,
             b = a + t * 1.36
-          p.push([
+          bun.points[k].set(
             s * (knot.w - 1 - 0.7 * knot.w * t) * Math.sin(b),
             knot.y + (knot.h + 2 - 0.69 * knot.h * t) * Math.cos(b),
             knot.z + 4 - 1.12 * knot.d * Math.sin(t * 2.23),
-          ])
+          )
         }
-        lock(p, 13.4, 6, 0.71 + random() * 0.21)
+        lock(bun, 13.4, 6, 0.71 + random() * 0.21)
       }
     }
+  }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
