@@ -2,7 +2,7 @@ import * as T from 'three'
 import { origins, wardrobe } from './cast.ts'
 import { castSolid } from './stableShadow.ts'
 import { jointed } from './temporal.ts'
-import { handOver, numbers, paintOf, sharedPaint, type Paint } from './joining.ts'
+import { corners, handOver, numbers, paintOf, sharedPaint, type Paint } from './joining.ts'
 
 // A person is tailored from some thirty separate pieces: a jacket, sleeves,
 // hands, shoes, buttons. Here those that share a finish become one mesh. Each
@@ -32,13 +32,16 @@ function sew(parts: Part[], tinted: boolean, slots: number[], frames?: T.Matrix4
         names.set(name, a.itemSize)
   const position = new Float32Array(vertices * 3),
     normal = new Int16Array(vertices * 4),
-    bone = new Uint8Array(vertices * 4),
-    weight = new Uint8Array(vertices * 4)
+    bone = frames ? undefined : new Uint8Array(vertices * 4),
+    weight = frames ? undefined : new Uint8Array(vertices * 4)
   const color = tinted ? new Uint16Array(vertices * 4).fill(65535) : undefined
   const gloss = parts[0].paint ? new Uint16Array(vertices * 2) : undefined
   const extra = [...names].map(([name, size]) => ({ name, size, data: new Float32Array(vertices * size) }))
-  const index: number[] = []
-  let o = 0
+  // Write the final index directly, including all copies of instanced pieces.
+  const indexCount = parts.reduce((n, { mesh }, i) => n + corners(mesh.geometry) * copies[i], 0)
+  const index = vertices <= 65535 ? new Uint16Array(indexCount) : new Uint32Array(indexCount)
+  let o = 0,
+    cursor = 0
   parts.forEach(({ mesh, paint, dyed }, part) => {
     const { geometry: g, material } = mesh,
       { position: p, normal: q, color: c, skinIndex, skinWeight } = g.attributes,
@@ -53,8 +56,19 @@ function sew(parts: Part[], tinted: boolean, slots: number[], frames?: T.Matrix4
       else m.identity()
       if (frames) m.premultiply(frames[part])
       turn.getNormalMatrix(m)
-      if (g.index) for (let i = 0; i < corner!.length; i++) index.push(o + corner![i])
-      else for (let i = 0; i < count; i++) index.push(o + i)
+      if (corner) for (let i = 0; i < corner.length; i++) index[cursor++] = o + corner[i]
+      else for (let i = 0; i < count; i++) index[cursor++] = o + i
+      for (let j = 0; j < extra.length; j++) {
+        const { name, size, data } = extra[j],
+          from = more[j]
+        if (!from) continue
+        data.set(from, o * size)
+        if (name === 'uv' && paint)
+          for (let i = o; i < o + count; i++) {
+            data[i * 2] *= paint.u
+            data[i * 2 + 1] *= paint.v
+          }
+      }
       const e = m.elements,
         r = turn.elements
       for (let i = 0; i < count; i++, o++) {
@@ -90,25 +104,17 @@ function sew(parts: Part[], tinted: boolean, slots: number[], frames?: T.Matrix4
           normal[o * 4 + 1] = ny * long
           normal[o * 4 + 2] = nz * long
         }
-        if (skinIndex && mesh instanceof T.SkinnedMesh) {
-          let rest = 255
-          for (let k = 3; k >= 0; k--) {
-            bone[o * 4 + k] = slots[part] + skinIndex.getComponent(i, k)
-            weight[o * 4 + k] = k ? Math.round(skinWeight.getComponent(i, k) * 255) : rest
-            rest -= weight[o * 4 + k]
-          }
-        } else {
-          bone[o * 4] = slots[part]
-          weight[o * 4] = 255
-        }
-        for (let j = 0; j < extra.length; j++) {
-          const { name, size, data } = extra[j],
-            from = more[j]
-          if (!from) continue
-          for (let k = 0; k < size; k++) data[o * size + k] = from[i * size + k]
-          if (name === 'uv' && paint) {
-            data[o * 2] *= paint.u
-            data[o * 2 + 1] *= paint.v
+        if (bone && weight) {
+          if (skinIndex && mesh instanceof T.SkinnedMesh) {
+            let rest = 255
+            for (let k = 3; k >= 0; k--) {
+              bone[o * 4 + k] = slots[part] + skinIndex.getComponent(i, k)
+              weight[o * 4 + k] = k ? Math.round(skinWeight.getComponent(i, k) * 255) : rest
+              rest -= weight[o * 4 + k]
+            }
+          } else {
+            bone[o * 4] = slots[part]
+            weight[o * 4] = 255
           }
         }
         if (gloss && paint) {
@@ -129,14 +135,14 @@ function sew(parts: Part[], tinted: boolean, slots: number[], frames?: T.Matrix4
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.BufferAttribute(position, 3))
   g.setAttribute('normal', new T.BufferAttribute(normal, 4, true))
-  if (!frames) {
+  if (bone && weight) {
     g.setAttribute('skinIndex', new T.BufferAttribute(bone, 4))
     g.setAttribute('skinWeight', new T.BufferAttribute(weight, 4, true))
   }
   if (color) g.setAttribute('color', new T.BufferAttribute(color, 4, true))
   if (gloss) g.setAttribute('gloss', new T.BufferAttribute(gloss, 2, true))
   for (const { name, size, data } of extra) g.setAttribute(name, new T.BufferAttribute(data, size))
-  g.setIndex(index)
+  g.setIndex(new T.BufferAttribute(index, 1))
   return g
 }
 
