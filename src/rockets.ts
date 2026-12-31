@@ -1,23 +1,10 @@
-import { climb, lasting } from './signalTiming.ts'
+import { climb, lasting, rockets } from './signalTiming.ts'
 import * as T from 'three'
 import { rng } from './craft.ts'
 import { fadeAt, filmFrame } from './sequence.ts'
 import { toWorld } from './whitewater.ts'
 
-// The distress signals from the starboard bridge wing: a shell that climbs,
-// bursts with a loud report and throws out white stars that sink slowly. One
-// table drives the sparks, the light on the ship and the sound. There were about
-// eight, the last before collapsible C left. The film shows every other one.
-type Rocket = { launch: number; burst: number; x: number; y: number; z: number }
-export { climb, lasting } from './signalTiming.ts'
-// The height is the height above the bridge. The real ones went far higher, out
-// of every picture that still shows the ship.
-export const rockets: Rocket[] = [
-  [23.3, -9, 45, 8],
-  [29.6, -4, 58, 12],
-  [35, -5, 32, 9],
-  [40, 4, 52, 10],
-].map(([launch, x, y, z]) => ({ launch, burst: launch + climb, x, y, z }))
+export { rockets, climb, lasting } from './signalTiming.ts'
 
 // The next one takes over from the dying stars of the last.
 const flying = (t: number) => rockets.filter((r) => t >= r.launch && t < r.burst + lasting).at(-1)

@@ -8,9 +8,7 @@ export function gateStyle(c: Room): GateStyle {
   return outdoor.has(c.target) ? 'deck' : c.deck === 9 ? 'iron' : c.deck >= 7 ? 'utility' : 'salon'
 }
 export const hingeDepth = 0.143
-// The opening of a door on deck stands this far before the deckhouse wall. The
-// closed leaf that is seen from afar fits in between.
-export const deckDoorDepth = 0.17
+export { deckDoorDepth } from './deckBays.ts'
 const glazing = new T.MeshStandardMaterial({
   color: 0x98bdca,
   roughness: 0.105,

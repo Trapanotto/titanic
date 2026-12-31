@@ -213,14 +213,12 @@ export function optics(renderer: T.WebGLRenderer) {
     interiorSun = false,
     level = profile?.loadLevel ?? 0,
     rigid = none,
-    fixed?: T.Vector2,
   ) {
-    if (fixed) size.copy(fixed)
-    else renderer.getDrawingBufferSize(size)
+    renderer.getDrawingBufferSize(size)
     const { x: width, y: height } = size
     // Under heavy load a dense screen gets a smaller scene. The history keeps
     // full size, so successive pictures still add up to nearly the full detail.
-    const scale = fixed ? 1 : sharpShare(renderer.getPixelRatio(), level, true, phone)
+    const scale = sharpShare(renderer.getPixelRatio(), level, true, phone)
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale))
     // Under load the temporal history smooths edges on its own.
@@ -306,7 +304,7 @@ export function optics(renderer: T.WebGLRenderer) {
       motion.target.texture,
       frame.depthTexture,
       camera.near,
-      cut && !fixed ? 0 : Math.min(1.6, (open * 0.0167) / dt),
+      cut ? 0 : Math.min(1.6, (open * 0.0167) / dt),
       count,
     )
     halo.draw(picture, width, height)
@@ -345,22 +343,8 @@ export function optics(renderer: T.WebGLRenderer) {
     halo.release()
     first = true
   }
-  const tiny = new T.Vector2(8, 8)
-  // Compile every pass and the surface receivers against a tiny picture
-  // while the first passage is already visible.
   // Forget the last picture, for one that was only submitted and never drawn.
   present.restart = () => {
-    first = true
-  }
-  present.preparePassage = (scene: T.Scene, eye: T.PerspectiveCamera, sun: T.DirectionalLight) => {
-    const profile = { lens: 1, sharpness: 0, shafts: true, vignette: 0, loadLevel: 0, motionBlur: 1 }
-    rehearsing = true
-    try {
-      present(scene, eye, false, profile, sun, true, 0, none, tiny)
-    } finally {
-      rehearsing = false
-    }
-    motion.prepare(eye)
     first = true
   }
   return present

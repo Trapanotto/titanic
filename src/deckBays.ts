@@ -82,3 +82,29 @@ function plan(deck: number, side: number) {
   return list.sort((a, b) => a.x - b.x)
 }
 export const deckBays = [0, 1].flatMap((deck) => [-1, 1].flatMap((side) => plan(deck, side)))
+
+// The opening of a door on deck stands this far before the deckhouse wall. The
+// closed leaf that is seen from afar fits in between.
+export const deckDoorDepth = 0.17
+
+// Coordinates on the bulkhead. The yaw points into the ship. Both the
+// modeled threshold and route planner refer to this inventory.
+export type DeckDoor = { x: number; z: number; yaw: number; gateKey?: string }
+function thresholdList(id: 'boat' | 'promenade') {
+  const width = id === 'boat' ? 7 : 9.175
+  return deckExits[id === 'boat' ? 0 : 1].map(({ x, side, key }) => ({
+    x,
+    z: side * width,
+    yaw: side > 0 ? 0 : Math.PI,
+    gateKey: key,
+  }))
+}
+const exits: Record<string, DeckDoor[]> = {
+  fore: [{ x: 96, z: 0, yaw: Math.PI / 2 }],
+  stern: [{ x: -102, z: 0, yaw: -Math.PI / 2 }],
+  boat: thresholdList('boat'),
+  promenade: thresholdList('promenade'),
+}
+export function deckDoors(id: string): DeckDoor[] {
+  return exits[id] ?? []
+}

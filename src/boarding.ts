@@ -1,15 +1,7 @@
-import { preloadDesktopTextures } from './preloadTextures.ts'
-import { modest, warmTour } from './earlyTour.ts'
+import { warmTour } from './earlyTour.ts'
 import { entersScene, markWalk, recoveryOnLoad } from './mobileRecovery.ts'
 import './travel.css'
-import './life.css'
-import './backup.css'
-import './boardingPass.css'
-import './radioDrill.css'
-import './provisions.css'
 import './missions.css'
-import './mailRound.css'
-import './telegram.css'
 import './touch.css'
 import { coverVolume, toggleFullscreen } from './menuControls.ts'
 import { initIcons } from './icons.ts'
@@ -75,8 +67,6 @@ function refreshQuickGames() {
   }
 }
 const mobile = matchMedia('(hover: none) and (pointer: coarse)').matches
-const staticCover = mobile || modest
-if (!staticCover) preloadDesktopTextures()
 if (mobile) {
   if (recoveryOnLoad) {
     home.querySelector('[data-action="tour"]')!.textContent = 'Rundgang · Sparmodus'
@@ -91,16 +81,13 @@ if (mobile) {
   window.addEventListener('pageshow', refreshQuickGames)
   window.addEventListener('storage', refreshQuickGames)
 }
-if (staticCover) {
-  const motion = home.querySelector<HTMLButtonElement>('[data-action="motion"]')!
-  motion.dataset.icon = 'play'
-  motion.setAttribute('aria-label', 'Animation abspielen')
-  coverVolume(home.querySelector<HTMLButtonElement>('[data-action="sound"]')!)
-  initIcons()
-  home.classList.add('preparing')
-  busy.hidden = true
-  document.addEventListener('click', choose)
-}
+// The cover is usable independently of GPU support and connection speed.
+coverVolume(home.querySelector<HTMLButtonElement>('[data-action="sound"]')!)
+initIcons()
+home.classList.add('preparing')
+busy.hidden = true
+document.addEventListener('click', choose)
+
 // Returning visitors need their saved destination, options and mission counts.
 // New visitors can read the guide or go straight to the night without ever
 // fetching the tour's JavaScript, even on a slow connection.
@@ -117,7 +104,7 @@ const params = new URLSearchParams(location.search)
 const directEntry = ['reise', 'weg', 'raum', 'treppe', 'rundgang', 'blick', 'ziel', 'test'].some((key) =>
   params.has(key),
 )
-if (!staticCover || directEntry) startTourCode()
+if (directEntry) startTourCode()
 else {
   home.classList.add('sailing')
   if (hasTourData()) {

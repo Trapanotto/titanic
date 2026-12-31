@@ -89,13 +89,8 @@ try {
       )
       assert.match(await p.innerText('#location'), /Bootsdeck/)
       if (!phone) {
-        const desktop = await p.evaluate(() =>
-          Array.from(
-            document.querySelector('#coverTextures').content.querySelectorAll('link'),
-            (link) => new URL(link.getAttribute('href'), location.href).href,
-          ),
-        )
-        assert.equal(desktop.length, 9)
+        const desktop = ['sky-small', 'atelier', 'yard', 'cast', 'backs', 'portraits', 'coats', 'trims', 'cabinet']
+          .map((name) => new URL(name + '.webp', p.url()).href)
         for (const file of desktop) {
           const compact = file.replace(
             /(sky-small|[^/]+)\.webp$/,

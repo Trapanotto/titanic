@@ -1,14 +1,11 @@
+import { squashExitZ } from './courtPlan.ts'
 import { Craft, brass, red, rng, clamp, sides, pi, half, cream } from './craft.ts'
 import type { Floor } from './walk.ts'
 import { enamel, hangingLamp } from './yard.ts'
 import { planks } from './storeFittings.ts'
 import { levels } from './catalog.ts'
 
-export const squashExitZ = 8.06
-export function squashEntrance(deck: number) {
-  const upper = deck === 6
-  return { x: upper ? 2.28 : -2.28, z: 7.16, yaw: 0, pitch: upper ? -0.18 : -0.04 }
-}
+export { squashExitZ, squashEntrance } from './courtPlan.ts'
 const turn = 6.08,
   flight = 1.64
 export const galleryRise = levels[6] - levels[7]

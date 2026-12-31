@@ -1,6 +1,5 @@
 import { hallDeck, layouts, trunks, deckPortal, aisleWall, passageEnd } from './manifest.ts'
-import { deckBays } from './deckBays.ts'
-import { deckDoors } from './hull.ts'
+import { deckBays, deckDoors } from './deckBays.ts'
 import type { Floor } from './walk.ts'
 
 type Point = { x: number; z: number }

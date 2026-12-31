@@ -21,17 +21,6 @@
     <link rel="stylesheet" href="./src/screen.css" />
     <link rel="preload" as="image" media="(orientation:portrait)" href="./arrival-touch.jpg" fetchpriority="high" />
     <link rel="preload" as="image" media="(orientation:landscape)" href="./arrival.jpg" fetchpriority="high" />
-    <template id="coverTextures">
-      <link rel="preload" as="fetch" crossorigin href="./sky-small.webp" />
-      <link rel="preload" as="fetch" crossorigin href="./atelier.webp" />
-      <link rel="preload" as="fetch" crossorigin href="./yard.webp" />
-      <link rel="preload" as="fetch" crossorigin href="./cast.webp" />
-      <link rel="preload" as="fetch" crossorigin href="./backs.webp" />
-      <link rel="preload" as="fetch" crossorigin href="./portraits.webp" />
-      <link rel="preload" as="fetch" crossorigin href="./coats.webp" />
-      <link rel="preload" as="fetch" crossorigin href="./trims.webp" />
-      <link rel="preload" as="fetch" crossorigin href="./cabinet.webp" />
-    </template>
   </head>
   <body>
     <canvas id="world" aria-label="Begehbares Schiffsmodell"></canvas>
@@ -43,7 +32,7 @@
         <div class="brand"><img src="./star.svg" alt="" /> White Star Line</div>
         <div class="actions">
           <button id="entryHelp" data-action="entry" aria-haspopup="dialog">Einstieg</button>
-          <button data-icon="pause" data-action="motion" aria-label="Animation anhalten"></button>
+          <button data-icon="play" data-action="motion" aria-label="Animation abspielen"></button>
           <button data-icon="volume" data-action="sound" aria-label="Ton ausschalten"></button>
           <button data-icon="expand" data-action="full" aria-label="Vollbild"></button>
           <button data-icon="settings" data-action="settings" aria-label="Einstellungen"></button>
@@ -64,7 +53,7 @@
           <button data-action="continue" id="continue" hidden>Fortsetzen</button>
           <div id="underway" hidden>
             <div><span id="prepare-title">Schiff wird geladen</span><span id="underwayPercent"></span></div>
-            <progress id="underwayBar" aria-label="Innenräume laden" value="0" max="100"></progress>
+            <progress id="underwayBar" aria-label="Schiffsansicht laden" value="0" max="100"></progress>
           </div>
         </div>
       </section>

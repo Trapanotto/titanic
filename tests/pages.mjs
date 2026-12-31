@@ -77,6 +77,42 @@ try {
     }
     return p
   }
+  // These budgets use decoded script size, independent of server compression.
+  // A new static import of Three.js or any room mesh should fail the build.
+  for (const mobile of [false, true]) {
+    const menu = await browser.newPage({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
+      hasTouch: mobile,
+      isMobile: mobile,
+    })
+    const requests = []
+    menu.on('request', (request) => requests.push(new URL(request.url()).pathname))
+    await menu.addInitScript(() => {
+      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 12 })
+      Object.defineProperty(navigator, 'deviceMemory', { value: 8 })
+    })
+    const scripts = () =>
+      menu.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .filter((entry) => entry.name.endsWith('.js'))
+          .reduce((sum, entry) => sum + entry.decodedBodySize, 0),
+      )
+    await menu.goto(url)
+    await menu.waitForSelector('#home.sailing')
+    const cover = await scripts()
+    assert.ok(cover > 0 && cover < 35000, 'Cover scripts: ' + cover)
+    await menu.click('#home [data-action=missions]')
+    await menu.waitForSelector('#missions')
+    const missions = await scripts()
+    assert.ok(missions > cover && missions < 350000, 'Mission scripts: ' + missions)
+    assert.deepEqual(
+      requests.filter((path) => /\.webp$|\.bin$|\.mp3$|\/assets\/voyage-/.test(path)),
+      [],
+    )
+    console.log(mobile ? 'Mobile' : 'Desktop', { cover, missions })
+    await menu.close()
+  }
   const freshPhone = await browser.newPage({
     hasTouch: true,
     isMobile: true,

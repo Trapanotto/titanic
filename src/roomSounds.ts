@@ -1,5 +1,5 @@
 import type { Foley, Listener } from './foley.ts'
-import { rng } from './craft.ts'
+import { rng } from './scalars.ts'
 
 const dining = new Set(['dining', 'paris', 'restaurant', 'second', 'third', 'veranda'])
 const paper = new Set(['library', 'writing', 'purser', 'mail'])

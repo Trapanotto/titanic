@@ -337,27 +337,6 @@ export function velocityPass(renderer: T.WebGLRenderer) {
   }
   return {
     target,
-    // Small programs for solid, repeated and jointed figures.
-    prepare(camera: T.PerspectiveCamera) {
-      const box = new T.BoxGeometry(0.01, 0.01, 0.01)
-      const n = box.getAttribute('position').count
-      box.setAttribute('skinIndex', new T.Uint16BufferAttribute(new Uint16Array(n * 4), 4))
-      box.setAttribute('skinWeight', new T.Float32BufferAttribute(new Float32Array(n * 4), 4))
-      const bone = new T.Bone(),
-        bones = new T.Skeleton([bone]),
-        figure = new T.SkinnedMesh(box, drawing)
-      figure.bind(bones)
-      const person = new T.SkinnedMesh(box, posing)
-      person.bind(bones)
-      const list = [new T.Mesh(box, drawing), new T.InstancedMesh(box, drawing, 1), figure, person]
-      for (const m of list) m.frustumCulled = false
-      stage.children = list
-      renderer.setRenderTarget(target)
-      renderer.render(stage, camera)
-      stage.children = []
-      bones.dispose()
-      box.dispose()
-    },
     // Call after a cut: there is no meaningful motion across it.
     reset() {
       fresh = true

@@ -10,7 +10,7 @@ import { nightPassenger } from './nightPassenger.ts'
 import { floorHit } from './nightWalk.ts'
 import { bridgeReply } from './nightMirror.ts'
 import { bridgeLight, distantSteamer } from './nightSteamer.ts'
-import { nightRatio, type NightQuality } from './nightQuality.ts'
+import type { NightQuality } from './nightQuality.ts'
 import { climb, signalDuration } from './signalTiming.ts'
 import { rocketShell } from './rockets.ts'
 import { passengerModels } from './crowd.ts'
@@ -718,7 +718,7 @@ export async function nightScene(canvas: HTMLCanvasElement, quality: NightQualit
     follow = false,
   ) => {
     const opticalZoom = optics?.zoom ?? 1
-    const scale = nightRatio(devicePixelRatio, photoZoom ? 'sharp' : quality.mode, quality.level, innerWidth, innerHeight, mobile)
+    const scale = quality.ratio(devicePixelRatio, innerWidth, innerHeight, mobile, !!photoZoom)
     // Resize once at presentation time, including when a photo rotates in eco mode.
     const resized = width !== innerWidth || heightPx !== innerHeight
     const bufferChanged = resized || scale !== ratio

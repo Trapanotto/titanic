@@ -24,7 +24,7 @@ function ripples(data = rippleField()) {
   t.generateMipmaps = t.needsUpdate = true
   return t
 }
-export function atmosphere(scene: T.Scene, panorama: T.Texture, lazy = false, field?: Uint8Array<ArrayBuffer>) {
+export function atmosphere(scene: T.Scene, panorama: T.Texture, lazy = false, field?: Uint8Array<ArrayBuffer>, tier = 2) {
   const shared = {
     twilight: { value: 0 },
     marine: { value: panorama },
@@ -47,8 +47,8 @@ export function atmosphere(scene: T.Scene, panorama: T.Texture, lazy = false, fi
   sky.frustumCulled = false
   sky.renderOrder = -10
   // A phone shows the sea on a few centimetres of glass.
-  const compact = onPhone()
-  const fine = compact ? 0.5 : 1
+  const compact = onPhone() || !tier
+  const fine = compact ? 0.5 : tier === 3 ? 1.5 : 1
   const sea = new Water(new T.BufferGeometry(), {
     textureWidth: 1280 * fine,
     textureHeight: 768 * fine,

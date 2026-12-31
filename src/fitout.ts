@@ -1,3 +1,4 @@
+import { roomSide } from './roomPlan.ts'
 import { deskStyle } from './keepsakes.ts'
 import { barber } from './lowerBarber.ts'
 import { dutyFit } from './dutyCabins.ts'
@@ -43,13 +44,7 @@ export function roomLining(kind: string, title = '') {
     return 0xe9e4d7
 }
 
-// Local coordinates are measured from the centre of the threshold, looking into the room.
-export function roomSide(c: Room) {
-  if (c.deck === 3 && c.number === 41) return -1
-  const rand = rng(c.number * 731 + Math.floor(c.x * 1193) + c.deck * 31)
-  rand()
-  return rand() > 0.5 ? 1 : -1
-}
+export { roomSide } from './roomPlan.ts'
 export function deskOffset(c: Room) {
   return roomSide(c) * Math.min(0.109, Math.max(0.049, 1.657 - c.w / 2))
 }

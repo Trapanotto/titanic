@@ -36,6 +36,7 @@ try {
       }
     }, adaptive)
     await page.goto(new URL('?test&weak', process.env.URL || 'http://127.0.0.1:5188/').href)
+    await page.click('#home.sailing [data-action=motion]')
     await page.waitForFunction(() => window.events.some((e) => e.name.includes('heads/')))
     const events = await page.evaluate(() => window.events)
     const probe = events.findIndex((e) => e.name === 'probe')

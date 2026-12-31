@@ -8,7 +8,7 @@ Der deutschsprachige 3D-Rundgang verbindet zehn Ebenen mit 32 Stationen und 840 
 
 Öffne **Einstieg** im Hauptmenü, wenn du die fünf Spielmöglichkeiten vergleichen möchtest. Tippe auf ein Interesse oder wechsle mit den Pfeiltasten. Mit **Tab** und **Enter** startest du die angezeigte Auswahl.
 
-Wähle **Meine Reise**, **Rundgang starten**, **Missionen**, **Die letzte Nacht** oder **Film**. Du kannst die Auswahl bereits treffen, während das Schiff lädt. **Fortsetzen** erscheint bei einem vorhandenen Standort oben. Am Rechner bewegst du dich mit WASD, blickst mit der Maus umher und benutzt Gegenstände mit **R**. Bei aktiver Maussteuerung gibt **Esc** die Maus frei. Auf dem Handy bewegst du dich links, schaust dich mit dem rechten Daumen um und tippst auf die goldene Aktionstaste.
+Wähle **Meine Reise**, **Rundgang starten**, **Missionen**, **Die letzte Nacht** oder **Film**. Das 3D-Modell lädt erst beim Betreten einer Szene oder über die Wiedergabetaste. **Fortsetzen** erscheint bei einem vorhandenen Standort oben. Am Rechner bewegst du dich mit WASD, blickst mit der Maus umher und benutzt Gegenstände mit **R**. Bei aktiver Maussteuerung gibt **Esc** die Maus frei. Auf dem Handy bewegst du dich links, schaust dich mit dem rechten Daumen um und tippst auf die goldene Aktionstaste.
 
 ### Bilderrundgang ohne 3D
 
@@ -115,7 +115,7 @@ Beim Trennen des benutzten Controllers pausiert das Spiel. Nach dem Verbinden ka
 
 Im Nachtmodus zielt die Automatik auf 30 FPS, wenn der Browser höchstens vier logische Prozessoren oder höchstens 4 GB Gerätespeicher meldet. Sonst liegt die Grenze bei 60 FPS. **Akkusparen** begrenzt die 3D-Ansicht zusätzlich auf rund 0,92 Millionen Pixel. Die Oberfläche und der Fotomodus behalten ihre eigene Auflösung.
 
-Unter **Bildqualität** passt **Automatisch** die Auflösung an, wenn das Spiel länger ruckelt. Bei stabiler Bildrate steigt sie wieder. **Akkusparen** begrenzt die Ausgabe auf 30 Bilder pro Sekunde und vereinfacht die Wasseroberfläche. **Hohe Schärfe** hält die höchste im Spiel vorgesehene Auflösung. Der Fotomodus nutzt diese Stufe bei jeder Einstellung. Nach mindestens einer Sekunde Spielzeit zeigt die Pause die zuletzt gemessene Bildrate und Auflösung.
+Unter **Bildqualität** passt **Automatisch** die Auflösung an, wenn das Spiel länger ruckelt. Bei stabiler Bildrate steigt sie wieder. Auf größeren Desktopbildschirmen kann die Automatik nach 300 stabilen Bildern bis zu 8,29 Millionen Pixel nutzen. **Akkusparen** begrenzt die Ausgabe auf 30 Bilder pro Sekunde und vereinfacht die Wasseroberfläche. **Hohe Schärfe** hält die höchste im Spiel vorgesehene Auflösung. Der Fotomodus nutzt diese Stufe bei jeder Einstellung. Nach mindestens einer Sekunde Spielzeit zeigt die Pause die zuletzt gemessene Bildrate und Auflösung.
 
 Im Start- und Pausenmenü findest du **Lautstärke und Geräuschhinweise**. Dort regelst du Meer, Wind und Schiff getrennt von Schritten und Aktionen. Am Aufgang wird der Wind lauter. Bei Wassereinbruch und beim Absenken des Boots verändert sich das Meeresrauschen. **Geräusche als Text anzeigen** beschreibt unter anderem das Knarren der Seile und das Eintauchen der Ruder, auch bei ausgeschaltetem Ton. Der Browser speichert die Einstellungen für die Nacht getrennt vom Rundgang.
 
@@ -322,7 +322,7 @@ Die Links öffnen die öffentliche Version. Wähle im Hauptmenü das angezeigte 
 
 ### Direkt ausprobieren
 
-Der Ladebalken folgt dem Einlesen der Texturen, dem Aufbau von Schiff und Besatzung sowie der ersten berechneten Kameraansicht. Das Menü zeigt das dreidimensionale Schiff in der Abenddämmerung. Der Pausenknopf oben hält die Animation an. Bei reduzierter Bewegung im Betriebssystem bleibt die Kamera ruhig, während sich Wasser und Rauch weiter bewegen.
+Das Menü zeigt zunächst ein Standbild der Titanic in der Abenddämmerung. Mit der Wiedergabetaste oben startest du die animierte Außenansicht. Bei reduzierter Bewegung im Betriebssystem bleibt die Kamera ruhig, während sich Wasser und Rauch weiter bewegen.
 
 * [Vom Zahlmeister zur Morsetaste](https://trapanotto.github.io/titanic/?raum=zahlmeister&blick=rohrpost&ziel=morsetaste) führt vom Schalter auf C zur [Marconi-Station](WIRELESS.md). Mit **R** lassen sich die Rohrpost und die Morsetaste bedienen.
 * [Vom Sortierraum ins Postlager](https://trapanotto.github.io/titanic/?raum=schiffspost&ziel=kettenzug) führt über die interne Treppe vom G-Deck hinunter auf Orlop. Am anderen Ende des Lagers führt eine zweite Tür auf den Gang. Die [Schiffspost und die sechs Vorratskammern](POST.md) sind einzeln begehbar.
@@ -400,14 +400,18 @@ Der Rundgang beginnt auf dem Bootsdeck bei den Rettungsbooten. Beim ersten Besuc
 
 Beim Start des Rundgangs fängt der Browser die Maus ein. **Esc** gibt sie für die Schaltflächen frei. In Browsern ohne Mausfang lässt sich der Blick durch Ziehen bewegen. Bei Gesprächen erscheint der Text für einige Sekunden am unteren Bildrand. Du kannst dabei weitergehen.
 
-Mit **L** wählt man Bildqualität und Bildrate. Ohne gespeicherte Bildrate beginnt der Rundgang auf Geräten mit höchstens vier gemeldeten logischen Prozessoren oder höchstens 4 GB gemeldetem Gerätespeicher mit 30 FPS, auf anderen Touchgeräten mit 60 FPS. Eine gespeicherte Wahl hat Vorrang. **Automatisch** reduziert unter Last Kantenglättung und Lichteffekte auch in der Außenansicht. Die niedrige Stufe im Rundgang und die Nacht-Automatik zeichnen auf Touchgeräten bis zu 1,05 Millionen Pixel, sonst bis zu 2,07 Millionen. Bei anhaltend niedriger Bildrate sinkt die interne Auflösung in zwei Stufen. Menüs und Schriften bleiben in voller Auflösung. Schwache Geräte zeigen in **Automatisch** das Bild von **Niedrig**: Die Messung auf dem Grafikchip beginnt, sobald der Browser die ersten neun Texturen angefordert hat (`src/strength.ts`). Sie endet beim ersten ausreichend schnellen Messwert und entfällt bei fester Qualitätsstufe. Wer beim Gehen acht Sekunden lang unter 40 Bildern pro Sekunde bleibt, wechselt in der Automatik ebenfalls auf **Niedrig**. Wählt man eine Qualität aus, beginnt die Beurteilung von vorn.
+Mit **L** wählst du Bildqualität und Bildrate. Ohne gespeicherte Bildrate beginnt der Rundgang auf Geräten mit höchstens vier gemeldeten logischen Prozessoren oder höchstens 4 GB gemeldetem Gerätespeicher bei 30 FPS, auf anderen Touchgeräten bei 60 FPS. Eine gespeicherte Wahl hat Vorrang.
+
+**Automatisch** startet auf Handys und schwächeren Laptops mit der niedrigen Stufe. Auf leistungsstärkeren Desktops prüft der Rundgang die Grafikleistung beim ersten 3D-Start. Je nach Messzeit und Bildschirmgröße wählt er Niedrig, Hoch oder Ultra. Die Auswahl im Menü bleibt auf Automatisch. Bei anhaltender Last reduziert die Automatik Schattenauflösung, Kantenglättung, Effekte und Bildgröße. Bleibt die Bildrate im Rundgang selbst dann zu niedrig, wechselt das Spiel auf Niedrig und merkt sich die Entscheidung bis zu zwei Wochen. Die manuelle Auswahl hebt diese Entscheidung auf.
+
+Menüs und Schriften bleiben in voller Auflösung. Die niedrige Stufe begrenzt den Bildpuffer auf Touchgeräten auf 1,05 Millionen Pixel, sonst auf 2,07 Millionen. Im Fotomodus entfällt diese Grenze außerhalb des Sparmodus. Ultra zeichnet am Desktop bis zu 8,29 Millionen Pixel, auf Touchgeräten bis zu 3,2 Millionen.
 
 | Stufe | Was sie zeichnet |
 | --- | --- |
 | Niedrig | direkt, ohne dynamische Schatten und Kameraeffekte |
-| Mittel | alle Schritte in sparsamer Einstellung, Schatten mit 1.536 Punkten, höchstens 1,25 Bildpunkte je Punkt der Seite |
+| Mittel | reduzierte Effekte, Schatten mit 1.536 Punkten |
 | Hoch | alle Schritte in voller Einstellung, Schatten mit 2.048 Punkten |
-| Ultra | volle Auflösung dichter Bildschirme, Schatten mit 4.096 Punkten, Kleinteile auch aus der Ferne |
+| Ultra | feinere Details in der Ferne, Schatten mit 4.096 Punkten, höhere Abtastung auf Desktop-Bildschirmen mit geringer Pixeldichte |
 
 Die Bildrate lässt sich auf 30 oder 60 Bilder pro Sekunde begrenzen. Beim Wechsel der Bildqualität bleibt die Vorschau in den Einstellungen bis zum ersten neuen Bild erhalten. Beim Drehen des Geräts passt sich die Zeichenfläche in einem Schritt an. Nach einer Ladepause beginnt der Takt neu. Bei stabiler Bildrate schaltet die Automatik nach rund acht Sekunden schrittweise wieder Effekte zu. Sinkt die Bildrate dabei sofort, wartet sie vor dem nächsten Versuch länger. Im Fotomodus wird ein ruhendes Motiv nach kurzer Zeit nur noch zweimal pro Sekunde neu gezeichnet. Die Steuerung bleibt aktiv. Bewegung, Bildregler und Auslöser aktualisieren das Bild sofort.
 
@@ -479,15 +483,17 @@ Im Film ist das ganze Schiff dreimal je Bild zu zeichnen: auf dem Wasser, im Sch
 
 Auf dem Handy bremst vor allem der Prozessor: Jeder einzelne Zeichenaufruf kostet ihn so viel wie Tausende Dreiecke den Grafikchip. In **Niedrig** fasst `src/stillLife.ts` deshalb alles Ruhende eines Raums je Anstrich zusammen. Bewegt sich ein Teil, tritt es aus dem Netz aus. Große Netze entstehen über mehrere Bilder verteilt. `src/figure.ts` macht aus jeder Person wenige Netze mit Knochen, `src/lighter.ts` spart Facetten an Kugeln und Rohren, und `src/slumber.ts` lässt unsichtbare Teile der Szene ruhen. `src/lampList.ts` übergibt auf dem Handy alle Lampen eines Raums in einer Liste statt einzeln an jedes Programm.
 
-### Start auf Smartphones und schwächeren Laptops
+### Start und Grafikprofile
 
-Für den Rundgang greift der [Schnellstart](https://trapanotto.github.io/titanic/?schnell=1) auch automatisch unter x86-Linux mit bis zu acht gemeldeten Threads. Der Link aktiviert das Standbild und das Laden nach Bedarf auch bei abweichenden Browserangaben. Für das kleine Datenpaket wähle unter **L → Bildqualität** die Einstellung **Automatisch** und lade die Seite neu. Manuelle Qualitätsstufen bleiben erhalten. Auf diesen Geräten gilt ohne gespeicherte Bildrate ein Startwert von 30 FPS.
+Das Startmenü in `src/boarding.ts` lädt auf allen Geräten zunächst ein Standbild. Einstieg, Lautstärke und Vollbild funktionieren sofort. Reise, Missionen, Deckplan und Spielstand nutzen die Spiellogik in `src/main.ts`. Die Daten für Navigation, Räume, Kartenpunkte und Tonereignisse lassen sich unabhängig von Three.js lesen. Erst der Eintritt in eine 3D-Szene oder die Wiedergabetaste startet den Renderer in `src/voyage.ts`.
 
-Auf Touchgeräten ohne Mauszeiger und auf Geräten, deren Browser höchstens vier logische Prozessorkerne oder höchstens 4 GB Arbeitsspeicher meldet, startet das Menü mit einem Standbild. **Einstieg** und **Die letzte Nacht** sind bereits ohne das 3D-Modell verfügbar. Mit der Wiedergabetaste lässt sich die animierte Außenansicht einschalten. Auf leistungsstärkeren Desktops beginnt die Animation automatisch, sobald Schiff und Meer bereit sind.
+`npm run test:pages` prüft den Produktionsbuild. Für den frischen Start gelten unter 35 kB entpacktes JavaScript, einschließlich Missionsauswahl unter 350 kB. Die Prüfung läuft mit Desktop- und Touch-Eingabe. Beide Wege müssen ohne 3D-Texturen, Kopfmodelle und Tondateien auskommen.
 
-Beim ersten Start über **Rundgang starten** laden auf den sparsameren Geräten neun Texturen gemeinsam mit dem 3D-Code. Die Geräusche folgen nach dem ersten Bild des Rundgangs, höchstens drei Dateien gleichzeitig. Ein Wechsel zum Film ergänzt die fehlenden Geräusche. Auf dem Handy in **Niedrig** und auf schwächeren Laptops entstehen weitere Räume erst bei Bedarf. Auf diesen Laptops verwendet **Automatisch** die kompakten Texturen, die leichteren Porträts und die vereinfachte Beleuchtung. Maus und Tastatur bleiben unverändert. Für volle Details wähle **Hoch** und lade die Seite neu. Beim ersten Betreten kann die Vorbereitung kurz dauern. Das vorige Bild bleibt stehen, bis sich die Tür öffnet.
+Der [Schnellstart](https://trapanotto.github.io/titanic/?schnell=1) aktiviert das sparsame Geräteprofil auch bei abweichenden Browserangaben. Es gilt ebenfalls unter x86-Linux mit bis zu acht gemeldeten Threads. Manuelle Qualitätsstufen bleiben erhalten. Ohne gespeicherte Bildrate gilt ein Startwert von 30 FPS.
 
-Während du gehst, lädt **Automatisch** im Schnellstart die acht größeren Material- und Personenbilder nacheinander nach (zusammen rund 4,65 MB). Zuerst werden die Deckflächen schärfer. Bei hoher Last dauern die einzelnen Schritte länger. Hat das Gerät noch Reserven, folgt draußen der 2K-Himmel (1,26 MB). Aufwendige 3D-Köpfe und Beleuchtung bleiben im leichten Profil deaktiviert. Bei **Niedrig** auf dem Handy, im mobilen **Sparmodus** oder wenn der Browser Datensparen meldet, bleiben die kompakten Texturen erhalten.
+Beim Start eines Rundgangs lädt `src/earlyTour.ts` neun Texturen zusammen mit dem 3D-Code. In der Automatik sind das zunächst die kompakten Bilder. Die Geräusche folgen nach dem ersten gezeichneten Bild. Das Spiel baut Räume und ihre Shader beim ersten Besuch auf. Beim Öffnen einer Tür kann die Vorbereitung kurz dauern. Der Film lädt bei einem direkten Start auf leistungsfähigen Desktops gleich die großen Texturen.
+
+Die Regeln für Auflösung und Grafikstufe stehen in `src/graphicsProfile.ts`. Während des Rundgangs kann `src/sceneDetail.ts` nach fertig gezeichneten Bildern acht größere Material- und Personenbilder nachladen (zusammen rund 4,65 MB). Bei hoher Last, beim Einrichten eines Raums und in Pausen wartet die nächste Stufe. Schwache Geräte in Automatik, der mobile Sparmodus und Browser mit aktivem Datensparen bleiben bei den kompakten Texturen. Für maximale Details wähle **Ultra** vor dem ersten 3D-Start. Bei einem späteren Wechsel werden Auflösung und Schatten sofort angepasst. Für die vollständigen Modelle und die höhere Auflösung der Wasserspiegelung ist ein Neuladen erforderlich.
 
 Lädt der Browser die Seite beim Start auf dem Handy neu, bietet das Menü den **Sparmodus** an. Er begrenzt die Bildrate auf 30 Bilder pro Sekunde und verwendet kleinere Gemälde an der Treppe. Die gespeicherten Grafikeinstellungen bleiben erhalten. Der Link mit `?sparmodus=1` funktioniert auch ohne Sitzungsspeicher. Wer keine 3D-Grafik verwenden kann, findet unter `bilder.html` einen Rundgang ohne WebGL.
 
@@ -499,13 +505,15 @@ Sobald alle Pflichtbilder vorliegen, wartet das Spiel nach jeder fertig geladene
 
 Der Ladebalken zählt geladene Bytes und vorbereitete Räume. Die Anzeige bündelt parallele Downloads pro Bildschirmbild. Bei einem erneuten Versuch zählt sie bereits empfangene Dateiteile nur einmal. Screenreader erhalten den Namen des Ladeschritts erst wieder, wenn er sich ändert. Nach zwölf Sekunden ohne Daten versucht die Seite einen Download erneut. Wartet eine Starttextur noch auf das erste Byte, darf sie länger warten, solange andere Starttexturen derselben Gerätegruppe Daten empfangen.
 
-Touchgeräte ohne Mauszeiger verwenden kompakte Materialbilder und einen Himmel von 0,34 MB (`node tools/pack.mjs --mobile`). Auch schwächere Laptops nutzen diese Bilder in **Automatisch**. Bei den Desktop-Texturen sind es zunächst 1,26 MB für den Himmel. Erst bei hoher Grafikqualität im Freien oder im Film lädt eine detailliertere Fassung nach (1,26 MB mobil, 4,79 MB am Desktop). Die Landschaftsgemälde laden unabhängig davon. Bei langsamer Verbindung hängen zunächst dunkle Leinwände in den Rahmen.
+Touchgeräte ohne Mauszeiger verwenden kompakte Materialbilder und einen Himmel von 0,34 MB (`node tools/pack.mjs --mobile`). Auch Desktop-Rundgänge starten in **Automatisch** mit diesen Bildern. Bei den Desktop-Texturen sind es zunächst 1,26 MB für den Himmel. Erst bei hoher Grafikqualität im Freien oder im Film lädt eine detailliertere Fassung nach (1,26 MB mobil, 4,79 MB am Desktop). Die Landschaftsgemälde laden unabhängig davon. Bei langsamer Verbindung hängen zunächst dunkle Leinwände in den Rahmen.
 
 Ein Worker berechnet unter anderem Eisberg, Wasseroberfläche, Stuck und die Bronzefigur der Treppe (`src/aside.ts`). Bleibt ein Worker 20 Sekunden lang ohne Ergebnis oder blockiert der Browser ihn, berechnet das Spiel die fehlenden Modelle bei Bedarf selbst. Beim Gehen übersetzt der Treiber bereits die Shader für nahe Bereiche wie den nächsten Treppenabsatz (`src/foresight.ts`). Die Suche prüft nach jeweils 32 Schritten, ob bereits 0,65 Millisekunden vergangen sind. Spätestens nach 512 Schritten setzt sie beim nächsten Renderdurchlauf fort. Dunkle Lampen halten die Lampenzahl auf wenigen Stufen, damit nicht jedes Deck eigene Shader braucht (`src/evenLamps.ts`). Der Film wartet nicht auf die Innenräume.
 
 ### Ladezeiten und Wiederherstellung prüfen
 
 Nach `npm run build` misst `node tests/mobileStart.mjs` den mobilen Kaltstart in Edge bei 5 Mbit/s und 80 ms Latenz. Der Test trennt das Erscheinen des Menüs von der ersten 3D-Ausgabe. Für einen Vergleich kannst du mit `BASELINE` das Verzeichnis eines älteren Builds angeben. Mit `--slow` sinkt die Bandbreite auf 250 kbit/s.
+
+`node tests/graphicsProfiles.mjs` startet eine eigene Vorschau des Builds. Der Test prüft die tatsächliche Bildauflösung beim Wechsel zwischen Ultra und Niedrig sowie die Texturabrufe eines simulierten Handys mit aktiviertem Datensparen.
 
 Die folgenden Tests verwenden die lokale Vorschau auf Port 4188 (`npm run preview` in einem zweiten Terminal).
 

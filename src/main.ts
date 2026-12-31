@@ -1,5 +1,12 @@
+import './telegram.css'
+import './mailRound.css'
+import './provisions.css'
+import './radioDrill.css'
+import './boardingPass.css'
+import './backup.css'
+import './life.css'
 import { coverSound, notice, toggleFullscreen } from './menuControls.ts'
-import { compactStart, controls, loadVoyage, modest, recovering, reducedMotion } from './earlyTour.ts'
+import { controls, loadVoyage, device, recovering, reducedMotion } from './earlyTour.ts'
 import { interruptedWalk, markWalk } from './mobileRecovery.ts'
 import { entryGuide, mountEntryGuide } from './entryGuide.ts'
 import { restoreTravels, TravelRoute, destinationFor } from './travel.ts'
@@ -19,7 +26,7 @@ import { FireRound } from './fireRound.ts'
 import { BridgeDrill } from './bridgeDrill.ts'
 import { minimap } from './minimap.ts'
 import { mouseLook } from './mouseLook.ts'
-import { mountFloorChart, pinData, restorePins } from './floorChart.ts'
+import { pinData, restorePins } from './chartPins.ts'
 import { suiteInfo, suiteView } from './parlours.ts'
 import { localBathTitle } from './bathStops.ts'
 import { tourStops, type TourStop } from './tourStops.ts'
@@ -30,14 +37,12 @@ import { CustomTour, mountPlanner } from './customTour.ts'
 import { rememberTour, restoreTour } from './tourMemory.ts'
 import { WatchRoute } from './watch.ts'
 import { deckOnStairs, isFlight } from './landings.ts'
-import { bindLetter, letterHTML } from './writingLetter.ts'
 import { atCounter, Telegram } from './telegram.ts'
 import { telegramPanel } from './telegramPanel.ts'
-import { menuHTML } from './menuCard.ts'
 import { Pace } from './sharpness.ts'
 import { Journal, experiences, type Experience } from './journal.ts'
 import { apartmentChart } from './deckChart.ts'
-import { roomSide } from './fitout.ts'
+import { roomSide } from './roomPlan.ts'
 import {
   code,
   footprint,
@@ -61,10 +66,11 @@ import { decks, places, place, adjacent } from './catalog.ts'
 import { duration } from './sequence.ts'
 import type { init } from './voyage.ts'
 import { audio } from './shipAudio.ts'
-import { onPhone, requestTextures } from './assets.ts'
+import { onPhone } from './assets.ts'
 import { doorkeeper } from './doorkeeper.ts'
 import { touchControls, touchHelp } from './touch.ts'
-import { graphicsTime, weakGraphics } from './strength.ts'
+import { graphicsTime } from './strength.ts'
+import { displayProfile, measuredTier } from './graphicsProfile.ts'
 import {
   readLocal,
   saveLocal,
@@ -88,13 +94,12 @@ let wet = false
 // In Auto a weak device draws the simple picture. The verdict from an earlier
 // walk holds for two weeks, or until someone picks a quality.
 const verdict = Number(readLocal('weak')) || 0
-let weak = Date.now() - verdict < 12096e5 && verdict <= Date.now()
+let measured = Date.now() - verdict < 12096e5 && verdict <= Date.now() ? 0 : 2
 let watchingStart = false
 let stableWalkTimer = 0
 let samplesAfterDraw = false
 const effectiveRate = () => recovering ? 30 : controls.rate
-const modestLaptop = modest && !onPhone()
-const rich = () => !recovering && controls.high && !(controls.adaptive && (weak || modestLaptop))
+const display = () => displayProfile(controls, device, measured)
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has('test')
 // Tests decide for themselves, however busy the machine is.
 const judging = !qa || new URLSearchParams(location.search).has('weak')
@@ -291,9 +296,16 @@ function apply() {
   if (world) {
     redraw = true
     requestFrame()
-    const resize = world.state.high !== rich() || world.state.tier !== controls.tier
-    Object.assign(world.state, controls, travelLight, { high: rich(), rate: effectiveRate() })
-    if (resize) world.resize()
+    const profile = display()
+    const resize =
+      world.state.high !== profile.high ||
+      world.state.tier !== profile.tier ||
+      world.state.adaptive !== profile.adaptive
+    Object.assign(world.state, controls, travelLight, profile, { rate: effectiveRate() })
+    if (resize) {
+      if (!profile.adaptive && profile.high) world.state.loadLevel = profile.tier === 1 ? 1 : 0
+      world.resize()
+    }
   }
   timeButton()
   actionButtons(
@@ -885,9 +897,7 @@ function settings() {
       (audio.enabled ? 'checked' : '') +
       '></label>' +
       '<label>Bildqualität<select id="quality"><option value="auto">Automatisch</option><option value="0">Niedrig</option><option value="1">Mittel</option><option value="2">Hoch</option><option value="3">Ultra</option></select></label>' +
-      (!recovering && (onPhone() || modestLaptop)
-        ? '<p>Automatisch startet mit kleinen Bildern und lädt beim Gehen schärfere Texturen nach (bis zu 6 MB).</p>'
-        : '') +
+      (recovering ? '' : '<p id="qualityInfo"></p>') +
       '<label>Bildrate<select id="rate"><option value="0">Unbegrenzt</option><option value="60">60 FPS</option><option value="30">30 FPS</option></select></label>' +
       '<label>Tageszeit<select id="light"><option>Tag</option><option>Abend</option><option>Nacht</option></select></label>' +
       '<label>Sicht auf See<select id="mist"><option>Klar</option><option>Dunst</option><option>Nebel</option></select></label>' +
@@ -912,10 +922,20 @@ function settings() {
       (onTour() ? '<button class="inline" data-action="resume">Weiter</button>' : ''),
   )
   const options = () => {
+    const { high, tier } = display()
+    if (!recovering) {
+      const quality = ['Niedrig', 'Mittel', 'Hoch', 'Ultra'][tier]
+      $('qualityInfo').textContent = device.saveData
+        ? 'Datensparmodus · Keine zusätzlichen Texturen'
+        : controls.adaptive
+          ? world ? 'Automatisch · ' + quality : 'Die Grafik passt sich beim Start und während des Rundgangs an.'
+          : tier === 3 ? 'Ultra · Feinere Schatten und mehr Details in der Ferne' : ''
+      $('qualityInfo').hidden = !$('qualityInfo').textContent
+    }
     $('ev').textContent = controls.exposure.toFixed(1).replace('.', ',') + ' EV'
     $('textSample').style.fontSize = controls.textSize + 'em'
     for (const id of ['shafts', 'sharpness', 'lens', 'vignette', 'motionBlur'])
-      $<HTMLInputElement>(id).disabled = !rich()
+      $<HTMLInputElement>(id).disabled = !high
   }
   options()
   for (const id of sliders) {
@@ -933,11 +953,7 @@ function settings() {
     controls.shafts = $<HTMLInputElement>('shafts').checked
     apply()
   }
-  $<HTMLSelectElement>('quality').value = !controls.high
-    ? '0'
-    : controls.adaptive
-      ? 'auto'
-      : String(controls.tier)
+  $<HTMLSelectElement>('quality').value = controls.adaptive ? 'auto' : controls.high ? String(controls.tier) : '0'
   $<HTMLSelectElement>('rate').value = String(controls.rate)
   if (recovering) {
     for (const [id, value] of [['quality', '0'], ['rate', '30']]) {
@@ -961,7 +977,7 @@ function settings() {
     controls.high = value !== '0'
     controls.adaptive = value === 'auto'
     controls.tier = +value || 2
-    weak = false
+    measured = 2
     saveLocal('weak', 0)
     options()
     apply()
@@ -1011,12 +1027,8 @@ function progress(value: number, stage: string, detail = '') {
   $('underway').hidden ||= value === 100
 }
 let starting: ReturnType<typeof init> | undefined
-// The film does without the rooms, see voyage.ts.
-const haste = { film: false, recovering, lazyRooms: modest, compact: false, dining: false }
-// Ship and sea are drawn: show them with the menu, and let a slim bar count
-// the rooms. Whoever has already chosen a tour keeps the full screen.
 function titleReady() {
-  $('prepare-title').textContent = 'Innenräume werden vorbereitet'
+  $('prepare-title').textContent = 'Schiff wird vorbereitet'
   if (loading || active) return
   $('busy').hidden = true
   canvas.style.visibility = 'visible'
@@ -1024,24 +1036,22 @@ function titleReady() {
   $('underway').hidden = false
 }
 function initialQuality() {
-  if (judging && controls.adaptive && rich()) {
+  if (judging && controls.adaptive && display().high) {
     const dots = Math.min(devicePixelRatio, onPhone() ? 1.65 : 2) ** 2 * innerWidth * innerHeight
-    weak = weakGraphics(graphicsTime(dots), dots)
+    measured = measuredTier(graphicsTime(dots), dots)
   }
-  return rich()
+  return display()
 }
 let hasEntered = false
-async function loadShip() {
+async function loadShip(film = false, dining = false) {
   if (world) return world
   if (!starting) {
     progress(2, 'Bilder und Himmel')
-    const mobile = onPhone()
-    const title = (mobile || haste.lazyRooms) && loading ? undefined : titleReady
-    haste.compact = compactStart()
-    starting = loadVoyage().then(({ init }) =>
-      init(canvas, () => back(true), progress, initialQuality, title, haste),
+    const title = loading ? undefined : titleReady
+    const { code, compact } = loadVoyage(film || !!title)
+    starting = code.then(({ init }) =>
+      init(canvas, () => back(true), progress, initialQuality, title, { film, dining, device, compact }),
     )
-    if (haste.compact) requestTextures('mobile')
   }
   try {
     const ready = await starting
@@ -1056,8 +1066,7 @@ async function loadShip() {
     starting = undefined
   }
 }
-let motion = !onPhone() && !modest,
-  resting = false
+let motion = false
 let menuTime = 0,
   previousFrame = 0,
   menuError = false,
@@ -1074,7 +1083,7 @@ window.addEventListener('resize', () => {
   // Keep the last frame stretched by CSS while browser bars slide or a
   // window is dragged. Rotate immediately and redraw paused views too.
   const rotated = (innerWidth > innerHeight) !== (canvas.width > canvas.height)
-  if (world && !rotated && (onPhone() || haste.lazyRooms)) {
+  if (world && !rotated) {
     resizeTimer = window.setTimeout(resizeView, 120)
   } else resizeView()
 })
@@ -1085,7 +1094,7 @@ function motionButton() {
 // and changes to the picture wake the menu when there is work to do.
 function menuFrame(now: number) {
   // The static cover works without a WebGL context or the 3D bundle.
-  if (!motion && !world && !starting && !loading && !menuError) {
+  if (!motion && !starting && !loading && !menuError && !$('home').classList.contains('arrived')) {
     if (!$('home').classList.contains('sailing')) $('home').classList.add('preparing', 'sailing')
     return
   }
@@ -1106,30 +1115,6 @@ function menuFrame(now: number) {
         menuError = true
         $('busy').hidden = true
         screenError(err)
-      })
-    return
-  }
-  // Straight to the film and back: the rooms are still to come. The picture holds
-  // still meanwhile, as it does during the first start.
-  if (!world.furnished) {
-    if (resting) return
-    resting = true
-    haste.film = false
-    world.arrival(menuTime, reducedMotion.matches)
-    canvas.style.visibility = 'visible'
-    $('home').classList.add('arrived')
-    $<HTMLProgressElement>('progress').value = 0
-    progress(70, 'Gemälde und Stuck')
-    $('underway').hidden = false
-    void world
-      .furnish()
-      .catch((err) => {
-        menuError = true
-        screenError(err)
-      })
-      .finally(() => {
-        resting = false
-        requestFrame()
       })
     return
   }
@@ -1196,32 +1181,22 @@ async function go(id: string, key?: string, stop?: TourStop | SavedView) {
   }
   const first = !hasEntered,
     film = id === 'film'
-  audio.wake(!world && (onPhone() || haste.lazyRooms), film)
-  haste.film = film
+  audio.wake(!world, film)
   const gate = key ? roomByKey.get(key) : undefined
-  haste.dining =
+  const dining =
     id === 'restaurant' ||
     id === 'dining' ||
     id === 'reception' ||
     (id === 'stairs' && (gate?.deck === 4 || deckOnStairs(stop?.tier ?? 0) === 4))
-  if (!world || !(film || world.furnished)) $('busy').hidden = false
+  if (!world) $('busy').hidden = false
   try {
     if (!world) {
       await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())))
-      world = await loadShip()
-    }
-    // Work that is under way comes to its next stop before anything is shown.
-    if (film) {
-      if (resting) await world.furnish()
-    } else if (!world.furnished) {
-      active = ''
-      if (!resting) $<HTMLProgressElement>('progress').value = 0
-      await new Promise((ok) => requestAnimationFrame(ok))
-      while (!(await world.furnish()));
+      world = await loadShip(film, dining)
     }
     // Keep the audio context unlocked, but avoid competing with the first
     // room's shader compilation and texture upload. The film needs its cues now.
-    samplesAfterDraw = first && !film && (onPhone() || haste.lazyRooms)
+    samplesAfterDraw = first && !film
     if (!samplesAfterDraw) audio.loadSamples()
     hasEntered = true
     if (qa) Object.assign(window, { qa: { world, go, places, audio } })
@@ -1330,7 +1305,7 @@ function floorChart() {
       ' Zu Fuß</button></div></div>',
   )
   dialog.scrollTop = 0
-  mountFloorChart($('ground'), world!.state, marks, (mark, store) => {
+  world!.mountFloorChart($('ground'), world!.state, marks, (mark, store) => {
     if (store) remember(mark)
     else route = new Navigator(mark.goal, mark)
     dialog.close()
@@ -1637,7 +1612,7 @@ export function act(action: string) {
     case 'motion':
       motion = !motion
       requestFrame()
-      if (motion && !world) {
+      if (motion && !$('home').classList.contains('arrived')) {
         $('home').classList.remove('sailing')
         $('underway').hidden = false
       }
@@ -1947,10 +1922,10 @@ export function act(action: string) {
         // The night on the air and the lift count once they are under way.
         if (!['morse', 'lift'].includes(s.action.kind))
           record(s.action.target === 'piano' ? 'piano' : s.action.kind)
-        if (s.action.kind === 'menu') showPanel('menu', menuHTML)
+        if (s.action.kind === 'menu') showPanel('menu', world!.menuHTML)
         else if (s.action.kind === 'letter') {
-          showPanel('letter', letterHTML)
-          bindLetter(dialog, telegram.stage === 'writing' ? takeTelegram : undefined)
+          showPanel('letter', world!.letterHTML)
+          world!.bindLetter(dialog, telegram.stage === 'writing' ? takeTelegram : undefined)
         } else if (s.action.kind === 'lift') {
           const d = deckOnStairs(s.floor.tier)
           showPanel(
@@ -2470,16 +2445,18 @@ function loop(now: number) {
       // ready. A paused view then needs its preview on that final frame.
       redraw = preview && world.fitting
       // Not in the middle of the film: new programs would hold it up.
-      if (judging && !weak && active !== 'film' && world.overtaxed) {
-        weak = true
+      if (judging && measured !== 0 && active !== 'film' && world.overtaxed) {
+        measured = 0
         saveLocal('weak', Date.now())
         apply()
         notice('Bild für dieses Gerät vereinfacht · Ändern mit L')
       }
       $('fitting').classList.toggle('show', world.fitting)
-      if (world.fitting)
-        $('fitting').lastElementChild!.textContent =
-          active === 'film' ? 'Film wird vorbereitet' : 'Raum wird eingerichtet'
+      if (world.fitting) {
+        const label = $('fitting').lastElementChild!
+        const text = active === 'film' ? 'Film wird vorbereitet' : 'Raum wird eingerichtet'
+        if (label.textContent !== text) label.textContent = text
+      }
       if (onTour()) {
         const s = world.state
         if (active !== s.id) {

@@ -52,3 +52,22 @@ test('Rendered FPS excludes idle callbacks and pause time', () => {
   assert.equal(q.fps, 60)
   assert.ok(!q.simpleSea)
 })
+
+test('native night resolution needs stable desktop frames and backs off when overloaded', () => {
+  const q = new NightQuality()
+  const modest = new NightQuality(true)
+  const ratio = (quality, mobile = false) => quality.ratio(2, 1920, 1080, mobile, false)
+  assert.equal(ratio(q), 1)
+  for (let i = 0; i < 360; ++i) {
+    q.present((i * 1000) / 60)
+    modest.present((i * 1000) / 60)
+  }
+  assert.equal(ratio(q), 2)
+  assert.ok(ratio(q, true) < 1)
+  assert.equal(ratio(modest), 1)
+  for (let i = 0; i < 50; ++i) q.present(6000 + 40 * i)
+  assert.ok(ratio(q) < 1)
+  assert.equal(q.ratio(2, 1920, 1080, false, true), 2)
+  q.resume('eco')
+  assert.ok(ratio(q) < 1)
+})

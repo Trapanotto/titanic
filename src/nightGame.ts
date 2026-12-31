@@ -1,5 +1,5 @@
 import { boardDeparture, boardKey } from './rescueTurns.ts'
-import { limitedHardware } from './renderLimits.ts'
+import { limitedTour } from './renderLimits.ts'
 import { nightVoice } from './nightVoice.ts'
 import { SignalSounds } from './nightSignalSound.ts'
 import { claraDrawing } from './nightClara.ts'
@@ -47,7 +47,7 @@ const el = (id: string) => document.getElementById(id)!
 const canvas = el('ocean') as HTMLCanvasElement
 const sound = el('sound') as HTMLInputElement
 const pace = el('pace') as HTMLSelectElement
-const quality = new NightQuality(limitedHardware())
+const quality = new NightQuality(limitedTour())
 const graphics = el('graphics') as HTMLSelectElement
 graphics.value = nightMode(readLocal('night.quality.v1'))
 graphics.onchange = () => saveLocal('night.quality.v1', graphics.value)

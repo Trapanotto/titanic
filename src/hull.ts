@@ -3,7 +3,7 @@ import { props } from './clutterProps.ts'
 import { butt, soil } from './steelWalls.ts'
 import { beam, shellAt } from './beam.ts'
 export { beam }
-import { deckBays, deckExits, exitStations } from './deckBays.ts'
+import { deckBays, deckDoors, exitStations } from './deckBays.ts'
 import { halfLength } from './manifest.ts'
 import { readingChair, readingChairs } from './dailyLife.ts'
 import { deckWindow } from './deckWindows.ts'
@@ -54,27 +54,7 @@ import { fadeAt, filmFrame } from './sequence.ts'
 export const split = -18,
   funnels = [58.4, 23, -12.6, -48.1],
   B = levels[0]
-// Coordinates on the bulkhead. The yaw points into the ship. Both the
-// modeled threshold and route planner refer to this inventory.
-export type DeckDoor = { x: number; z: number; yaw: number; gateKey?: string }
-function thresholdList(id: 'boat' | 'promenade') {
-  const width = id === 'boat' ? 7 : 9.175
-  return deckExits[id === 'boat' ? 0 : 1].map(({ x, side, key }) => ({
-    x,
-    z: side * width,
-    yaw: side > 0 ? 0 : pi,
-    gateKey: key,
-  }))
-}
-const exits: Record<string, DeckDoor[]> = {
-  fore: [{ x: 96, z: 0, yaw: half }],
-  stern: [{ x: -102, z: 0, yaw: -half }],
-  boat: thresholdList('boat'),
-  promenade: thresholdList('promenade'),
-}
-export function deckDoors(id: string): DeckDoor[] {
-  return exits[id] ?? []
-}
+export { deckDoors, type DeckDoor } from './deckBays.ts'
 // Place the chairs between openings. Their rendered slats, collision boxes
 // and sit interactions must all refer to the same station.
 function* chairStations(left: number, right: number, deck: number) {

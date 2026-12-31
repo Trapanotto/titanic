@@ -1,3 +1,4 @@
+import { poolRooms, pitch } from './bathPlan.ts'
 import * as T from 'three'
 import { Craft, brass, cream, dayglass, half, pi, light, lit, sides, group, rng, type Tick } from './craft.ts'
 import type { Floor } from './walk.ts'
@@ -12,16 +13,7 @@ import {
   swimmingWater,
 } from './swimmingWater.ts'
 
-const pitch = 0.97
-export const poolRooms = [
-  ...Array.from({ length: 13 }, (_, i) => ({
-    name: 'Umkleide ' + (i + 1),
-    kind: 'changing',
-    x: -3.711,
-    z: (i - 6) * pitch,
-  })),
-  ...[2.14, 3.406].map((x, i) => ({ name: 'Dusche ' + (i + 1), kind: 'shower', x, z: 6.018 })),
-]
+export { poolRooms } from './bathPlan.ts'
 type Point = { x: number; z: number }
 const iron = 0x545653,
   porcelain = 0xf9f8ec,

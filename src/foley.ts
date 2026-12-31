@@ -3,7 +3,7 @@ import { onPhone } from './assets.ts'
 import { clipUrl, effects } from './clips.ts'
 import type { Period } from './routines.ts'
 import { ambientTarget } from './ambientTarget.ts'
-import { clamp, rng } from './craft.ts'
+import { clamp, rng } from './scalars.ts'
 import { hallDeck } from './manifest.ts'
 
 export type Listener = {

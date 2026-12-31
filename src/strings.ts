@@ -1,4 +1,4 @@
-import { rng } from './craft.ts'
+import { rng } from './scalars.ts'
 
 // An original waltz in E flat for two violins and cello, written for this
 // project in the manner of a ship's quintet about 1912. It is heard in the

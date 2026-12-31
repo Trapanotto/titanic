@@ -78,7 +78,7 @@ try {
     }
     await p.keyboard.press('Escape')
   }
-  await p.waitForSelector('#home.sailing.arrived')
+  await p.waitForSelector('#home.sailing:not(.arrived)')
   await idle('after walk')
   await motion.click()
   await p.waitForFunction((start) => framesRequested > start + 4, await p.evaluate(() => framesRequested))

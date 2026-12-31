@@ -1,10 +1,10 @@
 import { cue } from './clips.ts'
-import { clamp, rng } from './craft.ts'
+import { clamp, rng } from './scalars.ts'
 import { strike } from './bell.ts'
 import { fadeAt } from './sequence.ts'
-import { rockets } from './rockets.ts'
+import { rockets } from './signalTiming.ts'
 import { bowed, hertz, waltz, type Part } from './strings.ts'
-import { blows, bursts, calved } from './whitewater.ts'
+import { blows, bursts, calved } from './impactTiming.ts'
 
 // The sound of the film. What is heard follows the same tables that move the
 // picture. Long sounds are levels over film time; blows are single events that

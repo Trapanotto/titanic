@@ -1,3 +1,4 @@
+import { localRoom, type Walker } from './roomPlan.ts'
 import { flooring } from './floors.ts'
 import * as T from 'three'
 import { panels } from './ceilings.ts'
@@ -540,20 +541,7 @@ function shell(root: T.Group, d: number) {
 }
 // The globe of a lamp that is out.
 const opal = 0x8f8a7e
-export type Walker = { x: number; z: number; yaw: number; pitch: number }
-// Register entry just beyond the jamb. On the way out wait until the
-// eye actually clears it, so a turn at the sill cannot replay both sounds.
-export function localRoom(d: number, p: Walker, previous?: Room) {
-  return layouts[d].find(
-    (c) =>
-      c.kind &&
-      c.kind !== 'gate' &&
-      Math.abs(c.x - p.x) <= c.w / 2 + 1e-6 &&
-      (p.z - c.z) * c.dir <= (c.depth ?? roomDepth) + 1e-6 &&
-      Math.sign(p.z) === c.side &&
-      (p.z - c.z) * c.dir > (c.area && !c.number ? -1e-6 : c === previous ? 0 : 0.06),
-  )
-}
+export { localRoom, type Walker } from './roomPlan.ts'
 export function facingDoor(d: number, p: Walker) {
   return layouts[d].find(
     (c) =>

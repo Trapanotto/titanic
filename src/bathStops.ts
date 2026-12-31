@@ -1,5 +1,4 @@
-import { bathRooms } from './baths.ts'
-import { poolRooms } from './pool.ts'
+import { bathRooms, poolRooms } from './bathPlan.ts'
 import { layouts } from './manifest.ts'
 import type { Mark } from './navigator.ts'
 
