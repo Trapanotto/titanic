@@ -368,8 +368,18 @@ export class Builder {
 
   // ---- output ------------------------------------------------------------
   private light(b: Bucket, at?: T.Matrix4) {
-    const out = new Uint8Array(b.n * 4), L = this.lamps, v = new T.Vector3(), n = new T.Vector3()
+    const out = new Uint8Array(b.n * 4), v = new T.Vector3(), n = new T.Vector3(), BL = 128
+    let L = this.lamps
     for (let i = 0; i < b.n; i++) {
+      // Neighbouring vertices share a short list of lamps that can reach them.
+      if (!at && i % BL === 0) {
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity
+        for (let k = i, e = Math.min(b.n, i + BL); k < e; k++) {
+          const x = b.pos[k * 3], y = b.pos[k * 3 + 1], z = b.pos[k * 3 + 2]
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z
+        }
+        L = this.lamps.filter(l => Math.max(x0 - l.x, 0, l.x - x1) ** 2 + Math.max(y0 - l.y, 0, l.y - y1) ** 2 + Math.max(z0 - l.z, 0, l.z - z1) ** 2 < l.radius * l.radius)
+      }
       v.fromArray(b.pos, i * 3); n.set(b.nor[i * 4] / 127, b.nor[i * 4 + 1] / 127, b.nor[i * 4 + 2] / 127)
       if (at) { v.applyMatrix4(at); n.transformDirection(at) }
       let r = 0, g = 0, bl = 0

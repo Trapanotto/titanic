@@ -45,6 +45,7 @@ async function start() {
   }
   ctx.sky.init(ctx); ctx.sea.init(ctx); ctx.people.init(ctx)
   const gov = new Governor(q.minScale, () => ctx.pipeline.shed())
+  let crowd: typeof import('./world/crowd.ts') | null = null
   let mode: Mode = 'menu', night: Night | null = null, last = 0, lastPlace = '', running = true
 
   const resize = () => {
@@ -72,7 +73,7 @@ async function start() {
     cam.up.set(0, 1, 0); cam.lookAt(tall ? 18 : 6, tall ? 20 : 26, 0)
   }
   const toMenu = () => {
-    night?.stop(); mode = 'menu'
+    crowd?.depopulate(); night?.stop(); mode = 'menu'
     player.freeze(true); player.camera = menuCam
     world.pose.trim = world.pose.heel = world.pose.sink = 0; world.extra = []; world.only = ['deck']
     shared.uFlash.value.setRGB(0, 0, 0)
@@ -95,11 +96,13 @@ async function start() {
     ui.progress(null)
     await ui.fade(true, 0.35)
     ui.showMenu(false)
-    world.only = null; player.camera = null; mode = m; lastPlace = ''
+    world.only = null; player.camera = null; mode = m; lastPlace = ''; ctx.sound.auto = m === 'walk'
     if (m === 'walk') {
       ctx.sky.set((params.get('time') as TimeOfDay) || 'day')
       player.place(world.spot(params.get('spot') ?? 'boat'))
       world.cull(player.pos, ctx)
+      crowd ??= await import('./world/crowd.ts')
+      crowd.populate(ctx)
       player.freeze(false)
       if (!store.get('seen')) {
         store.set('seen', '1')
@@ -175,7 +178,7 @@ async function start() {
     if (mode !== 'menu' && !entering) {
       target = player.frozen ? null : world.pick(player.pos, player.dir.x, player.dir.z)
       ui.use(target ? (typeof target.label === 'string' ? target.label : target.label()) : null)
-      const place = world.zones.get(world.current)?.zone.label ?? ''
+      const place = world.current !== 'deck' ? world.zones.get(world.current)!.zone.label : player.pos.x > 66.7 ? 'Vorschiff' : player.pos.y < 17.5 ? 'Promenadendeck' : 'Bootsdeck'
       if (place !== lastPlace) { if (mode === 'walk') ui.place(place); lastPlace = place }
     }
     ctx.pipeline.render(scene, camera)

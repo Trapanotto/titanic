@@ -1,6 +1,7 @@
 /**
  * Screenshots of the running game.
  *   node tools/shot.mjs --port 5201 --q 3 --time day --out /tmp/x  name:x,y,z,yawDeg,pitchDeg ...
+ *   A bare name without coordinates is one of the ship's spots: boat, stair, lounge ...
  *   node tools/shot.mjs --port 5201 --out /tmp/x --menu
  *   --world name:camX,camY,camZ,targetX,targetY,targetZ   (free camera in world space)
  *   --size 1280x720 · --touch (phone emulation) · --eval "js run before the shots, `t` = window.titanic"
@@ -39,6 +40,11 @@ try {
   }
   if (opt.menu) await snap('menu')
   for (const v of views) {
+    if (!v.includes(':')) {
+      await page.evaluate(n => { const { player, world } = window.titanic.ctx; player.camera = null; player.place(world.spot(n)) }, v)
+      await snap(v)
+      continue
+    }
     const [name, rest] = v.split(':'), [x, y, z, yaw = 0, pitch = 0] = rest.split(',').map(Number)
     await page.evaluate(p => { const { player } = window.titanic.ctx; player.camera = null; player.place({ x: p.x, y: p.y, z: p.z, yaw: p.yaw * Math.PI / 180 }); player.pitch = p.pitch * Math.PI / 180 }, { x, y, z, yaw, pitch })
     await snap(name)

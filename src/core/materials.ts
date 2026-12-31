@@ -131,6 +131,7 @@ export class Materials {
       b.onBeforeCompile = s => {
         s.uniforms.uPower = shared.uPower
         s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', DECODE)
+        s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight=clamp(outgoingLight,0.,64.);\n#include <opaque_fragment>')
         if (kind === 'glow') s.fragmentShader = 'uniform float uPower;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight*=.02+.98*uPower;\n#include <opaque_fragment>')
       }
       b.customProgramCacheKey = () => kind
@@ -159,6 +160,8 @@ export class Materials {
             irradiance*=vGlow.a; irradiance+=(vGlow.rgb*uPower+uFlash*vGlow.a)*PI;`)
           .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
             ${pbr ? 'iblIrradiance*=vGlow.a; radiance*=mix(min(1.,.08+dot(vGlow.rgb,vec3(.5))*uPower),1.,vGlow.a);' : ''}`)
+        // At multisampled edges the inputs are extrapolated beyond the triangle and can turn negative: black specks.
+        sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight=clamp(outgoingLight,0.,64.);\n#include <opaque_fragment>')
         // The combined texture replaces normalMap.xyz; keep its varying alive in every variant.
       }
       s.customProgramCacheKey = () => 'ship' + (pbr ? 1 : 0)

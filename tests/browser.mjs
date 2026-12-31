@@ -104,7 +104,8 @@ const checks = {
     await ready(s.page, 'night')
     for (let i = 0; i < 40; i++) {
       if (await s.page.evaluate(() => !document.getElementById('end').hidden)) break
-      await s.page.evaluate(() => window.titanic.night.debugSkip())
+      // Beats are skipped by the test hook, the film by its own button.
+      await s.page.evaluate(() => { const n = window.titanic.night; n.debugSkip(); if (n.beat === 'untergang') { const b = document.getElementById('use'); if (!b.hidden) b.click() } })
       await s.page.waitForTimeout(700)
     }
     assert.ok(await s.page.evaluate(() => !document.getElementById('end').hidden), 'end card')

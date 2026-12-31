@@ -40,7 +40,7 @@ export class Player {
     this.knob = this.pad.firstElementChild as HTMLElement
     addEventListener('keydown', e => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.code === 'Escape' || e.code === 'KeyM') { this.onMenu(); return }
+      if (e.code === 'Escape' || e.code === 'KeyM') { e.preventDefault(); this.onMenu(); return }
       if (this.frozen) return
       // Focused buttons keep their own keyboard behaviour.
       const onButton = (e.target as HTMLElement)?.tagName === 'BUTTON'
