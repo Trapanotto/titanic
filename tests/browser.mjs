@@ -1,0 +1,137 @@
+/**
+ * Plays the built site (npm run build first): loading budget, both modes, touch, all places, all tiers.
+ *   node tests/browser.mjs            local dist
+ *   node tests/browser.mjs <url>      a deployed site
+ */
+import { chromium } from 'playwright-core'
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { extname, join, normalize } from 'node:path'
+import assert from 'node:assert/strict'
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg' }
+let base = process.argv[2], server
+if (!base) {
+  // A sub-path, as on GitHub Pages.
+  server = createServer(async (q, r) => {
+    const path = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\/titanic\//, '/')
+    try {
+      const f = await readFile(join('dist', normalize(path === '/' ? '/index.html' : path)))
+      r.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'text/html' }).end(f)
+    } catch { r.writeHead(404).end() }
+  }).listen(0, '127.0.0.1')
+  await new Promise(r => server.once('listening', r))
+  base = `http://127.0.0.1:${server.address().port}/titanic/`
+}
+const mac = process.platform === 'darwin'
+const browser = await chromium.launch({ args: mac ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+
+async function open(query, options = {}) {
+  const c = await browser.newContext({ viewport: { width: 960, height: 540 }, ...options }), page = await c.newPage(), problems = []
+  let bytes = 0
+  const cdp = await c.newCDPSession(page)
+  await cdp.send('Network.enable')
+  cdp.on('Network.loadingFinished', e => (bytes += e.encodedDataLength))
+  page.on('pageerror', e => problems.push(e.message))
+  page.on('console', m => m.type() === 'error' && problems.push(m.text()))
+  page.on('response', r => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`))
+  await page.goto(base + query)
+  return { page, problems, bytes: () => bytes, close: () => c.close() }
+}
+const ready = (page, mode) => page.waitForFunction(m => window.titanic?.ready && window.titanic.mode === m, mode, { timeout: 90000 })
+
+const checks = {
+  async 'menu is light and starts the walk'() {
+    const s = await open('?q=0')
+    await ready(s.page, 'menu')
+    const menu = s.bytes()
+    // The local server does not compress, the real one does.
+    assert.ok(menu < (server ? 1_300_000 : 450_000), `menu loads ${menu} bytes`)
+    await s.page.click('#walk')
+    await ready(s.page, 'walk')
+    await s.page.waitForFunction(() => !window.titanic.ctx.player.frozen)
+    const from = await s.page.evaluate(() => window.titanic.ctx.player.pos.toArray())
+    await s.page.keyboard.down('KeyW'); await s.page.waitForTimeout(1500); await s.page.keyboard.up('KeyW')
+    const to = await s.page.evaluate(() => window.titanic.ctx.player.pos.toArray())
+    assert.ok(Math.hypot(to[0] - from[0], to[2] - from[2]) > 0.5, 'player walks')
+    await s.page.keyboard.press('Escape')
+    await s.page.waitForSelector('#sheet[open]')
+    await s.page.click('#sheet .rows .b:last-child')
+    await s.page.waitForFunction(() => window.titanic.mode === 'menu')
+    assert.deepEqual(s.problems, [])
+    await s.close()
+  },
+  async 'every place can be reached and walked'() {
+    const s = await open('?q=0&play=walk')
+    await ready(s.page, 'walk')
+    for (const p of ['boat', 'bow', 'bridge', 'stair', 'lounge', 'dining', 'radio', 'boiler']) {
+      const moved = await s.page.evaluate(async name => {
+        const { ctx } = window.titanic, { player, world, physics } = ctx
+        player.place(world.spot(name)); world.cull(player.pos, ctx)
+        const a = player.pos.clone(), start = physics.ground(a.x, a.z, a.y)
+        if (!start) return -1
+        let far = 0
+        for (let d = 0; d < 8; d++) {
+          const q = a.clone(), t = (d / 8) * Math.PI * 2
+          for (let i = 0; i < 20; i++) physics.move(q, Math.cos(t) * 0.1, Math.sin(t) * 0.1)
+          far = Math.max(far, Math.hypot(q.x - a.x, q.z - a.z))
+        }
+        return far
+      }, p)
+      assert.ok(moved > 1, `${p}: free to walk (${moved})`)
+      await s.page.waitForTimeout(150)
+    }
+    assert.deepEqual(s.problems, [])
+    await s.close()
+  },
+  async 'touch: left thumb walks, right thumb looks'() {
+    const s = await open('?q=0&play=walk', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
+    await ready(s.page, 'walk')
+    await s.page.waitForFunction(() => !window.titanic.ctx.player.frozen)
+    const cdp = await s.page.context().newCDPSession(s.page), get = () => s.page.evaluate(() => { const p = window.titanic.ctx.player; return [p.pos.x, p.pos.z, p.yaw] })
+    const a = await get()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 280, id: 1 }, { x: 600, y: 200, id: 2 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 120, y: 225, id: 1 }, { x: 640, y: 200, id: 2 }] })
+    await s.page.waitForTimeout(1200)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    const b = await get()
+    assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.4, 'walks'); assert.ok(Math.abs(b[2] - a[2]) > 0.05, 'looks')
+    assert.deepEqual(s.problems, [])
+    await s.close()
+  },
+  async 'the last night runs from the first beat to the end card'() {
+    const s = await open('?q=0&play=night')
+    await ready(s.page, 'night')
+    for (let i = 0; i < 40; i++) {
+      if (await s.page.evaluate(() => !document.getElementById('end').hidden)) break
+      await s.page.evaluate(() => window.titanic.night.debugSkip())
+      await s.page.waitForTimeout(700)
+    }
+    assert.ok(await s.page.evaluate(() => !document.getElementById('end').hidden), 'end card')
+    await s.page.evaluate(() => window.titanic.toMenu())
+    const pose = await s.page.evaluate(() => window.titanic.ctx.world.pose)
+    assert.deepEqual([pose.trim, pose.heel, pose.sink].map(Math.abs), [0, 0, 0])
+    assert.deepEqual(s.problems, [])
+    await s.close()
+  },
+  async 'all graphics levels render'() {
+    for (const q of mac ? [1, 2, 3] : [1]) {
+      const s = await open(`?q=${q}&play=walk`)
+      await ready(s.page, 'walk')
+      await s.page.waitForTimeout(500)
+      assert.deepEqual(s.problems, [], `tier ${q}`)
+      await s.close()
+    }
+  },
+}
+let failed = 0
+// Two at a time: enough to be quick without starving a software renderer.
+const list = Object.entries(checks), run = async () => {
+  for (let e; (e = list.shift()); ) {
+    const t = Date.now()
+    try { await e[1](); console.log(`ok    ${e[0]} (${Date.now() - t} ms)`) } catch (x) { failed++; console.log(`FAIL  ${e[0]}\n${x.stack}`) }
+  }
+}
+await Promise.all([run(), run()])
+await browser.close(); server?.close()
+process.exitCode = failed ? 1 : 0

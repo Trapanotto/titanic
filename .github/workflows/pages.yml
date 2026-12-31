@@ -1,22 +1,19 @@
 name: Deploy to GitHub Pages
-
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,9 +25,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: node node_modules/playwright-core/cli.js install --with-deps --only-shell chromium
-      - run: npm run test:pages
-        timeout-minutes: 10
+      - run: npx playwright-core install --with-deps --only-shell chromium
+      - run: npm run test:browser
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
