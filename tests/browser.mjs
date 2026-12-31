@@ -23,11 +23,15 @@ if (!base) {
   await new Promise(r => server.once('listening', r))
   base = `http://127.0.0.1:${server.address().port}/titanic/`
 }
-const mac = process.platform === 'darwin'
+// SOFTWARE=1 repeats on a Mac what the build server sees: no graphics card, a few frames per second.
+const mac = process.platform === 'darwin' && !process.env.SOFTWARE, PATIENCE = mac ? 30000 : 120000
 const browser = await chromium.launch({ args: mac ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 
+const contexts = new Set()
 async function open(query, options = {}, before) {
-  const c = await browser.newContext({ viewport: { width: 960, height: 540 }, ...options }), page = await c.newPage(), problems = []
+  const c = await browser.newContext({ viewport: mac ? { width: 960, height: 540 } : { width: 480, height: 270 }, ...options }), page = await c.newPage(), problems = []
+  contexts.add(c)
+  page.setDefaultTimeout(PATIENCE)
   let bytes = 0
   const cdp = await c.newCDPSession(page)
   await cdp.send('Network.enable')
@@ -37,9 +41,9 @@ async function open(query, options = {}, before) {
   page.on('response', r => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`))
   await before?.(page)
   await page.goto(base + query)
-  return { page, problems, bytes: () => bytes, close: () => c.close() }
+  return { page, problems, bytes: () => bytes, close: () => { contexts.delete(c); return c.close() } }
 }
-const ready = (page, mode) => page.waitForFunction(m => window.titanic?.ready && window.titanic.mode === m, mode, { timeout: 90000 })
+const ready = (page, mode) => page.waitForFunction(m => window.titanic?.ready && window.titanic.mode === m, mode)
 
 const checks = {
   async 'menu is light and starts the walk'() {
@@ -52,9 +56,9 @@ const checks = {
     await ready(s.page, 'walk')
     await s.page.waitForFunction(() => !window.titanic.ctx.player.frozen)
     const from = await s.page.evaluate(() => window.titanic.ctx.player.pos.toArray())
-    await s.page.keyboard.down('KeyW'); await s.page.waitForTimeout(1500); await s.page.keyboard.up('KeyW')
-    const to = await s.page.evaluate(() => window.titanic.ctx.player.pos.toArray())
-    assert.ok(Math.hypot(to[0] - from[0], to[2] - from[2]) > 0.5, 'player walks')
+    await s.page.keyboard.down('KeyW')
+    await s.page.waitForFunction(([x, , z]) => { const p = window.titanic.ctx.player.pos; return Math.hypot(p.x - x, p.z - z) > 0.5 }, from)
+    await s.page.keyboard.up('KeyW')
     await s.page.keyboard.press('Escape')
     await s.page.waitForSelector('#sheet[open]')
     await s.page.click('#sheet .rows .b:last-child')
@@ -91,7 +95,7 @@ const checks = {
       await ready(s.page, 'menu')
       await s.page.click(button)
       await s.page.waitForFunction(() => /Laden fehlgeschlagen/.test(document.querySelector('#menu p').textContent))
-      await s.page.waitForTimeout(600)
+      await s.page.waitForTimeout(mac ? 600 : 3000)
       assert.deepEqual(await s.page.evaluate(() => [window.titanic.mode, document.getElementById('menu').className, getComputedStyle(document.getElementById('fade')).opacity, getComputedStyle(document.getElementById('bar')).opacity]), ['menu', '', '0', '0'], chunk)
       await s.page.unrouteAll()
       await Promise.all([s.page.waitForEvent('load'), s.page.click('#menu .go button')])
@@ -106,7 +110,9 @@ const checks = {
     await ready(s.page, 'menu')
     await s.page.click('#walk')
     await s.page.evaluate(() => window.titanic.ctx.renderer.getContext().getExtension('WEBGL_lose_context').loseContext())
-    await s.page.waitForTimeout(4500)
+    await s.page.waitForFunction(() => document.querySelector('#menu .go').textContent === 'Neu laden')
+    // Boarding would still be going on for a moment.
+    await s.page.waitForTimeout(3000)
     assert.deepEqual(await s.page.evaluate(() => [window.titanic.mode, document.querySelector('#menu .go').textContent, getComputedStyle(document.getElementById('fade')).opacity]), ['menu', 'Neu laden', '0'])
     await s.close()
   },
@@ -120,9 +126,10 @@ const checks = {
     await s.page.waitForFunction(() => !window.titanic.ctx.player.frozen)
     await s.page.waitForTimeout(1000)
     const state = () => s.page.evaluate(() => [window.titanic.ctx.player.frozen, !!document.querySelector('dialog[open]')])
+    const becomes = want => s.page.waitForFunction(w => window.titanic.ctx.player.frozen === w && !!document.querySelector('dialog[open]') === w, want)
     for (const key of ['Escape', 'KeyM']) {
-      await s.page.keyboard.press(key); assert.deepEqual(await state(), [true, true], `${key} opens`)
-      await s.page.keyboard.press(key); await s.page.waitForTimeout(100); assert.deepEqual(await state(), [false, false], `${key} closes`)
+      await s.page.keyboard.press(key); await becomes(true)
+      await s.page.keyboard.press(key); await becomes(false)
     }
     await s.page.keyboard.press('Escape')
     await s.page.click('#sheet .seg button:text-is("Freitreppe")')
@@ -135,24 +142,22 @@ const checks = {
     await s.close()
   },
   async 'touch: left thumb walks, right thumb looks'() {
-    const s = await open('?q=0&play=walk', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
+    const s = await open('?q=0&play=walk', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: mac ? 2 : 0.5 })
     await ready(s.page, 'walk')
     await s.page.waitForFunction(() => !window.titanic.ctx.player.frozen)
     const cdp = await s.page.context().newCDPSession(s.page), get = () => s.page.evaluate(() => { const p = window.titanic.ctx.player; return [p.pos.x, p.pos.z, p.yaw] })
     const a = await get()
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 280, id: 1 }, { x: 600, y: 200, id: 2 }] })
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 120, y: 225, id: 1 }, { x: 640, y: 200, id: 2 }] })
-    await s.page.waitForTimeout(1200)
+    await s.page.waitForFunction(([x, z, yaw]) => { const p = window.titanic.ctx.player; return Math.hypot(p.pos.x - x, p.pos.z - z) > 0.4 && Math.abs(p.yaw - yaw) > 0.05 }, a)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    const b = await get()
-    assert.ok(Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.4, 'walks'); assert.ok(Math.abs(b[2] - a[2]) > 0.05, 'looks')
     assert.deepEqual(s.problems, [])
     await s.close()
   },
   async 'the last night runs from the first beat to the end card'() {
     const s = await open('?q=0&play=night')
     await ready(s.page, 'night')
-    for (let i = 0; i < 40; i++) {
+    for (const end = Date.now() + PATIENCE; Date.now() < end; ) {
       if (await s.page.evaluate(() => !document.getElementById('end').hidden)) break
       // Beats are skipped by the test hook, the film by its own button.
       await s.page.evaluate(() => { const n = window.titanic.night; n.debugSkip(); if (n.beat === 'untergang') { const b = document.getElementById('use'); if (!b.hidden) b.click() } })
@@ -176,13 +181,15 @@ const checks = {
   },
 }
 let failed = 0
-// Two at a time: enough to be quick without starving a software renderer.
+// Two at a time on a graphics card; a software renderer needs the whole processor for one.
 const list = Object.entries(checks), run = async () => {
   for (let e; (e = list.shift()); ) {
     const t = Date.now()
     try { await e[1](); console.log(`ok    ${e[0]} (${Date.now() - t} ms)`) } catch (x) { failed++; console.log(`FAIL  ${e[0]}\n${x.stack}`) }
+    // A failed check must not go on rendering beside the next one.
+    if (!mac) { for (const c of contexts) await c.close(); contexts.clear() }
   }
 }
-await Promise.all([run(), run()])
+await Promise.all(mac ? [run(), run()] : [run()])
 await browser.close(); server?.close()
 process.exitCode = failed ? 1 : 0

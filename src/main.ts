@@ -143,8 +143,8 @@ async function start() {
       night.start(ctx, toMenu)
     }
     gov.pause(60)
-    await ui.fade(false, 0.7)
     entering = false
+    await ui.fade(false, 0.7)
   }
 
   // ---- the sheet -------------------------------------------------------------
