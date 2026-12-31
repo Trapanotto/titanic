@@ -1,145 +1,94 @@
 <!doctype html>
 <html lang="de">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#071522" />
-    <title>R.M.S. Titanic · Eine Reise ins Jahr 1912</title>
-    <meta name="description" content="Die R.M.S. Titanic im Browser: zu Fuß vom Bootsdeck bis in die Kesselräume und der Untergang als Film. Kostenlos und ohne Installation." />
-    <link rel="canonical" href="https://trapanotto.github.io/titanic/" />
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content="de_DE" />
-    <meta property="og:url" content="https://trapanotto.github.io/titanic/" />
-    <meta property="og:title" content="R.M.S. Titanic · Eine Reise ins Jahr 1912" />
-    <meta property="og:description" content="Zu Fuß vom Bootsdeck bis in die Kesselräume und der Untergang als Film. Direkt im Browser." />
-    <meta property="og:image" content="https://trapanotto.github.io/titanic/preview.jpg" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Die Titanic mit erleuchteten Bullaugen in der Abendsonne" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="./star.svg" />
-    <link rel="stylesheet" href="./src/screen.css" />
-    <link rel="preload" as="image" media="(orientation:portrait)" href="./arrival-touch.jpg" fetchpriority="high" />
-    <link rel="preload" as="image" media="(orientation:landscape)" href="./arrival.jpg" fetchpriority="high" />
-  </head>
-  <body>
-    <canvas id="world" aria-label="Begehbares Schiffsmodell"></canvas>
-    <div id="fade"></div>
-    <div id="fitting" aria-hidden="true"><i></i><span>Raum wird eingerichtet</span></div>
-    <main id="home">
-      <picture id="preview-ship"><source media="(orientation:portrait)" srcset="./arrival-touch.jpg"><img src="./arrival.jpg" alt="" fetchpriority="high"></picture>
-      <header>
-        <div class="brand"><img src="./star.svg" alt="" /> White Star Line</div>
-        <div class="actions">
-          <button id="entryHelp" data-action="entry" aria-haspopup="dialog">Einstieg</button>
-          <button data-icon="play" data-action="motion" aria-label="Animation abspielen"></button>
-          <button data-icon="volume" data-action="sound" aria-label="Ton ausschalten"></button>
-          <button data-icon="expand" data-action="full" aria-label="Vollbild"></button>
-          <button data-icon="settings" data-action="settings" aria-label="Einstellungen"></button>
-        </div>
-      </header>
-      <section class="title">
-        <div class="rms">R.M.S.</div>
-        <h1>Titanic</h1>
-        <div class="route">Southampton <span></span> New York</div>
-        <div class="modes">
-          <button class="primary" data-action="travel" data-icon="ticket">Meine Reise</button>
-          <button data-action="tour" data-icon="compass">Rundgang starten</button>
-          <button data-action="missions" data-icon="book">Missionen<span id="mission-count"></span></button>
-          <div class="night-links">
-            <a href="./nacht.html">Die letzte Nacht</a>
-            <button data-action="movie" data-icon="play" aria-label="Untergang ansehen">Film</button>
-          </div>
-          <button data-action="continue" id="continue" hidden>Fortsetzen</button>
-          <div id="underway" hidden>
-            <div><span id="prepare-title">Schiff wird geladen</span><span id="underwayPercent"></span></div>
-            <progress id="underwayBar" aria-label="Schiffsansicht laden" value="0" max="100"></progress>
-          </div>
-        </div>
-      </section>
-      <footer>
-        <div class="links">
-          <button data-action="backup" data-icon="save">Spielstand</button>
-          <button data-action="map" data-icon="map">Deckplan</button>
-          <button data-action="help" data-icon="keys">Steuerung</button>
-          <button data-action="info" data-icon="book">Geschichte</button>
-        </div>
-        <div class="date">
-          <div><span>Nordatlantik</span>14. April 1912</div>
-          <svg viewBox="-36 -36 72 72" aria-hidden="true" id="rose"></svg>
-        </div>
-      </footer>
-    </main>
-    <section id="hud" hidden>
-      <div class="top">
-        <div class="actions">
-          <button data-action="back" data-icon="back" aria-label="Hauptmenü"></button>
-          <div class="where"><small id="deck"></small><strong id="location"></strong></div>
-        </div>
-        <div class="actions">
-          <button data-icon="sunset" data-action="day" aria-label="Tag, Abend oder Nacht (N)"></button>
-          <button data-icon="volume" data-action="sound" aria-label="Ton ausschalten"></button>
-          <button data-icon="settings" data-action="settings" aria-label="Einstellungen"></button>
-        </div>
-      </div>
-      <button id="minimap" data-action="mini" aria-label="Minikarte · Grundriss öffnen" title="Grundriss öffnen" hidden><canvas width="384" height="384"></canvas></button>
-      <div id="tip"></div>
-      <button id="aboard" data-action="orbit" data-icon="compass" hidden>An Bord</button>
-      <div id="spray"></div>
-      <div id="guide" hidden><span id="bearing">↑</span><div id="range"><strong id="routeName" hidden></strong> <span id="stage"></span></div></div>
-      <button id="meet" data-action="meet" hidden></button>
-      <div id="speech" role="status" aria-atomic="true" hidden>
-        <small id="speaker"></small>
-        <span id="words"></span>
-        <button data-action="follow" id="follow"></button>
-      </div>
-      <div class="bottom">
-        <div class="actions">
-          <button data-action="map" data-icon="map">Deckplan</button
-          ><button data-icon="orbit" data-action="orbit" aria-label="Außenansicht (F)"></button
-          ><button data-icon="keys" data-action="help" aria-label="Steuerung (H)"></button>
-        </div>
-        <div class="actions">
-          <button data-action="prev" data-icon="left" aria-label="Vorige Station"></button
-          ><button data-action="read" id="read" data-icon="book">Rauminfo</button
-          ><button data-action="next" data-icon="right" aria-label="Nächste Station"></button>
-        </div>
-      </div>
-    </section>
-    <section id="photo" aria-label="Fotomodus" hidden></section>
-    <div id="cinema" hidden>
-      <div class="controls">
-        <button data-action="back" data-icon="close" aria-label="Film beenden"></button>
-        <button data-action="pause" data-icon="pause" aria-label="Pause"></button>
-        <input id="scrub" type="range" min="0" max="80" step=".01" value="0" aria-label="Filmposition" />
-        <span id="filmClock" aria-hidden="true"></span>
-        <button data-icon="volume" data-action="sound" aria-label="Ton ausschalten"></button>
-        <button data-icon="camera" data-action="photo" aria-label="Fotomodus (P)"></button>
-        <button data-icon="expand" data-action="full" aria-label="Vollbild"></button>
-      </div>
-    </div>
-    <section id="end" hidden>
-      <div class="epilogue">
-        <p>15. April 1912, 2.20 Uhr</p>
-        <p>Rund 1.500 Menschen verloren ihr Leben.<br />Etwa 700 überlebten in den Booten.</p>
-      </div>
-      <div class="modes">
-        <button class="primary" data-action="movie" data-icon="play">Noch einmal</button
-        ><button data-action="tour" data-icon="compass">Zum Rundgang</button
-        ><button data-action="back" data-icon="back">Hauptmenü</button>
-      </div>
-    </section>
-    <div id="busy">
-      <p>R.M.S. Titanic</p>
-      <span id="percent" aria-hidden="true">0 %</span>
-      <progress id="progress" aria-label="Schiff laden" value="0" max="100"></progress>
-      <div><span id="loadingStage" role="status">Reise wird vorbereitet</span><span id="loadingDetail" aria-hidden="true"></span></div>
-    </div>
-    <dialog aria-labelledby="modalTitle">
-      <div id="inner"></div>
-      <button class="close" autofocus data-action="close" data-icon="close" aria-label="Schließen"></button>
-    </dialog>
-    <div role="status" id="status"></div>
-    <script type="module" src="./src/boarding.ts"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Titanic · 1912</title>
+<meta name="description" content="An Bord der R.M.S. Titanic: frei begehbar vom Bug bis in den Kesselraum. Und die letzte Nacht. Direkt im Browser.">
+<meta name="theme-color" content="#0b1420">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="canonical" href="https://trapanotto.github.io/titanic/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Titanic · 1912">
+<meta property="og:description" content="An Bord der R.M.S. Titanic. Direkt im Browser.">
+<meta property="og:image" content="https://trapanotto.github.io/titanic/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./star.svg">
+<style>
+@font-face{font-family:Title;src:url("./title.woff2") format("woff2");font-display:swap}
+:root{--ink:#f6f0e4;--dim:rgba(246,240,228,.72);--glass:rgba(10,18,28,.62);--line:rgba(246,240,228,.2);--s:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#0b1420;color:var(--ink);font:400 16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+body{background:linear-gradient(#101d33,#53506b 46%,#c98a63 60%,#1a2836 61%,#0a121b)}
+[hidden]{display:none!important}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;opacity:0;transition:opacity .9s}
+canvas#view.on{opacity:1}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+button:focus-visible{outline:2px solid #f3cf8a;outline-offset:3px}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:max(7vh,env(safe-area-inset-top)) 24px calc(6vh + var(--s));transition:opacity .5s;pointer-events:none}
+#menu.off{opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+#menu>*{pointer-events:auto}
+h1{font:500 clamp(54px,14vmin,128px)/1 Title,"Cormorant Garamond",Georgia,serif;letter-spacing:.14em;margin-right:-.14em;text-shadow:0 2px 30px rgba(4,10,20,.45)}
+#menu p{color:var(--dim);letter-spacing:.08em;margin-top:10px;text-shadow:0 1px 10px rgba(4,10,20,.7)}
+.go{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.b{padding:13px 28px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);min-width:178px;transition:background .2s,transform .2s}
+.b.main{background:var(--ink);color:#0d1724;border-color:transparent;font-weight:600}
+@media(hover:hover){.b:hover{background:rgba(40,56,76,.75)}.b.main:hover{background:#fff}}
+.b:active{transform:scale(.97)}
+#bar{position:fixed;left:0;bottom:0;height:3px;width:100%;transform-origin:0 0;transform:scaleX(0);background:#f3cf8a;transition:transform .25s,opacity .5s}
+#fade{position:fixed;inset:0;background:#04070b;opacity:0;pointer-events:none;transition:opacity .5s}
+#hud{position:fixed;inset:0;pointer-events:none}
+#open{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:48px;height:48px;border-radius:50%;pointer-events:auto;display:grid;place-items:center;opacity:.8}
+#open svg{width:24px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+#goal,#place{position:absolute;top:calc(20px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:min(620px,calc(100vw - 136px));text-align:center;text-shadow:0 1px 8px rgba(0,0,0,.85);transition:opacity .6s;opacity:0}
+#place{font:500 30px/1.1 Title,Georgia,serif;letter-spacing:.05em;top:22%;width:max-content}
+#goal{font-weight:600}#goal.on,#place.on{opacity:1}
+#goal i{display:block;font-style:normal;font-weight:400;font-size:14px;color:var(--dim)}
+#mark{position:absolute;left:0;top:0;width:14px;height:14px;margin:-7px;border:2px solid #f3cf8a;border-radius:50%;box-shadow:0 0 8px rgba(0,0,0,.6);opacity:0;transition:opacity .3s}
+#say{position:absolute;left:50%;bottom:calc(112px + var(--s));transform:translateX(-50%);width:max-content;max-width:min(620px,calc(100vw - 40px));text-align:center;font-size:18px;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.9);opacity:0;transition:opacity .3s}
+#say.on{opacity:1}#say b{color:#f3cf8a;font-weight:600}
+#use{position:absolute;left:50%;bottom:calc(36px + var(--s));transform:translateX(-50%);pointer-events:auto;min-width:0;white-space:nowrap}
+#use kbd{font:600 13px system-ui;border:1px solid var(--line);border-radius:5px;padding:1px 7px;margin-right:9px}
+@media(pointer:coarse){#use kbd{display:none}#use{left:auto;right:calc(24px + env(safe-area-inset-right));transform:none;bottom:calc(44px + var(--s))}}
+#stick{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .15s}
+#stick.on{opacity:1}
+#stick:before{content:"";position:absolute;inset:-52px;border:1px solid rgba(255,255,255,.45);border-radius:50%}
+#stick i{position:absolute;inset:-22px;border-radius:50%;background:rgba(255,255,255,.5)}
+#sheet,#choice{position:fixed;inset:0;margin:auto;width:min(420px,calc(100vw - 32px));height:max-content;max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border-radius:22px;border:1px solid var(--line);background:rgba(12,20,31,.93);color:inherit}
+dialog::backdrop{background:rgba(4,8,14,.45)}
+#sheet h2,#choice h2{font:500 26px/1.2 Title,Georgia,serif;letter-spacing:.04em;margin-bottom:14px}
+#sheet fieldset{border:0;padding:0;margin:0 0 16px}
+#sheet legend{color:var(--dim);font-size:14px;margin-bottom:7px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;padding:9px 13px;border-radius:12px;background:rgba(255,255,255,.07);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:#0d1724;font-weight:600}
+.rows{display:grid;gap:8px}.rows .b{width:100%}
+#end{position:fixed;inset:0;display:grid;place-content:center;gap:28px;text-align:center;padding:24px;background:rgba(3,6,10,.72);animation:in 1.6s both}
+#end p{font:500 clamp(22px,4.6vmin,34px)/1.4 Title,Georgia,serif;max-width:22em}
+@keyframes in{from{opacity:0}}
+@media(max-height:430px){#menu{padding-top:5vh;padding-bottom:calc(5vh + var(--s))}#say{bottom:calc(84px + var(--s));font-size:16px}#place{top:26%}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Begehbares Schiffsmodell der Titanic"></canvas>
+<main id="menu">
+  <div><h1>Titanic</h1><p>Nordatlantik · April 1912</p></div>
+  <div class="go"><button class="b main" id="walk">An Bord gehen</button><button class="b" id="night">Die letzte Nacht</button></div>
+</main>
+<div id="hud" hidden>
+  <div id="stick"><i></i></div><div id="mark"></div>
+  <div id="place"></div><div id="goal" role="status"></div><div id="say" aria-live="polite"></div>
+  <button id="use" class="b" hidden></button>
+  <button id="open" aria-label="Menü"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h16M4 16h16"/></svg></button>
+</div>
+<div id="fade"></div><div id="bar"></div>
+<dialog id="sheet" aria-label="Menü"></dialog>
+<dialog id="choice"></dialog>
+<section id="end" hidden></section>
+<noscript><p style="position:fixed;inset:auto 0 0;padding:24px;text-align:center">Bitte JavaScript einschalten, um an Bord zu gehen.</p></noscript>
+<script type="module" src="./src/main.ts"></script>
+</body>
 </html>
