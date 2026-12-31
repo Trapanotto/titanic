@@ -5,6 +5,14 @@ import { AO, BLUR, COPY, DOWN, FINAL, FS_V, UP } from './pipelinefx.ts'
 export interface Grade { lift: [number, number, number]; gain: [number, number, number]; look: [number, number, number, number]; bloom: number; rays: number }
 const NEUTRAL: Grade = { lift: [0, 0, 0], gain: [1, 1, 1], look: [1, 0.1, 0.2, 0.012], bloom: 0.05, rays: 0 }
 const LEVELS = 6
+/** Linear light without alpha in 32 bits, where the GPU can draw into it. */
+export const hdr = (r: T.WebGLRenderer) => r.extensions.has('EXT_color_buffer_float') ? { type: T.UnsignedInt101111Type, format: T.RGBFormat } : { type: T.HalfFloatType }
+
+/** Materials treat this target like the canvas (tone mapping and sRGB inside the shader); no second encoding by the GPU. */
+export function likeCanvas(t: T.WebGLRenderTarget) {
+  t.texture.colorSpace = T.SRGBColorSpace; t.texture.internalFormat = 'RGBA8'
+  ;(t as unknown as { isXRRenderTarget: boolean }).isXRRenderTarget = true
+}
 
 /**
  * Draws the frame.
@@ -48,23 +56,21 @@ export class Pipeline {
     })
     const look = () => ({ lift: new T.Vector3(), gain: new T.Vector3(1, 1, 1), look: new T.Vector4(), seed: 0 }), px = () => new T.Vector2()
     if (q.post) {
-      this.view = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: q.msaa, ...(q.ao ? { depthTexture: new T.DepthTexture(4, 4, T.UnsignedIntType) } : {}) })
-      const half = () => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false })
-      for (let i = 0; i < LEVELS; i++) { this.down.push(half()); if (i < LEVELS - 1) this.up.push(half()) }
+      this.view = new T.WebGLRenderTarget(4, 4, { ...hdr(r), samples: q.msaa, resolveDepthBuffer: q.ao, ...(q.ao ? { depthTexture: new T.DepthTexture(4, 4, T.UnsignedIntType) } : {}) })
+      const inner = (o: T.RenderTargetOptions) => new T.WebGLRenderTarget(4, 4, { ...o, depthBuffer: false })
+      for (let i = 0; i < LEVELS; i++) { this.down.push(inner(hdr(r))); if (i < LEVELS - 1) this.up.push(inner(hdr(r))) }
       this.m.down = shader(DOWN, { tex: null, px: px(), first: 0 })
       this.m.up = shader(UP, { tex: null, px: px(), gain: 1 })
       this.m.up.blending = T.AdditiveBlending
       this.m.final = shader(FINAL, { tex: null, bloom: null, ao: this.blank, amount: 0, useAo: 0, ray: new T.Vector4(), px: px(), toneMappingExposure: 1, ...look() }, { RAYS: 1 })
       if (q.ao) {
-        this.ao = [half(), half()]
+        this.ao = [inner({ type: T.HalfFloatType }), inner({ type: T.HalfFloatType })]
         this.m.ao = shader(AO, { depth: null, px: px(), pr: new T.Vector4(), zz: new T.Vector2(), rad: 0.75 })
         this.m.blur = shader(BLUR, { tex: null, px: px() })
       }
     } else if (q.tier === 1) {
-      this.view = new T.WebGLRenderTarget(4, 4, { samples: 4, colorSpace: T.SRGBColorSpace })
-      // Materials treat this target like the canvas (tone mapping and sRGB inside the shader); no second encoding by the GPU.
-      this.view.texture.internalFormat = 'RGBA8'
-      ;(this.view as unknown as { isXRRenderTarget: boolean }).isXRRenderTarget = true
+      this.view = new T.WebGLRenderTarget(4, 4, { samples: 4, resolveDepthBuffer: false })
+      likeCanvas(this.view)
       this.m.copy = shader(COPY, { tex: null, ...look() })
     }
     // Compact has no final pass: its bit of contrast is part of the tone curve.
@@ -92,7 +98,7 @@ export class Pipeline {
   /** Drop the most expensive remaining effect. Returns false when nothing is left. */
   shed() {
     const q = this.q
-    if (q.ao) { q.ao = false; return true }
+    if (q.ao) { q.ao = this.view!.resolveDepthBuffer = false; return true }
     if (q.mirror) { q.mirror = 0; return true }
     if (this.bloomOn) { this.bloomOn = false; return true }
     if (this.casts?.castShadow) { this.casts.castShadow = false; q.shadow = 0; return true }
@@ -104,6 +110,17 @@ export class Pipeline {
     this.r.setRenderTarget(to)
     this.r.render(this.quad, this.cam)
   }
+  /** Upload everything below o by drawing it once; the next frame covers it. */
+  warm(scene: T.Scene, cam: T.Camera, o: T.Object3D) {
+    const r = this.r, need = r.shadowMap.needsUpdate, culled: T.Object3D[] = []
+    if (this.dirty) this.apply()
+    o.traverse(m => { if (m.frustumCulled) { m.frustumCulled = false; culled.push(m) } })
+    r.shadowMap.needsUpdate = false
+    r.setRenderTarget(this.view); r.render(scene, cam)
+    r.shadowMap.needsUpdate = need
+    for (const m of culled) m.frustumCulled = true
+  }
+
   private p3 = new T.Vector3()
   render(scene: T.Scene, cam: T.PerspectiveCamera) {
     const r = this.r, need = r.shadowMap

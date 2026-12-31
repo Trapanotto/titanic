@@ -4,7 +4,8 @@ import { Materials, shared } from './core/materials.ts'
 import { Physics } from './core/physics.ts'
 import { Player } from './core/player.ts'
 import { Pipeline } from './core/pipeline.ts'
-import { World, type Ctx, type Zone } from './core/world.ts'
+import { ROOM } from './core/plan.ts'
+import { World, type Built, type Ctx, type Zone } from './core/world.ts'
 import { Ui } from './ui/ui.ts'
 import { Sky, type TimeOfDay } from './world/sky.ts'
 import { Sea } from './world/sea.ts'
@@ -25,7 +26,7 @@ type Mode = 'menu' | 'walk' | 'night'
 async function start() {
   const canvas = document.getElementById('view') as HTMLCanvasElement
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }) as WebGL2RenderingContext | null
-  if (!gl) return ui.fail('Dieser Browser unterstützt kein WebGL 2. Bitte einen aktuellen Browser verwenden.')
+  if (!gl) return ui.fail('Dieser Browser unterstützt kein WebGL 2. Bitte einen aktuellen Browser verwenden.', false)
   const wish = params.get('q') ?? store.get('quality') ?? 'auto'
   const tier = (/^[0-3]$/.test(wish) ? +wish : detect(gl)) as Tier
   const q = makeQuality(tier)
@@ -65,6 +66,23 @@ async function start() {
     while (queue.length && performance.now() - t < budget) if (queue[0].next().done) { queue.shift(); done++ }
   }
 
+  // Everything finished goes to the GPU once, one zone per frame behind the menu.
+  let cold: Built[] | null = null, warm = false
+  const warmUp = () => {
+    const z = cold?.shift()
+    if (z) {
+      const seen = [...world.zones.values()].filter(o => o !== z && o.group.visible), was = z.group.visible
+      for (const o of seen) o.group.visible = false
+      z.group.visible = true
+      ctx.sea.visible = ctx.sky.visible = false
+      ctx.pipeline.warm(scene, camera, z.group)
+      ctx.sea.visible = ctx.sky.visible = true
+      z.group.visible = was
+      for (const o of seen) o.group.visible = true
+    }
+    warm = !cold?.length
+  }
+
   // ---- menu view -------------------------------------------------------------
   const menuCam = (cam: T.PerspectiveCamera) => {
     const t = ctx.time * 0.012, tall = innerHeight > innerWidth
@@ -87,22 +105,33 @@ async function start() {
     if (entering) return
     entering = true
     ctx.sound.unlock()
-    await interiors
+    ui.progress(0.05)
+    // Everything that comes over the network arrives before the picture goes dark.
+    try {
+      if (m === 'walk') crowd ??= (await Promise.all([import('./world/crowd.ts'), interiors]))[0]
+      else await Promise.all([nightModule, interiors])
+    } catch (e) {
+      console.warn(e)
+      entering = false
+      return ui.fail('Laden fehlgeschlagen. Bitte die Verbindung prüfen und neu laden.')
+    }
     if (!world.allReady || queue.length) {
       ui.progress(0.02)
-      while (queue.length) { work(28); ui.progress(done / total); await new Promise(r => setTimeout(r)) }
+      while (queue.length && !lost) { work(28); ui.progress(done / total); await new Promise(r => setTimeout(r)) }
     }
     await compiled
+    while (!warm) { warmUp(); await new Promise(r => setTimeout(r)) }
     ui.progress(null)
+    if (lost) return
     await ui.fade(true, 0.35)
+    if (lost) return
     ui.showMenu(false)
     world.only = null; player.camera = null; mode = m; lastPlace = ''; ctx.sound.auto = m === 'walk'
     if (m === 'walk') {
       ctx.sky.set((params.get('time') as TimeOfDay) || 'day')
       player.place(world.spot(params.get('spot') ?? 'boat'))
       world.cull(player.pos, ctx)
-      crowd ??= await import('./world/crowd.ts')
-      crowd.populate(ctx)
+      crowd!.populate(ctx)
       player.freeze(false)
       if (!store.get('seen')) {
         store.set('seen', '1')
@@ -120,13 +149,15 @@ async function start() {
 
   // ---- the sheet -------------------------------------------------------------
   const pauseSheet = () => {
-    if (mode === 'menu' || entering || (player.frozen && !night?.active)) return
+    if (ui.modal || mode === 'menu' || entering || (player.frozen && !night?.active)) return
     const was = player.frozen
+    // Journeys start once the sheet has closed, so that the player stays frozen on the way.
+    let go: (() => void) | null = null
     player.freeze(true); running = false; ctx.sound.pause(true)
     const groups = []
     if (mode === 'walk') {
       groups.push(
-        { legend: 'Ort', options: PLACES.map(([value, label]) => ({ value, label })), pick: (v: string) => { ui.closeSheet(); void travel(ctx, v) } },
+        { legend: 'Ort', options: PLACES.map(([value, label]) => ({ value, label })), pick: (v: string) => { go = () => void travel(ctx, v).then(() => player.lock()); ui.closeSheet() } },
         { legend: 'Tageszeit', value: ctx.sky.time, options: [{ value: 'day', label: 'Tag' }, { value: 'dusk', label: 'Abend' }, { value: 'night', label: 'Nacht' }], pick: (v: string) => ctx.sky.set(v as TimeOfDay) },
       )
     }
@@ -134,11 +165,16 @@ async function start() {
       { legend: 'Ton', value: ctx.sound.muted ? '0' : '1', options: [{ value: '1', label: 'An' }, { value: '0', label: 'Aus' }], pick: (v: string) => { ctx.sound.mute(v === '0'); store.set('mute', v === '0' ? '1' : '0') } },
       {
         legend: 'Grafik (lädt neu)', value: wish, options: [['auto', 'Auto'], ['0', 'Kompakt'], ['1', 'Mittel'], ['2', 'Hoch'], ['3', 'Ultra']].map(([value, label]) => ({ value, label })),
-        pick: (v: string) => { store.set('quality', v); location.replace(location.pathname) },
+        pick: (v: string) => {
+          if (v === wish) return
+          store.set('quality', v)
+          location.replace(location.pathname + (store.get('quality') === v ? '' : '?q=' + v))
+        },
       },
     )
-    ui.sheet('Pause', groups, [{ label: 'Weiter', main: true, on: () => {} }, { label: 'Von Bord gehen', on: () => { void ui.fade(true, 0.3).then(() => { toMenu(); return ui.fade(false) }) } }], () => {
-      running = true; ctx.sound.pause(false); gov.pause()
+    ui.sheet('Pause', groups, [{ label: 'Weiter', main: true, on: () => {} }, { label: 'Von Bord gehen', on: () => { go = () => void ui.fade(true, 0.3).then(() => { toMenu(); return ui.fade(false) }) } }], () => {
+      running = !lost; ctx.sound.pause(lost); gov.pause()
+      if (go) return go()
       if (mode !== 'menu') { player.freeze(was); if (!was) player.lock() }
     })
   }
@@ -154,7 +190,15 @@ async function start() {
 
   // ---- frame -----------------------------------------------------------------
   let lost = false
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true })
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault(); lost = true; running = false; ctx.sound.pause(true)
+    // Usually the browser restores the context at once.
+    setTimeout(() => {
+      night?.stop(); ui.closeSheet(); player.freeze(true); mode = 'menu'
+      ui.showMenu(true); void ui.fade(false, 0.2)
+      ui.fail('Die Grafik wurde unterbrochen. Bitte neu laden.')
+    }, 2000)
+  })
   canvas.addEventListener('webglcontextrestored', () => location.reload())
   document.addEventListener('visibilitychange', () => { last = 0; gov.pause(); ctx.sound.pause(document.hidden || !running) })
 
@@ -166,6 +210,7 @@ async function start() {
     if (queue.length && !entering) work(mode === 'menu' ? 7 : 4)
     if (!running) return
     const dt = Math.min(ms / 1000, 0.05)
+    ui.tick(dt)
     ctx.time += dt; shared.uTime.value = ctx.time
     player.update(dt)
     night?.active && night.update(dt, ctx)
@@ -178,11 +223,12 @@ async function start() {
     if (mode !== 'menu' && !entering) {
       target = player.frozen ? null : world.pick(player.pos, player.dir.x, player.dir.z)
       ui.use(target ? (typeof target.label === 'string' ? target.label : target.label()) : null)
-      const place = world.current !== 'deck' ? world.zones.get(world.current)!.zone.label : player.pos.x > 66.7 ? 'Vorschiff' : player.pos.y < 17.5 ? 'Promenadendeck' : 'Bootsdeck'
+      const place = world.current === 'lounge' && player.pos.x > ROOM.lounge[1] ? 'A-Deck' : world.current !== 'deck' ? world.zones.get(world.current)!.zone.label : player.pos.x > 66.7 ? 'Vorschiff' : player.pos.y < 17.5 ? 'Promenadendeck' : 'Bootsdeck'
       if (place !== lastPlace) { if (mode === 'walk') ui.place(place); lastPlace = place }
     }
+    if (!warm && cold && !entering) warmUp()
     ctx.pipeline.render(scene, camera)
-    if (!queue.length && gov.frame(ms)) ctx.pipeline.resize(gov.scale)
+    if (warm && gov.frame(ms)) ctx.pipeline.resize(gov.scale)
   }
 
   toMenu()
@@ -197,15 +243,21 @@ async function start() {
   // ---- the rest arrives while the menu is on screen ----------------------------
   const nightModule = import('./play/night.ts')
   let compiled: Promise<unknown> = Promise.resolve()
-  const interiors = import('./world/index.ts').then(({ rooms }) => {
+  const interiors = import('./world/index.ts').then(async ({ rooms }) => {
+    await mats.prepare().catch(() => {})
     for (const z of rooms as Zone[]) queue.push(world.build(z, ctx))
     total = queue.length + done
     // Shaders are shared between rooms, so compiling the finished ship avoids hitches at doors.
-    queue.push((function* () { compiled = renderer.compileAsync(world.ship, camera, scene).catch(() => {}) })())
+    queue.push((function* () { compiled = renderer.compileAsync(scene, camera).catch(() => {}).then(() => { cold = [...world.zones.values()] }) })())
     total++
   })
+  // A failure is reported when somebody wants to go aboard.
+  interiors.catch(() => {}); nightModule.catch(() => {})
   // Development handle for tests and screenshots.
-  ;(window as unknown as { titanic: unknown }).titanic = { ctx, enter, toMenu, gov, get mode() { return mode }, get ready() { return !queue.length && world.allReady }, get night() { return night } }
+  ;(window as unknown as { titanic: unknown }).titanic = { ctx, enter, toMenu, gov, get mode() { return mode }, get ready() { return warm }, get night() { return night } }
   if (params.has('spot') || params.has('play')) void enter(params.get('play') === 'night' ? 'night' : 'walk')
+  // Clicked before this script had arrived (see index.html).
+  const early = (window as unknown as { early?: 'walk' | 'night' }).early
+  if (early) void enter(early)
 }
-start().catch(e => { console.error(e); ui.fail('Das Schiff konnte nicht geladen werden. Bitte die Seite neu laden.') })
+start().catch(e => { console.error(e); ui.fail('Das Schiff konnte nicht geladen werden. Bitte neu laden.') })

@@ -52,7 +52,7 @@ export class Sea {
     this.mesh.name = 'sea'
     ctx.scene.add(this.mesh)
     if (q.mirror) {
-      this.mirror = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: q.tier > 2 ? 4 : 0 })
+      this.mirror = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: q.tier > 2 ? 4 : 0, resolveDepthBuffer: false })
       u.uMirror.value = this.mirror.texture
       ctx.pipeline.before.push(() => this.reflect())
     }

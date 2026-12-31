@@ -306,7 +306,7 @@ function halo(r: number, color: number, k: number) {
 }
 
 export const radio: Zone = {
-  id: 'radio', label: 'Funkraum', bounds: [ROOM.radio], margin: 12,
+  id: 'radio', label: 'Funkraum', bounds: [ROOM.radio], margin: 12, seen: (p, from) => from === 'deck' && p.y > 17.5 && p.z < 0,
   *build(b, ctx) {
     const seg = b.seg(11, 7)
     faces = new Faces(b, 512, {

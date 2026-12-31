@@ -61,7 +61,7 @@ const BEAD: Prof = [[0, 0, 0.6], [0.012, 0.016, 1.15], [0.026, 0, 0.6]]
 const line = (b: Builder, x0: number, x1: number, y: number, p: Prof, tint: number, z = 0) => b.at(0, y, z, () => mould(b, [[x0, 0], [x1, 0]], p, tint, false))
 
 export const lounge: Zone = {
-  id: 'lounge', label: 'Salon', bounds: [ROOM.lounge, ROOM.passage], margin: 12,
+  id: 'lounge', label: 'Salon', bounds: [ROOM.lounge, ROOM.passage], margin: 12, noShadow: true, seen: (_, from) => from === 'stair',
   *build(b, ctx) {
     const t = b.q.tier, an = [8, 10, 14, 24][t]
     b.cutDefault = [1.8, 1.3, 0.9, 0.65][t]
@@ -394,7 +394,7 @@ export const lounge: Zone = {
     b.spot('loungeGirl', 7.66, Y, 0.5, Math.PI)
 
     // ---- shade and daylight ------------------------------------------------------------------------
-    finish(b, (x, y, z, _nx, ny, nz, o) => {
+    yield* finish(b, (x, y, z, _nx, ny, nz, o) => {
       const h = y - Y, a = Math.abs(z)
       if (x > RX1) {
         const e = Math.min(z + 7.08, -5.02 - z)
@@ -523,7 +523,7 @@ const GLYPH: Record<string, P2[]> = {
 function passage(b: Builder) {
   const x0 = RX1 + 0.15, x1 = ROOM.passage[1] - 0.15, z0 = -7.08, z1 = -5.02, h = 2.6, xs = [23.35, 25.6, 27.85], t = b.q.tier, w = x1 - x0
   b.at(0, Y, 0, () => {
-    b.use('furn/oak', 0xa08068).face([x0 - 0.1, 0.001, z1], [w + 0.25, 0, 0], [0, 0, z0 - z1], undefined, true)
+    b.use('furn/oak', 0xa08068).face([x0 - 0.1, 0.001, z1], [w + 0.36, 0, 0], [0, 0, z0 - z1], undefined, true)
     b.use('furn/damask', 0xb04a48).face([x0 - 0.3, 0.013, -5.55], [w + 0.45, 0, 0], [0, 0, -1.0], 0.8)
     for (const [z, d, c] of [[-5.5, 0.03, 0x2a1a18], [-5.53, 0.02, 0xc0a060], [-6.55, 0.02, 0xc0a060], [-6.57, 0.03, 0x2a1a18]]) b.tint(c).face([x0 - 0.3, 0.014, z], [w + 0.45, 0, 0], [0, 0, -d])
     b.use('paint', WHITE).face([x0, h, z0], [w, 0, 0], [0, 0, z1 - z0])
@@ -557,7 +557,7 @@ function passage(b: Builder) {
       const f = (z: number) => z * s, r = (a: number, e: number, y0: number, y1: number) => b.face([Math.min(f(a), f(e)), y0, 0], [Math.abs(e - a), 0, 0], [0, y1 - y0, 0])
       b.use('paint', WHITE); r(z0, -6.7, 0, h); r(-5.4, z1, 0, h); r(-6.7, -5.4, 2.2, h)
       const m = f(-6.05)
-      mould(b, [[m + 0.65, 0], [m + 0.65, 2.2], [m - 0.65, 2.2], [m - 0.65, 0]], [[-0.1, 0, 0.6], [-0.085, 0.045, 1.05], [-0.02, 0.045, 1], [0, 0.03, 0.9], [0, -0.16, 0.8]], WHITE, false)
+      mould(b, [[m + 0.65, 0], [m + 0.65, 2.2], [m - 0.65, 2.2], [m - 0.65, 0]], [[-0.1, 0, 0.6], [-0.085, 0.045, 1.05], [-0.02, 0.045, 1], [0, 0.03, 0.9], [0, s > 0 ? -0.26 : -0.16, 0.8]], WHITE, false)
     }, s > 0 ? -HP : HP)
     for (const x of [22.4, 25.6, 28.8]) { bowl(b, x, h, -6.05, 0.13); b.lamp(x, h - 0.4, -6.05, 0.56, 0xffdfb8, 4.2) }
     for (const x of [24.47, 26.73]) b.at(x, h, -6.05, () => { b.use('paint'); panel(b, -0.7, 0.7, -0.8, 0.8, WHITE, 0.05, 0.02) }, 0, HP)

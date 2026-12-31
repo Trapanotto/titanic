@@ -64,7 +64,7 @@ vec4 ship(vec3 P,vec3 R,float soft){
   B=min(texture2D(uHull,vec2((x+140.)/280.,.5)).g*16.,13.8); t=(P.z*s-B)/(-R.z*s); if(t<0.) return vec4(0.);
   x=P.x+R.x*t; float y=P.y+R.y*t, b=.6+soft*t;
   float top=mix(12.,20.6,smoothstep(-72.,-64.,x)*(1.-smoothstep(69.,73.,x))); top+=2.2*smoothstep(90.,134.,x);
-  float a=(1.-smoothstep(top-b,top+b,y))*smoothstep(-137.,-133.,x)*(1.-smoothstep(131.,135.,x));
+  float a=(1.-smoothstep(top-b,top+b,y))*smoothstep(-10.5-b,-10.5+b,y)*smoothstep(-137.,-133.,x)*(1.-smoothstep(131.,135.,x));
   float sun=max(0.,uSun.z*s)*1.; vec3 lit=uSunCol*sun+uAmb*.6+uFlash*.3;
   vec3 c=mix(vec3(.018,.019,.022),vec3(.78,.76,.7),smoothstep(12.-b*.4,12.4+b*.4,y))*lit;
   // Rows of portholes and windows, blurred into bands with distance.

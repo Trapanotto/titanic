@@ -26,7 +26,7 @@ if (!base) {
 const mac = process.platform === 'darwin'
 const browser = await chromium.launch({ args: mac ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 
-async function open(query, options = {}) {
+async function open(query, options = {}, before) {
   const c = await browser.newContext({ viewport: { width: 960, height: 540 }, ...options }), page = await c.newPage(), problems = []
   let bytes = 0
   const cdp = await c.newCDPSession(page)
@@ -35,6 +35,7 @@ async function open(query, options = {}) {
   page.on('pageerror', e => problems.push(e.message))
   page.on('console', m => m.type() === 'error' && problems.push(m.text()))
   page.on('response', r => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`))
+  await before?.(page)
   await page.goto(base + query)
   return { page, problems, bytes: () => bytes, close: () => c.close() }
 }
@@ -81,6 +82,55 @@ const checks = {
       assert.ok(moved > 1, `${p}: free to walk (${moved})`)
       await s.page.waitForTimeout(150)
     }
+    assert.deepEqual(s.problems, [])
+    await s.close()
+  },
+  async 'a failed download leaves a menu with a message'() {
+    for (const [chunk, button] of [['crowd', '#walk'], ['night', '#night']]) {
+      const s = await open('?q=0', {}, p => p.route(new RegExp(`/${chunk}-[^/]*\\.js`), r => r.abort()))
+      await ready(s.page, 'menu')
+      await s.page.click(button)
+      await s.page.waitForFunction(() => /Laden fehlgeschlagen/.test(document.querySelector('#menu p').textContent))
+      await s.page.waitForTimeout(600)
+      assert.deepEqual(await s.page.evaluate(() => [window.titanic.mode, document.getElementById('menu').className, getComputedStyle(document.getElementById('fade')).opacity, getComputedStyle(document.getElementById('bar')).opacity]), ['menu', '', '0', '0'], chunk)
+      await s.page.unrouteAll()
+      await Promise.all([s.page.waitForEvent('load'), s.page.click('#menu .go button')])
+      await ready(s.page, 'menu')
+      await s.page.click(button)
+      await ready(s.page, button.slice(1))
+      await s.close()
+    }
+  },
+  async 'graphics lost while boarding end in the menu, not in the dark'() {
+    const s = await open('?q=0', {}, p => p.route(/\/crowd-[^/]*\.js/, async r => { await new Promise(f => setTimeout(f, 3000)); await r.continue() }))
+    await ready(s.page, 'menu')
+    await s.page.click('#walk')
+    await s.page.evaluate(() => window.titanic.ctx.renderer.getContext().getExtension('WEBGL_lose_context').loseContext())
+    await s.page.waitForTimeout(4500)
+    assert.deepEqual(await s.page.evaluate(() => [window.titanic.mode, document.querySelector('#menu .go').textContent, getComputedStyle(document.getElementById('fade')).opacity]), ['menu', 'Neu laden', '0'])
+    await s.close()
+  },
+  async 'an early click counts, and a place chosen in the pause sheet is reached'() {
+    const s = await open('?q=0', {}, async p => {
+      await p.route(/\/index-[^/]*\.js/, async r => { await new Promise(f => setTimeout(f, 800)); await r.continue() })
+      await p.addInitScript(() => { const i = setInterval(() => { const b = document.getElementById('walk'); if (b?.onclick) { clearInterval(i); window.wasEarly = !window.titanic; b.click() } }, 5) })
+    })
+    await ready(s.page, 'walk')
+    assert.ok(await s.page.evaluate(() => window.wasEarly))
+    await s.page.waitForFunction(() => !window.titanic.ctx.player.frozen)
+    await s.page.waitForTimeout(1000)
+    const state = () => s.page.evaluate(() => [window.titanic.ctx.player.frozen, !!document.querySelector('dialog[open]')])
+    for (const key of ['Escape', 'KeyM']) {
+      await s.page.keyboard.press(key); assert.deepEqual(await state(), [true, true], `${key} opens`)
+      await s.page.keyboard.press(key); await s.page.waitForTimeout(100); assert.deepEqual(await state(), [false, false], `${key} closes`)
+    }
+    await s.page.keyboard.press('Escape')
+    await s.page.click('#sheet .seg button:text-is("Freitreppe")')
+    await s.page.waitForTimeout(120)
+    await s.page.keyboard.press('KeyM')
+    assert.deepEqual(await state(), [true, false], 'nothing interrupts the journey')
+    await s.page.waitForFunction(() => window.titanic.ctx.world.current === 'stair' && !window.titanic.ctx.player.frozen)
+    assert.deepEqual(await state(), [false, false])
     assert.deepEqual(s.problems, [])
     await s.close()
   },

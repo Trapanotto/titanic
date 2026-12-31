@@ -117,11 +117,12 @@ function lifts(b: Builder, H: number) {
 }
 
 /** Daylight that falls through the dome and the vestibule doors, per vertex, shaded by the gallery slab. */
-function daylight(b: Builder) {
+function* daylight(b: Builder): Generator<void> {
   const S: [number, number][] = []
   for (const [r, n] of [[0.3, 3], [0.8, 6]]) for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2 + r; S.push([DOME.x + cos(a) * r * DOME.rx, sin(a) * r * DOME.rz]) }
   const gain = b.q.tier ? 4 : 2, base = b.q.tier ? 0.3 : 0.16, area = PI * DOME.rx * DOME.rz / S.length, y = C + 0.6
   for (const k of b['buckets'].values()) for (let i = 0; i < k.n; i++) {
+    if (i % 2048 === 2047) yield
     const px = k.pos[i * 3], py = k.pos[i * 3 + 1], pz = k.pos[i * 3 + 2], nx = k.nor[i * 4] / 127, ny = k.nor[i * 4 + 1] / 127, nz = k.nor[i * 4 + 2] / 127
     let e = 0
     for (const [sx, sz] of S) {
@@ -150,7 +151,7 @@ const TINT: Record<string, [T.Color, T.Color, number]> = {
 }
 
 export const stair: Zone = {
-  id: 'stair', label: 'Große Freitreppe', bounds: [[30, 43, A, C, -7.2, 7.2]], margin: 12,
+  id: 'stair', label: 'Große Freitreppe', bounds: [[30, 43, A, C, -7.2, 7.2]], margin: 27, seen: (p, from) => (from === 'lounge' && p.z < -4.6 + Math.max(0, 21.2 - p.x) * 0.27) || (from === 'radio' && p.z < -6) || (from === 'deck' && p.x > 18 && p.x < 55 && (p.y > 17.5 || (p.x > 36 && p.x < 46))),
   *build(b: Builder, ctx: Ctx) {
     const t = b.q.tier, cf = [1.2, 0.85, 0.6, 0.45][t]
     const mir = (fn: (m: number) => void) => { for (const m of [1, -1]) b.at(0, 0, 0, () => fn(m), 0, 0, 0, [1, 1, m]) }
@@ -363,7 +364,7 @@ export const stair: Zone = {
       put(chair, 35.55, A, m * 3.08, PI / 2, 0.8, 0.72)
       b.at(36.1, A, m * 5.35, () => rug(b, 1.75, 4.4), PI / 2)
       put(m > 0 ? chairR : sofaR, m > 0 ? 38.6 : 37.4, G, m * 6.62, ry, m > 0 ? 0.8 : 1.75, 0.72); put(chairR, m > 0 ? 34.3 : 34.7, G, m * 6.6, ry, 0.8, 0.72); if (m < 0) put(tb, 35.75, G, m * 6.62, 0, 0.6, 0.6, 0.7)
-      pot(m > 0 ? 1 : 2, 39.4, G, m * 6.3, 1); pot(m > 0 ? 2 : 1, 30.6, G, m * 6.3, 1.05); pot(m > 0 ? 1 : 0, 42.45, G, m * 6.3, 1)
+      pot(m > 0 ? 1 : 2, 39.4, G, m * 5.95, 0.8); pot(m > 0 ? 2 : 1, 30.6, G, m * 5.95, 0.8); pot(m > 0 ? 1 : 0, 42.45, G, m * 5.95, 0.8)
       b.at(35.2, G, m * 5.55, () => rug(b, 1.8, 4.6), PI / 2)
       yield
     }
@@ -401,14 +402,14 @@ export const stair: Zone = {
         busy = true
         const { player, ui, sound } = ctx
         player.freeze(true)
-        void ui.choose('Aufzug', ['Speisesaal', 'Kesselraum']).then(async i => {
-          if (i < 0) { player.freeze(false); player.lock(); return }
+        void ui.choose('Aufzug', ['Speisesaal', 'Kesselraum', 'Zurück']).then(async i => {
+          if (i < 0 || i > 1) { player.freeze(false); player.lock(); return }
           sound.play('lift')
           await travel(ctx, i ? 'boiler' : 'dining')
         }).finally(() => { busy = false })
       },
     })
-    daylight(b)
+    yield* daylight(b)
     last = -1
   },
   update(_dt, ctx, b) {

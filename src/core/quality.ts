@@ -63,6 +63,14 @@ export class Governor {
   private good = 0
   private bad = 0
   private skip = 30
+  /** Scale and frame time when the current descent began. */
+  private top = 0
+  private was = 0
+  /** Frame time of a cap that no resolution can beat. */
+  private held = 0
+  /** Scale before the last climb, until it has proved itself, and the good windows before the next one. */
+  private prev = 0
+  private wait = 12
   private min: number
   private shed: () => void
   constructor(min: number, shed: () => void) { this.min = min; this.shed = shed }
@@ -76,18 +84,33 @@ export class Governor {
     if (++this.n < 24) return false
     const avg = this.acc / this.n
     this.acc = this.n = 0
+    if (this.held) {
+      if (avg > this.held * 0.8 && avg < this.held * 1.15) return false
+      this.held = 0
+    }
     if (avg > 21) {
       this.good = 0
+      if (this.prev) {
+        // The climb failed: back at once, and longer until the next attempt.
+        this.scale = this.prev; this.prev = 0; this.wait = Math.min(200, this.wait * 3); this.skip = 6
+        return true
+      }
       if (this.scale > this.min + 0.01) {
+        if (!this.top) { this.top = this.scale; this.was = avg }
         this.scale = Math.max(this.min, this.scale * Math.max(0.72, Math.sqrt(17 / avg)))
         this.skip = 6
         return true
       }
+      // Steady 30 Hz at every resolution: a cap (battery saver) or the processor, not the pixels.
+      if (this.top && Math.abs(avg - 33.3) < 1 && Math.abs(this.was - 33.3) < 1) { this.scale = this.top; this.top = 0; this.held = avg; return true }
       if (avg > 26 && ++this.bad >= 3) { this.bad = 0; this.skip = 40; this.shed() }
-    } else if (avg < 17.6) {
-      this.bad = 0
+    } else if (avg < 17.6 || Math.abs(avg - 20) < 0.4) {
+      // Full speed, at 60 Hz and more or on a 50 Hz screen.
+      this.bad = this.top = 0
+      // Three good windows prove a climb.
+      if (++this.good > 2 && this.prev) { this.prev = 0; this.wait = 12 }
       // Climb slowly: a jump back up that fails costs more than a slightly softer picture.
-      if (this.scale < 1 && ++this.good >= 12) { this.good = 0; this.scale = Math.min(1, this.scale * 1.12); return true }
+      if (this.scale < 1 && this.good >= this.wait) { this.good = 0; this.prev = this.scale; this.scale = Math.min(1, this.scale * 1.12); return true }
     }
     return false
   }

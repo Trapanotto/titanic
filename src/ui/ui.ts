@@ -3,7 +3,7 @@ export interface Group { legend: string; options: { label: string; value: string
 
 /** The whole interface: one line of text, one action, one sheet. */
 export class Ui {
-  private sayTimer = 0
+  private sayLeft = 0
   private placeTimer = 0
   private useLabel = ''
   private sayDone: (() => void) | null = null
@@ -12,10 +12,9 @@ export class Ui {
 
   constructor() {
     $('use').addEventListener('click', () => this.onUse())
-    for (const id of ['sheet', 'choice']) {
-      const d = $<HTMLDialogElement>(id)
-      d.addEventListener('click', e => { if (e.target === d) d.close() })
-    }
+    // A click beside the sheet closes it; a decision wants an answer.
+    const d = $<HTMLDialogElement>('sheet')
+    d.addEventListener('click', e => { if (e.target === d) d.close() })
   }
   /** Current objective, stays visible. `sub` is a small second line (e.g. ship's time). */
   goal(text: string | null, sub = '') {
@@ -25,17 +24,17 @@ export class Ui {
   }
   /** Subtitle. Resolves when it disappears. */
   say(who: string, text: string, seconds = Math.max(2.6, text.length * 0.062)) {
-    clearTimeout(this.sayTimer); this.sayDone?.()
+    this.sayDone?.()
     const s = $('say')
     s.textContent = ''
     if (who) { const b = document.createElement('b'); b.textContent = who + '  '; s.append(b) }
     s.append(text); s.classList.add('on')
-    return new Promise<void>(done => {
-      this.sayDone = () => { this.sayDone = null; done() }
-      this.sayTimer = window.setTimeout(() => { s.classList.remove('on'); this.sayDone?.() }, seconds * 1000)
-    })
+    this.sayLeft = seconds
+    return new Promise<void>(done => { this.sayDone = () => { this.sayDone = null; done() } })
   }
-  hush() { clearTimeout(this.sayTimer); $('say').classList.remove('on'); this.sayDone?.() }
+  /** Subtitles run on game time, a pause keeps them. */
+  tick(dt: number) { if (this.sayLeft > 0 && (this.sayLeft -= dt) <= 0) this.hush() }
+  hush() { this.sayLeft = 0; $('say').classList.remove('on'); this.sayDone?.() }
   /** Name of a place, fades by itself. */
   place(name: string) {
     const p = $('place')
@@ -125,10 +124,17 @@ export class Ui {
   }
   showMenu(on: boolean) { $('menu').classList.toggle('off', !on); $('hud').hidden = on; $('end').hidden = true }
   hud(on: boolean) { $('hud').style.opacity = on ? '1' : '0' }
-  fail(text: string) {
+  /** Message in the menu; `again` offers to reload the page. */
+  fail(text: string, again = true) {
+    this.progress(null)
     $('view').classList.remove('on')
     const p = document.querySelector('#menu p')!
     p.textContent = text
-    document.querySelector<HTMLElement>('.go')!.hidden = true
+    const go = document.querySelector<HTMLElement>('#menu .go')!, b = document.createElement('button')
+    b.className = 'b main'; b.textContent = 'Neu laden'; b.onclick = () => location.reload()
+    go.textContent = ''; if (again) go.append(b)
+    // The click that failed may have captured the mouse, or be about to.
+    const free = () => { if (document.pointerLockElement) document.exitPointerLock() }
+    free(); document.addEventListener('pointerlockchange', free)
   }
 }

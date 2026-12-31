@@ -151,7 +151,7 @@ export function contact(b: Builder, x: number, z: number, rx: number, rz: number
 
 export interface Shade { ao: number; sky: number }
 /** Last pass over the finished room: ambient occlusion, daylight share and shadow alpha per vertex. */
-export function finish(b: Builder, fn: (x: number, y: number, z: number, nx: number, ny: number, nz: number, out: Shade) => void) {
+export function* finish(b: Builder, fn: (x: number, y: number, z: number, nx: number, ny: number, nz: number, out: Shade) => void): Generator<void> {
   type Raw = { mat: string; n: number; pos: Float32Array; nor: Int8Array; col: Uint8Array; sky: Uint8Array }
   const o: Shade = { ao: 1, sky: 0 }
   for (const k of (b as unknown as { buckets: Map<string, Raw> }).buckets.values()) {
@@ -159,10 +159,12 @@ export function finish(b: Builder, fn: (x: number, y: number, z: number, nx: num
     const kind = b.mats.recipe(k.mat).kind
     if (kind === 'glow' || kind === 'lit') continue
     for (let i = 0; i < k.n; i++) {
+      if (i % 4096 === 4095) yield
       fn(k.pos[i * 3], k.pos[i * 3 + 1], k.pos[i * 3 + 2], k.nor[i * 4] / 127, k.nor[i * 4 + 1] / 127, k.nor[i * 4 + 2] / 127, o)
       for (let c = 0; c < 3; c++) k.col[i * 4 + c] *= o.ao
       k.sky[i] = o.sky * 255
     }
+    yield
   }
 }
 

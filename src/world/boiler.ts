@@ -285,7 +285,7 @@ function gear(b: Builder, seg: number) {
 }
 
 export const boiler: Zone = {
-  id: 'boiler', label: 'Kesselraum 6', bounds: [ROOM.boiler], margin: 0, enclosed: true,
+  id: 'boiler', label: 'Kesselraum 6', bounds: [ROOM.boiler], margin: 0, enclosed: true, noShadow: true,
   *build(b, ctx) {
     const seg = b.seg(9, 6)
     faces = new Faces(b, 256, {

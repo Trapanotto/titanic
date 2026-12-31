@@ -72,6 +72,7 @@ export class Materials {
   private baked = new Map<string, [T.Texture, T.Texture]>()
   private renderer: T.WebGLRenderer
   private q: Quality
+  private painters = new Map<string, T.ShaderMaterial>()
   private white: [T.Texture, T.Texture] | null = null
   constructor(renderer: T.WebGLRenderer, q: Quality) { this.renderer = renderer; this.q = q }
 
@@ -84,21 +85,38 @@ export class Materials {
   /** Metres covered by one tile; the kit divides its metric UVs by this. */
   meters(name: string) { return this.recipe(name).meters ?? 1 }
 
+  private size(r: Recipe) { return r.glsl ? Math.max(64, Math.round(this.q.tex * (r.size ?? 1))) : 4 }
+  private painter(r: Recipe) {
+    const body = r.glsl ?? 'void surf(vec2 p,out vec3 c,out float h,out float r,out float m){c=vec3(1.);h=0.;r=1.;m=1.;}'
+    return new T.ShaderMaterial({
+      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+      fragmentShader: HEAD.replace('precision highp float;', '') + body + TAIL.replace('ALPHA', r.cutout ? 'm' : '1.').replace('CUT', r.cutout ? '0.' : 'm'),
+      uniforms: { px: { value: 1 / this.size(r) }, bump: { value: r.bump ?? 1 }, mode: { value: 0 } },
+      depthTest: false, depthWrite: false, toneMapped: false,
+    })
+  }
+  /** Let the driver compile the painters of all registered recipes side by side. */
+  async prepare() {
+    const s = new T.Scene(), g = new T.PlaneGeometry(2, 2), rt = new T.WebGLRenderTarget(1, 1, { depthBuffer: false }), keep = this.renderer.getRenderTarget()
+    for (const [name, r] of recipes) if (r.glsl && !this.baked.has(name)) { const m = this.painter(r); this.painters.set(name, m); s.add(new T.Mesh(g, m)) }
+    // A texture must be bound as target: programs for the canvas differ.
+    this.renderer.setRenderTarget(rt)
+    const done = this.renderer.compileAsync(s, new T.Camera())
+    this.renderer.setRenderTarget(keep)
+    await done
+    rt.dispose(); g.dispose()
+  }
+
   private bake(name: string, r: Recipe): [T.Texture, T.Texture] {
     const old = this.baked.get(name)
     if (old) return old
-    const size = r.glsl ? Math.max(64, Math.round(this.q.tex * (r.size ?? 1))) : 4
+    const size = this.size(r)
     const make = () => new T.WebGLRenderTarget(size, size, {
       depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter,
       wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: Math.min(this.q.aniso, this.renderer.capabilities.getMaxAnisotropy()),
     })
-    const body = r.glsl ?? 'void surf(vec2 p,out vec3 c,out float h,out float r,out float m){c=vec3(1.);h=0.;r=1.;m=1.;}'
-    const mat = new T.ShaderMaterial({
-      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: HEAD.replace('precision highp float;', '') + body + TAIL.replace('ALPHA', r.cutout ? 'm' : '1.').replace('CUT', r.cutout ? '0.' : 'm'),
-      uniforms: { px: { value: 1 / size }, bump: { value: r.bump ?? 1 }, mode: { value: 0 } },
-      depthTest: false, depthWrite: false, toneMapped: false,
-    })
+    const mat = this.painters.get(name) ?? this.painter(r)
+    this.painters.delete(name)
     const quad = new T.Mesh(new T.PlaneGeometry(2, 2), mat)
     quad.frustumCulled = false
     const cam = new T.Camera(), prev = this.renderer.getRenderTarget(), shadows = this.renderer.shadowMap.autoUpdate

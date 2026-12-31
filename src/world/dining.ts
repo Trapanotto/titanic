@@ -66,7 +66,7 @@ const SEATS: Record<string, Seat[]> = {
 }
 
 export const dining: Zone = {
-  id: 'dining', label: 'Speisesaal', bounds: [ROOM.dining], margin: 0, enclosed: true,
+  id: 'dining', label: 'Speisesaal', bounds: [ROOM.dining], margin: 0, enclosed: true, noShadow: true,
   *build(b, ctx) {
     const t = b.q.tier, an = [6, 8, 12, 16][t]
     b.cutDefault = [1.9, 1.4, 1.0, 0.75][t]
@@ -240,7 +240,7 @@ export const dining: Zone = {
     b.spot('dining', 12.1, Y, 0, Math.PI)
     b.interact({ id: 'liftDining', x: XF, y: Y + 1.1, z: 0, r: 2.1, label: 'Aufzug', on: () => void travel(ctx, 'lift') })
 
-    finish(b, (x, y, z, _nx, ny, _nz, o) => {
+    yield* finish(b, (x, y, z, _nx, ny, _nz, o) => {
       const h = y - Y, a = Math.abs(z), side = Math.abs(ny) < 0.8, d = Math.min(W - a, x - XA, XF - x)
       let k = 1
       if (side) k -= 0.34 * Math.exp(-h * 2.6) + 0.22 * Math.exp(-Math.max(0, H - h) * 5)

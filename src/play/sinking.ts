@@ -144,6 +144,7 @@ export class Sinking {
     c({ n: 150, spread: [11, 7, 8], rise: 2.4, size: 6, life: 9, fall: 0.25, alpha: 0.34 })
     c({ n: 220, spread: [13, 12, 15], rise: 1.6, size: 8, life: 12, fall: 0.12, alpha: 0.3, seed: 9 })
     c({ n: 200, spread: [46, 2.5, 18], rise: 0.6, size: 7, life: 12, fall: 0.07, alpha: 0.3, seed: 21 })
+    void ctx.renderer.compileAsync(root, ctx.camera, ctx.scene).catch(() => {})
   }
 
   start(from = 0) {

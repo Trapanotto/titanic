@@ -39,7 +39,12 @@ export class Player {
     this.pad = document.getElementById('stick')!
     this.knob = this.pad.firstElementChild as HTMLElement
     addEventListener('keydown', e => {
+      // Esc held down must not close the sheet it has just opened.
+      if (e.repeat && e.code === 'Escape') e.preventDefault()
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+      // An open dialog keeps the keyboard; the browser closes it with Esc.
+      const d = document.querySelector<HTMLDialogElement>('dialog[open]')
+      if (d) { if (e.code === 'KeyM' && d.id === 'sheet') { e.preventDefault(); d.close() } return }
       if (e.code === 'Escape' || e.code === 'KeyM') { e.preventDefault(); this.onMenu(); return }
       if (this.frozen) return
       // Focused buttons keep their own keyboard behaviour.
@@ -49,6 +54,13 @@ export class Player {
       this.keys.add(e.code)
     })
     addEventListener('keyup', e => this.keys.delete(e.code))
+    // Browsers keep the Esc that releases the mouse to themselves.
+    let held = false
+    document.addEventListener('pointerlockchange', () => {
+      const was = held
+      held = document.pointerLockElement === el
+      if (was && !held && !this.frozen && !document.hidden && document.hasFocus()) this.onMenu()
+    })
     addEventListener('blur', () => this.release())
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.release() })
     el.addEventListener('pointerdown', e => this.down(e))
@@ -108,6 +120,9 @@ export class Player {
   }
   /** Direction of view on the deck plane. */
   get dir() { return { x: Math.cos(this.yaw), z: Math.sin(this.yaw) } }
+
+  /** Own walking speed without drift. */
+  get walking() { return Math.hypot(this.vel.x, this.vel.z) }
 
   update(dt: number) {
     let f = 0, s = 0

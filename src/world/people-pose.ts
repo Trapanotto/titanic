@@ -17,8 +17,8 @@ const sm = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
 /** z is measured outwards, so both sides share the same numbers. */
-const arm = (p: P, i: number, x: number, y: number, z: number, ex = -1, ey = 0, ez = 0.4, flex = 0.12, spread = 0, roll = 0, space = 0) => { p.set([x, y, z, ex, ey, ez, flex, spread, roll, space], i) }
-const foot = (p: P, i: number, x: number, up: number, out: number, pitch = 0, knee = 0.12) => { p.set([x, up, out, pitch, knee], i) }
+const arm = (p: P, i: number, x: number, y: number, z: number, ex = -1, ey = 0, ez = 0.4, flex = 0.12, spread = 0, roll = 0, space = 0) => { p[i] = x; p[i + 1] = y; p[i + 2] = z; p[i + 3] = ex; p[i + 4] = ey; p[i + 5] = ez; p[i + 6] = flex; p[i + 7] = spread; p[i + 8] = roll; p[i + 9] = space }
+const foot = (p: P, i: number, x: number, up: number, out: number, pitch = 0, knee = 0.12) => { p[i] = x; p[i + 1] = up; p[i + 2] = out; p[i + 3] = pitch; p[i + 4] = knee }
 
 export interface Motion { t: number; phase: number; seed: number; kind: Kind; speed: number; rig: Rig; seat: number }
 
@@ -136,6 +136,13 @@ function limb(a: T.Matrix4, b: T.Matrix4, s: T.Vector3, l1: number, l2: number, 
   Y.set(kx - s.x - d.x * D, ky - s.y - d.y * D, kz - s.z - d.z * D).normalize(); X.crossVectors(Y, Z)
   b.makeBasis(X, Y, Z).setPosition(kx, ky, kz)
 }
+const SIDES = [1, -1]
+/** Bone i relative to its joint at (x, y, z) of the rest pose. */
+const put = (out: Float32Array, i: number, x: number, y: number, z: number) => {
+  const a = M[i].elements, o = i * 16
+  for (let j = 0; j < 12; j++) out[o + j] = a[j]
+  out[o + 12] = a[12] - a[0] * x - a[4] * y - a[8] * z; out[o + 13] = a[13] - a[1] * x - a[5] * y - a[9] * z; out[o + 14] = a[14] - a[2] * x - a[6] * y - a[10] * z; out[o + 15] = 1
+}
 /** Write the bone matrices of pose p into out (column major, one mat4 per bone). */
 export function solve(p: P, r: Rig, m: Motion, blink: number, look: number, nod: number, kind: Pose, out: Float32Array) {
   const k = r.k
@@ -143,7 +150,7 @@ export function solve(p: P, r: Rig, m: Motion, blink: number, look: number, nod:
   joint(M[1], M[0], 0, r.waist - r.hip[1], 0, p[6], p[7], p[8])
   joint(M[2], M[1], r.neck[0], r.neck[1] - r.waist, 0, p[9] + look, p[10] + nod, p[11])
   joint(M[15], M[2], r.eye[0] - r.neck[0], r.eye[1] - r.neck[1], 0, 0, -0.56 * blink, 0)
-  for (const s of [1, -1]) {
+  for (const s of SIDES) {
     // Arm
     const i = s > 0 ? R : L, b = s > 0 ? 3 : 6
     v.set(r.shoulder[0], r.shoulder[1] - r.waist, r.shoulder[2] * s).applyMatrix4(M[1])
@@ -161,18 +168,13 @@ export function solve(p: P, r: Rig, m: Motion, blink: number, look: number, nod:
     M[c + 2].makeRotationFromEuler(e.set(0, -s * p[f + 4] * 0.5, -h)).setPosition(g)
   }
   props(r, kind, m, k)
-  const put = (i: number, x: number, y: number, z: number) => {
-    const a = M[i].elements, o = i * 16
-    for (let j = 0; j < 12; j++) out[o + j] = a[j]
-    out[o + 12] = a[12] - a[0] * x - a[4] * y - a[8] * z; out[o + 13] = a[13] - a[1] * x - a[5] * y - a[9] * z; out[o + 14] = a[14] - a[2] * x - a[6] * y - a[10] * z; out[o + 15] = 1
-  }
-  put(0, 0, r.hip[1], 0); put(1, 0, r.waist, 0); put(2, r.neck[0], r.neck[1], 0); put(15, r.eye[0], r.eye[1], 0)
-  for (const s of [1, -1]) {
+  put(out, 0, 0, r.hip[1], 0); put(out, 1, 0, r.waist, 0); put(out, 2, r.neck[0], r.neck[1], 0); put(out, 15, r.eye[0], r.eye[1], 0)
+  for (const s of SIDES) {
     const b = s > 0 ? 3 : 6, c = s > 0 ? 9 : 12, z = s * r.shoulder[2], y = s * r.hip[2]
-    put(b, r.shoulder[0], r.shoulder[1], z); put(b + 1, r.shoulder[0], r.elbow, z); put(b + 2, r.shoulder[0], r.wrist, z)
-    put(c, 0, r.hip[1], y); put(c + 1, 0, r.knee, y); put(c + 2, 0, r.ankle, y)
+    put(out, b, r.shoulder[0], r.shoulder[1], z); put(out, b + 1, r.shoulder[0], r.elbow, z); put(out, b + 2, r.shoulder[0], r.wrist, z)
+    put(out, c, 0, r.hip[1], y); put(out, c + 1, 0, r.knee, y); put(out, c + 2, 0, r.ankle, y)
   }
-  put(16, 0, 0, 0); put(17, 0, 0, 0)
+  put(out, 16, 0, 0, 0); put(out, 17, 0, 0, 0)
 }
 /** Place an axis system: +y along d, +x as close as possible to n. */
 const frame = (o: T.Matrix4, at: T.Vector3, dir: T.Vector3, n: T.Vector3, k: number) => {

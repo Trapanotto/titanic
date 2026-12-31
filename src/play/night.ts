@@ -4,10 +4,10 @@
  */
 import * as T from 'three'
 import type { Ctx } from '../core/world.ts'
-import type { Interact } from '../core/kit.ts'
 import type { Kind, Person, Pose } from '../world/people.ts'
 import { createBerg } from '../world/berg.ts'
 import { BOATS, launch } from '../world/deck.ts'
+import { order } from '../world/bridge.ts'
 import { BEAM, DECK } from '../core/plan.ts'
 import { CUT, Stage, free, smooth } from './night-stage.ts'
 import { BURST, Rocket, ice, lifeboat, rocketStand, moorings } from './night-fx.ts'
@@ -57,7 +57,7 @@ export class Night {
     if (!this.active) return
     this.active = false; this.run++
     this.sinking?.dispose(); this.sinking = null
-    this.stage?.dispose(); this.stage = null
+    this.stage?.dispose(); this.stage = null; order()
     if (this.boat) this.sink(this.boat.g)
     this.boat = this.clara = this.ice = null; this.mates = {}; this.boarded = false
     document.getElementById('end')!.hidden = true
@@ -125,7 +125,7 @@ export class Night {
   private beats: Beat[] = [
     { id: 'tee', run: async () => {
       const s = this.stage!, { ui, player } = this.ctx, b = s.spot('bridge')
-      s.setTime(38); this.ctx.sea.speed = 1
+      s.setTime(38); s.slack = 0.4; this.ctx.sea.speed = 1; order(120)
       this.bridgeCast()
       const p = this.deckPort
       this.extras([[p.x + 11, p.z - 0.9, 'gentleman', PORT], [p.x + 12.1, p.z - 1, 'lady', PORT]], 30)
@@ -146,14 +146,16 @@ export class Night {
       const s = this.stage!, { sound, sea } = this.ctx, b = s.spot('bridge')
       s.setTime(39.6)
       this.bridgeCast()
-      if (skipped) { sea.speed = 1; this.put(b); await s.wait(0.4) }
+      if (skipped) { sea.speed = 1; order(120); this.put(b); await s.wait(0.4) }
       const m = this.mates.murdoch, tele = s.place('telegraph', near(b, 1.2, -1.2))
+      const berg = createBerg(this.ctx.q)
+      void this.ctx.renderer.compileAsync(berg, this.ctx.camera, this.ctx.scene).catch(() => {})
+      s.later(() => { free(berg); berg.removeFromParent() })
       await s.wait(1)
       for (let i = 0; i < 3; i++) { sound.play('bell', { x: 86, y: 28, z: 0 }); await s.wait(0.85) }
       // The berg comes out of the dark ahead and slides along the starboard side as the bow swings to port.
-      const berg = createBerg(this.ctx.q), box = new T.Box3().setFromObject(berg), half = (box.max.z - box.min.z) / 2, mid = (box.max.z + box.min.z) / 2
+      const box = new T.Box3().setFromObject(berg), half = (box.max.z - box.min.z) / 2, mid = (box.max.z + box.min.z) / 2
       s.outside.add(berg)
-      s.later(() => { free(berg); berg.removeFromParent() })
       let x = 330, hit = false
       const clear = BEAM / 2 + half * 0.82 - mid
       const put = () => { const k = smooth((330 - x) / 215); berg.position.set(x, -0.2, T.MathUtils.lerp(5 - mid, clear + (x > 0 ? 0 : -x * 0.05), k)); berg.rotation.y = 0.0012 * (330 - x) }
@@ -169,8 +171,8 @@ export class Night {
       s.goal('Zieh den Maschinentelegrafen zurück', tele)
       void this.ctx.ui.say('Murdoch', 'Ruder hart Steuerbord! Maschinen volle Kraft zurück!', 3.6)
       if (!await s.act('Volle Kraft zurück', tele, 2.3, 11)) void this.ctx.ui.say('Murdoch', 'Ich mache es selbst.', 2)
-      // The real instrument moves with it.
-      if ('on' in tele) (tele as Interact).on(); else sound.play('telegraph')
+      // The real instruments move with it.
+      order(-120); sound.play('telegraph', { x: tele.x, y: tele.y, z: tele.z })
       s.goal(null)
       s.frame(dt => { sea.speed = Math.max(hit ? 0 : 0.55, sea.speed - dt * (hit ? 0.075 : 0.03)) })
       await s.wait(2.4)
@@ -182,7 +184,7 @@ export class Night {
       await s.wait(4.2)
       s.shake = Math.max(s.shake, 0.4)
       await s.say('Murdoch', 'Maschinen stopp. Schotten schließen.')
-      sound.play('telegraph')
+      order(0); sound.play('telegraph')
       s.want = 41
       await s.until(() => sea.speed <= 0.02 || x < -60)
       sea.speed = 0
@@ -194,7 +196,7 @@ export class Night {
 
     { id: 'kapitaen', run: async skipped => {
       const s = this.stage!, b = s.spot('bridge'), c = s.spot('captain'), { sea } = this.ctx
-      this.bridgeCast(); sea.speed = 0
+      this.bridgeCast(); sea.speed = 0; order(0)
       if (skipped) { this.dropIce(true); this.put(b); s.setTime(41) }
       const cap = this.mates.captain ??= this.person('captain', c, AFT, 'stand', 1)
       cap.attentive = true
@@ -220,7 +222,7 @@ export class Night {
       this.radioCast()
       s.goal('Bring die Position in den Funkraum', r, [['Offizier', 'Der Funkraum ist achtern, Backbordseite. Schnell!']])
       s.want = 75
-      await s.reach(r, 2)
+      await s.until(() => this.ctx.world.current === 'radio')
       s.goal(null)
       await s.say('Phillips', '41,46 Nord. 50,14 West. Verstanden.', 2.6)
       await s.say('Bride', 'Gib SOS. Es ist der neue Ruf, vielleicht hast du nie wieder Gelegenheit dazu.')
@@ -345,9 +347,13 @@ export class Night {
       if (skipped) { s.setTime(160); this.ctx.sea.speed = 0; this.dropIce(true); this.crowdDeck(2); this.band(); this.put(near(d, -7, 1)) }
       this.withClara()
       sound.music('hymn')
+      // The boat, its people and Lightoller are there after a short darkness; Boxhall has left with his own boat.
+      if (!skipped) await this.dark(true, 0.4)
+      s.dismiss(this.mates.boxhall); delete this.mates.boxhall
       const boat = this.makeBoat()
       const l = this.mates.lightoller ??= this.person('officer', near(d, 1.9, 0.5), Math.PI, 'stand', 13)
       l.attentive = true
+      if (!skipped) await this.dark(false, 0.6)
       s.goal('Bring Clara zu Boot D', d, [['Offizier Lightoller', 'Frauen und Kinder! Hierher!'], ['Clara', 'Ist das unser Boot?']])
       s.want = 177
       await s.reach(d, 2.6)
@@ -357,15 +363,23 @@ export class Night {
       s.goal('Hilf Clara ins Boot', d)
       await s.act('Clara ins Boot heben', d, 3.2)
       s.goal(null)
+      await this.dark(true, 0.3)
       this.clara!.follow(false)
       boat.crew.push({ p: this.clara!, seat: new T.Vector3(-1.05, 0.02, 0.1), yaw: 0 }); this.clara!.pose = 'sit'
+      await this.dark(false, 0.5)
       await s.say('Clara', 'Kommst du nicht mit?', 2.4)
       s.want = 184
       await s.say('Offizier Lightoller', 'Im Boot fehlt jemand am Ruder. Können Sie rudern?', 3.4)
       let pick = -1
       while (pick < 0) {
+        player.freeze(true)
         pick = (await s.follow(ui.choose('Boot D', ['Einsteigen', 'Zurückbleiben und helfen']))) ?? -1
-        if (pick < 0) await s.act('Entscheiden', d, 4)
+        player.freeze(false)
+        if (pick >= 0) break
+        // Closed without an answer: the way back stays visible.
+        s.goal('Entscheide dich bei Boot D', d, [['Offizier Lightoller', 'Können Sie rudern? Wir müssen fieren!']])
+        await s.act('Entscheiden', d, 4)
+        s.goal(null)
       }
       this.boarded = pick === 0
       if (!this.boarded) player.lock()
@@ -401,7 +415,7 @@ export class Night {
       player.freeze(false)
       // After staying aboard the ship already lies deeper.
       film.start(this.boarded || skipped ? 0 : 5)
-      let skip = false, last = 0
+      let skip = false, last = 0, on = true, fresh = true
       s.frame(dt => {
         film.update(dt)
         player.pos.copy(hold); player.speed = 0
@@ -411,13 +425,13 @@ export class Night {
       await s.wait(0.25)
       await this.dark(false, 1.6)
       await s.wait(1.4)
-      const drop = s.anywhere('Überspringen', () => { skip = true })
-      // The button leaves the picture until somebody touches a control.
-      const key = document.getElementById('use')!, wake = () => { seen = s.t }
+      const drop = s.anywhere('Überspringen', () => { if (fresh) skip = true })
+      // The button leaves the picture until somebody touches a control; a press that begins without it only brings it back.
+      const key = document.getElementById('use')!, wake = (e: Event) => { if (e.type !== 'pointermove') fresh = on; seen = s.t }
       let seen = s.t
-      for (const e of ['pointerdown', 'pointermove', 'keydown']) addEventListener(e, wake)
-      s.later(() => { for (const e of ['pointerdown', 'pointermove', 'keydown']) removeEventListener(e, wake); key.style.cssText = '' })
-      s.frame(() => { const on = s.t - seen < 4; key.style.cssText = `transition:opacity .6s;opacity:${on ? 1 : 0};pointer-events:${on ? 'auto' : 'none'}` })
+      for (const e of ['pointerdown', 'pointermove', 'keydown']) addEventListener(e, wake, true)
+      s.later(() => { for (const e of ['pointerdown', 'pointermove', 'keydown']) removeEventListener(e, wake, true); key.style.cssText = '' })
+      s.frame(() => { on = s.t - seen < 4; key.style.cssText = `transition:opacity .6s;opacity:${on ? 1 : 0};pointer-events:${on ? 'auto' : 'none'}` })
       const tell = (t: number, text: string, sec: number) => s.until(() => film.t > t).then(() => { if (!skip) void ui.say('', text, sec) }, () => {})
       void tell(5.4, '2:15 Uhr', 3)
       void tell(35.6, '2:18 Uhr. Das Licht erlischt.', 3.6)
@@ -457,6 +471,7 @@ export class Night {
   private crowdDeck(level: 1 | 2) {
     const s = this.stage!
     s.boats(level)
+    if (level === 2) s.shutLadders()
     if (this.mates['deck' + level]) return
     if (level === 2) for (const k of Object.keys(this.mates)) if (/^crowd1/.test(k)) { s.dismiss(this.mates[k]); delete this.mates[k] }
     const early: [number, number, Kind, number, Pose?][] = [
@@ -591,7 +606,7 @@ export class Night {
     await s.until(() => boat.g.position.y < 0.4)
     sound.play('splash', { volume: 0.5 })
     await s.wait(1.6)
-    void this.ctx.ui.say('Matrose', 'Riemen ein. Rudert, so weit ihr könnt.', 3)
+    void this.ctx.ui.say('Matrose', 'Riemen raus! Rudert, so weit ihr könnt.', 3)
     phase = 2
     let beat = 0
     const oar = s.frame(() => { const k = Math.floor(stroke); if (k !== beat) { beat = k; sound.play('splash', { volume: 0.16 }) } })
@@ -611,15 +626,17 @@ export class Night {
       if (boat.g.position.y > 0.1 && !away) level -= dt * 0.9; else away += dt * Math.min(2.4, 0.4 + away * 0.1)
       boat.g.userData.set(level, away)
     })
+    // The clock waits for the player here, or the decks below would lie under the sea.
+    s.slack = 0.4
     this.clara!.pose = 'sit'
     void ui.say('Clara', 'Danke!', 2)
     await s.wait(2.4)
     s.want = 189
     await s.say('Offizier Lightoller', 'Auf dem Dach liegt noch ein Faltboot. Helfen Sie, es loszumachen.', 3.6)
     // Everybody forward walks aft, away from the water.
-    s.dismiss(this.mates.murdoch, this.mates.captain); delete this.mates.murdoch; delete this.mates.captain
+    s.dismiss(this.mates.murdoch); delete this.mates.murdoch
     let k = 0
-    for (const p of s.folk) if (p.pos.x > d.x - 4 && p !== this.mates.lightoller && !boat.crew.some(c => c.p === p)) void p.goTo([[d.x - 8 - k, -9.6], [d.x - 14 - 1.4 * k++, -9.8]], 1.3).catch(() => {})
+    for (const p of s.folk) if (p.pos.x > d.x - 4 && p !== this.mates.lightoller && p !== this.mates.captain && !boat.crew.some(c => c.p === p)) void p.goTo([[d.x - 8 - k, -9.6], [d.x - 14 - 1.4 * k++, -9.8]], 1.3).catch(() => {})
     const wall = -7.2, ropes = [0, 1, 2].map(i => { const x = d.x + 2.6 - i * 1.9; return { x, y: s.floor(x, -8.4, DECK.boat), z: -8.2 } })
     const lines = moorings(this.ctx, DECK.boat + 2.91, ropes, wall)
     s.aboard.add(...lines)
@@ -629,14 +646,20 @@ export class Night {
       await s.act('Leine lösen', at, 1.9)
       lines[i].visible = false
       sound.play('snap', { volume: 0.35 }); s.haste = 3; s.want = 190.4 + i * 1.3
-      if (i === 0) void ui.say('Matrose', 'Das Wasser kommt aufs Vorschiff.', 2.8)
+      if (i === 0) {
+        void ui.say('Matrose', 'Das Wasser kommt aufs Vorschiff.', 2.8)
+        void this.mates.captain?.goTo([[66, -8.2], [d.x + 5.5, -9.4]], 1.5).catch(() => {})
+      }
       if (i === 1) { sound.play('creak', { volume: 0.8 }); s.flicker = 0.7 }
       await s.wait(1.6)
     }
     s.goal(null)
     s.haste = 6; s.want = 199
+    if (this.mates.captain) s.look(this.mates.captain.pos, 2)
     void ui.say('Kapitän Smith', 'Sie haben Ihre Pflicht getan. Mehr kann niemand verlangen.', 4.4)
+    await s.wait(2.5)
     s.look({ x: 100, y: 13, z: -13 }, 3)
+    void this.mates.captain?.goTo([[d.x - 6, -10.3], [d.x - 18, -10.5]], 1.1).catch(() => {})
     void this.mates.lightoller?.goTo([[d.x - 6, -9.2], [d.x - 18, -9.6]], 1.1).catch(() => {})
     // The sea reaches the boat deck; nothing more is shown.
     const height = () => { this.ctx.world.toWorld(this.v.copy(player.pos)); return this.v.y }

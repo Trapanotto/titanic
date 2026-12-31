@@ -4,7 +4,7 @@ import type { Ctx } from '../core/world.ts'
 import type { Interact, Spot } from '../core/kit.ts'
 import type { Person, PersonOpts } from '../world/people.ts'
 import { DECK } from '../core/plan.ts'
-import type { Box } from '../core/physics.ts'
+import type { Box, Wall } from '../core/physics.ts'
 import { shared } from '../core/materials.ts'
 import { BOATS, launch, resetBoats } from '../world/deck.ts'
 import { Route } from './night-route.ts'
@@ -46,6 +46,8 @@ export class Stage {
   want = 38
   /** Seconds the clock takes to catch up. */
   haste = 7
+  /** Minutes the clock may creep past the wanted time. */
+  slack = 4
   /** Extra attitude on top of the timetable, in radians and metres. */
   shake = 0
   /** Lamp level and restlessness of the lamps. */
@@ -115,7 +117,7 @@ export class Stage {
     while (this.undo.length) this.undo.pop()!()
     for (const a of this.acts) this.drop(a)
     this.ctx.ui.closeSheet(); this.ctx.ui.hush()
-    this.goal(null); this.haste = 7
+    this.goal(null); this.haste = 7; this.slack = 4
   }
   async say(who: string, text: string, seconds = Math.max(2.3, 0.9 + text.length * 0.054)) {
     void this.ctx.ui.say(who, text, seconds)
@@ -244,6 +246,12 @@ export class Stage {
   /** The collapsible that lay on the deck now hangs in the davits. */
   takeBoatD() { const p = this.ctx.world.part('boatD'); if (p) { this.hidePart('boatD'); this.free(p.position.x, p.position.z) } }
   private open: Box[] = []
+  /** Nobody climbs down to the forward well deck any more: the sea is coming up there. */
+  shutLadders() {
+    if (this.shut.length) return
+    for (const k of [-1, 1]) this.shut.push(this.ctx.physics.wall({ ax: 71, az: k * 11, bx: 71, bz: k * 13, y0: DECK.a, y1: DECK.a + 2 }))
+  }
+  private shut: Wall[] = []
   private swing = 0
   private swung = 0
 
@@ -257,7 +265,7 @@ export class Stage {
     const { world, player } = this.ctx, before = this.now
     // The clock hurries to the time of the scene, then creeps on by itself for a few minutes.
     if (this.now < this.want) this.now = Math.min(this.want, this.now + dt * Math.max(0.05, (this.want - this.now) / this.haste))
-    else if (this.now < this.want + 4) this.now += dt * 0.025
+    else if (this.now < this.want + this.slack) this.now += dt * 0.025
     if (Math.floor(this.now) !== Math.floor(before) || !this.shown) this.showGoal()
     if (!this.freePose) {
       const a = this.wantPose(), k = 1 - Math.exp(-dt * 0.8), q = this.shake, n = this.t
@@ -267,7 +275,7 @@ export class Stage {
         this.shake = Math.max(0, q - dt * 0.36)
       }
       // Walking on the slope pulls gently downhill; standing still is safe.
-      const slope = player.speed > 0.6 ? 4.2 : 0
+      const slope = player.walking > 0.6 ? 4.2 : 0
       player.drift.x = Math.max(0, world.pose.trim - 0.02) * slope; player.drift.z = Math.min(0, world.pose.heel + 0.015) * slope
     } else player.drift.x = player.drift.z = 0
     const f = this.flicker
@@ -297,6 +305,7 @@ export class Stage {
     for (const [i, off] of this.muted) i.off = off
     for (const p of this.hiddenParts) p.visible = true
     for (const b of this.open) b.off = false
+    for (const w of this.shut) w.off = true
     resetBoats(world)
     for (const g of [this.aboard, this.outside]) { free(g); g.removeFromParent() }
     world.pose.trim = world.pose.heel = world.pose.sink = 0

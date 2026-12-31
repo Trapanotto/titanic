@@ -32,6 +32,10 @@ export interface Zone {
   /** No view of sea and sky from inside: they are not drawn. */
   enclosed?: boolean
   outdoors?: boolean
+  /** Within the margin: can the player at p, standing in another zone, see into this one? Without it: always. */
+  seen?(p: { x: number; y: number; z: number }, from: ZoneId): boolean
+  /** Lies under a roof of the deck that already casts the shadow. */
+  noShadow?: boolean
   build(b: Builder, ctx: Ctx): Generator<void>
   update?(dt: number, ctx: Ctx, b: Builder): void
 }
@@ -61,6 +65,7 @@ export class World {
     this.zones.set(zone.id, built)
     yield* zone.build(b, ctx)
     yield* b.flush(group)
+    if (zone.noShadow) group.traverse(o => { o.castShadow = false })
     this.ship.add(group)
     group.updateMatrixWorld(true)
     built.ready = true
@@ -88,11 +93,14 @@ export class World {
   /** Show what can be seen from ship-local p. */
   cull(p: { x: number; y: number; z: number }, ctx: Ctx) {
     this.current = this.zoneAt(p)
-    const inside = this.zones.get(this.current)?.zone
+    const inside = this.zones.get(this.current)?.zone, walls = !ctx.player.camera
+    // On a threshold the view is that of the place beyond as well.
+    let next: ZoneId = inside?.bounds.some(b => dist(b, p) === 0 && Math.min(p.x - b[0], b[1] - p.x, p.z - b[4], b[5] - p.z) < 0.25) ? 'deck' : this.current
+    for (const z of this.zones.values()) if (z.zone.id !== this.current && z.zone.bounds.some(b => dist(b, p) < 0.25)) next = z.zone.id
     for (const z of this.zones.values()) {
       if (this.only) { z.group.visible = this.only.includes(z.zone.id); continue }
       if (z.zone.id === 'deck') z.group.visible = !inside?.enclosed
-      else z.group.visible = z.zone.id === this.current || (!inside?.enclosed && z.zone.bounds.some(b => dist(b, p) < z.zone.margin))
+      else z.group.visible = z.zone.id === this.current || (!inside?.enclosed && z.zone.bounds.some(b => dist(b, p) < z.zone.margin) && (!walls || !z.zone.seen || z.zone.seen(p, this.current) || z.zone.seen(p, next)))
     }
     const open = !!this.only || !inside?.enclosed
     ctx.sea.visible = open

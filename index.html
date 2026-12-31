@@ -45,7 +45,8 @@ h1{font:500 clamp(54px,14vmin,128px)/1 Title,"Cormorant Garamond",Georgia,serif;
 #goal,#place{position:absolute;top:calc(20px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:min(620px,calc(100vw - 136px));text-align:center;text-shadow:0 1px 8px rgba(0,0,0,.85);transition:opacity .6s;opacity:0}
 #place{font:500 30px/1.1 Title,Georgia,serif;letter-spacing:.05em;top:22%;width:max-content}
 #goal{font-weight:600}#goal.on,#place.on{opacity:1}
-#goal i{display:block;font-style:normal;font-weight:400;font-size:14px;color:var(--dim)}
+#goal:before{content:"";position:absolute;inset:-24px -60px;z-index:-1;background:radial-gradient(closest-side,rgba(4,8,14,.55),transparent)}
+#goal i{display:block;font-style:normal;font-weight:400;font-size:14px;color:var(--ink)}
 #mark{position:absolute;left:0;top:0;width:14px;height:14px;margin:-7px;border:2px solid #f3cf8a;border-radius:50%;box-shadow:0 0 8px rgba(0,0,0,.6);opacity:0;transition:opacity .3s}
 #say{position:absolute;left:50%;bottom:calc(112px + var(--s));transform:translateX(-50%);width:max-content;max-width:min(620px,calc(100vw - 40px));text-align:center;font-size:18px;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.9);opacity:0;transition:opacity .3s}
 #say.on{opacity:1}#say b{color:#f3cf8a;font-weight:600}
@@ -69,6 +70,7 @@ dialog::backdrop{background:rgba(4,8,14,.45)}
 #end p{font:500 clamp(22px,4.6vmin,34px)/1.4 Title,Georgia,serif;max-width:22em}
 @keyframes in{from{opacity:0}}
 @media(max-height:430px){#menu{padding-top:5vh;padding-bottom:calc(5vh + var(--s))}#say{bottom:calc(84px + var(--s));font-size:16px}#place{top:26%}}
+@media(max-height:430px) and (pointer:coarse){#say{bottom:calc(104px + var(--s))}}
 @media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation-duration:.01s!important}}
 </style>
 </head>
@@ -89,6 +91,10 @@ dialog::backdrop{background:rgba(4,8,14,.45)}
 <dialog id="choice"></dialog>
 <section id="end" hidden></section>
 <noscript><p style="position:fixed;inset:auto 0 0;padding:24px;text-align:center">Bitte JavaScript einschalten, um an Bord zu gehen.</p></noscript>
+<script>
+// A click before the ship has arrived counts; main.ts picks it up.
+for(const b of document.querySelectorAll('.go button'))b.onclick=()=>{window.early=b.id;document.getElementById('bar').style.cssText='opacity:1;transform:scaleX(.05)'}
+</script>
 <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

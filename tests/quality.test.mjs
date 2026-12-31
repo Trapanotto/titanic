@@ -60,6 +60,43 @@ test('ignores pauses and single hitches', () => {
   assert.equal(g.scale, 1); assert.equal(shed, 0)
 })
 
+/** A screen shows a finished frame only at its next refresh. */
+const vsync = (cost, hz) => (Math.ceil((cost * hz) / 1000 - 1e-6) * 1000) / hz
+/** Seconds of play with a cost in ms by scale and time. */
+const play = (g, seconds, hz, cost) => {
+  let t = 0, changes = 0, slow = 0
+  while (t < seconds) { const ms = vsync(cost(g.scale, t), hz); t += ms / 1000; if (ms > 21) slow += ms / 1000; if (g.frame(ms)) changes++ }
+  return { changes, slow }
+}
+
+test('a 30 Hz cap or a busy processor costs neither resolution nor features', () => {
+  for (const [hz, cost] of [[30, 20], [60, 24]]) {
+    let shed = 0
+    const g = new Governor(0.55, () => shed++)
+    play(g, 60, hz, () => cost)
+    assert.equal(g.scale, 1); assert.equal(shed, 0)
+    play(g, 20, 60, s => 5 + 60 * s * s)
+    assert.ok(g.scale < 0.6, 'still reacts to a heavier scene')
+  }
+})
+
+for (const hz of [50, 60, 90, 120]) {
+  test(`settles on a ${hz} Hz screen that is slightly too much`, () => {
+    let shed = 0
+    const g = new Governor(0.5, () => shed++), cost = s => 3 + 22 * s * s
+    play(g, 60, hz, cost)
+    const { changes, slow } = play(g, 240, hz, cost)
+    assert.ok(changes <= 10, `${changes} changes`); assert.ok(slow < 6, `${slow} s slow`)
+    assert.ok(g.scale > 0.55 && g.scale < 1); assert.equal(shed, 0)
+  })
+  test(`full resolution returns on a ${hz} Hz screen`, () => {
+    const g = new Governor(0.5, () => {})
+    play(g, 180, hz, (s, t) => (t % 120 < 60 ? 3 + 30 * s * s : 5))
+    play(g, 90, hz, () => 5)
+    assert.equal(g.scale, 1)
+  })
+}
+
 const PC = { touch: false, cores: 8, memory: 8 }, PHONE = { touch: true, cores: 8, memory: 8 }
 for (const [gpu, h, tier] of [
   ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)', { ...PC, cores: 32 }, 0],

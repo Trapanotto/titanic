@@ -48,12 +48,12 @@ export class HeadMaker {
       h += 0.0095 * u * (1 - f.fem * 0.45) * gauss(q - 0.0115 * f.noseW, 0.0042) * gauss(y + 0.0385, 0.0055)
       // Brow, sockets, cheeks.
       h += (0.0052 * f.brow - 0.0045 * f.fem - 0.004 * f.child) * gauss(q - 0.03, 0.017) * gauss(y - 0.0175, 0.0075)
-      h -= (0.0135 - f.fem * 0.0025) * gauss(q - 0.0315, 0.0135) * gauss(y + 0.001, 0.0105)
+      h -= (0.0135 - f.fem * 0.0025) * gauss(q - 0.0315, 0.0135) * gauss(y + 0.001, y < -0.001 ? 0.0072 : 0.0105)
       h += 0.0045 * gauss(q - 0.047, 0.016) * gauss(y + 0.029, 0.014)
       h += (f.full * 0.006 + f.child * 0.006 - f.age * 0.004) * gauss(q - 0.042, 0.016) * gauss(y + 0.06, 0.018)
       h -= 0.002 * f.age * gauss(q - 0.024 - (-0.04 - y) * 0.35, 0.004) * gauss(y + 0.052, 0.014)
       // Mouth and chin.
-      const mw = gauss(z, this.mw), lip = 1 + f.fem * 0.55 + f.child * 0.1
+      const mw = gauss(z, this.mw * 0.8), lip = 1 + f.fem * 0.55 + f.child * 0.1
       h -= 0.0016 * gauss(z, 0.0028) * gauss(y + 0.057, 0.006)
       if (this.d > 1) h += mw * (0.0042 * lip * gauss(y + 0.0665, 0.0036) - 0.0042 * gauss(y + 0.0718, 0.0017) + 0.0046 * lip * gauss(y + 0.077, 0.004) - 0.0035 * gauss(y + 0.0875, 0.0048))
       h += (0.0055 + 0.002 * f.jaw) * gauss(z, 0.016) * gauss(y + 0.1035, 0.009)
@@ -90,16 +90,16 @@ export class HeadMaker {
     if (d === 1) rows.push(-0.03, -0.012)
     if (d === 2) for (const y of [-0.1165, -0.106, -0.0785, -0.07, -0.0645, -0.023, -0.011, 0.0125]) rows.splice(rows.indexOf(y), 1)
     rows.sort((a, b) => a - b)
-    const lip = blend(f.skin, f.fem ? 0xb23a3c : 0x9c5348, f.child ? 0.35 : f.fem ? 0.75 : 0.42), red = blend(f.skin, 0xd0604e, 0.5)
+    const lip = blend(f.skin, f.fem ? 0xb23a3c : 0x9c5348, f.child ? 0.35 : f.fem ? 0.62 : 0.46), red = blend(f.skin, 0xd0604e, 0.5)
     g.m = SKIN
     g.grid(nu, rows.length, true, (i, j) => { const t = (i / nu) * Math.PI * 2; return this.at(t - bias * Math.sin(t), rows[j]) }, p => {
       const [x, y, z] = p, q = Math.abs(z), front = x > 0.02 ? 1 : 0
       let c = rgb(f.skin)
       c = blend(c, red, front * (0.3 + f.fem * 0.12 + f.child * 0.25) * gauss(q - 0.043, 0.014) * gauss(y + 0.034, 0.014))
       c = blend(c, red, front * 0.34 * gauss(z, 0.011) * gauss(y + 0.036, 0.008))
-      c = blend(c, lip, front * gauss(z, this.mw) ** 0.7 * Math.max(gauss(y + 0.0665, 0.0034), gauss(y + 0.0768, 0.0042)))
-      if (d < 2) c = rgb(blend(f.skin, red, front * 0.2 * gauss(q - 0.043, 0.02) * gauss(y + 0.034, 0.02)))
-      if (d > 1) c = blend(c, shade(lip, 0.42), front * (q < 0.024 ? 0.85 : 0) * gauss(y + 0.0716, 0.0012))
+      c = blend(c, lip, front * gauss(z, this.mw * 0.8) * Math.max(gauss(y + 0.0668, 0.0026), gauss(y + 0.0764, 0.0031)))
+      if (d < 2) c = rgb(blend(f.skin, red, front * Math.max((0.24 + f.fem * 0.08 + f.child * 0.12) * gauss(q - 0.043, 0.02) * gauss(y + 0.034, 0.02), 0.24 * gauss(z, 0.012) * gauss(y + 0.036, 0.01))))
+      if (d > 1) c = blend(c, shade(lip, 0.42), front * 0.85 * sm(0.026, 0.01, q) * gauss(y + 0.0716, 0.0012))
       // Soft shadow in sockets, under the nose and below the jaw.
       let k = 1 - front * (0.3 - f.fem * 0.12) * gauss(q - 0.029, 0.013) * gauss(y - 0.001, 0.011) - front * 0.26 * gauss(z, 0.012) * gauss(y + 0.0475, 0.0035)
       k *= mix(0.62, 1, sm(-0.121, -0.106, y - 0.25 * Math.max(0, 0.03 - x)))
@@ -112,18 +112,18 @@ export class HeadMaker {
   }
   /** Compact heads have too few vertices for lips: a small overlay draws them. */
   private lips() {
-    const { g, f } = this, lip = blend(f.skin, f.fem ? 0xb23a3c : 0x9c5348, f.child ? 0.35 : f.fem ? 0.75 : 0.45), w = this.mw * 1.35
+    const { g, f } = this, lip = blend(f.skin, f.fem ? 0xb23a3c : 0x9c5348, f.child ? 0.35 : f.fem ? 0.62 : 0.45), w = this.mw * 1.35
     g.m = SKIN
     g.grid(5, 4, false, (i, j) => { const u = -1 + i / 2, y = -0.0718 + [0.0062, 0.0005, -0.0008, -0.0075][j] * (1 - 0.75 * u * u); return this.face(u * w, y, [0.0008, 0.0026, 0.0026, 0.001][j]) }, (_p, i, j) => j === 0 ? lip : j === 3 ? blend(lip, f.skin, 0.2) : i === 0 || i === 4 ? shade(lip, 0.7) : shade(lip, 0.45))
   }
   private eyes() {
     const { g, f, d } = this, ex = 0.0615, ey = -0.0005, r = 0.0128 * (1 + f.fem * 0.09 + f.child * 0.13)
     const seg = [6, 8, 10, 12][d], white = blend(f.skin, 0xe9e4dc, 0.78)
-    const lid = shade(blend(f.skin, 0xb87060, 0.16), 0.9)
+    const lid = shade(blend(f.skin, 0xb87060, 0.16), 0.9), edge = shade(f.skin, 0.86 + f.fem * 0.06)
     for (const s of [1, -1]) {
       const ez = 0.0318 * s * (1 - f.child * 0.03)
       // Eyeball as rings around the line of sight: pupil, iris, dark rim, white.
-      const ring: [number, Colour][] = d ? [[0, 0x050505], [0.16, 0x050505], [0.2, shade(f.iris, 0.95)], [0.36, shade(f.iris, 0.8)], [0.45, shade(f.iris, 0.35)], [0.5, white], [1.15, shade(white, 0.82)]]
+      const ring: [number, Colour][] = d ? [[0, 0x050505], [0.2, 0x050505], [0.24, shade(f.iris, 0.8)], [0.38, shade(f.iris, 0.68)], [0.47, shade(f.iris, 0.3)], [0.52, shade(white, 0.94)], [1.15, shade(white, 0.7)]]
         : [[0, 0x060606], [0.44, shade(f.iris, 0.8)], [0.5, white], [1.15, shade(white, 0.8)]]
       g.w = HEAD; g.m = [0.08, 0, 0, 0]
       g.grid(seg, ring.length, true, (i, j) => {
@@ -141,13 +141,13 @@ export class HeadMaker {
       }
       const lash = shade(blend(f.hair, 0x20140e, 0.7), f.fem ? 0.6 : 0.8)
       g.w = LIDS
-      g.grid(n, 4, false, shell(1), (_p, _i, j) => j === 0 ? lash : j === 1 && !d ? blend(lash, lid, 0.5) : lid)
+      g.grid(n, 4, false, shell(1), (_p, _i, j) => j === 0 ? lash : j === 1 && !d ? blend(lash, lid, 0.5) : j === 3 ? shade(edge, 0.88) : lid)
       g.w = HEAD
-      if (d) g.grid(n, 4, false, shell(-1), (_p, _i, j) => j === 0 ? shade(lid, 0.72) : shade(blend(lid, 0x8c6a68, 0.18 + f.age * 0.2), 0.98), true)
+      if (d) g.grid(n, 4, false, shell(-1), (_p, _i, j) => j === 0 ? shade(lid, 0.72) : j === 3 ? edge : blend(edge, 0x8c6a68, 0.04 + f.age * 0.16), true)
     }
   }
   private brows() {
-    const { g, f, d } = this, n = [3, 4, 5, 6][d], c = f.age > 0.7 ? f.hair : blend(f.hair, 0x2a1a10, f.child ? 0 : 0.35)
+    const { g, f, d } = this, n = [3, 4, 5, 6][d], c = blend(f.age > 0.7 ? f.hair : blend(f.hair, 0x2a1a10, f.child ? 0 : 0.35), f.skin, 0.14 + f.fem * 0.12)
     g.m = HAIRM
     if (!d) { for (const s of [1, -1]) g.grid(3, 2, false, (i, j) => { const t = i / 2; return this.face(mix(0.0125, 0.048, t) * s, 0.0145 + f.fem * 0.004 + Math.sin(t * 2.3) * 0.0055 - t * 0.0035 + j * (0.0055 - f.fem * 0.002) * (1 - 0.6 * t), 0.0022) }, c); return }
     for (const s of [1, -1]) {
@@ -187,7 +187,8 @@ export class HeadMaker {
       else if (kind === 'slick') h = 0.0065 + 0.005 * sm(0.03, 0.09, y) + 0.0009 * Math.sin(a * 21)
       else h = 0.0075 + 0.0085 * sm(0.02, 0.1, y) * (1 - 0.35 * f.age) + 0.0016 * Math.sin(a * 11 + y * 40) - 0.005 * gauss(a + 0.5, 0.09) * sm(0.05, 0.08, y)
       if (covered) h = Math.min(h, mix(fem ? 0.034 : 0.011, 0.001, sm(fem ? 0.035 : 0.02, fem ? 0.085 : 0.045, y)))
-      return h * edge - 0.0045 * (1 - edge)
+      // Coarse shells need more room, or the skull cuts through between the vertices.
+      return d < 2 ? Math.max(0.006, h * edge + 0.004) : h * edge - 0.0045 * (1 - edge)
     }
     g.m = HAIRM; g.w = HEAD
     g.grid(nu, nv, true, (i, j) => {

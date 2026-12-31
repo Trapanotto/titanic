@@ -259,7 +259,7 @@ export class Sky {
   /** One shadow map around the player, or around the whole ship in cinematic views. */
   private shadows() {
     const { world, player, renderer } = this.ctx
-    if (!this.sun.castShadow) return
+    if (!this.sun.castShadow || (!world.only && world.zones.get(world.current)?.zone.enclosed)) return
     const whole = !!world.only || !!player.camera, p = this.tmp
     let k = whole ? 'w' : 'p'
     for (const z of world.zones.values()) k += z.ready && z.group.visible ? 1 : 0

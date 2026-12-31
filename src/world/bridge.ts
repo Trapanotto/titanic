@@ -21,6 +21,8 @@ const TELE_X = 69.35, TELE_Z = [-3, -1.5, 0, 1.5, 3]
 /** Lever angles from the top, clockwise as seen from aft: stop, slow, half, full ahead … */
 const ORDERS = [0, 40, 80, 120, 80, 0, -40, -80, -40]
 const tele = TELE_Z.map((_, i) => ({ at: i % 2 ? 3 : 0, now: 0, to: 0 }))
+/** Order on the three engine telegraphs for the story (120 full ahead, -120 full astern); without a value back to the free tour's own. */
+export const order = (deg?: number) => { for (const i of [1, 2, 3]) tele[i].to = deg ?? ORDERS[tele[i].at] }
 const helm = { now: 0, to: 0, t: 0 }
 let faces: Faces
 
@@ -341,7 +343,7 @@ function telegraphs(b: Builder, seg: number) {
 }
 
 export const bridge: Zone = {
-  id: 'bridge', label: 'Kommandobrücke', bounds: [[60.5, 66.5, Y, Y + 3, -6, 6], [66.5, FRONT + 0.1, Y, Y + 3, -14, 14]], margin: 45,
+  id: 'bridge', label: 'Kommandobrücke', bounds: [[60.5, 66.5, Y, Y + 3, -6, 6], [66.5, FRONT + 0.1, Y, Y + 3, -14, 14]], margin: 45, seen: (p, from) => from === 'stair' ? Math.abs(p.z) > 5.4 : from === 'deck' && (p.y > 17.5 || p.x > 62),
   *build(b, ctx) {
     const seg = b.seg(12, 7)
     faces = new Faces(b, 768, {

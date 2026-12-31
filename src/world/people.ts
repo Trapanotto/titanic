@@ -280,6 +280,7 @@ export class People {
   private make: ((o: PersonOpts, indoors: boolean) => Look) | null = null
   private blobs!: T.InstancedMesh
   private frame = 0
+  private now: Body[] = []
   private mt = new T.Matrix4()
   private up = new T.Quaternion()
   private spin = new T.Quaternion()
@@ -296,6 +297,10 @@ export class People {
     const blob = this.blobs = new T.InstancedMesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), bm, 64)
     blob.frustumCulled = false; blob.count = 0; blob.renderOrder = 1; blob.name = 'people:shadow'
     this.root.add(blob)
+    // Never drawn: lets the start compile the shader before the first figure exists.
+    const g = new T.BufferGeometry(), stub = new T.SkinnedMesh(g, this.mat)
+    for (const [k, n] of [['position', 3], ['normal', 4], ['color', 4]] as const) g.setAttribute(k, new T.BufferAttribute(new Uint8Array(n), n, true))
+    stub.visible = false; this.root.add(stub)
     void import('./people-body.ts').then(b => { this.make = b.look })
   }
   add(o: PersonOpts): Person { const p = new Body(this, { ...o }); this.list.push(p); return p }
@@ -328,13 +333,19 @@ export class People {
     this.frame++
     this.build(ctx)
     let n = 0
+    // From the open decks and the lounge the storey above or below is out of sight, except boats on the falls.
+    const level = !player.camera && world.current !== 'stair' && world.current !== 'bridge' && pl.x < 66
     // Upright in the world although the deck tilts; seated people lean with their chairs.
     this.up.copy(world.ship.quaternion).invert()
-    for (const p of this.list.slice()) {
+    // A copy: arriving figures may add or remove others.
+    this.now.length = 0
+    for (const p of this.list) this.now.push(p)
+    for (const p of this.now) {
       p.dist = Math.hypot(p.pos.x - pl.x, (p.pos.y - pl.y) * 2, p.pos.z - pl.z)
       const m = p.mesh
       if (!m) continue
-      const z = world.zones.get(p.zone), show = p.visible && (z?.group.visible ?? world.current === p.zone) && p.dist < FAR
+      const z = world.zones.get(p.zone), other = level && (p.zone === 'deck' || p.zone === 'stair') && Math.abs(p.pos.z) < 14.2 && Math.abs(p.pos.y - pl.y) > 2.4
+      const show = p.visible && !other && (z?.group.visible ?? world.current === p.zone) && p.dist < FAR
       if (show || p.busy) p.step(dt, ctx)
       m.visible = show
       if (!show) { if (p.busy || p.dist < 6) p.light(dt, ctx); continue }

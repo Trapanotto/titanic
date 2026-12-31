@@ -169,6 +169,7 @@ function collide(b: Builder) {
     b.solid(52.6, 59.8, BD, BD + 0.9, s > 0 ? 11.1 : -13.3, s > 0 ? 13.3 : -11.1)
     for (const x of [18.6, 15.8, 12.4, 9.6, 5.8]) b.solid(x - 0.9, x + 0.9, BD, BD + 0.9, s > 0 ? 9.4 : -10.1, s > 0 ? 10.1 : -9.4)
     for (const x of [27.7, 53.4]) b.solid(x - 0.9, x + 0.9, BD, BD + 0.9, s > 0 ? 7.3 : -8, s > 0 ? 8 : -7.3)
+    for (const [x, z] of [[1, 5.6], [-2.6, 5.6], [-37, 6.9], [-40.4, 6.9], [-43.4, 6.9]]) b.solid(x - 0.9, x + 0.9, BD, BD + 0.9, s * z - 0.4, s * z + 0.3)
     // Promenade.
     band(PROM.x0, 71, 9.4, 14, AD)
     b.wall(PROM.x0, s * 13.88, 71, s * 13.88, AD, AD + 2)
@@ -190,9 +191,15 @@ function collide(b: Builder) {
     for (let i = 0; i < p.length - 1; i++) b.wall(p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], FCY(p[i][0]) - 0.6, FCY(p[i][0]) + 1.5)
     b.wall(106.8, 0, 102.6, s * 9.4, FCY(104) - 0.3, FCY(104) + 1.2)
     const box = (x: number, z: number, hx: number, hz: number, y: number, h = 1.1) => b.solid(x - hx, x + hx, y, y + h, s * z - hz, s * z + hz)
+    // Cowls and fans between the houses, deck chairs.
+    for (const [x, z, r] of [[-7.6, 3.6, 0.75], [-8, 1.2, 0.65], [-18.6, 2.6, 0.7], [-31.8, 3, 0.7], [-31.8, 5.8, 0.75], [-48.4, 3.8, 0.75], [-48.2, 1.2, 0.65]]) box(x, z, r, r, BD, 2.4)
+    for (const x of [13.8, 12.6, 7.8, 6.6, -5, -6.2]) if (b.q.tier || x > 7) box(x, 11.75, 0.3, 0.75, BD, 0.8)
     box(81.6, 4.6, 0.7, 0.7, WELL, 3); box(80.7, 1.6, 0.9, 1.3, WELL)
     box(117.6, 5, 0.6, 0.6, FCY(117.6)); box(109.4, 6.6, 0.6, 0.6, FCY(109.4)); box(114, 1.9, 0.8, 0.8, FCY(114)); box(110.5, 1.9, 0.75, 0.6, FCY(110.5)); box(122.4, 2.35, 0.8, 0.6, FCY(122.4), 0.9)
     box(92.6, 2.6, 0.9, 1.4, FCY(92.6)); box(89.2, 3.4, 0.9, 1.4, FCY(89.2)); box(101.4, 4.6, 0.5, 0.5, FCY(101.4), 2); box(87.6, 6.2, 0.55, 0.55, FCY(87.6), 2); box(96, 12.2, 0.75, 0.35, FCY(96), 0.7)
+    // Bell, mushroom vents and bollards.
+    box(104.9, 0, 0.15, 0.4, FCY(104.9), 1.5); for (const [x, z] of [[107.8, 3.4], [99.6, 7.6]]) box(x, z, 0.35, 0.35, FCY(x), 1); for (const z of [6.6, 9.6]) box(72.2, z, 0.35, 0.35, WELL, 1)
+    box(113, 8.6, 0.75, 0.35, FCY(113), 0.7); box(124.6, 3.7, 0.65, 0.5, FCY(124.6), 0.7); box(75.5, 13.2, 0.75, 0.3, WELL, 0.7)
   }
   b.wall(71, -LADDER.z0, 71, LADDER.z0, WELL, AD + 2); for (const s of [1, -1]) b.wall(71, s * LADDER.z1, 71, s * 14, WELL, AD + 2)
   b.wall(66.02, -9.4, 66.02, 9.4, AD, AD + 2.6); b.wall(PROM.x0 + 0.1, -14, PROM.x0 + 0.1, 14, AD, AD + 1.5); b.wall(-78, -9.4, -78, 9.4, AD, AD + 2.6)
@@ -252,7 +259,7 @@ export const deck: Zone = {
     b.spot('boatdeckPort', 33.4, BD, -9.15, -0.05)
     b.spot('boatD', 50.9, BD, -9.4, -0.55)
     b.spot('promenade', 36.5, AD, 12, 0)
-    b.spot('welldeck', 72.6, WELL, 9.6, -0.25)
+    b.spot('welldeck', 72.9, WELL, 9.6, -0.25)
     b.spot('bow', 130, FCY(130), 0.5, 0.03)
     b.spot('nest', 86.2, 27.65, 0, 0)
   },

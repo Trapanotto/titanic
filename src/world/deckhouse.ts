@@ -90,7 +90,7 @@ export function sides(b: Builder, s: Section, w: Wins, g: Gear) {
     const gaps: Gap[] = x1 > DOOR[1] && x0 < DOOR[0] ? [[DOOR[0], DOOR[1], AD + 2.2]] : []
     const h0 = Math.max(top, -78), h1 = Math.min(x1, 66)
     b.use('deck/plate', C.white)
-    b.sky(0.28); wallX(b, h0, h1, AD, BD - 0.32, 9.4, C.white, gaps, 0.55, 0.62)
+    for (const [p, q, v] of [[h0, Math.min(h1, BOAT.x0), 0.8], [Math.max(h0, BOAT.x0), h1, 0.28]]) if (q > p) { b.sky(v); wallX(b, p, q, AD, BD - 0.32, 9.4, C.white, gaps, 0.55, 0.62) }
     b.use('deck/wood', C.dark)
     for (const [a, c] of gaps.length ? [[h0, DOOR[0] - 0.1], [DOOR[1] + 0.1, h1]] : [[h0, h1]]) b.box(a, c, AD, AD + 0.14, 9.4, 9.46, { skip: 'zy' })
     for (let x = Math.ceil((h0 + 1.2) / 2.7) * 2.7; x < h1 - 1; x += 2.7) {
@@ -101,10 +101,10 @@ export function sides(b: Builder, s: Section, w: Wins, g: Gear) {
       else if (inLounge || k % 5 === 0) b.stamp(w.arch[lit(k + 40 + sd) & 1], x, AD + 0.62, 9.4)
       else b.stamp(w.a[lit(k + 60 + sd)], x, AD + 0.78, 9.4)
     }
-    // Ceiling with beams, pipes and lights.
-    b.use('deck/plate', 0xe9e4d8).sky(0.2)
-    b.face([top, BD - 0.32, 9.4], [x1 - top, 0, 0], [0, 0, SIDE - 0.05 - 9.4], b.cutDefault * 1.1)
+    // Ceiling with beams, pipes and lights; the after end lies open.
     const e = Math.max(top, BOAT.x0)
+    b.use('deck/plate', 0xe9e4d8).sky(0.2)
+    if (e < x1) b.face([e, BD - 0.32, 9.4], [x1 - e, 0, 0], [0, 0, SIDE - 0.05 - 9.4], b.cutDefault * 1.1)
     b.use('paint', 0xded8ca)
     for (let x = Math.ceil(e / (t ? 1.6 : 3.2)) * (t ? 1.6 : 3.2); x < x1 - 0.1; x += t ? 1.6 : 3.2) b.box(x - 0.045, x + 0.045, BD - 0.5, BD - 0.32, 9.4, SIDE - 0.09, { skip: 'YzZ', cut: 1.6 })
     if (t) { b.use('paint', 0xd4cdbd); for (const z of [9.62, 9.78]) for (const [a, c] of [[e, x1]]) b.tube(span(a, c, 3).map(x => [x, BD - 0.56, z] as const), 0.035, 5) }
@@ -114,6 +114,7 @@ export function sides(b: Builder, s: Section, w: Wins, g: Gear) {
       const k = Math.round(x / 1.15)
       if (Math.abs(x - 41) < 2.6 || rand(k + sd) < 0.42 || (k + 60) % 9 > 5) continue
       if (!t && k % 2) continue
+      b.solid(x - 0.3, x + 0.3, AD, AD + 0.8, 9.7, 11.2)
       b.stamp(g.chair, x, AD, 10.3, (rand(k) - 0.5) * 0.16)
     }
     b.sky(1)
@@ -134,11 +135,11 @@ export function sides(b: Builder, s: Section, w: Wins, g: Gear) {
   // Promenade floor, continuous to the after end where it lies open.
   const px0 = Math.max(x0, PROM.x0)
   if (px0 < x1) both(b, () => {
-    const cuts = [px0, x1, -66, 66].filter(x => x >= px0 && x <= x1).sort((a, c) => a - c)
+    const cuts = [px0, x1, -78, -66, 66].filter(x => x >= px0 && x <= x1).sort((a, c) => a - c)
     for (let i = 0; i < cuts.length - 1; i++) {
       const [a, c] = [cuts[i], cuts[i + 1]]
       if (c - a < 0.1) continue
-      const open = c <= -66, inner = a >= 66 ? 0 : 9.4
+      const open = c <= -66, inner = a >= 66 || c <= -78 ? 0 : 9.4
       b.sky(open ? 1 : 0.42)
       deckGrid(b, span(a, c, b.cutDefault), () => inner ? [inner, inner + 0.25, 10.4, 11.6, 12.8, 13.7, SIDE - 0.1] : [0, 2.4, 4.8, 7.2, 9.4, 11.6, SIDE - 0.1], () => AD, (_, z) => open ? 0 : 0.34 * smooth(10.6, 9.4, z) + 0.12 * smooth(13.4, 13.95, z))
       b.sky(1)
