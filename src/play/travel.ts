@@ -17,6 +17,13 @@ const split = (to: Destination) => { const i = to.indexOf('/'); return i < 0 ? [
 /** Bring the player there without a fade. */
 export async function arrive(ctx: Ctx, to: Destination, at?: Spot) {
   const { player, world, ui } = ctx
+  if (to in ROOMS && !at) {
+    // A room of a passage: its door is opened for the visitor.
+    const key = ROOMS[to]
+    await arrive(ctx, 'room/' + key)
+    ;(await import('../annex/hall.ts')).openRoom(ctx, key)
+    return
+  }
   const [id, rest] = split(to)
   if (POINTS[to]) {
     const [x, y, z, yaw, pitch] = POINTS[to]

@@ -10,7 +10,7 @@ export const ABOARD: Record<string, string> = {
   boat: 'boat', bridge: 'bridge', wireless: 'radio', stairs: 'stair', promenade: 'promenade', lounge: 'lounge', fore: 'bow', stern: 'stern', dining: 'dining', boilers: 'boiler',
 }
 /** Stations that are a room of a passage, opened on arrival. */
-export const ROOMS: Record<string, string> = { suite: 'parlour-51-salon', cabin: '' }
+export const ROOMS: Record<string, string> = { suite: 'parlour-51-salon', cabin: '3-37' }
 /** Named points inside the connected ship: x, y, z, yaw and pitch in degrees. */
 export const POINTS: Record<string, [number, number, number, number, number]> = {}
 
