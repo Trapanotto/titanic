@@ -91,7 +91,8 @@ const checks = {
     await s.page.waitForFunction(() => window.titanic.target?.id === 'overboard')
     await s.page.keyboard.press('e')
     await s.page.waitForFunction(() => window.titanic.tour.extras.away)
-    await s.page.waitForTimeout(3500)
+    // The fall takes as long as the pictures do; the way back is only open from the water.
+    await s.page.waitForFunction(() => window.titanic.tour.journal.done.includes('swim'))
     await s.page.keyboard.press('e')
     await s.page.waitForFunction(() => !window.titanic.tour.extras.away && !window.titanic.ctx.player.frozen)
     await s.page.keyboard.press('p')
