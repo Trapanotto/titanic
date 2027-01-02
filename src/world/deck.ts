@@ -3,7 +3,7 @@ import * as T from 'three'
 import type { Builder } from '../core/kit.ts'
 import type { World, Zone } from '../core/world.ts'
 import { BOAT, DECK, FUNNEL, FUNNELS, PROM, ROOM } from '../core/plan.ts'
-import { SECTIONS, WELL, FC, BREAK, deckEdge, hullCentre, hullSide, wreckage, type Section } from './deckhull.ts'
+import { AFT, POOP, SECTIONS, WELL, FC, BREAK, deckEdge, hullCentre, hullSide, wreckage, type Section } from './deckhull.ts'
 import { BOATS, HEAD, HOOK, PIVOT, SLACK, SWUNG, aerial, arms, davitArm, davitBase, funnel, gear, head, lifeboat, mast, type Boat, type Gear } from './deckgear.ts'
 import { DOOR, HOUSES, LADDER, RADIO, boatDeck, bridgeShell, dome, houses, sides, windows } from './deckhouse.ts'
 import { FCY, STEP, aftEnd, edge, foreEnd } from './deckends.ts'
@@ -213,6 +213,16 @@ function collide(b: Builder) {
   // Front of the wheelhouse row, where the side deck widens round the officers' house.
   b.wall(60.3, 6.1, 60.3, 7.35, BD, BD + 2.8); b.wall(60.3, -6.1, 60.3, -7.35, BD, BD + 2.8)
   f(60.3, BOAT.x1, 5.9, 7.3, BD); f(60.3, BOAT.x1, -7.3, -5.9, BD)
+  // Crow's nest.
+  f(85.7, 87.3, -0.75, 0.75, 27.65); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.2832, c = a + 0.7854; b.wall(86.5 + Math.cos(a) * 0.8, Math.sin(a) * 0.8, 86.5 + Math.cos(c) * 0.8, Math.sin(c) * 0.8, 27.4, 29) }
+  // After well and poop.
+  f(POOP, AFT, -13.8, 13.8, WELL); b.wall(AFT, -14, AFT, 14, WELL, WELL + 3); b.wall(POOP, -14, POOP, 14, WELL, FCY(POOP) + 1.2)
+  for (const s of [1, -1]) b.wall(POOP, s * 13.7, AFT, s * 13.7, WELL, WELL + 2.6)
+  b.solid(-92.1, -88.5, WELL, WELL + 0.95, -2.7, 2.7); b.solid(-98.5, -94.1, WELL, WELL + 0.95, -2.7, 2.7)
+  const Q = span(-133.6, POOP, 4)
+  for (let i = 0; i < Q.length - 1; i++) { const h = Math.min(deckEdge(Q[i]), deckEdge(Q[i + 1])); f(Q[i], Q[i + 1], -h, h, FCY(Q[i]), FCY(Q[i + 1])); for (const s of [1, -1]) b.wall(Q[i], s * Math.max(0, deckEdge(Q[i]) - 0.2), Q[i + 1], s * Math.max(0, deckEdge(Q[i + 1]) - 0.2), FCY(Q[i]) - 0.3, FCY(Q[i]) + 1.4) }
+  b.wall(-133.5, -6, -133.5, 6, FCY(-133.5) - 0.3, FCY(-133.5) + 1.4)
+  for (const s of [1, -1]) for (const [x, z, r] of [[-103, 5.6, 0.7], [-127, 4.4, 0.6], [-114, 6.6, 0.6], [-120, 9, 0.7], [-106.4, 3, 0.5], [-111, 3, 0.4], [-108.5, 8.4, 0.9], [-111.5, 8.4, 0.9], [-116.6, 8.4, 0.9]] as const) b.solid(x - r, x + r, FCY(x), FCY(x) + 1, s * z - 0.5, s * z + 0.5)
   // Forward well and forecastle following the sheer.
   f(71, FC, -14, 14, WELL)
   b.solid(73.5, 79.1, WELL, WELL + 0.95, -3.5, 3.5)
@@ -261,7 +271,11 @@ export const deck: Zone = {
     b.spot('promenade', 36.5, AD, 12, 0)
     b.spot('welldeck', 72.9, WELL, 9.6, -0.25)
     b.spot('bow', 130, FCY(130), 0.5, 0.03)
-    b.spot('nest', 86.2, 27.65, 0, 0)
+    b.spot('stern', -104, FCY(-104), 0.4, Math.PI)
+    b.spot('aftwell', -90.5, WELL, 8.5, Math.PI)
+    b.interact({ id: 'poopDown', x: POOP - 0.4, y: FCY(POOP) + 1, z: 0, r: 1.9, label: 'Hinunter zum Welldeck', on: () => ctx.player.place({ x: POOP + 1.6, y: WELL, z: 0, yaw: 0 }) })
+    b.interact({ id: 'poopUp', x: POOP, y: WELL + 1, z: 0, r: 1.9, label: 'Hinauf zum Achterdeck', on: () => ctx.player.place({ x: POOP - 1.6, y: FCY(POOP - 1.6), z: 0, yaw: Math.PI }) })
+    b.spot('nest', 86.5, 27.65, 0, 0)
   },
   update(_dt, ctx, b) {
     const root = ctx.world.zones.get('deck')!.group

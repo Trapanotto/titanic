@@ -20,7 +20,13 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const arm = (p: P, i: number, x: number, y: number, z: number, ex = -1, ey = 0, ez = 0.4, flex = 0.12, spread = 0, roll = 0, space = 0) => { p[i] = x; p[i + 1] = y; p[i + 2] = z; p[i + 3] = ex; p[i + 4] = ey; p[i + 5] = ez; p[i + 6] = flex; p[i + 7] = spread; p[i + 8] = roll; p[i + 9] = space }
 const foot = (p: P, i: number, x: number, up: number, out: number, pitch = 0, knee = 0.12) => { p[i] = x; p[i + 1] = up; p[i + 2] = out; p[i + 3] = pitch; p[i + 4] = knee }
 
-export interface Motion { t: number; phase: number; seed: number; kind: Kind; speed: number; rig: Rig; seat: number }
+export interface Motion { t: number; phase: number; seed: number; kind: Kind; speed: number; rig: Rig; seat: number; swing?: number }
+/** The racquet hand relative to the shoulder (forward, up, outward): -1 waits, 0 … 1 is a stroke. */
+export function racquet(s: number): [number, number, number] {
+  if (s < 0) return [0.3, -0.3, 0.06]
+  const k = (a: number, b: number, c: number) => s < 0.5 ? mix(a, b, sm(0, 0.5, s)) : mix(b, c, sm(0.5, 1, s))
+  return [k(-0.12, 0.3, 0.36), k(0.02, -0.34, 0.06), k(0.4, 0.34, -0.16)]
+}
 
 /** Arms while standing or walking slowly; style is stable per person. */
 function restArms(p: P, m: Motion, walking = false) {
@@ -32,6 +38,10 @@ function restArms(p: P, m: Motion, walking = false) {
   else if ((k === 'officer' || k === 'captain' || k === 'gentleman') && s < 0.55) { arm(p, R, -0.215, -0.395, -0.135, -0.5, 0.1, 1, 0.1, 0, 1.2); arm(p, L, -0.235, -0.42, -0.125, -0.5, 0.1, 1, 0.1, 0, 1.2) }
 }
 export function pose(kind: Pose, p: P, m: Motion) {
+  still(kind, p, m)
+  if (m.swing !== undefined) { arm(p, R, ...racquet(m.swing), -0.7, -0.4, 0.8, 0.9, 0, 1.2); arm(p, L, 0.2, -0.3, 0.12, -0.8, -0.3, 0.7, 0.4, 0, 0.6); if (m.swing >= 0) p[8] = 0.25 * (m.swing - 0.5); p[7] -= 0.12 }
+}
+function still(kind: Pose, p: P, m: Motion) {
   p.fill(0)
   const { t, seed, rig } = m, a = seed * 40, side = seed * 7 % 1 < 0.5 ? 1 : -1
   const sitting = (seat: number, reach: number, out: number) => {

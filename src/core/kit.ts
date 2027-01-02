@@ -15,6 +15,8 @@ export interface Interact {
   on: () => void
   /** Hide without removing. */
   off?: boolean
+  /** Wins over others in reach. */
+  first?: boolean
 }
 export interface Spot { x: number; y: number; z: number; yaw: number; pitch?: number }
 
@@ -58,6 +60,8 @@ export class Builder {
   readonly physics: Physics
   lamps: Lamp[] = []
   interacts: Interact[] = []
+  /** Doors drawn on the outside that lead into the passages, ship space. */
+  doors: { x: number; y: number; z: number }[] = []
   spots: Record<string, Spot> = {}
   parts: Record<string, T.Group> = {}
   /** Chunk length along x for frustum culling; Infinity for rooms. */
@@ -347,6 +351,14 @@ export class Builder {
     g.updateMatrix()
     this.pending.push([p, g])
     this.parts[name] = g
+    return g
+  }
+
+  /** A moving part at the present transform (turned about y only). */
+  hinge(name: string, x: number, y: number, z: number, fn: () => void): T.Group {
+    const p = new T.Vector3(x, y, z).applyMatrix4(this.m), e = this.m.elements
+    const g = this.part(name, p.x - this.origin[0], p.y - this.origin[1], p.z - this.origin[2], fn, Math.atan2(e[8], e[10]))
+    g.rotation.order = 'YXZ'
     return g
   }
 

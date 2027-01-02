@@ -49,7 +49,7 @@ function cabin(b: Builder, c: Room, ctx: Ctx, w: number, D: number, seed: number
   const fab = FABRIC[Math.floor(hash(seed) * 6)], single = w < 2.7 || hash(seed + 5) < 0.3, brass = hash(seed + 2) > 0.4, rich = c.deck <= 3
   shell(b, w, D, S.first); P.bulb(b, 0, HEAD, D / 2, 1.9)
   window_(b, c, D, ctx)
-  against(b, 'l', D - 1.15, w, D, () => P.bedstead(b, 0.95, brass, mul(fab, 1.25)))
+  against(b, 'l', D - 1.15, w, D, () => { P.bedstead(b, 0.95, brass, mul(fab, 1.25)); P.foldaway(b, ctx, mul(fab, 1.25)) })
   if (!single && w > 2.9) against(b, 'r', D - 1.1, w, D, () => P.sofa(b, 1.75, fab)); else against(b, 'r', D - 0.9, w, D, () => P.wardrobe(b, 0.9, 2, 0xa87a58))
   against(b, 'b', w > 2.9 ? 0.05 : 0.2, w, D, () => P.washstand(b, 0xa87a58, c.dir !== c.side))
   against(b, 'l', 1.05, w, D, () => b.at(0, 0, 0, () => P.wardrobe(b, 0.85, 2, 0xa87a58)))

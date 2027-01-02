@@ -1,4 +1,5 @@
 /** The Grand Staircase: A deck hall, half landing with the clock, boat-deck gallery, glass dome. */
+import { levels } from '../data/catalog.ts'
 import * as T from 'three'
 import type { Builder } from '../core/kit.ts'
 import type { Ctx, Zone } from '../core/world.ts'
@@ -402,10 +403,12 @@ export const stair: Zone = {
         busy = true
         const { player, ui, sound } = ctx
         player.freeze(true)
-        void ui.choose('Aufzug', ['Speisesaal', 'Kesselraum', 'Zurück']).then(async i => {
-          if (i < 0 || i > 1) { player.freeze(false); player.lock(); return }
+        const stops: [string, string][] = [['B-Deck', 'hall2'], ['C-Deck', 'hall3'], ['D-Deck · Gänge', 'hall4'], ['D-Deck · Speisesaal', 'dining'], ['E-Deck', 'hall5'], ['Kesselraum', 'boiler']]
+        void ui.choose('Aufzug', stops.map(s => s[0])).then(async i => {
+          if (i < 0) { player.freeze(false); player.lock(); return }
           sound.play('lift')
-          await travel(ctx, i ? 'boiler' : 'dining')
+          const to = stops[i][1]
+          await travel(ctx, to, undefined, to.startsWith('hall') ? { x: 26.6, y: levels[+to[4]], z: 3.7, yaw: 0 } : undefined)
         }).finally(() => { busy = false })
       },
     })

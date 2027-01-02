@@ -75,11 +75,11 @@ export class Rocket {
     this.t += dt;
     (this.p.material as T.ShaderMaterial).uniforms.t.value = this.t
     const sky = this.ctx.sky as unknown as { flash?: (c: number, seconds: number) => void }
-    if (this.t >= 1.9 && !this.burst) { this.burst = true; sky.flash?.(0xe4ecff, 5.2) }
+    if (this.t >= 1.9 && !this.burst) { this.burst = true; if (!this.ctx.player.calm) sky.flash?.(0xe4ecff, 5.2) }
     const a = this.t - 1.9, launch = Math.exp(-this.t * 5) * 0.5
     const f = a > 0 ? 1.15 * Math.exp(-a * 4) + 0.34 * Math.max(0, 1 - a / 4.6) * (0.9 + 0.1 * Math.sin(this.t * 31)) : launch
     // The sky owns the flash after the burst where it can.
-    if (a < 0 || !sky.flash) shared.uFlash.value.setRGB(f * (a > 0 ? 0.92 : 1.2), f * (a > 0 ? 0.97 : 0.7), f * (a > 0 ? 1.12 : 0.35))
+    if (!this.ctx.player.calm && (a < 0 || !sky.flash)) shared.uFlash.value.setRGB(f * (a > 0 ? 0.92 : 1.2), f * (a > 0 ? 0.97 : 0.7), f * (a > 0 ? 1.12 : 0.35))
     if (this.t > 9) { this.t = -1; this.p.visible = false; shared.uFlash.value.setRGB(0, 0, 0) }
   }
 }

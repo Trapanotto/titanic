@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Das letzte Boot · Titanic 1912</title>
+<meta name="description" content="15 Minuten bis zum letzten Boot: ein Zugspiel auf dem Schiffsplan und drei Seekarten. Ohne 3D, für jedes Gerät.">
+<meta name="theme-color" content="#0b1420">
+<link rel="icon" href="./star.svg">
+<style>@font-face{font-family:Title;src:url("./title.woff2") format("woff2");font-display:swap}</style>
+<link rel="stylesheet" href="./src/pages/pages.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="s-boat" viewBox="0 0 32 32"><path fill="currentColor" d="M3 15h26q-2 9-8 9H11q-6 0-8-9Z"/><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M11 12L6 27M21 12l5 15"/></symbol>
+  <symbol id="s-ship" viewBox="0 0 32 32"><path fill="currentColor" d="M1 18h30l-4 8H5ZM7 13h18v4H7ZM10 5h3.4v7H10ZM15.5 5h3.4v7h-3.4ZM21 5h3.4v7H21Z"/></symbol>
+  <symbol id="s-ice" viewBox="0 0 32 32"><path fill="currentColor" d="M3 25L12 8l4 6 4-4 9 15Z" opacity=".9"/><path fill="#0d1724" opacity=".25" d="M12 8l4 6-3 11H3Z"/></symbol>
+  <symbol id="s-light" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="currentColor" opacity=".22"/><path fill="currentColor" d="M16 5l2.6 8.4L27 16l-8.4 2.6L16 27l-2.6-8.4L5 16l8.4-2.6Z"/></symbol>
+  <symbol id="s-current" viewBox="0 0 32 32"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M5 16h21M18 8l8 8-8 8"/></symbol>
+  <symbol id="s-blocked" viewBox="0 0 32 32"><path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M9 9l14 14M23 9L9 23"/></symbol>
+</svg>
+<main id="rescue">
+  <header><a id="home" class="round" href="./" aria-label="Hauptmenü"></a><time id="clock"></time><button id="menuOpen" class="round" aria-label="Menü" aria-haspopup="dialog"></button></header>
+  <div id="map"></div>
+  <section id="turn">
+    <h1>Das letzte Boot</h1>
+    <p id="left" class="gold small"></p>
+    <p id="story" role="status"></p>
+    <button id="act" class="b main"></button>
+    <div class="acts"><button id="undo" class="round" aria-label="Zug zurücknehmen"></button><button id="rush" class="b"></button><button id="skip" class="b" hidden></button></div>
+  </section>
+</main>
+<noscript><p style="padding:24px;text-align:center">Bitte JavaScript einschalten, um zu spielen.</p></noscript>
+<script type="module" src="./src/pages/rettung/main.ts"></script>
+</body>
+</html>

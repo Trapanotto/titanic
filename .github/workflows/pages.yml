@@ -13,7 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,6 +27,8 @@ jobs:
       - run: npm run build
       - run: npx playwright-core install --with-deps --only-shell chromium
       - run: npm run test:browser
+      - run: npm run test:tour
+      - run: npm run test:pages
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

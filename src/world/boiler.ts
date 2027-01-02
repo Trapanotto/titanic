@@ -63,7 +63,9 @@ export const PEOPLE: PersonOpts[] = [
   { kind: 'stoker', x: 57.1, y: Y, z: 7, yaw: -PI / 2, pose: 'walk', seed: 55, path: [[57.1, 8.6], [56.9, -6.4]], speed: 0.9 },
   { kind: 'officer', x: 57.6, y: Y, z: 0.6, yaw: -2.2, pose: 'stand', seed: 56 },
 ]
-let faces: Faces, fires: Fires
+let faces: Faces, fires: Fires, ajar: { g: unknown; blaze: Fires }[] = []
+/** Fronts [row, boiler] whose middle door opens. */
+const STANDS = [[0, 2], [1, 0], [1, 3]], MID = 1
 
 /** Four-sided duct between two rectangles [cx, y, cz, halfX, halfZ]. */
 function duct(b: Builder, p: readonly (readonly [number, number, number, number, number])[]) {
@@ -306,7 +308,7 @@ export const boiler: Zone = {
       }],
       wtd: [704, 0, 256, 96, (g, w, h) => { g.fillStyle = '#7d1a12'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2e6cf'; g.font = `700 ${h * 0.26}px Georgia,serif`; g.fillText('WATERTIGHT', w / 2, h * 0.32); g.fillText('DOOR', w / 2, h * 0.68) }],
     })
-    fires = new Fires()
+    fires = new Fires(); ajar = []
     const unit = boilerProto(b, seg)
     yield
     for (const row of [0, 1]) for (let i = 0; i < 4; i++) {
@@ -317,7 +319,22 @@ export const boiler: Zone = {
       faces.put('steam', x + s * 0.612, Y + 4.58, BZ[i], 0.28, 0.28, [0.14, 0, 0.05], ry, 0, 0, seg * 2)
       b.at(x, Y, BZ[i], () => FUR.forEach(([fx, fy], f) => {
         const open = OPEN.some(o => o[0] === row && o[1] === i && o[2] === f), z = BZ[i] - s * fx
-        b.at(fx, fy, 0, () => fireDoor(b, open, row ? 1 : -1, seg))
+        // The middle doors of three fronts can be opened by the visitor.
+        const stand = f === MID && !open ? STANDS.findIndex(o => o[0] === row && o[1] === i) : -1
+        if (stand >= 0) {
+          const shut = b.loose(() => b.at(fx, fy, 0, () => fireDoor(b, false, row ? 1 : -1, seg))), blaze = new Fires()
+          blaze.furnace(x, Y + fy, z, s, true, i * 3 + f + row * 17); blaze.pool(x + s * 1.35, Y + 0.012, z, 1.5, i * 3 + f + row * 17)
+          const leaf = b.part('stand' + stand, 0, 0, 0, () => {})
+          ajar.push({ g: leaf, blaze })
+          b.part('leaf' + stand, 0, 0, 0, () => b.at(fx, fy, 0, () => fireDoor(b, true, row ? 1 : -1, seg))).visible = false
+          leaf.add(...blaze.meshes()); leaf.visible = false
+          let on = false
+          b.interact({ id: 'furnace' + (stand + 1), x, y: Y + 1, z, r: 2, label: () => on ? 'Feuertür schließen' : 'Feuertür öffnen', on: () => {
+            on = !on; shut(!on); b.parts['leaf' + stand].visible = leaf.visible = on
+            ctx.sound.play('valve', { x, y: Y + 1, z })
+          } })
+          b.spot('stand' + (stand + 1), x + s * 1.5, Y, z, s > 0 ? PI : 0)
+        } else b.at(fx, fy, 0, () => fireDoor(b, open, row ? 1 : -1, seg))
         fires.furnace(x, Y + fy, z, s, open, i * 3 + f + row * 17)
         if (!open) return
         b.lamp(fx, fy + 0.1, 0.55, 1.5, 0xff9040, 1.9)

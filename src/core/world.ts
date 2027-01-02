@@ -171,6 +171,8 @@ export class World {
     ctx.sky.visible = open
   }
   /** Nearest interaction in front of the player. */
+  /** Things of the running task; they win over others in reach. */
+  prefer: readonly string[] = []
   pick(p: { x: number; y: number; z: number }, dx: number, dz: number): Interact | null {
     let best: Interact | null = null, score = Infinity
     const test = (i: Interact) => {
@@ -179,7 +181,7 @@ export class World {
       if (d > i.r || Math.abs(ey) > 2.2) return
       const facing = d < 0.5 ? 1 : (ex * dx + ez * dz) / d
       if (facing < 0.35) return
-      const s = d - facing
+      const s = d - facing - (i.first || this.prefer.includes(i.id) ? 3 : 0)
       if (s < score) { score = s; best = i }
     }
     for (const z of this.zones.values()) if (z.group.visible) z.builder.interacts.forEach(test)

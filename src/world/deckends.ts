@@ -63,7 +63,7 @@ export function foreEnd(b: Builder, g: Gear) {
   // Break of the forecastle.
   b.use('deck/plate', C.white); wallZ(b, FC, -14, 14, WELL, FCY(FC) - 0.08, -1, C.white)
   b.use('deck/plate', 0xe4dfd2).box(FC - 0.1, FC + 0.05, FCY(FC) - 0.16, FCY(FC) + 0.03, -14, 14, { skip: 'X' })
-  for (const z of [-11.5, -5.2, 5.2, 11.5]) b.stamp(Math.abs(z) > 9 ? g.doorDark : g.door, FC, WELL + 0.02, z, -Math.PI / 2)
+  for (const z of [-11.5, -5.2, 5.2, 11.5]) { b.stamp(Math.abs(z) > 9 ? g.doorDark : g.door, FC, WELL + 0.02, z, -Math.PI / 2); b.doors.push(b.here(FC, WELL, z)) }
   for (const z of [-3, 3]) { b.stamp(g.wall, FC, WELL + 2, z, -Math.PI / 2); b.lamp(FC - 0.5, WELL + 2, z, 1.3, 0xffbe74, 10) }
 
   // Forecastle deck.
@@ -121,7 +121,7 @@ export function aftEnd(b: Builder, g: Gear) {
   deckGrid(b, span(POOP, AFT, b.cutDefault), () => [-13.8, -9, -4.5, 0, 4.5, 9, 13.8], () => WELL)
   hatch(b, -92, -88.6, 2.6, WELL); hatch(b, -98.4, -94.2, 2.6, WELL)
   b.use('deck/plate', C.white); wallZ(b, POOP, -13.8, 13.8, WELL, FCY(POOP), 1, C.white)
-  for (const z of [-9, -4, 4, 9]) b.stamp(g.door, POOP, WELL + 0.02, z, Math.PI / 2)
+  for (const z of [-9, -4, 4, 9]) { b.stamp(g.door, POOP, WELL + 0.02, z, Math.PI / 2); b.doors.push(b.here(POOP, WELL, z)) }
   const end = -134.7, xs = span(POOP, -128, t ? 1.8 : 3.4)
   for (let i = 1, n = t ? 9 : 5; i <= n; i++) xs.push(-128 + (end + 128) * (1 - (1 - i / n) ** 2))
   xs.reverse()

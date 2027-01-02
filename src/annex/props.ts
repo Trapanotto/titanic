@@ -44,6 +44,22 @@ export function bedstead(b: Builder, w = 1.05, brass = true, blanket = 0x9c7a8a)
   b.use(brass ? 'brass' : 'furn/oak', brass ? 0xffffff : OAK).box(-l / 2, l / 2, 0.3, 0.38, 0, w, { skip: 'y', cut: 1 })
   bedding(b, l - 0.06, w, 0.38, blanket); b.solid(-l / 2, l / 2, 0, 1, 0, w); contact(b, 0, w / 2, l / 2 + 0.1, w / 2 + 0.12, 0.9)
 }
+/** An upper berth that folds down from the wall above a bed. */
+export function foldaway(b: Builder, ctx: { sound: { play(c: 'door', o?: { volume?: number }): void } }, blanket: number, name = 'upper') {
+  const y = 1.42, l = 1.9, w = 0.72
+  b.use('furn/oak', OAK).box(-l / 2 - 0.04, l / 2 + 0.04, y - 0.06, y - 0.02, 0, 0.24, { skip: 'z', cut: 1 })
+  for (const x of [-l / 2 - 0.02, l / 2 + 0.02]) b.box(x - 0.02, x + 0.02, y - 0.02, y + w + 0.03, 0, 0.24, { skip: 'z', cut: 1 })
+  const g = b.hinge(name, 0, y, 0.22, () => {
+    b.use('furn/oak', OAK).box(-l / 2, l / 2, -0.03, 0, 0, w, { cut: 0.6 })
+    b.tint(mul(OAK, 0.8)).box(-l / 2 + 0.12, l / 2 - 0.12, -0.038, -0.03, 0.1, w - 0.1, { skip: 'Y', cut: 1 })
+    b.use('brass').box(-0.08, 0.08, -0.055, -0.03, w - 0.09, w - 0.06, { cut: 1 })
+    bedding(b, l - 0.08, w, 0, blanket)
+  })
+  g.rotation.x = -Math.PI / 2; g.userData.goal = g.rotation.x
+  const at = g.position, down = () => g.userData.goal === 0
+  const i = b.interact({ id: 'bed', x: 0, y: 0, z: 0, r: 1.5, label: () => down() ? 'Oberbett hochklappen' : 'Oberbett herunterklappen', on: () => { g.userData.goal = down() ? -Math.PI / 2 : 0; ctx.sound.play('door', { volume: 0.35 }) } })
+  i.x = at.x + Math.sin(g.rotation.y) * 0.5; i.y = at.y - 0.1; i.z = at.z + Math.cos(g.rotation.y) * 0.5
+}
 /** Hanging curtain between x0 and x1 at depth z. */
 export function drape(b: Builder, x0: number, x1: number, y0: number, y1: number, z: number, tint: number, dir = 1) {
   const k = n(b, 5, 9, 15, 23), folds = Math.max(2, Math.round((x1 - x0) / 0.11)), row = (y: number, a: number) => Array.from({ length: k }, (_, i) => { const u = i / (k - 1); return [x0 + u * (x1 - x0), y, z + Math.sin(u * folds * Math.PI * 2) * a] as const })

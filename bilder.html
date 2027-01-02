@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bilderrundgang · Titanic 1912</title>
+<meta name="description" content="Fünf Räume der R.M.S. Titanic als Bilder, mit Spuren und kleinen Spielen. Ohne 3D, für jedes Gerät.">
+<meta name="theme-color" content="#0b1420">
+<link rel="icon" href="./star.svg">
+<style>@font-face{font-family:Title;src:url("./title.woff2") format("woff2");font-display:swap}</style>
+<link rel="stylesheet" href="./src/pages/pages.css">
+</head>
+<body>
+<main id="walk">
+  <div id="stage">
+    <button id="view"><span id="loadState" role="status">Bild wird geladen …</span><span id="slide"><picture><source type="image/avif"><source type="image/webp"><img id="scene" alt="" draggable="false" sizes="(orientation:landscape) min(133vh,75vw),100vw"></picture><span id="ring" hidden></span></span></button>
+    <button id="menuOpen" class="round" aria-label="Menü" aria-haspopup="dialog"></button>
+    <button id="zoom" class="round" aria-label="Lupe" aria-pressed="false" disabled></button>
+  </div>
+  <section id="panel">
+    <div><p id="deck" class="dim small"></p><h1 id="title">Titanic</h1></div>
+    <p id="message" aria-live="polite"></p>
+    <div class="go"><button id="duty" class="b" aria-haspopup="dialog"></button><button id="act" class="b main"></button></div>
+    <nav id="stops" aria-label="Räume"><button id="back" class="round" aria-label="Voriger Raum"></button><button id="ahead" class="round" aria-label="Nächster Raum"></button></nav>
+  </section>
+</main>
+<noscript><p style="padding:24px;text-align:center">Bitte JavaScript einschalten, um den Rundgang zu beginnen.</p></noscript>
+<script type="module" src="./src/pages/bilder/main.ts"></script>
+</body>
+</html>

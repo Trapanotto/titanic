@@ -1,11 +1,14 @@
 /**
- * Three pieces, written out as notes and played by sampled strings and a salon piano.
+ * Three pieces, written out as notes and played by modelled strings and a salon grand (synth-notes.ts).
  *   waltz  original, in the manner of a pre-war valse lente: violin, cello, piano
  *   hymn   'Bethany' (Nearer, my God, to Thee), Lowell Mason 1856: string ensemble
  *   elegy  original: solo cello, later violin, over held chords
  */
-import { LOOP, bowed, impulse, rnd, type Bow } from './sound-synth.ts'
+import type { Bank, Clip } from './sound-bank.ts'
 import type { Piece } from './sound.ts'
+
+type Bow = 'violin' | 'cello' | 'tutti'
+const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 
 /** 'B4:2 D5:1 R:1 G2+D3+B3:4' = notes with length in beats, R = rest, + = chord. */
 interface Part { bow?: Bow; piano?: boolean; vol: number; pan: number; at?: number; slide?: number; notes: string }
@@ -13,7 +16,8 @@ interface Score { bpm: number; bar: number; beats: number; parts: Part[]; wet: n
 interface Ev { t: number; d: number; midi: number; v: number; p: number; from: number }
 
 const NAMES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
-const midi = (n: string) => { const m = /^([A-G])([#b]?)(\d)$/.exec(n)!; return NAMES[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * (+m[3] + 1) }
+/** 'C#4' → 61. */
+export const midi = (n: string) => { const m = /^([A-G])([#b]?)(\d)$/.exec(n); return !m ? 60 : NAMES[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * (+m[3] + 1) }
 /** Move whole passages: 'B4:2' → 'B5:2'. */
 const octave = (s: string, by: number) => s.replace(/([A-G][#b]?)(\d)/g, (_, n: string, o: string) => n + (+o + by))
 
@@ -104,35 +108,29 @@ function compile(s: Score) {
   return { ev: ev.sort((a, b) => a.t - b.t), total: sh.total }
 }
 
+/** One modelled note serves its neighbours: strings every four semitones, the piano every three. */
 const grid = (m: number) => Math.round(m / 4) * 4
-/** Samples shared by all pieces, made on demand. */
+export const key = (m: number) => Math.round(m / 3) * 3
+const source = (p: Part, m: number) => (p.piano ? `piano@${key(m)}` : `${p.bow}@${grid(m)}`)
 export class Band {
-  private notes = new Map<string, Promise<AudioBuffer>>()
-  private chain: Promise<unknown> = Promise.resolve()
   readonly ac: BaseAudioContext
   readonly tier: number
-  readonly load: (n: string) => Promise<AudioBuffer | null>
-  constructor(ac: BaseAudioContext, tier: number, load: (n: string) => Promise<AudioBuffer | null>) { this.ac = ac; this.tier = tier; this.load = load }
-  /** One at a time: rendering must not compete with the game for all cores. */
-  string(kind: Bow, m: number) {
-    const k = kind + m
-    let p = this.notes.get(k)
-    if (!p) {
-      p = this.chain.then(() => bowed(this.ac, m, kind, this.tier))
-      this.chain = p.catch(() => {})
-      this.notes.set(k, p)
-    }
-    return p
+  readonly bank: Bank
+  private scores = new Map<Piece, { s: Score; ev: Ev[]; total: number; names: string[] }>()
+  constructor(ac: BaseAudioContext, tier: number, bank: Bank) { this.ac = ac; this.tier = tier; this.bank = bank }
+  private score(piece: Piece) {
+    let c = this.scores.get(piece)
+    if (!c) { const s = SCORES[piece], { ev, total } = compile(s); this.scores.set(piece, (c = { s, ev, total, names: [...new Set(ev.map(e => source(s.parts[e.p], e.midi)))] })) }
+    return c
   }
+  hall(piece: Piece) { return `verb:${((piece === 'waltz' ? 1.3 : 2.6) * (this.tier > 1 ? 1 : 0.7)).toFixed(2)},${piece === 'waltz' ? 0.45 : 0.3},0.018,${this.ac.sampleRate}` }
+  /** All notes of a piece, before it is needed. */
+  warm(piece: Piece) { this.bank.want([...this.score(piece).names, ...(this.tier ? [this.hall(piece)] : [])], 0) }
   async prepare(piece: Piece) {
-    const s = SCORES[piece], { ev, total } = compile(s), kit = new Map<string, AudioBuffer>(), jobs: Promise<unknown>[] = []
-    for (const e of ev) {
-      const p = s.parts[e.p], g = grid(e.midi), k = p.bow + '' + g
-      if (p.bow && !kit.has(k)) { kit.set(k, null as unknown as AudioBuffer); jobs.push(this.string(p.bow, g).then(b => kit.set(k, b))) }
-    }
-    if (s.parts.some(p => p.piano)) for (const n of ['C3', 'A3', 'Ds4']) jobs.push(this.load('piano-' + n).then(b => { if (b) kit.set(n, b) }))
-    await Promise.all(jobs)
-    return { s, ev, total, kit }
+    const c = this.score(piece), kit = new Map<string, Clip>()
+    const hall = this.tier ? this.bank.get(this.hall(piece), 1) : null
+    await Promise.all(c.names.map(n => this.bank.get(n, 1).then(b => { if (b) kit.set(n, b) })))
+    return { ...c, kit, hall: await hall }
   }
 }
 type Ready = Awaited<ReturnType<Band['prepare']>>
@@ -164,9 +162,9 @@ export class Performance {
       if (this.gone || this.end < Infinity) return
       const s = r.s
       let wet: AudioNode | null = null
-      if (band.tier > 0) {
+      if (r.hall) {
         const c = ac.createConvolver(), g = ac.createGain()
-        c.normalize = false; c.buffer = impulse(ac, (piece === 'waltz' ? 1.3 : 2.6) * (band.tier > 1 ? 1 : 0.7), piece === 'waltz' ? 0.45 : 0.3, 0.018)
+        c.normalize = false; c.buffer = r.hall.buf
         g.gain.value = s.wet; c.connect(g).connect(this.out); wet = c
       }
       for (const p of s.parts) {
@@ -216,22 +214,22 @@ export class Performance {
     }
   }
   private note(r: Ready, e: Ev, t: number) {
-    const ac = this.band.ac, p = r.s.parts[e.p], src = ac.createBufferSource(), g = ac.createGain(), a = g.gain, v = p.vol * e.v * rnd(0.93, 1.05)
+    const ac = this.band.ac, p = r.s.parts[e.p], src = ac.createBufferSource(), g = ac.createGain(), a = g.gain, v = p.vol * e.v * rnd(0.93, 1.05) * (p.bow === 'tutti' ? 0.75 : 1)
+    const name = source(p, e.midi), c = r.kit.get(name)
+    if (!c) return
+    const rate = 2 ** ((e.midi - +name.split('@')[1]) / 12)
     let stop: number
+    src.buffer = c.buf
     if (p.piano) {
-      const n = e.midi < 53 ? 'C3' : e.midi < 60 ? 'A3' : 'Ds4', b = r.kit.get(n)
-      if (!b) return
       const lp = ac.createBiquadFilter()
-      src.buffer = b; src.playbackRate.value = 2 ** ((e.midi - (n === 'C3' ? 48 : n === 'A3' ? 57 : 63)) / 12)
-      lp.type = 'lowpass'; lp.frequency.value = 900 + 2200 * e.v; lp.Q.value = 0.3
+      src.playbackRate.value = rate
+      lp.type = 'lowpass'; lp.frequency.value = 1000 + 2600 * e.v; lp.Q.value = 0.3
       const hold = e.v > 0.9 ? e.d * 2.1 : e.d * 0.85
       a.setValueAtTime(v, t); a.setTargetAtTime(0, t + hold, 0.09); stop = t + hold + 0.5
       src.connect(lp).connect(g)
     } else {
-      const s = grid(e.midi), b = r.kit.get(p.bow + '' + s)
-      if (!b) return
-      const rate = 2 ** ((e.midi - s) / 12), q = src.playbackRate
-      src.buffer = b; src.loop = true; src.loopStart = LOOP[0]; src.loopEnd = LOOP[1]
+      const q = src.playbackRate
+      if (c.loop) { src.loop = true; src.loopStart = c.loop[0]; src.loopEnd = c.loop[1] }
       // Portamento, as every salon violinist of 1912 would have done it.
       if (e.from && e.from !== e.midi && Math.random() < (p.slide ?? 0)) {
         const near = rate * 2 ** (Math.max(-3, Math.min(3, e.from - e.midi)) / 12)

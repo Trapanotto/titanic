@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 import assert from 'node:assert/strict'
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg' }
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' }
 let base = process.argv[2], server
 if (!base) {
   // A sub-path, as on GitHub Pages.
@@ -25,7 +25,7 @@ if (!base) {
 }
 // SOFTWARE=1 repeats on a Mac what the build server sees: no graphics card, a few frames per second.
 const mac = process.platform === 'darwin' && !process.env.SOFTWARE, PATIENCE = mac ? 30000 : 120000
-const browser = await chromium.launch({ args: mac ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const browser = await chromium.launch({ channel: process.env.BROWSER || undefined, args: mac ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 
 const contexts = new Set()
 async function open(query, options = {}, before) {
@@ -61,7 +61,7 @@ const checks = {
     await s.page.keyboard.up('KeyW')
     await s.page.keyboard.press('Escape')
     await s.page.waitForSelector('#sheet[open]')
-    await s.page.click('#sheet .rows .b:last-child')
+    await s.page.click('#sheet .row:has-text("Von Bord gehen")')
     await s.page.waitForFunction(() => window.titanic.mode === 'menu')
     assert.deepEqual(s.problems, [])
     await s.close()
@@ -132,7 +132,10 @@ const checks = {
       await s.page.keyboard.press(key); await becomes(false)
     }
     await s.page.keyboard.press('Escape')
-    await s.page.click('#sheet .seg button:text-is("Freitreppe")')
+    await s.page.click('#sheet .row:has-text("Deckplan")')
+    await s.page.fill('#sheet input[type=search]', 'Freitreppe')
+    await s.page.click('#sheet .list .row')
+    await s.page.click('#sheet button:text-is("Direkt dorthin")')
     await s.page.waitForTimeout(120)
     await s.page.keyboard.press('KeyM')
     assert.deepEqual(await state(), [true, false], 'nothing interrupts the journey')

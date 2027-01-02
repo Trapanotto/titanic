@@ -1,7 +1,7 @@
 import type { Annex, Ctx } from '../core/world.ts'
 import type { Person } from '../world/people.ts'
 import type { Spot } from '../core/kit.ts'
-import { ABOARD, POINTS, ROOMS, annex } from '../annex/index.ts'
+import { ABOARD, ROOMS, annex, point } from '../annex/index.ts'
 
 const RAD = Math.PI / 180
 /**
@@ -25,11 +25,12 @@ export async function arrive(ctx: Ctx, to: Destination, at?: Spot) {
     return
   }
   const [id, rest] = split(to)
-  if (POINTS[to]) {
-    const [x, y, z, yaw, pitch] = POINTS[to]
+  const named = at ? undefined : point(to)
+  if (named) {
+    const [x, y, z, yaw, pitch] = named
     world.switch(null, ctx); people(ctx, null); player.place({ x, y, z, yaw: yaw * RAD }); player.pitch = pitch * RAD
   } else if (id in ABOARD || world.hasBase(to)) {
-    world.switch(null, ctx); people(ctx, null); player.place(at ?? world.spot(world.hasBase(to) ? to : ABOARD[id]))
+    world.switch(null, ctx); people(ctx, null); { player.place(at ?? world.spot(world.hasBase(to) ? to : ABOARD[id])); player.pitch = at?.pitch ?? 0 }
   } else {
     // Keys start with the deck, except in the parlour suites.
     const room = id === 'room', a = await annex(room ? 'hall' + (/^\d/.test(rest) ? rest[0] : /-(51|52|53|54|55|56)-/.test(rest) ? 2 : 3) : id)

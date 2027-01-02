@@ -20,7 +20,7 @@
 @font-face{font-family:Title;src:url("./title.woff2") format("woff2");font-display:swap}
 :root{--ink:#f6f0e4;--dim:rgba(246,240,228,.72);--glass:rgba(10,18,28,.62);--line:rgba(246,240,228,.2);--s:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#0b1420;color:var(--ink);font:400 16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#0b1420;color:var(--ink);font:400 calc(16px*var(--text,1))/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
 body{background:linear-gradient(#101d33,#53506b 46%,#c98a63 60%,#1a2836 61%,#0a121b)}
 [hidden]{display:none!important}
 canvas#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;opacity:0;transition:opacity .9s}
@@ -33,6 +33,7 @@ button:focus-visible{outline:2px solid #f3cf8a;outline-offset:3px}
 h1{font:500 clamp(54px,14vmin,128px)/1 Title,"Cormorant Garamond",Georgia,serif;letter-spacing:.14em;margin-right:-.14em;text-shadow:0 2px 30px rgba(4,10,20,.45)}
 #menu p{color:var(--dim);letter-spacing:.08em;margin-top:10px;text-shadow:0 1px 10px rgba(4,10,20,.7)}
 .go{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.go #more{flex-basis:100%;color:var(--dim);text-shadow:0 1px 10px rgba(4,10,20,.8)}
 .b{padding:13px 28px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);min-width:178px;transition:background .2s,transform .2s}
 .b.main{background:var(--ink);color:#0d1724;border-color:transparent;font-weight:600}
 @media(hover:hover){.b:hover{background:rgba(40,56,76,.75)}.b.main:hover{background:#fff}}
@@ -65,6 +66,21 @@ dialog::backdrop{background:rgba(4,8,14,.45)}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{flex:1 1 auto;padding:9px 13px;border-radius:12px;background:rgba(255,255,255,.07);white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--ink);color:#0d1724;font-weight:600}
+#sheet header{display:flex;align-items:center;gap:8px;margin:-8px -8px 10px}#sheet header h2{flex:1;margin:0;padding-left:8px}
+.icon{width:44px;height:44px;font-size:26px;line-height:1;border-radius:50%;color:var(--dim)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:11px 4px;border-top:1px solid rgba(246,240,228,.1)}.row:first-child{border-top:0}
+.row small{display:block;color:var(--dim);font-size:13px}.row b{color:#f3cf8a;font-weight:600;white-space:nowrap}
+.body{display:grid;gap:12px}.body>p{color:var(--ink);line-height:1.5}.body .dim{color:var(--dim);font-size:14px}.list{display:block}
+.body input[type=search],.body input[type=text],.body textarea{width:100%;font:inherit;color:inherit;background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-height:48px;user-select:text;-webkit-user-select:text}
+.paper{background:#f3e8cf;color:#2a2018;border-radius:10px;padding:14px 16px;font:17px/1.45 Georgia,serif;white-space:pre-line}
+@media(hover:hover){.row:hover{background:rgba(255,255,255,.05)}}
+.dial{display:flex;align-items:center;justify-content:center;gap:16px}.dial .b{min-width:64px}.body output{display:block;text-align:center;font-size:20px;font-variant-numeric:tabular-nums}
+.body details{border-top:1px solid rgba(246,240,228,.1);padding-top:8px}.body summary{cursor:pointer;padding:8px 0;color:#f3cf8a}
+.plan{width:100%;height:112px;border-radius:12px;background:rgba(255,255,255,.05);cursor:pointer}.tabs button{padding:8px 0;min-width:38px;font-size:14px}.pass svg{width:100%;height:auto;border-radius:12px}
+.map{position:absolute;left:calc(14px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));width:160px;height:100px;border-radius:14px;background:rgba(10,18,28,.5)}
+.photo{position:absolute;left:50%;bottom:calc(18px + var(--s));transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:center;align-items:center;width:min(720px,calc(100vw - 24px));padding:12px;border-radius:20px;background:var(--glass);pointer-events:auto}.photo label{display:grid;font-size:13px;color:var(--dim)}.photo input{width:120px;height:32px;accent-color:#f3cf8a}.photo .b{min-width:0;padding:10px 18px}
+#hud .film{background:none;border:0;opacity:.75}.film input{flex:1}.film .b{min-width:96px}
+#hud.shooting>:not(.photo):not(#stick){display:none}
 .rows{display:grid;gap:8px}.rows .b{width:100%}
 #end{position:fixed;inset:0;display:grid;place-content:center;gap:28px;text-align:center;padding:24px;background:rgba(3,6,10,.72);animation:in 1.6s both}
 #end p{font:500 clamp(22px,4.6vmin,34px)/1.4 Title,Georgia,serif;max-width:22em}
@@ -78,7 +94,7 @@ dialog::backdrop{background:rgba(4,8,14,.45)}
 <canvas id="view" aria-label="Begehbares Schiffsmodell der Titanic"></canvas>
 <main id="menu">
   <div><h1>Titanic</h1><p>Nordatlantik · April 1912</p></div>
-  <div class="go"><button class="b main" id="walk">An Bord gehen</button><button class="b" id="night">Die letzte Nacht</button></div>
+  <div class="go"><button class="b main" id="walk">An Bord gehen</button><button class="b" id="night">Die letzte Nacht</button><button id="more">Mehr</button></div>
 </main>
 <div id="hud" hidden>
   <div id="stick"><i></i></div><div id="mark"></div>

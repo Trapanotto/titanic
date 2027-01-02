@@ -169,10 +169,12 @@ export function hall(d: number): Annex {
       line(b, z, c.dir, x0, x1, c.x)
       // Hinge on the forward side, seen from inside the passage.
       const hx = c.x + c.dir * (DOOR_W / 2), ry = c.dir > 0 ? PI : 0
-      const hide = b.loose(() => b.at(hx, 0, z + c.dir * 0.03, () => b.at(0, 0, 0, () => leaf(b), 0, 0, 0, [1, 1, c.dir > 0 ? -1 : -1]), ry))
-      // A dark recess stands for the room until the door opens.
-      b.use('matte', 0x0a0908)
-      if (c.dir < 0) b.face([c.x - DOOR_W / 2, 0, z - 0.2], [DOOR_W, 0, 0], [0, DOOR_H, 0], 3); else b.face([c.x + DOOR_W / 2, 0, z + 0.2], [-DOOR_W, 0, 0], [0, DOOR_H, 0], 3)
+      const hide = b.loose(() => {
+        b.at(hx, 0, z + c.dir * 0.03, () => b.at(0, 0, 0, () => leaf(b), 0, 0, 0, [1, 1, -1]), ry)
+        // A dark recess stands for the room until the door opens; it goes with the closed leaf.
+        b.use('matte', 0x0a0908)
+        if (c.dir < 0) b.face([c.x - DOOR_W / 2, 0, z - 0.2], [DOOR_W, 0, 0], [0, DOOR_H, 0], 3); else b.face([c.x + DOOR_W / 2, 0, z + 0.2], [-DOOR_W, 0, 0], [0, DOOR_H, 0], 3)
+      })
       const wall = b.wall(c.x - DOOR_W / 2, z, c.x + DOOR_W / 2, z, 0, HEAD)
       b.stamp(plates, c.x, 2.24, z, c.dir > 0 ? 0 : PI)
       names.push({ c, x: c.x, z, dir: c.dir })
@@ -271,7 +273,8 @@ export function hall(d: number): Annex {
       const x = [c.x, c.x + 2, c.x - 2, c.x + 5, c.x - 5].find(x => { const g = ctx.world.base!.ground(x, z, y + 0.3); return g && Math.abs(g.y - y) < 0.6 }) ?? null
       return travel(ctx, c.target, undefined, x === null ? undefined : { x, y, z, yaw: c.side * HP })
     }
-    return travel(ctx, c.target)
+    // Two stations have a second door on another deck.
+    return travel(ctx, c.target === 'squash' && c.deck === 6 ? 'squash/Galerie' : c.target === 'mail' && c.deck === 8 ? 'mail/Postsäcke auf Orlop' : c.target)
   }
 
   function update(dt: number, ctx: Ctx, b: Builder) {
@@ -283,6 +286,7 @@ export function hall(d: number): Annex {
       if (o.angle !== o.want) o.angle = o.want > o.angle ? Math.min(1, o.angle + dt * 2.6) : Math.max(0, o.angle - dt * 2.6)
       const e = o.angle * o.angle * (3 - 2 * o.angle)
       o.leaf.rotation.y = (o.dir > 0 ? PI : 0) + e * 1.62 * 1
+      if (o.group) for (const g of o.group.children) { const a = g.userData.goal; if (a !== undefined && g.rotation.x !== a) g.rotation.x += Math.sign(a - g.rotation.x) * Math.min(Math.abs(a - g.rotation.x), dt * 1.9) }
       if (!o.want && o.angle < 0.3) o.wall.off = false
       if (!o.want && o.angle === 0 && !within) clear(ctx, b, o)
     }

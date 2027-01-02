@@ -1,6 +1,11 @@
 import type { Ctx } from '../core/world.ts'
 import type { Engine } from './sound-engine.ts'
 export type Cue = 'bell' | 'impact' | 'creak' | 'whistle' | 'rocket' | 'morse' | 'splash' | 'door' | 'paper' | 'valve' | 'china' | 'snap' | 'chime' | 'lift' | 'telegraph'
+  | 'coal' | 'firedoor' | 'stamp' | 'typewriter' | 'sack' | 'hoist' | 'water' | 'dive' | 'swim' | 'oar' | 'ball' | 'bike' | 'rower' | 'horse' | 'dog' | 'cat' | 'gull' | 'top' | 'page' | 'steamhiss'
+  /** Small confirmation; two soft notes. Without position and echo. */
+  | 'click' | 'success'
+  /** One piano note, see CueOpts.note. One dash of Morse; for a key held down use tone(). */
+  | 'key' | 'dash'
 export type Piece = 'waltz' | 'hymn' | 'elegy'
 export interface CueOpts {
   volume?: number
@@ -10,12 +15,15 @@ export interface CueOpts {
   text?: string
   /** Morse: length of a dot. Rocket: launch to burst. Lift: length of the ride. In seconds. */
   time?: number
+  /** Piano note of 'key': 'C4', 'F#3', 'Bb5'. C1 to G7, default C4. */
+  note?: string
 }
 export interface MusicOpts { volume?: number; x?: number; y?: number; z?: number }
 
 /**
  * Web Audio. Silent until unlock() is called from a user gesture. This file only looks after the
- * life of the audio context; the synthesiser is a separate chunk that is loaded after unlocking.
+ * life of the audio context; the synthesiser is a separate chunk that is loaded after unlocking. There are no recordings: all
+ * sounds are made in a worker when they are first needed (sound-bank.ts, synth-*.ts).
  */
 export class Sound {
   muted = false
@@ -48,7 +56,10 @@ export class Sound {
     this.sync()
   }
   play(c: Cue, o: CueOpts = {}) { if (this.live) this.engine!.play(c, o) }
+  /** 'wood' | 'carpet' | 'iron' | 'tile' | 'water'; 'metal' and 'stone' are understood, anything else is wood. */
   step(surface: string) { if (this.live) this.engine!.step(surface) }
+  /** Morse key: sounds from tone(true) to tone(false). Position and volume as for play(). */
+  tone(on: boolean, o?: CueOpts) { if (!on || this.live) this.engine?.tone(on, o) }
   /** Background music: 'waltz' (saloon), 'hymn' (last night), 'elegy' (ending) or null. */
   music(m: Piece | null, o?: MusicOpts) {
     // Back in the menu the walk may have its waltz again; any other call means the story conducts.

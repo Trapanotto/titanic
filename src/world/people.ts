@@ -35,6 +35,8 @@ export interface Person {
   follow(on: boolean): void
   /** Turn towards the player while they are near. */
   attentive: boolean
+  /** Holds a racquet; -1 waits, 0 … 1 is a stroke. */
+  swing(v: number): void
   remove(): void
 }
 
@@ -117,6 +119,7 @@ class Body implements Person {
     this.m.phase = (this.m.phase + Math.min(l, s) / stride(this.m)) % 1
     return l <= s
   }
+  swing(v: number) { this.m.swing = v }
   get busy() { return this.legs.length > 0 || !!this.trail }
   /** Move. Runs for hidden figures only while they have somewhere to go. */
   step(dt: number, ctx: Ctx) {
@@ -310,6 +313,12 @@ export class People {
   /** Id of the annex in view; set by init. */
   private ctxHome: () => string = () => ''
   /** Followers queue up behind each other. */
+  /** The nearest figure that can be spoken to. */
+  nearest(p: T.Vector3, r: number, home: string) {
+    let best: Body | null = null
+    for (const o of this.list) { if (!o.mesh?.visible || o.home !== home || Math.abs(o.pos.y - p.y) > 1.5) continue; const d = Math.hypot(o.pos.x - p.x, o.pos.z - p.z); if (d < r) { r = d; best = o } }
+    return best
+  }
   sortFollowers() { let n = 0; for (const p of this.list) if (p.trail) p.pace = 1.6 + n++ * 0.85 }
   private indoors(p: Body) {
     const { x, y, z } = p.pos

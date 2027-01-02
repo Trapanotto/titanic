@@ -1,9 +1,22 @@
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
 export interface Group { legend: string; options: { label: string; value: string }[]; value?: string; pick: (v: string) => void }
 
+type Child = Node | string | null | undefined | false
+/** Small DOM helper: el('button.b.main', { onclick }, 'Text'). */
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K | `${K}.${string}`, props: Record<string, unknown> = {}, ...kids: Child[]): HTMLElementTagNameMap[K] {
+  const [t, ...cls] = tag.split('.'), e = document.createElement(t) as HTMLElement
+  if (cls.length) e.className = cls.join(' ')
+  for (const [k, v] of Object.entries(props)) if (k in e && !k.startsWith('aria')) (e as unknown as Record<string, unknown>)[k] = v; else if (v !== undefined && v !== false) e.setAttribute(k, String(v))
+  for (const c of kids) if (c) e.append(c)
+  return e as HTMLElementTagNameMap[K]
+}
+/** Row of a list: title, small second line, optional mark at the right. */
+export const row = (title: string, sub: string, on: () => void, mark = '') => el('button.row', { onclick: on }, el('span', {}, title, sub ? el('small', {}, sub) : null), mark ? el('b', {}, mark) : null)
+
 /** The whole interface: one line of text, one action, one sheet. */
 export class Ui {
   private sayLeft = 0
+  private goalKey = ''
   private placeTimer = 0
   private useLabel = ''
   private sayDone: (() => void) | null = null
@@ -18,7 +31,9 @@ export class Ui {
   }
   /** Current objective, stays visible. `sub` is a small second line (e.g. ship's time). */
   goal(text: string | null, sub = '') {
-    const g = $('goal')
+    const g = $('goal'), key = text + '|' + sub
+    if (key === this.goalKey) return
+    this.goalKey = key
     if (text !== null) { g.textContent = text; if (sub) { const i = document.createElement('i'); i.textContent = sub; g.append(i) } }
     g.classList.toggle('on', text !== null)
   }
@@ -109,6 +124,33 @@ export class Ui {
     d.onclose = closed
     d.showModal()
     rows.querySelector('button')?.focus()
+  }
+  /** Told when the first panel opens and the last one has closed. */
+  onPanel: (open: boolean) => void = () => {}
+  private panelDone: (() => void) | null = null
+  private paneled = false
+  private next: (() => void) | null = null
+  /** Close the panel and go on when everything is back in place. */
+  leave(then?: () => void) { this.next = then ?? null; $<HTMLDialogElement>('sheet').close() }
+  /**
+   * Dialog with free content. A panel opened from a panel takes its place; `back` adds a way back.
+   * Resolves when it is closed or replaced.
+   */
+  panel(title: string, fill: (root: HTMLElement, close: () => void) => void, back?: () => void): Promise<void> {
+    const d = $<HTMLDialogElement>('sheet'), was = d.open
+    this.panelDone?.()
+    if (!this.paneled) { this.paneled = true; this.onPanel(true) }
+    d.textContent = ''
+    const head = el('header', {}, back ? el('button.icon', { onclick: back, 'aria-label': 'Zurück' }, '‹') : null, el('h2', {}, title), el('button.icon', { onclick: () => d.close(), 'aria-label': 'Schließen' }, '×'))
+    const root = el('div.body')
+    d.append(head, root)
+    return new Promise<void>(done => {
+      this.panelDone = () => { this.panelDone = null; done() }
+      d.onclose = () => { if (d.open) return; const go = this.next; this.next = null; this.paneled = false; this.panelDone?.(); this.onPanel(false); go?.() }
+      fill(root, () => d.close())
+      if (!was) { if (document.pointerLockElement) document.exitPointerLock(); d.showModal() }
+      d.scrollTop = 0
+    })
   }
   closeSheet() { for (const id of ['sheet', 'choice']) { const d = $<HTMLDialogElement>(id); if (d.open) d.close() } }
   /** Closing card. */

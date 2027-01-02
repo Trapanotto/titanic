@@ -4,7 +4,7 @@ import type { World } from './world.ts'
 import type { Spot } from './kit.ts'
 import { isTouch } from './quality.ts'
 
-const EYE = 1.66
+const EYE = 1.66, LOW = 0.86
 
 /** First person: WASD and mouse, or left thumb walks and right thumb looks. */
 export class Player {
@@ -22,6 +22,20 @@ export class Player {
   /** Action key or button. */
   onUse: () => void = () => {}
   onMenu: () => void = () => {}
+  /** Extra keys while walking: code → action. */
+  hot: Record<string, () => void> = {}
+  /** Look speed and field of view offset from the settings. */
+  sense = 1
+  /** No swaying of the head. */
+  calm = false
+  /** The pointer stays free, e.g. for the controls of the camera; dragging looks around. */
+  loose = false
+  /** Ducked; toggled by C, held with Ctrl is left to the browser. */
+  low = false
+  private stand = EYE
+  private hop = 0
+  private rise = 0
+  private pad0 = { use: false, menu: false, jump: false, low: false }
   private keys = new Set<string>()
   private stick = { id: -1, x0: 0, y0: 0, x: 0, y: 0 }
   private look = { id: -1, x: 0, y: 0 }
@@ -49,8 +63,11 @@ export class Player {
       if (this.frozen) return
       // Focused buttons keep their own keyboard behaviour.
       const onButton = (e.target as HTMLElement)?.tagName === 'BUTTON'
-      if (e.code === 'KeyE' || e.code === 'KeyF' || ((e.code === 'Enter' || e.code === 'Space') && !onButton)) { e.preventDefault(); this.onUse(); return }
+      if (e.code === 'KeyE' || e.code === 'KeyF' || (e.code === 'Enter' && !onButton)) { e.preventDefault(); this.onUse(); return }
       if (/^Arrow/.test(e.code)) e.preventDefault()
+      if (e.code === 'Space') { e.preventDefault(); this.jump(); return }
+      if (e.code === 'KeyC') { this.low = !this.low; return }
+      if (this.hot[e.code]) { e.preventDefault(); this.hot[e.code](); return }
       this.keys.add(e.code)
     })
     addEventListener('keyup', e => this.keys.delete(e.code))
@@ -59,8 +76,9 @@ export class Player {
     document.addEventListener('pointerlockchange', () => {
       const was = held
       held = document.pointerLockElement === el
-      if (was && !held && !this.frozen && !document.hidden && document.hasFocus()) this.onMenu()
+      if (was && !held && !this.frozen && !this.loose && !document.hidden && document.hasFocus()) this.onMenu()
     })
+    addEventListener('gamepadconnected', () => { this.hasPad = true })
     addEventListener('blur', () => this.release())
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.release() })
     el.addEventListener('pointerdown', e => this.down(e))
@@ -80,10 +98,10 @@ export class Player {
     this.pad.classList.remove('on')
   }
   freeze(v: boolean) { this.frozen = v; if (v) { this.release(); if (document.pointerLockElement) document.exitPointerLock() } }
-  lock() { if (!isTouch() && !this.frozen) try { void Promise.resolve(this.el.requestPointerLock()).catch(() => {}) } catch { /* drag still works */ } }
+  lock() { if (!isTouch() && !this.frozen && !this.loose) try { void Promise.resolve(this.el.requestPointerLock()).catch(() => {}) } catch { /* drag still works */ } }
   private turn(dx: number, dy: number) {
-    this.yaw += dx
-    this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch - dy))
+    this.yaw += dx * this.sense
+    this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch - dy * this.sense))
   }
   private down(e: PointerEvent) {
     if (this.frozen) return
@@ -116,36 +134,67 @@ export class Player {
     this.pos.set(s.x, s.y, s.z); this.yaw = s.yaw; this.pitch = 0
     const g = this.physics.ground(s.x, s.z, s.y + 0.3)
     if (g) this.pos.y = g.y
-    this.eyeY = this.pos.y; this.vel.x = this.vel.z = 0
+    this.eyeY = this.pos.y; this.vel.x = this.vel.z = this.hop = this.rise = 0; this.low = false
   }
+  jump() { if (!this.frozen && !this.hop && !this.rise) { this.low = false; this.rise = 3.1 } }
+  /** Forward and sideways wish of keys, thumb and gamepad, each -1…1; `fast` when running. */
+  axes() {
+    let f = 0, s = 0
+    const k = this.keys
+    if (k.has('KeyW') || k.has('ArrowUp')) f += 1
+    if (k.has('KeyS') || k.has('ArrowDown')) f -= 1
+    if (k.has('KeyD') || k.has('ArrowRight')) s += 1
+    if (k.has('KeyA') || k.has('ArrowLeft')) s -= 1
+    f -= this.stick.y; s += this.stick.x
+    f -= this.gp.y; s += this.gp.x
+    const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l }
+    return { f, s, fast: k.has('ShiftLeft') || k.has('ShiftRight') || this.gp.run || Math.hypot(this.stick.x, this.stick.y) > 0.97 }
+  }
+  private gp = { x: 0, y: 0, run: false }
+  /** Read the gamepad; the main loop does it too while a dialog is open. */
+  gamepad(dt: number) {
+    const g = this.hasPad ? navigator.getGamepads?.().find(Boolean) : null
+    this.gp.x = this.gp.y = 0; this.gp.run = false
+    if (!g) return
+    const dead = (v = 0) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84), on = (i: number) => !!g.buttons[i]?.pressed, was = this.pad0
+    const now = { use: on(0) || on(2), menu: on(9), jump: on(3), low: on(1) }
+    if (now.menu && !was.menu) { const d = document.querySelector<HTMLDialogElement>('dialog[open]'); d ? d.close() : this.onMenu() }
+    if (!this.frozen) {
+      this.gp.x = dead(g.axes[0]); this.gp.y = dead(g.axes[1]); this.gp.run = on(10) || on(7)
+      const lx = dead(g.axes[2]), ly = dead(g.axes[3])
+      this.turn(lx * Math.abs(lx) * dt * 3, ly * Math.abs(ly) * dt * 2.2)
+      if (now.use && !was.use) this.onUse()
+      if (now.jump && !was.jump) this.jump()
+      if (now.low && !was.low) this.low = !this.low
+    }
+    this.pad0 = now
+  }
+  private hasPad = false
   /** Direction of view on the deck plane. */
   get dir() { return { x: Math.cos(this.yaw), z: Math.sin(this.yaw) } }
 
+  private get surface() { return this.physics.ground(this.pos.x, this.pos.z, this.pos.y)?.floor.sound ?? 'wood' }
   /** Own walking speed without drift. */
   get walking() { return Math.hypot(this.vel.x, this.vel.z) }
 
   update(dt: number) {
-    let f = 0, s = 0
-    if (!this.frozen) {
-      const k = this.keys
-      if (k.has('KeyW') || k.has('ArrowUp')) f += 1
-      if (k.has('KeyS') || k.has('ArrowDown')) f -= 1
-      if (k.has('KeyD') || k.has('ArrowRight')) s += 1
-      if (k.has('KeyA') || k.has('ArrowLeft')) s -= 1
-      f -= this.stick.y; s += this.stick.x
-      const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l }
-    }
-    const fast = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || Math.hypot(this.stick.x, this.stick.y) > 0.97
-    const v = fast ? 4.4 : 2.7, c = Math.cos(this.yaw), n = Math.sin(this.yaw), a = 1 - Math.exp(-dt * 11)
+    this.gamepad(dt)
+    const { f, s, fast } = this.frozen ? { f: 0, s: 0, fast: false } : this.axes()
+    const v = this.low ? 1.2 : fast ? 4.4 : 2.7, c = Math.cos(this.yaw), n = Math.sin(this.yaw), a = 1 - Math.exp(-dt * 11)
     this.vel.x += ((c * f - n * s) * v - this.vel.x) * a
     this.vel.z += ((n * f + c * s) * v - this.vel.z) * a
+    if (this.rise || this.hop) {
+      this.hop += this.rise * dt; this.rise -= 9.4 * dt
+      if (this.hop <= 0) { this.hop = this.rise = 0; this.onStep(this.surface) }
+    }
+    this.stand += ((this.low ? LOW : EYE) - this.stand) * (1 - Math.exp(-dt * 10))
     const ox = this.pos.x, oz = this.pos.z
     const mx = (this.vel.x + this.drift.x) * dt, mz = (this.vel.z + this.drift.z) * dt
     if (!this.frozen && Math.hypot(mx, mz) > 1e-5) this.physics.move(this.pos, mx, mz)
     this.speed = Math.hypot(this.pos.x - ox, this.pos.z - oz) / Math.max(dt, 1e-3)
     const before = Math.floor(this.bob)
     this.bob += this.speed * dt * 0.68
-    if (Math.floor(this.bob) !== before && this.speed > 0.5) this.onStep(this.physics.ground(this.pos.x, this.pos.z, this.pos.y)?.floor.sound ?? 'wood')
+    if (Math.floor(this.bob) !== before && this.speed > 0.5) { if (!this.hop) this.onStep(this.surface) }
     this.eyeY += (this.pos.y - this.eyeY) * (1 - Math.exp(-dt * 14))
   }
 
@@ -158,7 +207,7 @@ export class Player {
     this.eye.set(this.pos.x, this.eyeY, this.pos.z)
     this.world.toWorld(this.eye)
     // The body stands upright in the world while the deck tilts beneath it.
-    this.eye.y += EYE + Math.sin(this.bob * Math.PI * 2) * 0.022 * swing
+    this.eye.y += this.stand + this.hop + Math.sin(this.bob * Math.PI * 2) * (this.calm ? 0 : 0.022) * swing
     const c = Math.cos(this.pitch)
     this.fwd.set(Math.cos(this.yaw) * c, Math.sin(this.pitch), Math.sin(this.yaw) * c)
     this.up3.set(this.fwd.x, 0, this.fwd.z).transformDirection(this.world.ship.matrixWorld)
@@ -168,6 +217,6 @@ export class Player {
     cam.position.copy(this.eye)
     cam.up.set(0, 1, 0)
     cam.lookAt(this.eye.add(this.fwd))
-    cam.rotateZ(-this.world.pose.heel * 0.35 * Math.cos(this.yaw))
+    if (!this.calm) cam.rotateZ(-this.world.pose.heel * 0.35 * Math.cos(this.yaw))
   }
 }

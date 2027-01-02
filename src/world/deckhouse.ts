@@ -97,7 +97,7 @@ export function sides(b: Builder, s: Section, w: Wins, g: Gear) {
       const k = Math.round(x / 2.7)
       if (Math.abs(x - 41) < 2.2) continue
       const inLounge = x > ROOM.lounge[0] && x < ROOM.lounge[1]
-      if (k % 7 === 3 && !inLounge) b.stamp(k % 2 ? g.door : g.doorDark, x, AD, 9.4)
+      if (k % 7 === 3 && !inLounge) { b.stamp(k % 2 ? g.door : g.doorDark, x, AD, 9.4); b.doors.push(b.here(x, AD, 9.4)) }
       else if (inLounge || k % 5 === 0) b.stamp(w.arch[lit(k + 40 + sd) & 1], x, AD + 0.62, 9.4)
       else b.stamp(w.a[lit(k + 60 + sd)], x, AD + 0.78, 9.4)
     }
@@ -153,13 +153,13 @@ export function sides(b: Builder, s: Section, w: Wins, g: Gear) {
     for (let i = -5; i <= 5; i++) b.stamp(i % 3 ? w.a[lit(i + 77)] : g.door, PROM.x0, DECK.b + (i % 3 ? 0.8 : 0.05), i * 2.3, -Math.PI / 2)
     wallZ(b, -78, -9.4, 9.4, AD, BD - 0.32, -1, C.white)
     for (const z of [-7, -4.6, 4.6, 7]) b.stamp(w.a[lit(z + 3)], -78, AD + 0.8, z, -Math.PI / 2)
-    for (const z of [-2, 2]) b.stamp(g.door, -78, AD, z, -Math.PI / 2)
+    for (const z of [-2, 2]) { b.stamp(g.door, -78, AD, z, -Math.PI / 2); b.doors.push(b.here(-78, AD, z)) }
     b.use('deck/plate', 0xe4dfd2).box(BOAT.x0 - 0.05, BOAT.x0 + 0.05, BD - 0.32, BD + 0.03, -SIDE, SIDE, { skip: 'X' })
     b.use('deck/canvas', 0xb9b3a4).face([-78, BD - 0.3, 9.4], [12, 0, 0], [0, 0, -18.8])
     rail(b, [[PROM.x0 + 0.15, -13.9], [PROM.x0 + 0.15, 13.9]], AD, { cap: true })
     deckGrid(b, span(AFT, PROM.x0, b.cutDefault), () => [-14, -9, -4.5, 0, 4.5, 9, 14], () => DECK.b + 0.02)
     b.use('deck/plate', C.white); wallZ(b, AFT, -SIDE, SIDE, WELL, DECK.b, -1, C.white)
-    for (const z of [-8, -3, 3, 8]) b.stamp(g.door, AFT, WELL + 0.12, z, -Math.PI / 2)
+    for (const z of [-8, -3, 3, 8]) { b.stamp(g.door, AFT, WELL + 0.12, z, -Math.PI / 2); b.doors.push(b.here(AFT, WELL, z)) }
     rail(b, [[AFT + 0.15, -13.9], [AFT + 0.15, 13.9]], DECK.b + 0.02)
   }
 }
@@ -188,7 +188,7 @@ function front(b: Builder, w: Wins, g: Gear) {
     b.stamp(w.a[lit(i + 11)], x, DECK.b + 0.8, i * 2.1, Math.PI / 2)
     if (Math.abs(i) !== 2 && Math.abs(i) !== 5) b.stamp(w.port[lit(i + 31)], x, WELL + 1.1, i * 2.1, Math.PI / 2)
   }
-  for (const z of [-4.2, 4.2]) { b.stamp(g.door, x, WELL + 0.02, z, Math.PI / 2); b.stamp(g.wall, x, WELL + 2.0, z + 1.15, Math.PI / 2); b.lamp(x + 0.5, WELL + 2, z + 1.15, 1.1, 0xffbe74, 9) }
+  for (const z of [-4.2, 4.2]) { b.stamp(g.door, x, WELL + 0.02, z, Math.PI / 2); b.doors.push(b.here(x, WELL, z)); b.stamp(g.wall, x, WELL + 2.0, z + 1.15, Math.PI / 2); b.lamp(x + 0.5, WELL + 2, z + 1.15, 1.1, 0xffbe74, 9) }
   // A deck screen with openings to the outside stairs.
   const B = AD + 1.12, y0 = B + 0.06, y1 = BD - 0.82
   for (const [z0, z1] of [[-SIDE, -LADDER.z1], [-LADDER.z0, LADDER.z0], [LADDER.z1, SIDE]] as const) {
@@ -279,7 +279,7 @@ export function houses(b: Builder, s: Section, w: Wins, g: Gear) {
         if (!free(x, 0.5)) continue
         if (h.kind === 'gym') b.stamp(w.arch[k % 2], x, BD + 0.68, half)
         else if (h.kind === 'low') b.stamp(w.low[lit(k)], x, BD + H * 0.42, half)
-        else if ((h.kind === 'cabin' && i % 5 === 2) || (h.kind === 'plain' && i % 2 === 0)) b.stamp(k % 3 ? g.door : g.doorDark, x, BD + 0.02, half)
+        else if ((h.kind === 'cabin' && i % 5 === 2) || (h.kind === 'plain' && i % 2 === 0)) { b.stamp(k % 3 ? g.door : g.doorDark, x, BD + 0.02, half); b.doors.push(b.here(x, BD, half)) }
         else b.stamp(w.cabin[lit(k)], x, BD + 0.98, half)
       }
       // Pilasters, handrail and lights.
