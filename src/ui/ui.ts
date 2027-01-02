@@ -148,7 +148,13 @@ export class Ui {
       this.panelDone = () => { this.panelDone = null; done() }
       d.onclose = () => { if (d.open) return; const go = this.next; this.next = null; this.paneled = false; this.panelDone?.(); this.onPanel(false); go?.() }
       fill(root, () => d.close())
-      if (!was) { if (document.pointerLockElement) document.exitPointerLock(); d.showModal() }
+      if (!was) { if (document.pointerLockElement) document.exitPointerLock(); d.showModal(); 
+        // The Esc that opened the panel must not close it again.
+        let fresh = true
+        const old = () => { fresh = false }
+        addEventListener('keydown', old, { capture: true, once: true }); setTimeout(old, 300)
+        d.oncancel = e => { if (fresh) e.preventDefault() }
+      }
       d.scrollTop = 0
     })
   }

@@ -9,7 +9,7 @@ export class Route {
   /** Way points half a metre apart; `left[i]` is the walking distance from point i to the end. */
   points: Vec[] = []
   left: number[] = []
-  private physics: Physics
+  physics: Physics
   constructor(physics: Physics) { this.physics = physics }
 
   /** Height of the floor when a body fits at cell (i,j) coming from height y, else NaN. */

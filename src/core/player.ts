@@ -73,10 +73,12 @@ export class Player {
     addEventListener('keyup', e => this.keys.delete(e.code))
     // Browsers keep the Esc that releases the mouse to themselves.
     let held = false
+    // Letting go for a panel is not the Esc of the player, even if the browser reports it late.
     document.addEventListener('pointerlockchange', () => {
       const was = held
       held = document.pointerLockElement === el
-      if (was && !held && !this.frozen && !this.loose && !document.hidden && document.hasFocus()) this.onMenu()
+      const own = this.letGo; if (!held) this.letGo = false
+      if (was && !held && !own && !this.frozen && !this.loose && !document.hidden && document.hasFocus()) this.onMenu()
     })
     addEventListener('gamepadconnected', () => { this.hasPad = true })
     addEventListener('blur', () => this.release())
@@ -97,7 +99,8 @@ export class Player {
     this.keys.clear(); this.stick.id = this.look.id = -1; this.stick.x = this.stick.y = 0
     this.pad.classList.remove('on')
   }
-  freeze(v: boolean) { this.frozen = v; if (v) { this.release(); if (document.pointerLockElement) document.exitPointerLock() } }
+  freeze(v: boolean) { this.frozen = v; if (v) { this.release(); if (document.pointerLockElement) { this.letGo = true; document.exitPointerLock() } } }
+  private letGo = false
   lock() { if (!isTouch() && !this.frozen && !this.loose) try { void Promise.resolve(this.el.requestPointerLock()).catch(() => {}) } catch { /* drag still works */ } }
   private turn(dx: number, dy: number) {
     this.yaw += dx * this.sense

@@ -8,6 +8,7 @@ import type { Box, Wall } from '../core/physics.ts'
 import { shared } from '../core/materials.ts'
 import { BOATS, launch, resetBoats } from '../world/deck.ts'
 import { Route } from './night-route.ts'
+import { ATTITUDE } from './night/flood.ts'
 
 /** Thrown into waiting scripts when the scene is cut. */
 export const CUT = Symbol('cut')
@@ -24,11 +25,6 @@ export function curve(rows: readonly (readonly number[])[], x: number, ease = tr
 /** Minutes after 23:00 as ship's time. */
 export const clock = (m: number) => { const t = Math.floor(m + 1e-4) + 23 * 60; return `${Math.floor(t / 60) % 24}:${String(t % 60).padStart(2, '0')} Uhr` }
 
-/** [minute, bow down °, to starboard °, metres deeper] */
-const ATTITUDE = [
-  [40, 0, 0, 0], [66, 0.5, 1.6, 0.4], [85, 1.2, 1.2, 0.8], [110, 2.3, 0, 1.2], [135, 3.4, -1.2, 1.6], [160, 4.4, -2.3, 2],
-  [185, 5.6, -3, 2.6], [192, 7.6, -3.4, 4.4], [196, 10.2, -3.6, 6.4], [199, 12.6, -3.6, 8.4],
-] as const
 /** Places the story needs, used when a room does not name them. */
 const PLACES: Record<string, readonly [number, number, number, number]> = {
   boat: [37, 18.4, 11, 0], boatdeckPort: [22, 18.4, -10.6, 0], boatD: [57, 18.4, -11.6, -90], welldeck: [97, 9.8, 0, 180], stair: [36, 15.2, -5.6, 0],
@@ -63,6 +59,19 @@ export class Stage {
   /** Next point to walk to, for the marker and for tests. */
   next: { x: number; y: number; z: number } | null = null
   route: Route
+  /** Ship's minutes per second while nothing hurries. */
+  pace = 0.025
+  /** In the longer nights the clock never runs ahead of its pace; a scene that needs the haste asks for it. */
+  steady = false
+  rush = false
+  /** Walk by itself along the way; any step of the player takes over again. */
+  auto = false
+  /** The camera stands behind the player; guidance goes on. */
+  view = false
+  /** Own wish where to walk, apart from the objective. */
+  private path: { x: number; z: number }[] = []
+  /** Small addition to the clock under the objective. */
+  note: () => string = () => ''
   private finding: Generator<void> | null = null
   private routeAge = 0
   private best = Infinity
@@ -70,13 +79,14 @@ export class Stage {
   private goalAt = 0
   private urged = 0
   private urges: (readonly [string, string])[] = []
-  private text: string | null = null
+  text: string | null = null
   private shown = ''
   private waiters = new Set<Waiter>()
   private frames = new Set<(dt: number) => void>()
   private kept = new Set<() => void>()
   private undo: (() => void)[] = []
   private acts = new Set<Interact>()
+  private offers = new Set<Interact>()
   private muted: [Interact, boolean | undefined][] = []
   private hiddenParts: T.Object3D[] = []
   private v = new T.Vector3()
@@ -105,7 +115,7 @@ export class Stage {
   /** Run every frame until the scene ends (or the returned function is called). */
   frame(fn: (dt: number) => void) { this.frames.add(fn); return () => { this.frames.delete(fn) } }
   /** Run every frame through all scenes until release(). */
-  keep(fn: () => void) { this.kept.add(fn) }
+  keep(fn: () => void) { this.kept.add(fn); return () => { this.kept.delete(fn) } }
   release() { this.kept.clear() }
   /** Undone when the scene ends, in reverse order. */
   later(fn: () => void) { this.undo.push(fn) }
@@ -117,7 +127,7 @@ export class Stage {
     while (this.undo.length) this.undo.pop()!()
     for (const a of this.acts) this.drop(a)
     this.ctx.ui.closeSheet(); this.ctx.ui.hush()
-    this.goal(null); this.haste = 7; this.slack = 4
+    this.goal(null); this.haste = 7; this.slack = 4; this.rush = false
   }
   async say(who: string, text: string, seconds = Math.max(2.3, 0.9 + text.length * 0.054)) {
     void this.ctx.ui.say(who, text, seconds)
@@ -133,9 +143,9 @@ export class Stage {
     this.showGoal()
     if (!target) this.ctx.ui.mark(0, 0, false)
   }
-  private search() { const p = this.ctx.player.pos; this.routeAge = this.t; this.finding = this.route.find({ x: p.x, y: p.y, z: p.z }, this.target!) }
+  private search() { const p = this.ctx.player.pos; this.routeAge = this.t; this.route.physics = this.ctx.physics; this.finding = this.route.find({ x: p.x, y: p.y, z: p.z }, this.target!) }
   private showGoal() {
-    const s = clock(this.now)
+    const s = clock(this.now) + this.note()
     if (this.text === null) { if (this.shown !== '-') this.ctx.ui.goal(null); this.shown = '-'; return }
     if (s !== this.shown) this.ctx.ui.goal(this.text, s)
     this.shown = s
@@ -145,7 +155,7 @@ export class Stage {
 
   private guide() {
     const { ui, player, camera, world } = this.ctx
-    if (!this.target || player.camera) { ui.mark(0, 0, false); return }
+    if (!this.target || (player.camera && !this.view)) { ui.mark(0, 0, false); return }
     if (this.finding) { const t = performance.now(); while (performance.now() - t < 1.5) if (this.finding.next().done) { this.finding = null; this.best = Infinity; break } }
     let left = this.distance(this.target), off = false
     this.next = this.target
@@ -180,7 +190,7 @@ export class Stage {
     const p = this.ctx.player, end = this.t + seconds
     let yaw = p.yaw, pitch = p.pitch
     const stop = this.frame(dt => {
-      if (this.t > end || Math.abs(p.yaw - yaw) + Math.abs(p.pitch - pitch) > 0.004 || p.camera) { stop(); return }
+      if (this.t > end || Math.abs(p.yaw - yaw) + Math.abs(p.pitch - pitch) > 0.004 || (p.camera && !this.view)) { stop(); return }
       const dx = o.x - p.pos.x, dz = o.z - p.pos.z, a = Math.atan2(dz, dx) - p.yaw, k = 1 - Math.exp(-dt * 3.2)
       if (Math.hypot(dx, dz) > 0.6) p.yaw += (a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI) * k
       p.pitch += ((up ? Math.atan2(o.y - p.pos.y - 1.6, Math.hypot(dx, dz)) : 0) - p.pitch) * k
@@ -199,6 +209,15 @@ export class Stage {
     this.drop(i)
     return used
   }
+  /** Something to do beside the story: stays through all scenes. `where` = annex it lies in, null aboard the connected ship. */
+  offer(label: string | (() => string), o: { x: number; y: number; z: number }, r: number, on: () => void, when: () => boolean = () => true, where: string | null = null) {
+    const world = this.ctx.world
+    const i: Interact = { id: 'night', x: o.x, y: o.y, z: o.z, r, label, on, get off() { return (world.annex?.id ?? null) !== where || !when() } }
+    this.offers.add(i); world.extra.push(i)
+    return () => { this.offers.delete(i); world.extra = world.extra.filter(e => e !== i) }
+  }
+  /** The actions of the free tour, among them the doors to the passages, work while there is time to look around. */
+  tour(on: boolean) { for (const [i, off] of this.muted) i.off = on ? off : true }
   /** Action that is available wherever the player stands or looks. */
   anywhere(label: string | (() => string), on: () => void) {
     const p = this.ctx.player.pos
@@ -245,6 +264,9 @@ export class Stage {
   }
   /** The collapsible that lay on the deck now hangs in the davits. */
   takeBoatD() { const p = this.ctx.world.part('boatD'); if (p) { this.hidePart('boatD'); this.free(p.position.x, p.position.z) } }
+  /** One of the boats 3..8 leaves its chocks for a boat that the story moves. */
+  takeBoat(n: number) { const o = BOATS.find(b => b.n === n)!; this.taken.add(n); this.hidePart('boat' + n); this.free(o.x, o.z) }
+  private taken = new Set<number>()
   private open: Box[] = []
   /** Nobody climbs down to the forward well deck any more: the sea is coming up there. */
   shutLadders() {
@@ -264,31 +286,33 @@ export class Stage {
     this.t += dt
     const { world, player } = this.ctx, before = this.now
     // The clock hurries to the time of the scene, then creeps on by itself for a few minutes.
-    if (this.now < this.want) this.now = Math.min(this.want, this.now + dt * Math.max(0.05, (this.want - this.now) / this.haste))
-    else if (this.now < this.want + this.slack) this.now += dt * 0.025
-    if (Math.floor(this.now) !== Math.floor(before) || !this.shown) this.showGoal()
+    if (this.now < this.want) this.now = Math.min(this.want, this.now + dt * (this.steady && !this.rush ? Math.max(0.05, this.pace) : Math.max(0.05, (this.want - this.now) / this.haste)))
+    else if (this.now < this.want + this.slack) this.now = Math.min(this.want + this.slack, this.now + dt * this.pace)
+    if (Math.floor(this.now) !== Math.floor(before) || !this.shown || (this.text !== null && this.shown !== clock(this.now) + this.note())) this.showGoal()
     if (!this.freePose) {
       const a = this.wantPose(), k = 1 - Math.exp(-dt * 0.8), q = this.shake, n = this.t
       world.pose.trim = mix(world.pose.trim, a.trim, k); world.pose.heel = mix(world.pose.heel, a.heel, k); world.pose.sink = mix(world.pose.sink, a.sink, k)
       if (q > 1e-4) {
-        world.pose.heel += q * 0.0011 * Math.sin(n * 41) * dt * 60; world.pose.trim += q * 0.0004 * Math.sin(n * 53 + 1) * dt * 60; world.pose.sink += q * 0.012 * Math.sin(n * 67) * dt * 60
+        if (!player.calm) world.pose.heel += q * 0.0011 * Math.sin(n * 41) * dt * 60, world.pose.trim += q * 0.0004 * Math.sin(n * 53 + 1) * dt * 60, world.pose.sink += q * 0.012 * Math.sin(n * 67) * dt * 60
         this.shake = Math.max(0, q - dt * 0.36)
       }
       // Walking on the slope pulls gently downhill; standing still is safe.
       const slope = player.walking > 0.6 ? 4.2 : 0
       player.drift.x = Math.max(0, world.pose.trim - 0.02) * slope; player.drift.z = Math.min(0, world.pose.heel + 0.015) * slope
     } else player.drift.x = player.drift.z = 0
+    if (this.auto || this.path.length) this.walk(dt)
     const f = this.flicker
     let p = this.power
     if (f > 0) {
       const n = Math.sin(this.t * 23) * Math.sin(this.t * 9.1 + 2) + 0.45 * Math.sin(this.t * 57)
-      p *= 1 - f * smooth((n - 0.15) * 1.6)
+      // Without blinking for those who do not want movement: a short dimming.
+      p *= 1 - f * (player.calm ? 0.35 : smooth((n - 0.15) * 1.6))
       this.flicker = Math.max(0, f - dt * 0.22)
     }
     shared.uPower.value = p
     if (this.swung < this.swing) {
       this.swung = Math.min(1, this.swung + dt / 26)
-      for (let n = 3; n <= 8; n++) launch(world, n, smooth(Math.min(1, Math.max(0, this.swung * 1.7 - n * 0.09))))
+      for (let n = 3; n <= 8; n++) if (!this.taken.has(n)) launch(world, n, smooth(Math.min(1, Math.max(0, this.swung * 1.7 - n * 0.09))))
     }
     for (const fn of [...this.frames]) fn(dt)
     for (const fn of this.kept) fn()
@@ -296,9 +320,33 @@ export class Stage {
     this.guide()
   }
 
+  /** Walk to a point that was tapped. */
+  stroll(o: { x: number; y: number; z: number }) {
+    const r = new Route(this.ctx.physics), p = this.ctx.player.pos
+    for (const _ of r.find({ x: p.x, y: p.y, z: p.z }, o)) void _
+    this.path = r.points.slice(1); this.auto = false
+  }
+  private walk(dt: number) {
+    const { player } = this.ctx, a = player.axes()
+    if (a.f || a.s || player.frozen || (player.camera && !this.view)) { this.path = []; if (a.f || a.s) this.auto = false; return }
+    while (this.path.length > 1 && Math.hypot(this.path[0].x - player.pos.x, this.path[0].z - player.pos.z) < 0.9) this.path.shift()
+    let o: { x: number; z: number } | null = this.next
+    if (this.path.length) { o = this.path[0]; if (this.path.length === 1 && Math.hypot(o.x - player.pos.x, o.z - player.pos.z) < 0.4) { this.path = []; return } }
+    else if (!o || !this.target || (this.finding && this.route.points.length < 2) || this.distance(this.target) < ([...this.acts].some(i => this.distance(i) < Math.min(i.r, 1.3)) ? 1.3 : 0.5)) return
+    // Doors are narrow: from way point to way point, not along the shortened line of sight.
+    else if (this.route.points.length > 1) { const k = this.route.at(player.pos).k; o = this.route.points[Math.min(k + 2, this.route.points.length - 1)] }
+    const dx = o.x - player.pos.x, dz = o.z - player.pos.z, l = Math.hypot(dx, dz)
+    if (l < 0.15) return
+    const d = Math.atan2(dz, dx) - player.yaw, turn = d - Math.round(d / (2 * Math.PI)) * 2 * Math.PI
+    player.yaw += turn * (1 - Math.exp(-dt * 5)); player.pitch *= Math.exp(-dt * 2)
+    const v = 2.6 * Math.max(0.25, Math.cos(Math.min(1.4, Math.abs(turn))))
+    player.drift.x = (dx / l) * v; player.drift.z = (dz / l) * v
+  }
+
   /** Put the ship back exactly as it was. */
   dispose() {
-    this.cut(); this.release()
+    this.cut(); this.release(); this.auto = false
+    this.ctx.world.extra = this.ctx.world.extra.filter(e => !this.offers.has(e)); this.offers.clear()
     const { world, player, ui, sound, sea, sky } = this.ctx
     for (const p of [...this.folk]) p.remove()
     this.folk = []

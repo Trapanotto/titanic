@@ -73,7 +73,7 @@ export function open(t: Tour, what: 'missions' | 'pass' | 'journal' | 'roles' | 
         const text = await file.files![0].text(), raw = text.length < 2e6 ? JSON.parse(text) : null
         if (raw?.format !== 'titanic.1912' || !raw.data) throw new Error()
         for (const k of KEYS) if (k in raw.data) save(k, k === 'travels' ? restoreTravels(raw.data[k]) : raw.version === 4 ? raw.data[k] : convert(k, raw.data[k]))
-        if (raw.version === 4 && raw.night) (await import('../play/night.ts') as unknown as { restore?: (d: unknown) => void }).restore?.(raw.night)
+        if (raw.version === 4 && raw.night) (await import('../play/night/log.ts')).importAll(raw.night)
         s.textContent = 'Spielstand übernommen. Das Schiff wird neu geladen.'; t.on = false
         setTimeout(() => location.reload(), 900)
       } catch { s.textContent = 'Diese Datei ist kein Spielstand der Titanic.' }
@@ -81,7 +81,7 @@ export function open(t: Tour, what: 'missions' | 'pass' | 'journal' | 'roles' | 
     root.append(el('p', {}, 'Missionen, Reisen, Tagebuch und die letzte Nacht in einer Datei.'), el('div.rows', {}, el('button.b.main', {
       onclick: async () => {
         t.keep()
-        const night = await import('../play/night.ts').then(m => (m as unknown as { save?: () => unknown }).save?.()).catch(() => null)
+        const night = await import('../play/night/log.ts').then(m => m.exportAll()).catch(() => null)
         download('Titanic-Spielstand.json', new Blob([JSON.stringify({ format: 'titanic.1912', version: 4, data: Object.fromEntries(KEYS.map(k => [k, load(k, null)])), night })], { type: 'application/json' }))
       },
     }, 'Herunterladen'), el('button.b', { onclick: () => file.click() }, 'Datei öffnen')), file, s)

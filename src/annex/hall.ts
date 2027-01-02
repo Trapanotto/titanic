@@ -107,7 +107,7 @@ export function hall(d: number): Annex {
       for (const z of [-3.7, 3.7]) { lamp(m - 3.6, z, 1.3, 6); lamp(m + 3.6, z, 1.3, 6) }
       b.use(look.wall, look.tint)
       b.wall(x0, -IN, x0, IN, 0, HEAD); b.wall(x1, -IN, x1, IN, 0, HEAD)
-      b.face([x0, 0, -IN], [0, 0, 2 * IN], [0, HEAD, 0], 1.3); b.face([x1, 0, IN], [0, 0, -2 * IN], [0, HEAD, 0], 1.3)
+      b.face([x0, 0, IN], [0, 0, -2 * IN], [0, HEAD, 0], 1.3); b.face([x1, 0, -IN], [0, 0, 2 * IN], [0, HEAD, 0], 1.3)
       const H = d < 9 ? levels[d] - levels[d + 1] : 0, U = d > 0 ? levels[d - 1] - levels[d] : 0
       const flight = (side: number, h: number, lo: number) => {
         const n = Math.ceil(h / 0.172), dx = (2 * RUN) / n, z0 = side > 0 ? 0.05 : -WELL + 0.04, z1 = side > 0 ? WELL - 0.04 : -0.05
@@ -119,7 +119,7 @@ export function hall(d: number): Annex {
         }
         b.floor(m - RUN, m + RUN, side > 0 ? 0 : -WELL, side > 0 ? WELL : 0, lo, lo + h, 'x', look.sound)
         // Well walls and handrails.
-        const a = lo, c = lo + h + 2.3
+        const a = lo, c = lo + h + HEAD + 0.02
         b.use(look.wall, mul(look.tint, 0.96))
         const zo = side * WELL
         if (side > 0) b.face([m + RUN, a, zo], [-2 * RUN, 0, 0], [0, c - a, 0], 1.3, false, 0, a); else b.face([m - RUN, a, zo], [2 * RUN, 0, 0], [0, c - a, 0], 1.3, false, 0, a)
@@ -131,11 +131,23 @@ export function hall(d: number): Annex {
       }
       if (up) {
         flight(up, U, 0)
+        // A glimpse of the landing above, until that deck takes over.
+        const z0 = up > 0 ? 0 : -WELL, xe = m + RUN + 2.4
+        b.use(look.floor, look.ftint).face([m + RUN, U, z0 + WELL], [2.4, 0, 0], [0, 0, -WELL], 1.3)
+        b.use(look.wall, look.tint).face([xe, U, z0], [0, 0, WELL], [0, HEAD, 0], 1.3)
+        b.face([m + RUN, U, z0], [2.4, 0, 0], [0, HEAD, 0], 1.3); b.face([xe, U, z0 + WELL], [-2.4, 0, 0], [0, HEAD, 0], 1.3)
+        b.use('hall/ceiling').face([m - RUN, U + HEAD, z0], [2 * RUN + 2.4, 0, 0], [0, 0, WELL], 1.3)
+        b.lamp(m + RUN + 1.2, U + 2, z0 + WELL / 2, 0.9, look.lamp, 4)
         // Closed towards the passage above the flight, and its far end.
         b.use(look.wall, look.tint)
         b.face([m + RUN, 0, up > 0 ? 0 : -WELL], [0, 0, WELL], [0, HEAD, 0], 1.3); b.wall(m + RUN, 0, m + RUN, up * WELL, 0, HEAD)
       }
-      if (down) { flight(down, H, -H); b.wall(m - RUN, 0, m - RUN, down * WELL, -0.4, HEAD); b.use(look.wall, look.tint).face([m - RUN, -H, down > 0 ? WELL : 0], [0, 0, -WELL], [0, H + HEAD, 0], 1.3); b.face([m - RUN, 0, down > 0 ? 0 : -WELL], [0, 0, WELL], [0, HEAD, 0], 1.3) }
+      if (down) { b.use('hall/ceiling').face([m - RUN, HEAD, down > 0 ? 0 : -WELL], [2 * RUN, 0, 0], [0, 0, WELL], 1.3); flight(down, H, -H); b.wall(m - RUN, 0, m - RUN, down * WELL, -0.4, HEAD); b.use(look.wall, look.tint).face([m - RUN, -H, down > 0 ? WELL : 0], [0, 0, -WELL], [0, H + HEAD, 0], 1.3); b.face([m - RUN, 0, down > 0 ? 0 : -WELL], [0, 0, WELL], [0, HEAD, 0], 1.3) }
+      // Ends of the wells that no flight opens: seen from the floor before (+x) and behind (-x).
+      const shut = (side: number, x: number, dir: number) => { const a = side > 0 ? 0 : -WELL; b.use(look.wall, look.tint); if (dir > 0) b.face([x, 0, a + WELL], [0, 0, -WELL], [0, HEAD, 0], 1.3); else b.face([x, 0, a], [0, 0, WELL], [0, HEAD, 0], 1.3); b.wall(x, a, x, a + WELL, 0, HEAD) }
+      shut(up || -down, m + RUN, 1)
+      if (!up) shut(-down, m - RUN, -1)
+      if (!down) { shut(-up, m + RUN, 1); shut(-up, m - RUN, -1) }
       // Outside of the two wells towards the side floors.
       b.use(look.wall, look.tint)
       b.face([m - RUN, 0, WELL], [2 * RUN, 0, 0], [0, HEAD, 0], 1.3); b.face([m + RUN, 0, -WELL], [-2 * RUN, 0, 0], [0, HEAD, 0], 1.3)

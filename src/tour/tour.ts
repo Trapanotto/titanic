@@ -101,7 +101,7 @@ export class Tour {
   private async inside() {
     const { x, y, z } = this.door, d = y > 17.5 ? 0 : y > 14 ? 1 : 3, end = [66, 72, 80, 100][d]
     this.ctx.sound.play('door', { volume: 0.5 })
-    await travel(this.ctx, 'hall' + d, undefined, { x: Math.max(-end, Math.min(end, x)), y: levels[d], z: (z < 0 ? -1 : 1) * 6, yaw: z < 0 ? Math.PI / 2 : -Math.PI / 2 })
+    await travel(this.ctx, 'hall' + d, undefined, { x: Math.max(-end, Math.min(end, x)), y: levels[d], z: (z < 0 ? -1 : 1) * 6, yaw: x > 0 ? Math.PI : 0 })
   }
 
   // ---- goals ------------------------------------------------------------------

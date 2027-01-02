@@ -138,7 +138,8 @@ export class World {
   zoneAt(p: { x: number; y: number; z: number }): ZoneId {
     if (this.annex) return this.annex.id
     let best: ZoneId = 'deck'
-    for (const z of this.zones.values()) for (const b of z.zone.bounds) if (dist(b, p) === 0) best = z.zone.id
+    // Passages and stations stay in memory after a visit, but only count while they are open.
+    for (const z of this.zones.values()) if (!('origin' in z.zone)) for (const b of z.zone.bounds) if (dist(b, p) === 0) best = z.zone.id
     return best
   }
   applyPose() {
@@ -159,7 +160,7 @@ export class World {
     const inside = this.zones.get(this.current)?.zone, walls = !ctx.player.camera
     // On a threshold the view is that of the place beyond as well.
     let next: ZoneId = inside?.bounds.some(b => dist(b, p) === 0 && Math.min(p.x - b[0], b[1] - p.x, p.z - b[4], b[5] - p.z) < 0.25) ? 'deck' : this.current
-    for (const z of this.zones.values()) if (z.zone.id !== this.current && z.zone.bounds.some(b => dist(b, p) < 0.25)) next = z.zone.id
+    for (const z of this.zones.values()) if (z.zone.id !== this.current && !('origin' in z.zone) && z.zone.bounds.some(b => dist(b, p) < 0.25)) next = z.zone.id
     for (const z of this.zones.values()) {
       if (this.only) { z.group.visible = this.only.includes(z.zone.id); continue }
       if ('origin' in z.zone) { z.group.visible = false; continue }
