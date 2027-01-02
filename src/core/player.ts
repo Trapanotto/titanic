@@ -31,7 +31,7 @@ export class Player {
   private knob: HTMLElement
   private pad: HTMLElement
   private el: HTMLElement
-  private physics: Physics
+  physics: Physics
   private world: World
 
   constructor(el: HTMLElement, physics: Physics, world: World) {

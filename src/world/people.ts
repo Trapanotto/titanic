@@ -61,6 +61,8 @@ class Body implements Person {
   far: T.BufferGeometry | null = null
   bones = new Bones()
   zone: ZoneId = 'deck'
+  /** The annex this figure belongs to, '' for the connected ship. */
+  home = ''
   m: Motion
   /** Pose vectors: shown, target and the one we blend from. */
   cur = new Float32Array(SIZE); from = new Float32Array(SIZE); mixT = 1
@@ -287,6 +289,7 @@ export class People {
   init(ctx: Ctx) {
     this.root.name = 'people'
     ctx.world.ship.add(this.root)
+    this.ctxHome = () => ctx.world.annex?.id ?? ''
     this.mat = cloth(ctx.q.pbr, ctx.q.tier > 0)
     // Contact shadows in one draw call.
     const bm = new T.ShaderMaterial({
@@ -303,7 +306,9 @@ export class People {
     stub.visible = false; this.root.add(stub)
     void import('./people-body.ts').then(b => { this.make = b.look })
   }
-  add(o: PersonOpts): Person { const p = new Body(this, { ...o }); this.list.push(p); return p }
+  add(o: PersonOpts): Person { const p = new Body(this, { ...o }); p.home = this.ctxHome(); this.list.push(p); return p }
+  /** Id of the annex in view; set by init. */
+  private ctxHome: () => string = () => ''
   /** Followers queue up behind each other. */
   sortFollowers() { let n = 0; for (const p of this.list) if (p.trail) p.pace = 1.6 + n++ * 0.85 }
   private indoors(p: Body) {
@@ -340,7 +345,9 @@ export class People {
     // A copy: arriving figures may add or remove others.
     this.now.length = 0
     for (const p of this.list) this.now.push(p)
+    const home = world.annex?.id ?? ''
     for (const p of this.now) {
+      if (p.home !== home) { if (p.mesh) p.mesh.visible = false; p.dist = 1e3; continue }
       p.dist = Math.hypot(p.pos.x - pl.x, (p.pos.y - pl.y) * 2, p.pos.z - pl.z)
       const m = p.mesh
       if (!m) continue

@@ -16,13 +16,14 @@ export interface Interact {
   /** Hide without removing. */
   off?: boolean
 }
-export interface Spot { x: number; y: number; z: number; yaw: number }
+export interface Spot { x: number; y: number; z: number; yaw: number; pitch?: number }
 
 class Bucket {
   pos = new Float32Array(3072); nor = new Int8Array(4096); uv = new Float32Array(2048)
   col = new Uint8Array(4096); sky = new Uint8Array(1024); idx = new Uint32Array(3072)
   n = 0; i = 0
   mat: string
+  mesh: T.Mesh | null = null
   constructor(mat: string) { this.mat = mat }
   needV(k: number) {
     if ((this.n + k) * 3 <= this.pos.length) return
@@ -72,8 +73,12 @@ export class Builder {
   private r = 255; private g = 255; private b = 255; private s = 255
   private bk: Bucket | null = null
 
-  constructor(zone: string, q: Quality, mats: Materials, physics: Physics, outdoors: boolean) {
-    this.zone = zone; this.q = q; this.mats = mats; this.physics = physics
+  /** Ship-local position of the local origin: everything below is written relative to it. */
+  readonly origin: P3
+
+  constructor(zone: string, q: Quality, mats: Materials, physics: Physics, outdoors: boolean, origin: P3 = [0, 0, 0]) {
+    this.zone = zone; this.q = q; this.mats = mats; this.physics = physics; this.origin = origin
+    this.m.setPosition(...origin)
     this.s = outdoors ? 255 : 0
     this.cutDefault = [2.6, 1.8, 1.2, 0.9][q.tier]
   }
@@ -338,7 +343,7 @@ export class Builder {
   /** Movable part with its own group; build around the local origin. Placed at (x,y,z) in ZONE space (ignores at()), rotated by ry. */
   part(name: string, x: number, y: number, z: number, fn: () => void, ry = 0): T.Group {
     const p = this.proto(fn), g = new T.Group()
-    g.name = name; g.position.set(x, y, z); g.rotation.y = ry
+    g.name = name; g.position.set(x + this.origin[0], y + this.origin[1], z + this.origin[2]); g.rotation.y = ry
     g.updateMatrix()
     this.pending.push([p, g])
     this.parts[name] = g
@@ -357,14 +362,39 @@ export class Builder {
     const a = new T.Vector3(x0, y0, z0).applyMatrix4(this.m), c = new T.Vector3(x1, y1, z1).applyMatrix4(this.m)
     return this.physics.box({ x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), y0: Math.min(a.y, c.y), y1: Math.max(a.y, c.y), z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z) })
   }
-  wall(ax: number, az: number, bx: number, bz: number, y0: number, y1: number): Wall { return this.physics.wall({ ax, az, bx, bz, y0, y1 }) }
-  floor(x0: number, x1: number, z0: number, z1: number, y0: number, y1 = y0, axis: 'x' | 'z' = 'x', sound = 'wood'): Floor {
-    return this.physics.floor({ x0, x1, z0, z1, y0, y1, axis, sound })
+  wall(ax: number, az: number, bx: number, bz: number, y0: number, y1: number): Wall {
+    const [x, y, z] = this.origin
+    return this.physics.wall({ ax: ax + x, az: az + z, bx: bx + x, bz: bz + z, y0: y0 + y, y1: y1 + y })
   }
+  floor(x0: number, x1: number, z0: number, z1: number, y0: number, y1 = y0, axis: 'x' | 'z' = 'x', sound = 'wood'): Floor {
+    const [x, y, z] = this.origin
+    return this.physics.floor({ x0: x0 + x, x1: x1 + x, z0: z0 + z, z1: z1 + z, y0: y0 + y, y1: y1 + y, axis, sound })
+  }
+  /** Level floor in the current at() frame (turned by multiples of 90°). */
+  pad(x0: number, x1: number, z0: number, z1: number, y = 0, sound = 'wood'): Floor {
+    const a = new T.Vector3(x0, y, z0).applyMatrix4(this.m), c = new T.Vector3(x1, y, z1).applyMatrix4(this.m)
+    return this.physics.floor({ x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z), y0: a.y, y1: a.y, axis: 'x', sound })
+  }
+  /** Point of the current at() frame in ship space. */
+  here(x = 0, y = 0, z = 0) { return new T.Vector3(x, y, z).applyMatrix4(this.m) }
   /** Contextual action offered when the player is near and looks towards it. */
-  interact(i: Interact) { this.interacts.push(i); return i }
+  interact(i: Interact) { i.x += this.origin[0]; i.y += this.origin[1]; i.z += this.origin[2]; this.interacts.push(i); return i }
   /** Named place for the story, the place list and tests. yaw: 0 = towards the bow, +90° (rad) = starboard. */
-  spot(name: string, x: number, y: number, z: number, yaw = 0) { this.spots[name] = { x, y, z, yaw } }
+  spot(name: string, x: number, y: number, z: number, yaw = 0, pitch = 0) { this.spots[name] = { x: x + this.origin[0], y: y + this.origin[1], z: z + this.origin[2], yaw, pitch } }
+  /** Geometry that can be taken out again later, e.g. a closed door before it swings open. Call the result with false to hide. */
+  loose(fn: () => void): (on: boolean) => void {
+    const from = new Map([...this.buckets].map(([k, b]) => [k, b.i])), cuts: [Bucket, number, number][] = []
+    fn()
+    for (const [k, b] of this.buckets) { const a = from.get(k) ?? 0; if (b.i > a) cuts.push([b, a, b.i]) }
+    return on => {
+      for (const [b, a, e] of cuts) {
+        const ix = b.mesh?.geometry.index
+        if (!ix) continue
+        for (let i = a; i < e; i++) ix.array[i] = on ? b.idx[i] : 0
+        ix.addUpdateRange(a, e - a); ix.needsUpdate = true
+      }
+    }
+  }
 
   // ---- output ------------------------------------------------------------
   private light(b: Bucket, at?: T.Matrix4) {
@@ -413,7 +443,7 @@ export class Builder {
   }
   /** Turn the collected buffers into meshes, yielding between them. */
   *flush(into: T.Object3D): Generator<void> {
-    for (const b of this.buckets.values()) { if (b.i) into.add(this.mesh(b)); yield }
+    for (const b of this.buckets.values()) { if (b.i) into.add((b.mesh = this.mesh(b))); yield }
     for (const [p, g] of this.pending) { for (const b of p.values()) g.add(this.mesh(b, g.matrix)); into.add(g); yield }
     this.pending = []
     this.buckets.clear()

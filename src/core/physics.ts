@@ -28,13 +28,23 @@ export class Physics {
     for (let i = Math.floor((x0 - r) / CELL); i <= Math.floor((x1 + r) / CELL); i++)
       for (let j = Math.floor((z0 - r) / CELL); j <= Math.floor((z1 + r) / CELL); j++) fn(this.cell(i, j))
   }
-  box(b: Box) { this.boxes.push(b); this.span(b.x0, b.x1, b.z0, b.z1, c => c.b.push(b)); return b }
+  box(b: Box) { this.log?.push(b); this.boxes.push(b); this.span(b.x0, b.x1, b.z0, b.z1, c => c.b.push(b)); return b }
   wall(w: Wall) {
+    this.log?.push(w)
     this.walls.push(w)
     this.span(Math.min(w.ax, w.bx), Math.max(w.ax, w.bx), Math.min(w.az, w.bz), Math.max(w.az, w.bz), c => c.w.push(w))
     return w
   }
-  floor(f: Floor) { this.floors.push(f); this.span(f.x0, f.x1, f.z0, f.z1, c => c.f.push(f)); return f }
+  floor(f: Floor) { this.log?.push(f); this.floors.push(f); this.span(f.x0, f.x1, f.z0, f.z1, c => c.f.push(f)); return f }
+
+  private log: (Box | Wall | Floor)[] | null = null
+  /** Everything registered while fn runs, to be removed together later. */
+  capture(fn: () => void) { const keep = this.log; this.log = []; fn(); const out = this.log; this.log = keep; return out }
+  drop(list: (Box | Wall | Floor)[]) {
+    const s = new Set<unknown>(list), keep = <A>(a: A[]) => a.filter(o => !s.has(o))
+    this.boxes = keep(this.boxes); this.walls = keep(this.walls); this.floors = keep(this.floors)
+    for (const c of this.grid.values()) { c.b = keep(c.b); c.w = keep(c.w); c.f = keep(c.f) }
+  }
 
   static heightOn(f: Floor, x: number, z: number) {
     if (f.y0 === f.y1) return f.y0

@@ -32,6 +32,15 @@ const MOOD: Record<ZoneId, Mood> = {
   bridge: { open: 1900, out: 0.5, engine: 0.3, room: 0.25, verb: [0.5, 0.45, 0.1] },
   boiler: { open: 110, out: 0.1, engine: 1.5, room: 0.5, fire: 1, steam: 1, verb: [2.5, 0.5, 0.24] },
 }
+/** Places behind doors name one of these. */
+const MORE: Record<string, Mood> = {
+  hall: { open: 240, out: 0.08, engine: 0.6, room: 0.4, verb: [0.8, 0.35, 0.12] },
+  salon: { open: 420, out: 0.18, engine: 0.45, room: 0.45, crowd: 0.45, verb: [0.9, 0.3, 0.13] },
+  work: { open: 200, out: 0.08, engine: 0.9, room: 0.6, hum: 0.4, verb: [1.1, 0.5, 0.18] },
+  water: { open: 200, out: 0.1, engine: 0.7, room: 0.5, verb: [2.6, 0.6, 0.3] },
+  engine: { open: 110, out: 0.08, engine: 1.6, room: 0.6, steam: 0.7, hum: 0.5, verb: [2.6, 0.5, 0.24] },
+  veranda: { open: 1700, out: 0.5, engine: 0.35, room: 0.3, crowd: 0.3, verb: [0.5, 0.45, 0.1] },
+}
 /** Where the trio plays: a corner of the lounge, the piano on the after wall of the saloon. */
 const TRIO: Partial<Record<ZoneId, [number, number, number]>> = { lounge: [19.4, 16.4, 7.2], dining: [-20.2, 8.2, 0] }
 
@@ -243,7 +252,7 @@ export class Engine {
     if (o.x === undefined || o.z === undefined) { g.connect(this.sfx); s.gain.value = 1; g.connect(s); return g }
     const e = this.ear, dx = o.x - e.x, dy = (o.y ?? e.y) - e.y, dz = o.z - e.z, d = Math.hypot(dx, dy, dz), p = ac.createStereoPanner(), lp = ac.createBiquadFilter()
     far = d / reach
-    const w = this.ctx?.world, there = w && o.y !== undefined ? w.zoneAt({ x: o.x, y: o.y, z: o.z }) : this.zone, wall = !!w && !hull && there !== this.zone && !(MOOD[there!].out >= 0.5 && MOOD[this.zone!].out >= 0.5)
+    const w = this.ctx?.world, there = w && o.y !== undefined ? w.zoneAt({ x: o.x, y: o.y, z: o.z }) : this.zone, wall = !!w && !hull && there !== this.zone && !(this.mood(there!).out >= 0.5 && this.mood(this.zone!).out >= 0.5)
     p.pan.value = d < 0.3 ? 0 : (0.8 * (dx * e.rx + dz * e.rz)) / Math.max(d, 1.5)
     lp.type = 'lowpass'; lp.Q.value = 0.2; lp.frequency.value = Math.max(300, (wall ? 900 : 15000) / (1 + far * 0.8))
     g.gain.value = (wall ? 0.45 : 1) / (1 + far * far * 0.6 + far * 0.4)
@@ -343,8 +352,9 @@ export class Engine {
     e.x = x * m[0] + y * m[1] + z * m[2]; e.y = x * m[4] + y * m[5] + z * m[6]; e.z = x * m[8] + y * m[9] + z * m[10]
     e.rx = c[0] * m[0] + c[1] * m[1] + c[2] * m[2]; e.rz = c[0] * m[8] + c[1] * m[9] + c[2] * m[10]
   }
+  private mood(z: ZoneId): Mood { return MOOD[z] ?? MORE[this.ctx?.world.annex?.mood ?? 'hall'] ?? MORE.hall }
   private enter(z: ZoneId) {
-    const t = this.ac.currentTime, m = MOOD[z]
+    const t = this.ac.currentTime, m = this.mood(z)
     this.zone = z
     this.outside.frequency.cancelScheduledValues(t)
     this.outside.frequency.setTargetAtTime(m.open, t, 0.28)
@@ -363,7 +373,7 @@ export class Engine {
     r.g.gain.cancelScheduledValues(t); r.g.gain.setTargetAtTime(v, t, 0.3)
   }
   private balance(ctx: Ctx) {
-    const m = MOOD[this.zone!], l = this.layers, now = this.ac.currentTime
+    const m = this.mood(this.zone!), l = this.layers, now = this.ac.currentTime
     const speed = Math.max(0, Math.min(1, ctx.sea.speed)), night = ctx.sky.time === 'night', power = Math.min(1, shared.uPower.value as number), list = Math.min(1, Math.max(0, (ctx.world.pose.trim - 0.01) / 0.12))
     // The Atlantic was dead calm that night: once the engines stop, there is almost nothing left.
     const calm = night ? 0.6 : 1
@@ -378,7 +388,7 @@ export class Engine {
   }
   /** Small things that happen by themselves. */
   private chance(dt: number, ctx: Ctx) {
-    const n = this.next, z = this.zone!, m = MOOD[z], ac = this.ac
+    const n = this.next, z = this.zone!, m = this.mood(z), ac = this.ac
     if (m.out >= 0.5 && ctx.sea.speed > 0.05 && (n.wave -= dt) < 0) {
       n.wave = rnd(3.5, 8)
       const g = ac.createGain(), p = ac.createStereoPanner()

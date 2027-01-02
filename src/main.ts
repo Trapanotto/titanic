@@ -12,7 +12,7 @@ import { Sea } from './world/sea.ts'
 import { People } from './world/people.ts'
 import { Sound } from './play/sound.ts'
 import { deck } from './world/deck.ts'
-import { travel } from './play/travel.ts'
+import { arrive, people, travel } from './play/travel.ts'
 import type { Night } from './play/night.ts'
 
 const params = new URLSearchParams(location.search)
@@ -91,7 +91,7 @@ async function start() {
     cam.up.set(0, 1, 0); cam.lookAt(tall ? 18 : 6, tall ? 20 : 26, 0)
   }
   const toMenu = () => {
-    crowd?.depopulate(); night?.stop(); mode = 'menu'
+    crowd?.depopulate(); night?.stop(); world.switch(null, ctx); people(ctx, null); mode = 'menu'
     player.freeze(true); player.camera = menuCam
     world.pose.trim = world.pose.heel = world.pose.sink = 0; world.extra = []; world.only = ['deck']
     shared.uFlash.value.setRGB(0, 0, 0)
@@ -129,9 +129,8 @@ async function start() {
     world.only = null; player.camera = null; mode = m; lastPlace = ''; ctx.sound.auto = m === 'walk'
     if (m === 'walk') {
       ctx.sky.set((params.get('time') as TimeOfDay) || 'day')
-      player.place(world.spot(params.get('spot') ?? 'boat'))
-      world.cull(player.pos, ctx)
       crowd!.populate(ctx)
+      await arrive(ctx, params.get('spot') ?? 'boat').catch(() => arrive(ctx, 'boat'))
       player.freeze(false)
       if (!store.get('seen')) {
         store.set('seen', '1')
@@ -254,7 +253,7 @@ async function start() {
   // A failure is reported when somebody wants to go aboard.
   interiors.catch(() => {}); nightModule.catch(() => {})
   // Development handle for tests and screenshots.
-  ;(window as unknown as { titanic: unknown }).titanic = { ctx, enter, toMenu, gov, get mode() { return mode }, get ready() { return warm }, get night() { return night } }
+  ;(window as unknown as { titanic: unknown }).titanic = { ctx, enter, toMenu, gov, travel: (to: string) => travel(ctx, to), arrive: (to: string) => arrive(ctx, to), get mode() { return mode }, get ready() { return warm }, get night() { return night } }
   if (params.has('spot') || params.has('play')) void enter(params.get('play') === 'night' ? 'night' : 'walk')
   // Clicked before this script had arrived (see index.html).
   const early = (window as unknown as { early?: 'walk' | 'night' }).early
